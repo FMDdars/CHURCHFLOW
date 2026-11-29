@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, screen } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -44,7 +44,7 @@ function createWindow() {
     title: APP_TITLE,
     autoHideMenuBar: true,
     backgroundColor: '#0b101a',
-    icon: path.join(__dirname, 'assets', 'churchflow-logo-chevrons.png'),
+    icon: path.join(__dirname, 'assets', 'churchflow.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -59,13 +59,24 @@ function createWindow() {
     try {
       const target = new URL(url);
       if (target.protocol === 'file:' && decodeURIComponent(target.pathname).toLowerCase().endsWith('/display.html')) {
+        const primaryDisplay = screen.getPrimaryDisplay();
+        const secondaryDisplay = screen.getAllDisplays().find((display) => display.id !== primaryDisplay.id);
+        const targetBounds = secondaryDisplay?.workArea;
         return {
           action: 'allow',
           overrideBrowserWindowOptions: {
-            width: 1280,
-            height: 720,
-            minWidth: 640,
-            minHeight: 360,
+            ...(targetBounds ? {
+              x: targetBounds.x,
+              y: targetBounds.y,
+              width: targetBounds.width,
+              height: targetBounds.height,
+              fullscreen: true
+            } : {
+              width: 1280,
+              height: 720,
+              minWidth: 640,
+              minHeight: 360
+            }),
             autoHideMenuBar: true,
             backgroundColor: '#00000000',
             transparent: true,
@@ -669,9 +680,39 @@ function loadNdiAddon() {
   }
 }
 
+function hasNdi6Runtime() {
+  const programFiles = process.env.PROGRAMFILES || 'C:\\Program Files';
+  const candidates = [
+    process.env.NDI_RUNTIME_DIR_V6 ? path.join(process.env.NDI_RUNTIME_DIR_V6, 'Processing.NDI.Lib.x64.dll') : '',
+    path.join(programFiles, 'NDI', 'NDI 6 Runtime', 'Processing.NDI.Lib.x64.dll'),
+    path.join(process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)', 'NDI', 'NDI 6 Runtime', 'Processing.NDI.Lib.x64.dll')
+  ].filter(Boolean);
+  return candidates.some((candidate) => fs.existsSync(candidate));
+}
+
+async function launchBundledNdiRuntime() {
+  const runtimePath = path.join(process.resourcesPath, 'NDI 6 Runtime.exe');
+  if (!app.isPackaged || !fs.existsSync(runtimePath)) return false;
+  const launchError = await shell.openPath(runtimePath);
+  return !launchError;
+}
+
+function bundledNdiAddonExists() {
+  const relative = path.join('native', 'ndi', 'build', 'Release', 'churchflow_ndi.node');
+  const addonPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'app.asar.unpacked', relative)
+    : path.join(__dirname, relative);
+  return fs.existsSync(addonPath);
+}
+
 ipcMain.handle('churchflow:ndi-start', async (_event, settings) => {
   const addon = loadNdiAddon();
-  if (!addon) throw new Error('The NDI native module is not available in this build. Reinstall or rebuild ChurchFlow with NDI support. Desktop Capture remains available in the meantime.');
+  if (!addon) {
+    if (bundledNdiAddonExists() && !hasNdi6Runtime() && await launchBundledNdiRuntime()) {
+      throw new Error('The official NDI 6 Runtime installer has been opened. Complete its setup, restart ChurchFlow, and then start NDI output again.');
+    }
+    throw new Error('The NDI native module is not available in this build. Reinstall or rebuild ChurchFlow with NDI support. Desktop Capture remains available in the meantime.');
+  }
   const allowedProfiles = ['1080p · 30 fps', '1080p · 60 fps', '720p · 30 fps', '720p · 60 fps'];
   const requestedProfile = String(settings?.profile || '1080p · 30 fps');
   if (!allowedProfiles.includes(requestedProfile)) throw new Error('Choose a supported NDI output profile.');
@@ -683,7 +724,12 @@ ipcMain.handle('churchflow:ndi-start', async (_event, settings) => {
   ndiTimer = null;
   ndiHasFrame = false;
   const started = addon.initialize(ndiSettings.name);
-  if (!started) throw new Error('The NDI SDK could not initialize. Check that the NDI Runtime is installed.');
+  if (!started) {
+    if (!hasNdi6Runtime() && await launchBundledNdiRuntime()) {
+      throw new Error('The official NDI 6 Runtime installer has been opened. Complete its setup, restart ChurchFlow, and then start NDI output again.');
+    }
+    throw new Error('The NDI SDK could not initialize. Check that the NDI Runtime is installed.');
+  }
   const fps = ndiSettings.profile.includes('60 fps') ? 60 : 30;
   ndiTimer = setInterval(() => {
     if (!ndiHasFrame || !ndiNative) return;

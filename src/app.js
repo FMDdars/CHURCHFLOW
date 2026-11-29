@@ -8,6 +8,7 @@ const starter = [
 
 let data = load();
 let tab = 'songs';
+let draggedServiceId = null;
 let searchOpen = false;
 let selected = null;
 let slideIndex = 0;
@@ -44,27 +45,35 @@ function save() {
   $('#saveStatus').textContent = 'Saved locally';
 }
 
+function songSlideLayout(item) {
+  const maxLines = Math.max(1, Math.min(8, Number(data.lyricsLinesPerSlide) || 4));
+  const lowerThird = data.outputMode === 'lower-third';
+  const fontSize = lowerThird
+    ? Math.max(28, Math.min(62, Math.floor(300 / (maxLines * 1.28))))
+    : 62;
+  const measure = document.createElement('canvas').getContext('2d');
+  measure.font = `${lowerThird ? '600' : '400'} ${fontSize}px Arial`;
+  const maxWidth = lowerThird ? 1720 : 1560;
+  const normalizedBody = String(item?.body || '').replace(/\r\n?/g, '\n');
+  const lyricLines = normalizedBody.split(/\n---\n/g)
+    .flatMap((stanza) => stanza.split('\n'))
+    .flatMap((line) => wrapCanvasText(measure, line.trim(), maxWidth))
+    .filter((line) => line.trim());
+  const pages = [];
+  for (let index = 0; index < lyricLines.length; index += maxLines) {
+    pages.push(lyricLines.slice(index, index + maxLines));
+  }
+  return { pages: pages.length ? pages : [[]], fontSize, maxWidth, lowerThird };
+}
+
 function slides(item) {
   if (item?.type === 'presentation') return Array.from({ length: Math.max(1, Number(item.slideCount) || 1) }, (_, index) => `Slide ${index + 1}`);
   if (item?.type === 'song') {
-    const lowerThird = data.outputMode === 'lower-third';
-    const maxLines = Math.max(1, Math.min(8, Number(data.lyricsLinesPerSlide) || 4));
-    const measure = document.createElement('canvas').getContext('2d');
-    measure.font = lowerThird ? '600 54px Arial' : '400 62px Arial';
-    const maxWidth = lowerThird ? 1720 : 1560;
-    const lyricLines = (item.body || '').split(/\\n---\\n/g)
-      .flatMap((stanza) => stanza.split(/\\r?\\n/))
-      .flatMap((line) => wrapCanvasText(measure, line.trim(), maxWidth))
-      .filter((line) => line.trim());
-    const pages = [];
-    for (let index = 0; index < lyricLines.length; index += maxLines) {
-      pages.push(lyricLines.slice(index, index + maxLines).join('\\n'));
-    }
-    return [null, ...(pages.length ? pages : [''])];
+    const layout = songSlideLayout(item);
+    return [null, ...layout.pages.map((lines) => lines.join('\n'))];
   }
   return (item?.body || '').split(/\\n---\\n/g).map((part) => part.trim()).filter(Boolean);
 }
-
 function current() { return data.items.find((item) => item.id === selected) || null; }
 function normalize(value) {
   return (value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -116,12 +125,12 @@ function renderLibrary() {
   $('#editSelectedSong').hidden = current()?.type !== 'song';
   $('#onlineProviderTools').hidden = !online;
   $('#libraryFooter').hidden = online;
-  $('#search').placeholder = online ? 'Search online lyrics…' : tab === 'presentations' ? 'Search imported presentations…' : 'Search songs and slides…';
+  $('#search').placeholder = online ? 'Search online lyrics…' : tab === 'presentations' ? 'Search imported presentations…' : 'Search songs and announcements…';
   if (online) { renderOnlineResults(); return; }
 
   const typeForTab = { songs: 'song', slides: 'slide', presentations: 'presentation' }[tab] || 'song';
   data.items
-    .filter((item) => item.type === typeForTab)
+    .filter((item) => tab === 'songs' ? ['song', 'slide'].includes(item.type) : item.type === typeForTab)
     .map((item) => ({ item, score: searchScore(item, query) }))
     .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score)
@@ -172,7 +181,38 @@ function renderService() {
   data.service.forEach((id, index) => {
     const item = data.items.find((entry) => entry.id === id); if (!item) return;
     const element = document.createElement('div'); element.className = `service-item${id === selected ? ' selected' : ''}`;
-    const drag = document.createElement('span'); drag.className = 'drag'; drag.textContent = '⠿';
+    element.draggable = true;
+    element.dataset.serviceId = id;
+    element.title = 'Drag to reorder this service item';
+    element.addEventListener('dragstart', (event) => {
+      draggedServiceId = id;
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', id);
+      element.classList.add('dragging');
+    });
+    element.addEventListener('dragover', (event) => {
+      if (!draggedServiceId || draggedServiceId === id) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      box.querySelectorAll('.drag-over').forEach((node) => node.classList.remove('drag-over'));
+      element.classList.add('drag-over');
+    });
+    element.addEventListener('dragleave', () => element.classList.remove('drag-over'));
+    element.addEventListener('drop', (event) => {
+      event.preventDefault();
+      const from = data.service.indexOf(draggedServiceId || event.dataTransfer.getData('text/plain'));
+      const to = data.service.indexOf(id);
+      if (from < 0 || to < 0 || from === to) return;
+      const [moved] = data.service.splice(from, 1);
+      data.service.splice(to, 0, moved);
+      save();
+      renderService();
+    });
+    element.addEventListener('dragend', () => {
+      draggedServiceId = null;
+      box.querySelectorAll('.dragging, .drag-over').forEach((node) => node.classList.remove('dragging', 'drag-over'));
+    });
+    const drag = document.createElement('span'); drag.className = 'drag'; drag.textContent = '⠿'; drag.title = 'Drag to reorder';
     const content = document.createElement('div');
     const type = document.createElement('div'); type.className = 'service-type'; type.textContent = item.type === 'presentation' ? 'POWERPOINT' : item.type.toUpperCase();
     const name = document.createElement('div'); name.className = 'service-name'; name.textContent = item.title;
@@ -261,45 +301,71 @@ function paint(element, item, index, blank = false) {
   wrap.append(heading, paragraph); element.append(wrap);
 }
 
-function paintSongOverview(element, item) {
-  element.innerHTML = '';
+function renderSongSlideStrip(item) {
+  const strip = $('#songSlideStrip');
+  if (!strip) return;
+  strip.innerHTML = '';
+  // Show the slide strip for songs, imported PowerPoint/PDF files, and ordinary slides.
+  strip.hidden = !item;
+  if (strip.hidden) return;
+
   const pages = slides(item);
-  const grid = document.createElement('div');
-  grid.className = 'song-slide-overview';
+  const status = document.createElement('div');
+  status.className = 'song-slide-status';
+  if (liveBlank) status.textContent = 'LIVE OUTPUT IS BLACK';
+  else if (liveItem?.id === item.id) status.textContent = `LIVE · Slide ${liveIndex + 1} of ${pages.length}`;
+  else if (liveItem) status.textContent = `Currently live: ${liveItem.title} · Slide ${liveIndex + 1}`;
+  else status.textContent = 'This song is not currently live';
+  strip.append(status);
+
+  const list = document.createElement('div');
+  list.className = 'song-slide-list';
   pages.forEach((content, index) => {
+    const isLive = !liveBlank && liveItem?.id === item.id && liveIndex === index;
     const card = document.createElement('button');
     card.type = 'button';
-    card.className = `song-slide-card${index === slideIndex ? ' selected' : ''}`;
-    card.setAttribute('aria-label', index === 0 ? 'Select song title slide' : `Select lyric slide ${index + 1}`);
+    card.className = `song-slide-card${slideIndex === index ? ' is-selected' : ''}${isLive ? ' is-live' : ''}`;
+    card.setAttribute('aria-label', `Send ${item.title || 'presentation'} slide ${index + 1} live`);
+    if (isLive) card.setAttribute('aria-current', 'true');
     const number = document.createElement('span');
     number.className = 'song-slide-number';
     number.textContent = index === 0 ? 'TITLE SLIDE' : `SLIDE ${index + 1}`;
     const thumbnail = document.createElement('canvas');
     thumbnail.className = 'song-slide-thumbnail';
-    thumbnail.width = 480; thumbnail.height = 270;
-    card.append(number, thumbnail);
+    thumbnail.width = 480;
+    thumbnail.height = 270;
+    const marker = document.createElement('span');
+    marker.className = 'song-slide-live-marker';
+    marker.textContent = isLive ? '● LIVE NOW' : slideIndex === index ? 'PREVIEW' : '';
+    card.append(number, thumbnail, marker);
     createOutputCanvas(item, index).then((frame) => {
       if (!card.isConnected) return;
       thumbnail.getContext('2d', { alpha: true }).drawImage(frame, 0, 0, thumbnail.width, thumbnail.height);
     }).catch((error) => {
-      const fallback = document.createElement('span');
-      fallback.className = 'song-slide-lyrics';
-      fallback.textContent = error.message || 'Preview unavailable';
-      card.append(fallback);
+      marker.textContent = error.message || 'Preview unavailable';
     });
-    card.addEventListener('click', () => { slideIndex = index; render(); });
-    grid.append(card);
+    card.addEventListener('click', async () => {
+      // A thumbnail click selects the slide and immediately sends that exact
+      // slide to every audience output, including secondary displays and NDI.
+      slideIndex = index;
+      liveItem = JSON.parse(JSON.stringify(item));
+      liveIndex = index;
+      liveBlank = false;
+      render();
+      try { await sendDisplays(); }
+      catch (error) { console.error('Could not send the selected slide to the audience output:', error); }
+    });
+    list.append(card);
   });
-  element.append(grid);
+  strip.append(list);
 }
-
 function render() {
   renderLibrary(); renderService();
   const item = current(); const count = item ? slides(item).length : 0;
   $('#slideCounter').textContent = `Slide ${item ? slideIndex + 1 : 0} of ${count}`;
   $('#presenterViewButton').hidden = item?.type !== 'presentation' && liveItem?.type !== 'presentation';
-  if (item?.type === 'song') paintSongOverview($('#preview'), item);
-  else paint($('#preview'), item, slideIndex);
+  paint($('#preview'), item, slideIndex);
+  renderSongSlideStrip(item);
   paint($('#livePreview'), liveItem, liveIndex, liveBlank);
   if ($('#presenterDialog').open) updatePresenterView().catch(console.error);
 }
@@ -339,8 +405,9 @@ async function createOutputCanvas(item, index, blank = false) {
   }
 
   const isSong = item?.type === 'song';
+  const songLayout = isSong ? songSlideLayout(item) : null;
   const isSongTitleSlide = isSong && index === 0;
-  const body = isSongTitleSlide ? '' : (slides(item)[index] || '');
+  const body = isSong ? (songLayout.pages[index - 1] || []).join('\n') : (slides(item)[index] || '');
   if (item?.type !== 'presentation' && data.outputMode !== 'lower-third' && data.background?.url) {
     try {
       if (data.background.type === 'video') {
@@ -370,8 +437,8 @@ async function createOutputCanvas(item, index, blank = false) {
       ctx.fillText(item.title || 'Untitled song', 960, 900, 1720);
       return canvas;
     }
-    const lines = wrapCanvasText(ctx, body, 1720).filter((line) => line.trim()).slice(0, Number(data.lyricsLinesPerSlide) || 4);
-    const fontSize = Math.max(28, Math.min(62, Math.floor(300 / Math.max(1, lines.length) / 1.28)));
+    const lines = isSong ? (songLayout.pages[index - 1] || []) : wrapCanvasText(ctx, body, 1720).filter((line) => line.trim());
+    const fontSize = isSong ? songLayout.fontSize : Math.max(28, Math.min(62, Math.floor(300 / Math.max(1, lines.length) / 1.28)));
     const lineHeight = fontSize * 1.28;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -399,7 +466,7 @@ async function createOutputCanvas(item, index, blank = false) {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffffff';
   ctx.font = '400 62px Arial';
-  const lines = wrapCanvasText(ctx, body, 1560).filter((line) => line.trim()).slice(0, Number(data.lyricsLinesPerSlide) || 4);
+  const lines = isSong ? (songLayout.pages[index - 1] || []) : wrapCanvasText(ctx, body, 1560).filter((line) => line.trim()).slice(0, Number(data.lyricsLinesPerSlide) || 4);
   const lineHeight = Math.min(88, 760 / Math.max(1, lines.length));
   let y = 540 - (lines.length * lineHeight) / 2 + lineHeight / 2;
   lines.forEach((line) => { ctx.fillText(line, 960, y); y += lineHeight; });
@@ -831,10 +898,37 @@ $('#goLive').onclick = async () => {
 };
 $('#blackout').onclick = async () => { liveBlank = true; render(); await sendDisplays(); };
 $('#openDisplay').onclick = openDisplay;
-$('#settingsButton').onclick = () => $('#settingsDialog').showModal();
-$('#closeSettings').onclick = () => $('#settingsDialog').close();
-$('#settingsDialog').addEventListener('click', (event) => {
-  if (event.target === $('#settingsDialog')) $('#settingsDialog').close();
+const settingsDialog = $('#settingsDialog');
+const settingsButton = $('#settingsButton');
+const closeSettingsButton = $('#closeSettings');
+
+function openSettingsDialog() {
+  if (!settingsDialog) return;
+  try {
+    if (typeof settingsDialog.showModal === 'function' && !settingsDialog.open) settingsDialog.showModal();
+    else settingsDialog.setAttribute('open', '');
+  } catch (error) {
+    console.error('Could not open the settings dialog with the native dialog API:', error);
+    settingsDialog.setAttribute('open', '');
+  }
+  settingsDialog.scrollTop = 0;
+  closeSettingsButton?.focus();
+}
+
+function closeSettingsDialog() {
+  if (!settingsDialog) return;
+  if (typeof settingsDialog.close === 'function' && settingsDialog.open) settingsDialog.close();
+  else settingsDialog.removeAttribute('open');
+}
+
+settingsButton?.addEventListener('click', openSettingsDialog);
+closeSettingsButton?.addEventListener('click', closeSettingsDialog);
+settingsDialog?.addEventListener('click', (event) => {
+  if (event.target === settingsDialog) closeSettingsDialog();
+});
+settingsDialog?.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeSettingsDialog();
 });
 $('#openAnother').onclick = openDisplay;
 $('#openCapture').onclick = openDisplay;
@@ -1066,5 +1160,5 @@ window.addEventListener('load', () => {
       splash.classList.add('is-hidden');
       window.setTimeout(() => splash.remove(), 500);
     }
-  }, 650);
+  }, 6000);
 }, { once: true });

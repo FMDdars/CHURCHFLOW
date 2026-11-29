@@ -156,3 +156,40 @@ body{margin:0;min-width:900px}.topbar{height:72px;border-bottom:1px solid var(--
 .song-slide-card{align-items:stretch}
 .song-slide-thumbnail{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#050914;border-radius:5px}
 .preview-output-canvas{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
+
+
+/* Unified song slide preview: selected slide, all thumbnails, and live marker. */
+.song-slide-strip{margin-top:12px;min-width:0}
+.song-slide-strip[hidden]{display:none!important}
+.song-slide-status{font-size:10px;font-weight:700;letter-spacing:.08em;color:#9fb2ff;margin:0 0 8px}
+.song-slide-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;max-height:270px;overflow-y:auto;padding:2px 2px 10px}
+.song-slide-card{min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:7px;text-align:left;padding:8px;border:1px solid var(--border-soft);border-radius:9px;background:var(--surface);color:var(--text-primary);cursor:pointer}
+.song-slide-card:hover{border-color:#7189c7;background:var(--surface-hover)}
+.song-slide-card.is-selected{border-color:#7189ff;box-shadow:0 0 0 1px #7189ff inset}
+.song-slide-card.is-live{border-color:#52c994;box-shadow:0 0 0 1px #52c994 inset}
+.song-slide-number{font-size:9px;font-weight:800;letter-spacing:.08em;color:#9fb2ff}
+.song-slide-thumbnail{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#050914;border-radius:5px}
+.song-slide-live-marker{font-size:9px;font-weight:800;color:#8ce0b6;min-height:11px}
+.song-slide-card.is-selected .song-slide-live-marker{color:#aabaff}
+.song-slide-card.is-live .song-slide-live-marker{color:#8ce0b6}
+
+
+/* Keep the Settings control obvious and the settings window above the workspace. */
+.topbar{position:relative;z-index:5}
+.top-actions{gap:10px;flex-shrink:0}
+.settings-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;white-space:nowrap}
+.settings-gear{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.settings-button:focus-visible{outline:2px solid var(--accent-light);outline-offset:3px}
+.settings-dialog{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);margin:0;z-index:10000}
+.settings-dialog[open]{display:block}
+.settings-dialog::backdrop{background:rgba(3,7,15,.78);backdrop-filter:blur(3px)}
+@media(max-width:1180px){.topbar{gap:10px;padding-left:12px;padding-right:12px}.top-actions{gap:6px}.top-actions .status{display:none}.top-actions .btn{padding:9px 10px}}
+
+
+/* Keep the Live control compact: prevent its preview canvas from stretching vertically. */
+.live{justify-content:flex-start;gap:0}
+.live>.panel-heading,.live>.live-buttons{flex:0 0 auto}
+.live>#livePreview{flex:0 0 auto;width:calc(100% - 28px);height:auto;min-height:0;max-height:min(28vh,230px);aspect-ratio:16/9;margin:8px 14px 10px;padding:10px}
+.live>.offline-note{margin-top:auto}
+
+.service-item[draggable="true"]{cursor:grab}.service-item.dragging{opacity:.45;cursor:grabbing}.service-item.drag-over{border-color:var(--accent);background:var(--selected)}.service-item .drag{cursor:grab;user-select:none}

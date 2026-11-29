@@ -6,22 +6,23 @@
   <meta name="theme-color" content="#101522">
   <title>ChurchFlow — Worship Presentation</title>
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="assets/CHURCHFLOW%20MONOGRAM.svg">
   <link rel="stylesheet" href="src/styles.css">
 </head>
 <body>
   <div id="splashScreen" class="splash-screen" role="status" aria-label="Starting ChurchFlow">
-    <img class="splash-logo" src="assets/churchflow-logo-chevrons.png" alt="ChurchFlow">
+    <img class="splash-logo" src="assets/CHURCHFLOW MONOGRAM.svg" alt="ChurchFlow">
     <p>Preparing your worship workspace…</p>
     <span class="splash-loader" aria-hidden="true"></span>
   </div>
   <header class="topbar">
-    <div class="brand"><img class="brand-logo" src="assets/churchflow-logo-chevrons.png" alt="ChurchFlow"><div><strong>ChurchFlow</strong><small>Worship presentation</small></div></div>
-    <div class="top-actions"><span id="saveStatus" class="status">Saved locally</span><button id="settingsButton" class="btn btn-subtle" type="button" aria-label="Open settings">⚙ Settings</button><button id="checkUpdates" class="btn btn-subtle">Check for updates</button><button id="importPowerPoint" class="btn btn-subtle">＋ Import PowerPoint</button><button id="openDisplay" class="btn btn-primary">Open display</button></div>
+    <div class="brand"><img class="brand-logo" src="assets/CHURCHFLOW MONOGRAM.svg" alt="ChurchFlow"><div><strong>ChurchFlow</strong><small>Worship presentation</small></div></div>
+    <div class="top-actions"><span id="saveStatus" class="status">Saved locally</span><button id="settingsButton" class="btn btn-subtle settings-button" type="button" aria-label="Open ChurchFlow settings" aria-haspopup="dialog" aria-controls="settingsDialog"><svg class="settings-gear" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"/><path d="m19.4 13.5 1.1.85-1.5 2.6-1.3-.5a7.8 7.8 0 0 1-1.6.93l-.2 1.4h-3l-.2-1.4a7.8 7.8 0 0 1-1.6-.93l-1.3.5-1.5-2.6 1.1-.85a7.3 7.3 0 0 1 0-1.86l-1.1-.85 1.5-2.6 1.3.5a7.8 7.8 0 0 1 1.6-.93l.2-1.4h3l.2 1.4a7.8 7.8 0 0 1 1.6.93l1.3-.5 1.5 2.6-1.1.85a7.3 7.3 0 0 1 0 1.86Z"/></svg><span>Settings</span></button><button id="checkUpdates" class="btn btn-subtle">Check for updates</button><button id="importPowerPoint" class="btn btn-subtle">＋ Import PowerPoint</button><button id="openDisplay" class="btn btn-primary">Open display</button></div>
   </header>
   <main class="workspace">
     <aside class="library panel">
       <div class="panel-heading"><h2>Library</h2><button id="addSong" class="icon-btn" title="Add song">＋</button></div>
-      <div class="tabs"><button class="tab active" data-tab="songs">Songs</button><button class="tab" data-tab="slides">Slides</button><button class="tab" data-tab="presentations">PowerPoint</button><button class="tab" data-tab="online">Online lyrics</button></div>
+      <div class="tabs"><button class="tab active" data-tab="songs">Songs</button><button class="tab" data-tab="presentations">PowerPoint</button><button class="tab" data-tab="online">Online lyrics</button></div>
       <div class="search-row"><input id="search" class="search" placeholder="Search songs and slides…" /><button id="onlineSearchButton" class="btn btn-primary" hidden>Search</button></div><div id="onlineProviderTools" class="provider-tools" hidden><span class="muted">Searching all connected lyrics sources automatically</span><button id="importOpenLyrics" class="btn btn-subtle" type="button">＋ Import OpenLyrics XML / ZIP</button></div>
       <p id="onlineStatus" class="online-status" hidden>Search an online hymn catalogue. Internet access is required.</p>
       <div id="libraryList" class="library-list search-history-popover" hidden></div>
@@ -35,6 +36,7 @@
       <div class="center-bottom">
         <div class="preview-heading"><div><h3>Slide preview</h3><span id="slideCounter" class="muted">Slide 1 of 1</span></div><div class="preview-nav"><button id="presenterViewButton" class="btn btn-subtle" hidden>Presenter view</button><button id="prevSlide" class="icon-btn">←</button><button id="nextSlide" class="icon-btn">→</button></div></div>
         <div id="preview" class="slide-preview"><div class="preview-content"><span class="eyebrow">CHURCHFLOW PREVIEW</span><h1>Select an item</h1><p>Choose a song or slide from your library.</p></div></div>
+        <div id="songSlideStrip" class="song-slide-strip" aria-label="Song slide thumbnails" hidden></div>
       </div>
     </section>
     <aside class="live panel">
@@ -45,9 +47,9 @@
     </aside>
   </main>
 
-  <dialog id="settingsDialog" class="settings-dialog">
+  <dialog id="settingsDialog" class="settings-dialog" aria-labelledby="settingsTitle">
     <div class="dialog-head">
-      <div><h2>Settings</h2><p class="muted">Manage displays, broadcast output and presentation layout.</p></div>
+      <div><h2 id="settingsTitle">Settings</h2><p class="muted">Manage displays, broadcast output and presentation layout.</p></div>
       <button id="closeSettings" class="icon-btn" type="button" aria-label="Close settings">×</button>
     </div>
 
