@@ -1174,16 +1174,33 @@ function publishWebControllerState() {
     slideCount: preview ? slides(preview).length : 0,
     liveTitle: liveItem?.title || '',
     liveIndex,
-    liveBlank
+    liveBlank,
+    items: data.items.map((item) => ({ id: item.id, title: item.title, type: item.type, slideCount: slides(item).length })),
+    service: data.service
   }).catch(() => {});
 }
 window.churchflowDesktop?.onControllerCommand?.((command) => {
+  if (typeof command === 'object' && command) {
+    if (command.type === 'select') {
+      const item = data.items.find((entry) => entry.id === command.id);
+      if (item) { selected = item.id; slideIndex = 0; render(); }
+    } else if (command.type === 'service-add') {
+      if (data.items.some((entry) => entry.id === command.id) && !data.service.includes(command.id)) {
+        data.service.push(command.id); save(); renderService();
+      }
+    } else if (command.type === 'service-reorder' && Array.isArray(command.ids)) {
+      const valid = command.ids.length === data.service.length && new Set(command.ids).size === data.service.length && command.ids.every((id) => data.service.includes(id));
+      if (valid) { data.service = command.ids.slice(); save(); renderService(); }
+    }
+    publishWebControllerState();
+    return;
+  }
   if (command === 'previous' || command === 'next') {
     const key = command === 'previous' ? 'ArrowLeft' : 'ArrowRight';
     window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     return;
   }
-  const actions = { 'go-live': '#goLive', blackout: '#blackout' };
+  const actions = { 'go-live': '#goLive', blackout: '#blackout', clear: '#blackout' };
   const selector = actions[command];
   if (selector) $(selector)?.click();
 });
