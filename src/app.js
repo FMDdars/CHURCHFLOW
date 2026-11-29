@@ -845,24 +845,36 @@ $('#editSelectedSong').onclick = () => {
 $('#addSlide').onclick = () => addItem('slide');
 $('#importPowerPoint').onclick = importPowerPoint;
 $('#importPowerPointLibrary').onclick = importPowerPoint;
-$('#saveItem').onclick = (event) => {
-  event.preventDefault(); const title = $('#itemTitle').value.trim(); if (!title) return;
+$('#saveItem').onclick = async (event) => {
+  event.preventDefault();
+  const title = $('#itemTitle').value.trim();
+  if (!title) return;
+  let updateLiveOutput = false;
   if (editingId) {
     const item = data.items.find((entry) => entry.id === editingId);
     if (item) {
+      // The editor fields are only a draft. Persist them to the library here,
+      // after the operator explicitly clicks Save.
       item.title = title;
       item.body = $('#itemBody').value;
       if (selected === item.id) slideIndex = Math.min(slideIndex, Math.max(0, slides(item).length - 1));
+      if (liveItem?.id === item.id) {
+        liveItem = JSON.parse(JSON.stringify(item));
+        liveIndex = Math.min(liveIndex, Math.max(0, slides(liveItem).length - 1));
+        updateLiveOutput = true;
+      }
     }
   } else {
     const id = `item-${Date.now()}`;
     data.items.push({ id, type: $('#editor').dataset.type, title, body: $('#itemBody').value });
     selected = id; data.service.push(id);
   }
-  save(); $('#editor').close();
+  save();
+  $('#editor').close();
   tab = 'songs';
   document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
   render();
+  if (updateLiveOutput) await sendDisplays();
 };
 
 $('#prevSlide').onclick = () => { slideIndex = Math.max(0, slideIndex - 1); render(); };
