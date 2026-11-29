@@ -1057,7 +1057,7 @@ window.addEventListener('keydown', async (event) => {
     return;
   }
   if (isTyping || $('#editor').open) {
-    if (event.ctrlKey && event.key.toLowerCase() === 's') { event.preventDefault(); save(); }
+    if (event.ctrlKey && event.key.toLowerCase() === 's') { event.preventDefault(); if ($('#editor').open) $('#saveItem').click(); else save(); }
     return;
   }
   const previewItem = current();
