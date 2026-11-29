@@ -1176,12 +1176,26 @@ function publishWebControllerState() {
     liveIndex,
     liveBlank,
     items: data.items.map((item) => ({ id: item.id, title: item.title, type: item.type, slideCount: slides(item).length })),
-    service: data.service
+    service: data.service,
+    outputMode: data.outputMode,
+    lines: data.lyricsLinesPerSlide,
+    ndiActive
   }).catch(() => {});
 }
 window.churchflowDesktop?.onControllerCommand?.((command) => {
   if (typeof command === 'object' && command) {
-    if (command.type === 'select') {
+    if (command.type === 'settings') {
+      data.outputMode = command.outputMode === 'lower-third' ? 'lower-third' : 'full';
+      data.lyricsLinesPerSlide = Math.max(1, Math.min(8, Number(command.lines) || 4));
+      $('#outputMode').value = data.outputMode;
+      $('#lyricsLinesPerSlide').value = String(data.lyricsLinesPerSlide);
+      if (current()) slideIndex = Math.min(slideIndex, slides(current()).length - 1);
+      if (liveItem) liveIndex = Math.min(liveIndex, slides(liveItem).length - 1);
+      save(); render(); sendDisplays().catch(console.error);
+    } else if (command.type === 'click' && ['openDisplay', 'startNdi', 'stopNdi', 'chooseBackground', 'importPowerPoint'].includes(command.id)) {
+      const selectors = { openDisplay: '#openDisplay', startNdi: '#startNdi', stopNdi: '#stopNdi', chooseBackground: '#chooseBackground', importPowerPoint: '#importPowerPoint' };
+      $(selectors[command.id])?.click();
+    } else if (command.type === 'select') {
       const item = data.items.find((entry) => entry.id === command.id);
       if (item) { selected = item.id; slideIndex = 0; render(); }
     } else if (command.type === 'service-add') {
