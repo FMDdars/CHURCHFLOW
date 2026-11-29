@@ -52,17 +52,17 @@ function slides(item) {
     const measure = document.createElement('canvas').getContext('2d');
     measure.font = lowerThird ? '600 54px Arial' : '400 62px Arial';
     const maxWidth = lowerThird ? 1720 : 1560;
-    const lyricLines = (item.body || '').split(/\n---\n/g)
-      .flatMap((stanza) => stanza.split(/\r?\n/))
+    const lyricLines = (item.body || '').split(/\\n---\\n/g)
+      .flatMap((stanza) => stanza.split(/\\r?\\n/))
       .flatMap((line) => wrapCanvasText(measure, line.trim(), maxWidth))
       .filter((line) => line.trim());
     const pages = [];
     for (let index = 0; index < lyricLines.length; index += maxLines) {
-      pages.push(lyricLines.slice(index, index + maxLines).join('\n'));
+      pages.push(lyricLines.slice(index, index + maxLines).join('\\n'));
     }
-    return pages.length ? pages : [''];
+    return [null, ...(pages.length ? pages : [''])];
   }
-  return (item?.body || '').split(/\n---\n/g).map((part) => part.trim()).filter(Boolean);
+  return (item?.body || '').split(/\\n---\\n/g).map((part) => part.trim()).filter(Boolean);
 }
 
 function current() { return data.items.find((item) => item.id === selected) || null; }
@@ -243,6 +243,17 @@ function paint(element, item, index, blank = false) {
       .catch((error) => { element.textContent = `Could not render this slide: ${error.message}`; });
     return;
   }
+  if (item?.type === 'song') {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'preview-output-canvas';
+    canvas.width = 1920; canvas.height = 1080;
+    element.append(canvas);
+    createOutputCanvas(item, index).then((frame) => {
+      if (!element.isConnected || !canvas.isConnected) return;
+      canvas.getContext('2d', { alpha: true }).drawImage(frame, 0, 0, canvas.width, canvas.height);
+    }).catch((error) => { element.textContent = `Could not render this slide: ${error.message}`; });
+    return;
+  }
   const parts = slides(item); const content = parts[index] || 'Select an item';
   const wrap = document.createElement('div'); wrap.className = 'preview-content';
   const heading = document.createElement(element.id === 'livePreview' ? 'h2' : 'h1'); heading.textContent = item?.title || 'ChurchFlow';
@@ -259,22 +270,24 @@ function paintSongOverview(element, item) {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = `song-slide-card${index === slideIndex ? ' selected' : ''}`;
-    card.setAttribute('aria-label', `Select slide ${index + 1}`);
+    card.setAttribute('aria-label', index === 0 ? 'Select song title slide' : `Select lyric slide ${index + 1}`);
     const number = document.createElement('span');
     number.className = 'song-slide-number';
-    number.textContent = `SLIDE ${index + 1}`;
-    const title = document.createElement('strong');
-    title.textContent = item.title || 'Song';
-    const lyrics = document.createElement('span');
-    lyrics.className = 'song-slide-lyrics';
-    lyrics.textContent = content || '(Empty slide)';
-    card.append(number, title, lyrics);
-    card.addEventListener('click', () => {
-      // Selecting a lyric thumbnail changes preview only. The audience output
-      // remains untouched until the operator explicitly chooses Go Live.
-      slideIndex = index;
-      render();
+    number.textContent = index === 0 ? 'TITLE SLIDE' : `SLIDE ${index + 1}`;
+    const thumbnail = document.createElement('canvas');
+    thumbnail.className = 'song-slide-thumbnail';
+    thumbnail.width = 480; thumbnail.height = 270;
+    card.append(number, thumbnail);
+    createOutputCanvas(item, index).then((frame) => {
+      if (!card.isConnected) return;
+      thumbnail.getContext('2d', { alpha: true }).drawImage(frame, 0, 0, thumbnail.width, thumbnail.height);
+    }).catch((error) => {
+      const fallback = document.createElement('span');
+      fallback.className = 'song-slide-lyrics';
+      fallback.textContent = error.message || 'Preview unavailable';
+      card.append(fallback);
     });
+    card.addEventListener('click', () => { slideIndex = index; render(); });
     grid.append(card);
   });
   element.append(grid);
@@ -325,7 +338,9 @@ async function createOutputCanvas(item, index, blank = false) {
     return canvas;
   }
 
-  const body = slides(item)[index] || '';
+  const isSong = item?.type === 'song';
+  const isSongTitleSlide = isSong && index === 0;
+  const body = isSongTitleSlide ? '' : (slides(item)[index] || '');
   if (item?.type !== 'presentation' && data.outputMode !== 'lower-third' && data.background?.url) {
     try {
       if (data.background.type === 'video') {
@@ -349,6 +364,12 @@ async function createOutputCanvas(item, index, blank = false) {
   if (data.outputMode === 'lower-third' && item?.type === 'song') {
     // Lyrics-only lower third: the PNG canvas stays fully transparent everywhere
     // except the centered white lyric text. No title, panel, stripe or decoration.
+    if (isSongTitleSlide) {
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff'; ctx.font = '600 58px Arial';
+      ctx.fillText(item.title || 'Untitled song', 960, 900, 1720);
+      return canvas;
+    }
     const lines = wrapCanvasText(ctx, body, 1720).filter((line) => line.trim()).slice(0, Number(data.lyricsLinesPerSlide) || 4);
     const fontSize = Math.max(28, Math.min(62, Math.floor(300 / Math.max(1, lines.length) / 1.28)));
     const lineHeight = fontSize * 1.28;
@@ -362,7 +383,13 @@ async function createOutputCanvas(item, index, blank = false) {
     return canvas;
   }
 
-  // Full-screen output: lyrics only for songs; announcement slides retain their text.
+  // Full-screen output: the title is isolated on slide one, followed by lyrics-only slides.
+  if (isSongTitleSlide) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff'; ctx.font = '600 76px Arial';
+    ctx.fillText(item.title || 'Untitled song', 960, 540, 1680);
+    return canvas;
+  }
   const isSong = item?.type === 'song';
   if (!isSong) {
     const gradient = ctx.createRadialGradient(1320, 250, 30, 1000, 540, 1250);
@@ -407,12 +434,10 @@ async function publishNdiFrame(canvas) {
 
 async function syncDisplayWindow(display) {
   if (!display || display.closed) return;
-  const payload = await renderDisplayPayload();
+  const canvas = await createOutputCanvas(liveItem, liveIndex, liveBlank);
+  const payload = liveBlank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
   try { display.postMessage(payload, '*'); } catch (error) { console.warn('Display update failed:', error); }
-  if (ndiActive) {
-    const canvas = await createOutputCanvas(liveItem, liveIndex, liveBlank);
-    await publishNdiFrame(canvas);
-  }
+  if (ndiActive) await publishNdiFrame(canvas);
 }
 
 function openDisplay() {
@@ -425,12 +450,11 @@ function openDisplay() {
 async function sendDisplays() {
   displayWindows = displayWindows.filter((display) => !display.closed);
   if (!displayWindows.length && !ndiActive) return;
-  const payload = await renderDisplayPayload();
+  // Render one program frame and deliver the identical image to displays and NDI.
+  const canvas = await createOutputCanvas(liveItem, liveIndex, liveBlank);
+  const payload = liveBlank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
   displayWindows.forEach((display) => { try { display.postMessage(payload, '*'); } catch (error) { /* display may be closing */ } });
-  if (ndiActive) {
-    const canvas = await createOutputCanvas(liveItem, liveIndex, liveBlank);
-    await publishNdiFrame(canvas);
-  }
+  if (ndiActive) await publishNdiFrame(canvas);
 }
 
 function addItem(type) {
