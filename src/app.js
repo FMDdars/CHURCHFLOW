@@ -1093,5 +1093,5 @@ window.addEventListener('load', () => {
       splash.classList.add('is-hidden');
       window.setTimeout(() => splash.remove(), 500);
     }
-  }, 650);
+  }, 6000);
 }, { once: true });
