@@ -11,6 +11,7 @@ const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 
 const APP_TITLE = 'ChurchFlow';
+const NDI_RUNTIME_DOWNLOAD_URL = 'https://github.com/FMDdars/CHURCHFLOW/releases/latest/download/NDI%206%20Runtime.exe';
 const GOSPEL_HYMNS_API = 'https://gospel-hymns.onrender.com/api/v1';
 let mainWindow = null;
 let ndiNative = null;
@@ -313,20 +314,7 @@ ipcMain.handle('churchflow:diagnostics', async () => {
   const libreOfficeOnPath = libreOfficeExplicit || await commandExists(process.platform === 'win32' ? 'where.exe' : 'which', ['soffice']);
   const addonPath = path.join(app.isPackaged ? process.resourcesPath : __dirname, ...(app.isPackaged ? ['app.asar.unpacked'] : []), 'native', 'ndi', 'build', 'Release', 'churchflow_ndi.node');
   const ndiModuleAvailable = Boolean(loadNdiAddon());
-  const programFiles = process.env.PROGRAMFILES || 'C:\\Program Files';
-  const ndiDllCandidates = process.platform === 'win32' ? [
-    path.join(path.dirname(addonPath), 'Processing.NDI.Lib.x64.dll'),
-    process.env.NDI_RUNTIME_DIR_V6 ? path.join(process.env.NDI_RUNTIME_DIR_V6, 'Processing.NDI.Lib.x64.dll') : '',
-    process.env.NDI_RUNTIME_DIR_V5 ? path.join(process.env.NDI_RUNTIME_DIR_V5, 'Processing.NDI.Lib.x64.dll') : '',
-    path.join(programFiles, 'NDI', 'NDI 6 Runtime', 'Processing.NDI.Lib.x64.dll'),
-    path.join(programFiles, 'NDI', 'NDI 5 Runtime', 'Processing.NDI.Lib.x64.dll'),
-    path.join(process.env.NDI_SDK_DIR || '', 'Bin', 'x64', 'Processing.NDI.Lib.x64.dll'),
-    path.join(process.env.NDI_SDK_DIR || '', 'Bin', 'Processing.NDI.Lib.x64.dll'),
-    path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'Processing.NDI.Lib.x64.dll')
-  ] : [];
-  const ndiRuntimeOnPath = process.platform === 'win32'
-    ? await commandExists('where.exe', ['Processing.NDI.Lib.x64.dll'])
-    : false;
+  const ndiRuntimeDllFound = await hasNdiRuntime();
   return {
     appVersion: app.getVersion(),
     electronVersion: process.versions.electron || 'unknown',
@@ -339,7 +327,7 @@ ipcMain.handle('churchflow:diagnostics', async () => {
     libreOfficeAvailable: Boolean(libreOfficeOnPath),
     ndiModuleFileFound: fs.existsSync(addonPath),
     ndiModuleLoads: ndiModuleAvailable,
-    ndiRuntimeDllFound: ndiDllCandidates.some((candidate) => candidate && fs.existsSync(candidate)) || ndiRuntimeOnPath,
+    ndiRuntimeDllFound,
     openWindows: BrowserWindow.getAllWindows().length
   };
 });
@@ -660,12 +648,8 @@ function loadNdiAddon() {
     // Windows must be able to resolve the NDI runtime DLL. NDI installs it
     // separately from the addon, so include the documented runtime locations.
     if (process.platform === 'win32') {
-      const programFiles = process.env.PROGRAMFILES || 'C:\\Program Files';
       const ndiRuntimeDirectories = [
-        process.env.NDI_RUNTIME_DIR_V6,
-        process.env.NDI_RUNTIME_DIR_V5,
-        path.join(programFiles, 'NDI', 'NDI 6 Runtime'),
-        path.join(programFiles, 'NDI', 'NDI 5 Runtime'),
+        ...getNdiRuntimeDllCandidates().map((candidate) => path.dirname(candidate)),
         path.join(process.env.NDI_SDK_DIR || '', 'Bin', 'x64'),
         path.join(process.env.NDI_SDK_DIR || '', 'Bin'),
         addonDirectory
@@ -680,21 +664,77 @@ function loadNdiAddon() {
   }
 }
 
-function hasNdi6Runtime() {
+function getNdiRuntimeDllCandidates() {
+  if (process.platform !== 'win32') return [];
   const programFiles = process.env.PROGRAMFILES || 'C:\\Program Files';
-  const candidates = [
-    process.env.NDI_RUNTIME_DIR_V6 ? path.join(process.env.NDI_RUNTIME_DIR_V6, 'Processing.NDI.Lib.x64.dll') : '',
-    path.join(programFiles, 'NDI', 'NDI 6 Runtime', 'Processing.NDI.Lib.x64.dll'),
-    path.join(process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)', 'NDI', 'NDI 6 Runtime', 'Processing.NDI.Lib.x64.dll')
+  const programFilesX86 = process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)';
+  const dll = 'Processing.NDI.Lib.x64.dll';
+  const addonRuntimeDirectory = app.isPackaged
+    ? path.join(process.resourcesPath, 'app.asar.unpacked', 'native', 'ndi', 'build', 'Release')
+    : path.join(__dirname, 'native', 'ndi', 'build', 'Release');
+  return [
+    path.join(addonRuntimeDirectory, dll),
+    process.env.NDI_RUNTIME_DIR_V6 ? path.join(process.env.NDI_RUNTIME_DIR_V6, dll) : '',
+    process.env.NDI_RUNTIME_DIR_V5 ? path.join(process.env.NDI_RUNTIME_DIR_V5, dll) : '',
+    process.env.NDI_RUNTIME_DIR ? path.join(process.env.NDI_RUNTIME_DIR, dll) : '',
+    ...[programFiles, programFilesX86].flatMap((root) => [
+      path.join(root, 'NDI', 'NDI 6 Runtime', dll),
+      path.join(root, 'NDI', 'NDI 5 Runtime', dll)
+    ]),
+    path.join(process.env.WINDIR || 'C:\\Windows', 'System32', dll),
+    path.join(process.resourcesPath || '', dll),
+    path.join(process.resourcesPath || '', 'NDI', dll),
+    path.join(path.dirname(app.getPath('exe')), dll),
+    path.join(process.env.NDI_SDK_DIR || '', 'Bin', 'x64', dll),
+    path.join(process.env.NDI_SDK_DIR || '', 'Bin', dll)
   ].filter(Boolean);
-  return candidates.some((candidate) => fs.existsSync(candidate));
 }
 
-async function launchBundledNdiRuntime() {
-  const runtimePath = path.join(process.resourcesPath, 'NDI 6 Runtime.exe');
-  if (!app.isPackaged || !fs.existsSync(runtimePath)) return false;
-  const launchError = await shell.openPath(runtimePath);
-  return !launchError;
+async function hasNdiRuntime() {
+  if (getNdiRuntimeDllCandidates().some((candidate) => fs.existsSync(candidate))) return true;
+  return process.platform === 'win32'
+    ? commandExists('where.exe', ['Processing.NDI.Lib.x64.dll'])
+    : false;
+}
+
+async function downloadNdiRuntimeInstaller() {
+  const directory = path.join(app.getPath('userData'), 'installers');
+  const installerPath = path.join(directory, 'NDI 6 Runtime.exe');
+  await fsp.mkdir(directory, { recursive: true });
+  try {
+    const existing = await fsp.stat(installerPath);
+    if (existing.size > 1000000) return installerPath;
+  } catch { /* download a fresh copy */ }
+
+  const temporaryPath = `${installerPath}.download`;
+  const response = await fetch(NDI_RUNTIME_DOWNLOAD_URL, { signal: AbortSignal.timeout(120000) });
+  if (!response.ok) throw new Error(`NDI Runtime download failed (HTTP ${response.status}). Please try again later.`);
+  const installer = Buffer.from(await response.arrayBuffer());
+  if (installer.length < 1000000 || installer.length > 50000000 || installer[0] !== 0x4d || installer[1] !== 0x5a) {
+    throw new Error('The downloaded NDI Runtime installer failed its size check. No installer was launched.');
+  }
+  await fsp.writeFile(temporaryPath, installer);
+  await fsp.rm(installerPath, { force: true });
+  await fsp.rename(temporaryPath, installerPath);
+  return installerPath;
+}
+
+async function promptAndLaunchNdiRuntimeInstaller() {
+  const answer = await dialog.showMessageBox(mainWindow, {
+    type: 'question',
+    title: 'NDI Runtime required',
+    message: 'ChurchFlow could not find a compatible NDI Runtime on this computer.',
+    detail: 'Download the official NDI 6 Runtime installer now? This download is only needed once on this computer. If you cancel, ChurchFlow will leave your existing installation unchanged.',
+    buttons: ['Download and install', 'Not now'],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true
+  });
+  if (answer.response !== 0) return false;
+  const installerPath = await downloadNdiRuntimeInstaller();
+  const launchError = await shell.openPath(installerPath);
+  if (launchError) throw new Error(`The NDI Runtime installer could not be opened: ${launchError}`);
+  return true;
 }
 
 function bundledNdiAddonExists() {
@@ -706,12 +746,20 @@ function bundledNdiAddonExists() {
 }
 
 ipcMain.handle('churchflow:ndi-start', async (_event, settings) => {
-  const addon = loadNdiAddon();
-  if (!addon) {
-    if (bundledNdiAddonExists() && !hasNdi6Runtime() && await launchBundledNdiRuntime()) {
+  if (!bundledNdiAddonExists()) {
+    throw new Error('The NDI native module is not available in this build. Reinstall or rebuild ChurchFlow with NDI support. Desktop Capture remains available in the meantime.');
+  }
+  // Check the installed system runtime before offering or downloading an installer.
+  if (!await hasNdiRuntime()) {
+    const installerOpened = await promptAndLaunchNdiRuntimeInstaller();
+    if (installerOpened) {
       throw new Error('The official NDI 6 Runtime installer has been opened. Complete its setup, restart ChurchFlow, and then start NDI output again.');
     }
-    throw new Error('The NDI native module is not available in this build. Reinstall or rebuild ChurchFlow with NDI support. Desktop Capture remains available in the meantime.');
+    throw new Error('NDI Runtime installation was cancelled. No installer was downloaded.');
+  }
+  const addon = loadNdiAddon();
+  if (!addon) {
+    throw new Error('The NDI native module could not load even though an NDI Runtime was detected. Check the NDI installation and restart ChurchFlow.');
   }
   const allowedProfiles = ['1080p · 30 fps', '1080p · 60 fps', '720p · 30 fps', '720p · 60 fps'];
   const requestedProfile = String(settings?.profile || '1080p · 30 fps');
@@ -725,10 +773,7 @@ ipcMain.handle('churchflow:ndi-start', async (_event, settings) => {
   ndiHasFrame = false;
   const started = addon.initialize(ndiSettings.name);
   if (!started) {
-    if (!hasNdi6Runtime() && await launchBundledNdiRuntime()) {
-      throw new Error('The official NDI 6 Runtime installer has been opened. Complete its setup, restart ChurchFlow, and then start NDI output again.');
-    }
-    throw new Error('The NDI SDK could not initialize. Check that the NDI Runtime is installed.');
+    throw new Error('The NDI SDK could not initialize. The runtime was detected, but the SDK did not start. Check the NDI installation and restart ChurchFlow.');
   }
   const fps = ndiSettings.profile.includes('60 fps') ? 60 : 30;
   ndiTimer = setInterval(() => {

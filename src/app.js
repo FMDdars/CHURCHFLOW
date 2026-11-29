@@ -128,7 +128,7 @@ function renderLibrary() {
   $('#search').placeholder = online ? 'Search online lyrics…' : tab === 'presentations' ? 'Search imported presentations…' : 'Search songs and announcements…';
   if (online) { renderOnlineResults(); return; }
 
-  const typeForTab = { songs: 'song', slides: 'slide', presentations: 'presentation' }[tab] || 'song';
+  const typeForTab = { songs: 'song', presentations: 'presentation' }[tab] || 'song';
   data.items
     .filter((item) => tab === 'songs' ? ['song', 'slide'].includes(item.type) : item.type === typeForTab)
     .map((item) => ({ item, score: searchScore(item, query) }))
@@ -152,10 +152,6 @@ function renderLibrary() {
   } else if (!library.children.length && tab === 'songs' && query.trim()) {
     const empty = document.createElement('p'); empty.className = 'empty-library';
     empty.textContent = 'No saved song found. Searching online lyrics catalogues automatically…';
-    library.append(empty);
-  } else if (!library.children.length && tab === 'slides' && query.trim()) {
-    const empty = document.createElement('p'); empty.className = 'empty-library';
-    empty.textContent = 'No announcement slides match that search.';
     library.append(empty);
   }
 }
@@ -194,6 +190,8 @@ function renderService() {
       if (!draggedServiceId || draggedServiceId === id) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = 'move';
+      const bounds = element.getBoundingClientRect();
+      element.dataset.dropPosition = event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
       box.querySelectorAll('.drag-over').forEach((node) => node.classList.remove('drag-over'));
       element.classList.add('drag-over');
     });
@@ -201,16 +199,19 @@ function renderService() {
     element.addEventListener('drop', (event) => {
       event.preventDefault();
       const from = data.service.indexOf(draggedServiceId || event.dataTransfer.getData('text/plain'));
-      const to = data.service.indexOf(id);
-      if (from < 0 || to < 0 || from === to) return;
+      const target = data.service.indexOf(id);
+      if (from < 0 || target < 0 || from === target) return;
+      let insertAt = target + (element.dataset.dropPosition === 'after' ? 1 : 0);
+      if (from < insertAt) insertAt -= 1;
       const [moved] = data.service.splice(from, 1);
-      data.service.splice(to, 0, moved);
+      data.service.splice(Math.max(0, Math.min(data.service.length, insertAt)), 0, moved);
+      draggedServiceId = null;
       save();
       renderService();
     });
     element.addEventListener('dragend', () => {
       draggedServiceId = null;
-      box.querySelectorAll('.dragging, .drag-over').forEach((node) => node.classList.remove('dragging', 'drag-over'));
+      box.querySelectorAll('.dragging, .drag-over').forEach((node) => { node.classList.remove('dragging', 'drag-over'); delete node.dataset.dropPosition; });
     });
     const drag = document.createElement('span'); drag.className = 'drag'; drag.textContent = '⠿'; drag.title = 'Drag to reorder';
     const content = document.createElement('div');
@@ -872,7 +873,7 @@ $('#saveItem').onclick = (event) => {
     selected = id; data.service.push(id);
   }
   save(); $('#editor').close();
-  tab = $('#editor').dataset.type === 'song' ? 'songs' : 'slides';
+  tab = 'songs';
   document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
   render();
 };

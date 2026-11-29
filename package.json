@@ -63,7 +63,6 @@
       "createStartMenuShortcut": true,
       "shortcutName": "ChurchFlow",
       "artifactName": "ChurchFlow-Setup-${version}-${arch}.${ext}",
-      "include": "build/installer.nsh",
       "allowElevation": true
     },
     "portable": {
@@ -75,12 +74,6 @@
         "owner": "FMDdars",
         "repo": "CHURCHFLOW",
         "releaseType": "release"
-      }
-    ],
-    "extraResources": [
-      {
-        "from": "NDI 6 Runtime.exe",
-        "to": "NDI 6 Runtime.exe"
       }
     ]
   },
