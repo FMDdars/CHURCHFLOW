@@ -42,7 +42,15 @@ for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.j
 }
 
 const html = fs.existsSync(path.join(root, 'index.html')) ? fs.readFileSync(path.join(root, 'index.html'), 'utf8') : '';
-const appJs = fs.existsSync(path.join(root, 'src/app.js')) ? fs.readFileSync(path.join(root, 'src/app.js'), 'utf8') : '';\nconst controllerJs = fs.existsSync(path.join(root, 'src/controller.js')) ? fs.readFileSync(path.join(root, 'src/controller.js'), 'utf8') : '';\nconst controllerHtml = fs.existsSync(path.join(root, 'src/controller.html')) ? fs.readFileSync(path.join(root, 'src/controller.html'), 'utf8') : '';\nif (!html.includes('id="enableWebController"') || !html.includes('id="disableWebController"')) problems.push('Web Controller enable/disable controls are missing from Settings.');\nif (!controllerHtml.includes('id="pairCode"') || !controllerHtml.includes('id="libraryList"') || !controllerHtml.includes('id="serviceList"')) problems.push('Web Controller pairing, library or service interface is incomplete.');\nfor (const endpoint of ['/api/state', '/api/library', '/api/select', '/api/service/add', '/api/service/reorder', '/api/settings', '/api/action']) {\n  if (!fs.readFileSync(path.join(root, 'main.js'), 'utf8').includes(endpoint)) problems.push(`Web Controller API endpoint is missing: ${endpoint}`);\n}\nif (!controllerJs.includes("'/api/service/reorder'")) problems.push('Web Controller service reorder is not wired to its API.');
+const appJs = fs.existsSync(path.join(root, 'src/app.js')) ? fs.readFileSync(path.join(root, 'src/app.js'), 'utf8') : '';
+const controllerJs = fs.existsSync(path.join(root, 'src/controller.js')) ? fs.readFileSync(path.join(root, 'src/controller.js'), 'utf8') : '';
+const controllerHtml = fs.existsSync(path.join(root, 'src/controller.html')) ? fs.readFileSync(path.join(root, 'src/controller.html'), 'utf8') : '';
+if (!html.includes('id="enableWebController"') || !html.includes('id="disableWebController"')) problems.push('Web Controller enable/disable controls are missing from Settings.');
+if (!controllerHtml.includes('id="pairCode"') || !controllerHtml.includes('id="libraryList"') || !controllerHtml.includes('id="serviceList"')) problems.push('Web Controller pairing, library or service interface is incomplete.');
+for (const endpoint of ['/api/state', '/api/library', '/api/select', '/api/service/add', '/api/service/reorder', '/api/settings', '/api/action']) {
+  if (!fs.readFileSync(path.join(root, 'main.js'), 'utf8').includes(endpoint)) problems.push(`Web Controller API endpoint is missing: ${endpoint}`);
+}
+if (!controllerJs.includes("'/api/service/reorder'")) problems.push('Web Controller service reorder is not wired to its API.');
 const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
 const appSelectors = [...appJs.matchAll(/\$\(['"]#([A-Za-z][A-Za-z0-9_-]*)['"]\)/g)].map((match) => match[1]);
 if (!htmlIds.has('settingsButton') || !htmlIds.has('settingsDialog')) problems.push('The Settings button or Settings dialog is missing from index.html.');
