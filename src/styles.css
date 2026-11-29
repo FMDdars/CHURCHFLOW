@@ -172,3 +172,15 @@ body{margin:0;min-width:900px}.topbar{height:72px;border-bottom:1px solid var(--
 .song-slide-live-marker{font-size:9px;font-weight:800;color:#8ce0b6;min-height:11px}
 .song-slide-card.is-selected .song-slide-live-marker{color:#aabaff}
 .song-slide-card.is-live .song-slide-live-marker{color:#8ce0b6}
+
+
+/* Keep the Settings control obvious and the settings window above the workspace. */
+.topbar{position:relative;z-index:5}
+.top-actions{gap:10px;flex-shrink:0}
+.settings-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;white-space:nowrap}
+.settings-gear{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.settings-button:focus-visible{outline:2px solid var(--accent-light);outline-offset:3px}
+.settings-dialog{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);margin:0;z-index:10000}
+.settings-dialog[open]{display:block}
+.settings-dialog::backdrop{background:rgba(3,7,15,.78);backdrop-filter:blur(3px)}
+@media(max-width:1180px){.topbar{gap:10px;padding-left:12px;padding-right:12px}.top-actions{gap:6px}.top-actions .status{display:none}.top-actions .btn{padding:9px 10px}}
