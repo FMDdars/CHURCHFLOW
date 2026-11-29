@@ -1178,7 +1178,12 @@ function publishWebControllerState() {
   }).catch(() => {});
 }
 window.churchflowDesktop?.onControllerCommand?.((command) => {
-  const actions = { previous: '#prevSlide', next: '#nextSlide', 'go-live': '#goLive', blackout: '#blackout' };
+  if (command === 'previous' || command === 'next') {
+    const key = command === 'previous' ? 'ArrowLeft' : 'ArrowRight';
+    window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    return;
+  }
+  const actions = { 'go-live': '#goLive', blackout: '#blackout' };
   const selector = actions[command];
   if (selector) $(selector)?.click();
 });
