@@ -858,10 +858,37 @@ $('#goLive').onclick = async () => {
 };
 $('#blackout').onclick = async () => { liveBlank = true; render(); await sendDisplays(); };
 $('#openDisplay').onclick = openDisplay;
-$('#settingsButton').onclick = () => $('#settingsDialog').showModal();
-$('#closeSettings').onclick = () => $('#settingsDialog').close();
-$('#settingsDialog').addEventListener('click', (event) => {
-  if (event.target === $('#settingsDialog')) $('#settingsDialog').close();
+const settingsDialog = $('#settingsDialog');
+const settingsButton = $('#settingsButton');
+const closeSettingsButton = $('#closeSettings');
+
+function openSettingsDialog() {
+  if (!settingsDialog) return;
+  try {
+    if (typeof settingsDialog.showModal === 'function' && !settingsDialog.open) settingsDialog.showModal();
+    else settingsDialog.setAttribute('open', '');
+  } catch (error) {
+    console.error('Could not open the settings dialog with the native dialog API:', error);
+    settingsDialog.setAttribute('open', '');
+  }
+  settingsDialog.scrollTop = 0;
+  closeSettingsButton?.focus();
+}
+
+function closeSettingsDialog() {
+  if (!settingsDialog) return;
+  if (typeof settingsDialog.close === 'function' && settingsDialog.open) settingsDialog.close();
+  else settingsDialog.removeAttribute('open');
+}
+
+settingsButton?.addEventListener('click', openSettingsDialog);
+closeSettingsButton?.addEventListener('click', closeSettingsDialog);
+settingsDialog?.addEventListener('click', (event) => {
+  if (event.target === settingsDialog) closeSettingsDialog();
+});
+settingsDialog?.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeSettingsDialog();
 });
 $('#openAnother').onclick = openDisplay;
 $('#openCapture').onclick = openDisplay;
