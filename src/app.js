@@ -622,7 +622,6 @@ async function openOnlineHymn(summary) {
   $('#onlineHymnLyrics').textContent = alternatives.length
     ? 'Lyrics were not available from the matching catalogue records. Try another search term or import the song from an OpenLyrics collection.'
     : 'This search result contains song information, but no lyrics were returned. Try searching by the full song title and artist, or import the song from an OpenLyrics collection.';
-  $('#onlineRightsNote').textContent = 'ChurchFlow checked the matching records returned by its available lyrics catalogues. A search result does not guarantee that lyrics are available.';
   $('#onlineStatus').textContent = `No lyrics found for “${summary.title}”. ${errors.slice(0, 4).join(' · ')}`;
 }
 async function searchOnline() {
