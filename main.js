@@ -680,6 +680,16 @@ function loadNdiAddon() {
   }
 }
 
+function hasNdi6Runtime() {
+  const programFiles = process.env.PROGRAMFILES || 'C:\\Program Files';
+  const candidates = [
+    process.env.NDI_RUNTIME_DIR_V6 ? path.join(process.env.NDI_RUNTIME_DIR_V6, 'Processing.NDI.Lib.x64.dll') : '',
+    path.join(programFiles, 'NDI', 'NDI 6 Runtime', 'Processing.NDI.Lib.x64.dll'),
+    path.join(process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)', 'NDI', 'NDI 6 Runtime', 'Processing.NDI.Lib.x64.dll')
+  ].filter(Boolean);
+  return candidates.some((candidate) => fs.existsSync(candidate));
+}
+
 async function launchBundledNdiRuntime() {
   const runtimePath = path.join(process.resourcesPath, 'NDI 6 Runtime.exe');
   if (!app.isPackaged || !fs.existsSync(runtimePath)) return false;
@@ -698,7 +708,7 @@ function bundledNdiAddonExists() {
 ipcMain.handle('churchflow:ndi-start', async (_event, settings) => {
   const addon = loadNdiAddon();
   if (!addon) {
-    if (bundledNdiAddonExists() && await launchBundledNdiRuntime()) {
+    if (bundledNdiAddonExists() && !hasNdi6Runtime() && await launchBundledNdiRuntime()) {
       throw new Error('The official NDI 6 Runtime installer has been opened. Complete its setup, restart ChurchFlow, and then start NDI output again.');
     }
     throw new Error('The NDI native module is not available in this build. Reinstall or rebuild ChurchFlow with NDI support. Desktop Capture remains available in the meantime.');
@@ -714,7 +724,12 @@ ipcMain.handle('churchflow:ndi-start', async (_event, settings) => {
   ndiTimer = null;
   ndiHasFrame = false;
   const started = addon.initialize(ndiSettings.name);
-  if (!started) throw new Error('The NDI SDK could not initialize. Check that the NDI Runtime is installed.');
+  if (!started) {
+    if (!hasNdi6Runtime() && await launchBundledNdiRuntime()) {
+      throw new Error('The official NDI 6 Runtime installer has been opened. Complete its setup, restart ChurchFlow, and then start NDI output again.');
+    }
+    throw new Error('The NDI SDK could not initialize. Check that the NDI Runtime is installed.');
+  }
   const fps = ndiSettings.profile.includes('60 fps') ? 60 : 30;
   ndiTimer = setInterval(() => {
     if (!ndiHasFrame || !ndiNative) return;
