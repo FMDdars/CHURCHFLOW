@@ -678,6 +678,9 @@ function getNdiRuntimeDllCandidates() {
       path.join(root, 'NDI', 'NDI 5 Runtime', dll)
     ]),
     path.join(process.env.WINDIR || 'C:\\Windows', 'System32', dll),
+    path.join(process.resourcesPath || '', dll),
+    path.join(process.resourcesPath || '', 'NDI', dll),
+    path.join(path.dirname(app.getPath('exe')), dll),
     path.join(process.env.NDI_SDK_DIR || '', 'Bin', 'x64', dll),
     path.join(process.env.NDI_SDK_DIR || '', 'Bin', dll)
   ].filter(Boolean);
