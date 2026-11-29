@@ -807,14 +807,14 @@ $('#goLive').onclick = async () => {
   liveIndex = slideIndex; liveBlank = false; render(); await sendDisplays();
 };
 $('#blackout').onclick = async () => { liveBlank = true; render(); await sendDisplays(); };
-$('#livePrev').onclick = async () => { liveIndex = Math.max(0, liveIndex - 1); liveBlank = false; render(); await sendDisplays(); };
-$('#liveNext').onclick = async () => { liveIndex = Math.min(slides(liveItem).length - 1, liveIndex + 1); liveBlank = false; render(); await sendDisplays(); };
-$('#clearLive').onclick = async () => { liveBlank = true; render(); await sendDisplays(); };
-$('#restoreLive').onclick = async () => { liveBlank = false; render(); await sendDisplays(); };
 $('#openDisplay').onclick = openDisplay;
+$('#settingsButton').onclick = () => $('#settingsDialog').showModal();
+$('#closeSettings').onclick = () => $('#settingsDialog').close();
+$('#settingsDialog').addEventListener('click', (event) => {
+  if (event.target === $('#settingsDialog')) $('#settingsDialog').close();
+});
 $('#openAnother').onclick = openDisplay;
 $('#openCapture').onclick = openDisplay;
-$('#ndiAccess').onclick = () => $('#ndiCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
 $('#outputMode').value = data.outputMode === 'lower-third' ? 'lower-third' : 'full';
 $('#lyricsLinesPerSlide').value = String(Math.max(1, Math.min(8, Number(data.lyricsLinesPerSlide) || 4)));
