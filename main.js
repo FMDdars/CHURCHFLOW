@@ -8,7 +8,6 @@ const crypto = require('node:crypto');
 const { execFile } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const http = require('node:http');
-const os = require('node:os');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 
