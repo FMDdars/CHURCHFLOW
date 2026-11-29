@@ -362,8 +362,8 @@ async function createOutputCanvas(item, index, blank = false) {
     } catch (error) { console.warn('Custom background could not be rendered:', error); }
   }
   if (data.outputMode === 'lower-third' && item?.type === 'song') {
-    // Lyrics-only lower third: the PNG canvas stays fully transparent everywhere
-    // except the centered white lyric text. No title, panel, stripe or decoration.
+    // The lower-thirds canvas stays transparent; only the current title or lyric
+    // text is drawn so the same frame can be used by NDI and audience displays.
     if (isSongTitleSlide) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = '#ffffff'; ctx.font = '600 58px Arial';
@@ -390,7 +390,6 @@ async function createOutputCanvas(item, index, blank = false) {
     ctx.fillText(item.title || 'Untitled song', 960, 540, 1680);
     return canvas;
   }
-  const isSong = item?.type === 'song';
   if (!isSong) {
     const gradient = ctx.createRadialGradient(1320, 250, 30, 1000, 540, 1250);
     gradient.addColorStop(0, '#263a65'); gradient.addColorStop(1, '#050914');
