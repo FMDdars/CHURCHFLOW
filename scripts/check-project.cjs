@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const requiredFiles = [
   'index.html', 'display.html', 'manifest.webmanifest', 'main.js', 'preload.js',
-  'src/app.js', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
+  'src/app.js', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
   'native/ndi/binding.gyp', 'native/ndi/ndi_sender.cpp', 'native/ndi/include/README.md',
   'native/ndi/include/Processing.NDI.Lib.h', 'native/ndi/include/Processing.NDI.compat.h',
   'native/ndi/include/Processing.NDI.structs.h', 'native/ndi/include/Processing.NDI.Find.h',
@@ -34,7 +34,7 @@ for (const relative of requiredFiles) {
   if (!fs.existsSync(path.join(root, relative))) problems.push(`Missing required file: ${relative}`);
 }
 
-for (const relative of ['main.js', 'preload.js', 'src/app.js']) {
+for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js']) {
   const file = path.join(root, relative);
   if (!fs.existsSync(file)) continue;
   try { new vm.Script(fs.readFileSync(file, 'utf8'), { filename: relative }); }
@@ -43,6 +43,14 @@ for (const relative of ['main.js', 'preload.js', 'src/app.js']) {
 
 const html = fs.existsSync(path.join(root, 'index.html')) ? fs.readFileSync(path.join(root, 'index.html'), 'utf8') : '';
 const appJs = fs.existsSync(path.join(root, 'src/app.js')) ? fs.readFileSync(path.join(root, 'src/app.js'), 'utf8') : '';
+const controllerJs = fs.existsSync(path.join(root, 'src/controller.js')) ? fs.readFileSync(path.join(root, 'src/controller.js'), 'utf8') : '';
+const controllerHtml = fs.existsSync(path.join(root, 'src/controller.html')) ? fs.readFileSync(path.join(root, 'src/controller.html'), 'utf8') : '';
+if (!html.includes('id="enableWebController"') || !html.includes('id="disableWebController"')) problems.push('Web Controller enable/disable controls are missing from Settings.');
+if (!controllerHtml.includes('id="pairCode"') || !controllerHtml.includes('id="libraryList"') || !controllerHtml.includes('id="serviceList"')) problems.push('Web Controller pairing, library or service interface is incomplete.');
+for (const endpoint of ['/api/state', '/api/library', '/api/select', '/api/service/add', '/api/service/reorder', '/api/settings', '/api/action']) {
+  if (!fs.readFileSync(path.join(root, 'main.js'), 'utf8').includes(endpoint)) problems.push(`Web Controller API endpoint is missing: ${endpoint}`);
+}
+if (!controllerJs.includes("'/api/service/reorder'")) problems.push('Web Controller service reorder is not wired to its API.');
 const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
 const appSelectors = [...appJs.matchAll(/\$\(['"]#([A-Za-z][A-Za-z0-9_-]*)['"]\)/g)].map((match) => match[1]);
 if (!htmlIds.has('settingsButton') || !htmlIds.has('settingsDialog')) problems.push('The Settings button or Settings dialog is missing from index.html.');
@@ -79,6 +87,6 @@ if (problems.length) {
   process.exitCode = 1;
 } else {
   console.log('ChurchFlow project check passed.');
-  console.log(`Checked ${requiredFiles.length} required files, 3 JavaScript files and ${new Set(appSelectors).size} renderer selectors.`);
+  console.log(`Checked ${requiredFiles.length} required files, 4 JavaScript files and ${new Set(appSelectors).size} renderer selectors.`);
   if (!fs.existsSync(ndiAddonPath)) console.warn('NDI native addon has not been built locally. The Windows release workflow builds it before packaging. The official NDI Runtime 6 is downloaded and offered only when NDI is first enabled on a computer without a compatible runtime.');
 }

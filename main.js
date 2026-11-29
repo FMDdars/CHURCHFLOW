@@ -7,6 +7,7 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const { execFile } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
+const http = require('node:http');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 
@@ -804,6 +805,144 @@ ipcMain.handle('churchflow:ndi-stop', () => {
   return true;
 });
 
+
+
+// Authenticated local-network Web Controller. The server is opt-in and never
+// exposes Electron IPC directly; it accepts a small allowlist of presentation commands.
+let controllerServer = null;
+let controllerToken = null;
+let controllerState = { connected: false, updatedAt: 0 };
+const CONTROLLER_PORT = 47821;
+const CONTROLLER_COMMANDS = new Set(['previous', 'next', 'go-live', 'blackout', 'clear']);
+
+function controllerAddresses() {
+  const addresses = [];
+  for (const entries of Object.values(os.networkInterfaces())) {
+    for (const entry of entries || []) {
+      if (entry.family === 'IPv4' && !entry.internal) addresses.push(entry.address);
+    }
+  }
+  return [...new Set(addresses)];
+}
+function controllerJson(response, status, payload) {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  response.end(JSON.stringify(payload));
+}
+async function readControllerBody(request) {
+  let body = '';
+  for await (const chunk of request) {
+    body += chunk;
+    if (body.length > 4096) throw new Error('Request body too large.');
+  }
+  return body ? JSON.parse(body) : {};
+}
+async function startControllerServer() {
+  if (controllerServer) return { running: true, port: CONTROLLER_PORT, token: controllerToken, addresses: controllerAddresses() };
+  controllerToken = crypto.randomBytes(24).toString('base64url');
+  controllerServer = http.createServer(async (request, response) => {
+    try {
+      const pathname = new URL(request.url, 'http://localhost').pathname;
+      if (request.method === 'GET' && pathname === '/controller') {
+        response.writeHead(302, { Location: '/controller.html', 'Cache-Control': 'no-store' });
+        response.end(); return;
+      }
+      if (request.method === 'GET' && ['/controller.html', '/controller.js', '/controller.css'].includes(pathname)) {
+        const file = path.join(__dirname, 'src', pathname.slice(1));
+        const type = pathname.endsWith('.html') ? 'text/html; charset=utf-8' : pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8';
+        response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'self'; connect-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:" });
+        fs.createReadStream(file).pipe(response); return;
+      }
+      if (!['GET', 'POST'].includes(request.method)) return controllerJson(response, 405, { error: 'Method not allowed.' });
+      const supplied = String(request.headers.authorization || '').replace(/^Bearer\s+/i, '');
+      const suppliedBuffer = Buffer.from(supplied);
+      const expectedBuffer = Buffer.from(controllerToken || '');
+      if (!controllerToken || suppliedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(suppliedBuffer, expectedBuffer)) {
+        return controllerJson(response, 401, { error: 'Pairing code is invalid.' });
+      }
+      if (request.method === 'GET' && pathname === '/api/state') return controllerJson(response, 200, controllerState);
+      if (request.method === 'GET' && pathname === '/api/library') return controllerJson(response, 200, { items: controllerState.items || [], service: controllerState.service || [] });
+      if (request.method === 'POST' && pathname === '/api/action') {
+        const body = await readControllerBody(request);
+        const allowed = ['openDisplay', 'chooseBackground', 'startNdi', 'stopNdi', 'importPowerPoint'];
+        if (!allowed.includes(body.action)) return controllerJson(response, 400, { error: 'Unsupported action.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'click', id: body.action });
+        return controllerJson(response, 202, { accepted: true });
+      }
+      if (request.method === 'POST' && pathname === '/api/settings') {
+        const body = await readControllerBody(request);
+        if (!['full', 'lower-third'].includes(body.outputMode) || !Number.isInteger(body.lines) || body.lines < 1 || body.lines > 8) return controllerJson(response, 400, { error: 'Invalid output settings.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'settings', outputMode: body.outputMode, lines: body.lines });
+        return controllerJson(response, 202, { accepted: true });
+      }
+      if (request.method === 'POST' && pathname === '/api/select') {
+        const body = await readControllerBody(request);
+        if (!controllerState.items?.some((item) => item.id === body.id)) return controllerJson(response, 404, { error: 'Library item not found.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'select', id: body.id });
+        return controllerJson(response, 202, { accepted: true });
+      }
+      if (request.method === 'POST' && pathname === '/api/service/add') {
+        const body = await readControllerBody(request);
+        if (!controllerState.items?.some((item) => item.id === body.id)) return controllerJson(response, 404, { error: 'Library item not found.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'service-add', id: body.id });
+        return controllerJson(response, 202, { accepted: true });
+      }
+      if (request.method === 'POST' && pathname === '/api/service/reorder') {
+        const body = await readControllerBody(request);
+        const current = controllerState.service || [];
+        if (!Array.isArray(body.ids) || body.ids.length !== current.length || new Set(body.ids).size !== current.length || body.ids.some((id) => !current.includes(id))) return controllerJson(response, 400, { error: 'Invalid service order.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'service-reorder', ids: body.ids });
+        return controllerJson(response, 202, { accepted: true });
+      }
+      if (request.method === 'POST' && pathname === '/api/command') {
+        const body = await readControllerBody(request);
+        if (!CONTROLLER_COMMANDS.has(body.command)) return controllerJson(response, 400, { error: 'Unsupported controller command.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', body.command);
+        return controllerJson(response, 202, { accepted: true });
+      }
+      return controllerJson(response, 404, { error: 'Not found.' });
+    } catch (error) {
+      controllerJson(response, 400, { error: error.message || 'Invalid request.' });
+    }
+  });
+  await new Promise((resolve, reject) => {
+    controllerServer.once('error', reject);
+    controllerServer.listen(CONTROLLER_PORT, '0.0.0.0', resolve);
+  });
+  return { running: true, port: CONTROLLER_PORT, token: controllerToken, addresses: controllerAddresses() };
+}
+function stopControllerServer() {
+  if (controllerServer) controllerServer.close();
+  controllerServer = null; controllerToken = null;
+  return { running: false };
+}
+ipcMain.handle('churchflow:controller-start', startControllerServer);
+ipcMain.handle('churchflow:controller-stop', stopControllerServer);
+ipcMain.handle('churchflow:controller-status', () => ({ running: Boolean(controllerServer), port: CONTROLLER_PORT, addresses: controllerServer ? controllerAddresses() : [] }));
+ipcMain.handle('churchflow:controller-state', (_event, state) => {
+  if (!state || typeof state !== 'object') return false;
+  controllerState = {
+    selectedTitle: String(state.selectedTitle || '').slice(0, 160),
+    slideIndex: Math.max(0, Number(state.slideIndex) || 0),
+    slideCount: Math.max(0, Number(state.slideCount) || 0),
+    liveTitle: String(state.liveTitle || '').slice(0, 160),
+    liveIndex: Math.max(0, Number(state.liveIndex) || 0),
+    liveBlank: Boolean(state.liveBlank),
+    items: Array.isArray(state.items) ? state.items.slice(0, 500).map((item) => ({ id: String(item.id).slice(0, 100), title: String(item.title || '').slice(0, 160), type: String(item.type || 'song').slice(0, 30), slideCount: Math.max(0, Number(item.slideCount) || 0) })) : [],
+    service: Array.isArray(state.service) ? state.service.slice(0, 200).map((id) => String(id).slice(0, 100)) : [],
+    outputMode: state.outputMode === 'lower-third' ? 'lower-third' : 'full',
+    lines: Math.max(1, Math.min(8, Number(state.lines) || 4)),
+    ndiActive: Boolean(state.ndiActive),
+    updatedAt: Date.now()
+  };
+  return true;
+});
+
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
   app.quit();
@@ -825,6 +964,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  stopControllerServer();
   if (ndiTimer) clearInterval(ndiTimer);
   if (ndiNative) { try { ndiNative.close(); } catch { /* exiting */ } }
 });

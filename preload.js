@@ -28,6 +28,15 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   importBackground: () => ipcRenderer.invoke('churchflow:import-background'),
   getPresentationPdf: (presentationId) => ipcRenderer.invoke('churchflow:get-presentation-pdf', presentationId),
   deletePresentation: (presentationId) => ipcRenderer.invoke('churchflow:delete-presentation', presentationId),
+  startWebController: () => ipcRenderer.invoke('churchflow:controller-start'),
+  stopWebController: () => ipcRenderer.invoke('churchflow:controller-stop'),
+  getWebControllerStatus: () => ipcRenderer.invoke('churchflow:controller-status'),
+  publishControllerState: (state) => ipcRenderer.invoke('churchflow:controller-state', state),
+  onControllerCommand: (callback) => {
+    const listener = (_event, command) => callback(command);
+    ipcRenderer.on('churchflow:controller-command', listener);
+    return () => ipcRenderer.removeListener('churchflow:controller-command', listener);
+  },
   ndiStart: (settings) => ipcRenderer.invoke('churchflow:ndi-start', settings),
   ndiSendFrame: (pixelData, width, height) => ipcRenderer.invoke('churchflow:ndi-frame', pixelData, width, height),
   ndiStop: () => ipcRenderer.invoke('churchflow:ndi-stop')
