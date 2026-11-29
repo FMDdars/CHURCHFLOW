@@ -47,11 +47,16 @@ jobs:
           test -s "website/assets/cf BLACK.png"
           test -s "website/assets/CHURCHFLOW MONOGRAM.svg"
 
+      # Include the run ID and attempt so re-running a failed deployment
+      # cannot leave multiple artifacts with the same name.
       - name: Upload website files
         uses: actions/upload-pages-artifact@v3
         with:
+          name: churchflow-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: website
 
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: churchflow-pages-${{ github.run_id }}-${{ github.run_attempt }}
