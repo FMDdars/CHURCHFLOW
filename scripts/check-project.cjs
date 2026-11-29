@@ -80,5 +80,5 @@ if (problems.length) {
 } else {
   console.log('ChurchFlow project check passed.');
   console.log(`Checked ${requiredFiles.length} required files, 3 JavaScript files and ${new Set(appSelectors).size} renderer selectors.`);
-  if (!fs.existsSync(ndiAddonPath)) console.warn('NDI native addon has not been built locally. The Windows release workflow builds it before packaging. The official NDI Runtime 6 must be installed separately on each target computer.');
+  if (!fs.existsSync(ndiAddonPath)) console.warn('NDI native addon has not been built locally. The Windows release workflow builds it before packaging. The official NDI Runtime 6 is downloaded and offered only when NDI is first enabled on a computer without a compatible runtime.');
 }
