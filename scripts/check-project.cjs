@@ -24,7 +24,7 @@ const problems = [];
 const iconPath = path.join(root, 'assets/churchflow.ico');
 if (fs.existsSync(iconPath)) {
   const iconHeader = fs.readFileSync(iconPath).subarray(0, 6);
-  if (iconHeader.length !== 6 || iconHeader[0] !== 0 || iconHeader[1] !== 0 || iconHeader[2] !== 1 || iconHeader[3] !== 0 || iconHeader[4] === 0 || iconHeader[5] === 0) problems.push('assets/churchflow.ico is not a valid Windows icon file.');
+  if (iconHeader.length !== 6 || iconHeader[0] !== 0 || iconHeader[1] !== 0 || iconHeader[2] !== 1 || iconHeader[3] !== 0 || (iconHeader[4] | (iconHeader[5] << 8)) === 0) problems.push('assets/churchflow.ico is not a valid Windows icon file.');
 }
 const ndiAddonPath = path.join(root, 'native/ndi/build/Release/churchflow_ndi.node');
 if (process.env.CI === 'true' && !fs.existsSync(ndiAddonPath)) {
