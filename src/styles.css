@@ -1,4 +1,190 @@
-[object Object]
+*{box-sizing:border-box}
+:root {
+  --font-family: Inter, "Segoe UI", Arial, sans-serif;
+
+  --text-primary: #e9edf6;
+  --text-secondary: #d5deef;
+  --text-muted: #8d99ad;
+  --text-subtle: #aab5c8;
+
+  --background: #0b101a;
+  --panel: #111827;
+  --panel-deep: #101a2b;
+  --surface: #0b1220;
+  --surface-dark: #0d1524;
+  --surface-hover: #192338;
+
+  --line: #242d3d;
+  --border: #2a3549;
+  --border-soft: #344158;
+
+  --accent: #526fe5;
+  --accent-light: #91a5ff;
+  --selected: #26324a;
+  --selected-border: #405783;
+
+  --danger: #632d3b;
+  --danger-border: #854052;
+  --danger-text: #ffdce2;
+
+  --success: #173a32;
+  --success-text: #8ce0b6;
+
+  --warning-background: #302719;
+  --warning-border: #5d4826;
+  --warning-text: #d7c18d;
+
+  font-family: var(--font-family);
+  color: var(--text-primary);
+  background: var(--background);
+  font-synthesis: none;
+}
+
+body{margin:0;min-width:900px}.topbar{height:72px;border-bottom:1px solid var(--line);background:var(--panel);display:flex;align-items:center;justify-content:space-between;padding:0 24px}.brand{display:flex;align-items:center;gap:12px}.brand-mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#6c8cff,#8c5cff);display:grid;place-items:center;font-weight:800;font-size:20px}.brand strong{display:block;font-size:16px}.brand small{display:block;color:#8792a8;font-size:11px;margin-top:3px}.top-actions{display:flex;align-items:center;gap:16px}.status,.muted{color:var(--text-muted);font-size:12px}.workspace{height:calc(100vh - 72px);min-height:650px;display:grid;grid-template-columns:260px minmax(420px,1fr) 320px;gap:12px;padding:12px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:0;overflow:hidden}.library,.live{display:flex;flex-direction:column}.live{overflow-y:auto;overscroll-behavior:contain}.panel-heading{padding:18px 18px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}.panel-heading h2{font-size:14px;margin:0;font-weight:700}.panel-heading p{margin:5px 0 0}.tabs{display:flex;padding:12px 14px 0;gap:6px}.tab{border:0;background:transparent;color:var(--text-muted);padding:8px 12px;border-radius:7px;cursor:pointer}.tab.active{background:var(--selected);color:#fff}.search{margin:12px 14px;padding:11px 12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:#fff;outline:none}.library-list,.service-list{overflow:auto;padding:8px 12px;flex:1}
+.library{position:relative}
+.library-list.search-history-popover{position:absolute;left:10px;right:10px;top:168px;bottom:auto;z-index:30;max-height:min(260px,calc(100% - 180px));flex:none;padding:8px;background:var(--panel-deep);border:1px solid #40516f;border-radius:10px;box-shadow:0 12px 26px #0008;overflow:auto}
+.library-list.search-history-popover[hidden]{display:none!important}
+.service-order-panel{display:flex;flex-direction:column;flex:1;min-height:0;border-top:1px solid var(--line)}
+.service-order-heading{padding:14px 14px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.service-order-heading h2{font-size:13px;margin:0;font-weight:700}
+.service-order-heading p{margin:5px 0 0}
+.service-order-panel .service-list{min-height:90px}
+.center{min-width:0}
+.center-bottom{display:flex;flex-direction:column;flex:1;min-height:0}
+.center-bottom .slide-preview{height:auto;flex:1;min-height:270px}.library-item,.service-item{padding:12px;border:1px solid transparent;border-radius:9px;cursor:pointer;margin-bottom:5px}.library-item:hover,.service-item:hover{background:var(--surface-hover)}.library-item.selected,.service-item.selected{background:#202e49;border-color:var(--selected-border)}.item-title{font-size:13px;font-weight:650}.item-sub{font-size:11px;color:var(--text-muted);margin-top:5px}.library-footer{padding:12px;border-top:1px solid var(--line)}.btn,.icon-btn{border:1px solid var(--border-soft);background:#1b2639;color:#eaf0ff;border-radius:8px;padding:10px 13px;cursor:pointer;font-weight:600;font-size:12px}.btn:hover,.icon-btn:hover{filter:brightness(1.15)}.btn-primary{background:var(--accent);border-color:var(--accent);color:white}.btn-danger{background:var(--danger);border-color:var(--danger-border);color:var(--danger-text)}.btn-subtle{background:#172235}.full{width:100%}.icon-btn{padding:7px 10px;font-size:16px}.center{display:flex;flex-direction:column}.center .panel-heading{padding:18px 20px}.center-bottom{padding:14px 20px 20px;border-top:1px solid var(--line)}.preview-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.preview-heading h3,.control-section h3{font-size:12px;margin:0 0 5px}.preview-nav{display:flex;gap:6px}.slide-preview{height:270px;border-radius:12px;background:radial-gradient(circle at 70% 25%,#34456b,var(--panel) 62%);display:grid;place-items:center;text-align:center;padding:24px;overflow:hidden}.preview-content h1{font-size:clamp(24px,3vw,40px);margin:14px 0}.preview-content p{color:#c5cee0;white-space:pre-wrap}.eyebrow{font-size:9px;letter-spacing:2px;color:#9fb2ff}.service-item{display:flex;align-items:center;gap:10px}.drag{color:#697891}.service-type{font-size:9px;color:#91a5d9;text-transform:uppercase;letter-spacing:1px}.service-name{font-size:12px;margin-top:3px}.live-dot{font-size:9px;color:#71d5a1;letter-spacing:1px}.live-screen{margin:16px 14px 12px;aspect-ratio:16/9;border:1px solid #303d55;border-radius:10px;background:radial-gradient(circle at 70% 20%,#33456d,var(--background) 65%);display:grid;place-items:center;text-align:center;padding:16px}.live-screen h2{font-size:20px;margin:10px 0}.live-screen p{font-size:11px;color:#c5cee0;white-space:pre-wrap}.live-buttons{display:flex;gap:8px;padding:0 14px}.live-buttons button{flex:1}.control-section{padding:17px 14px;border-top:1px solid var(--line)}.control-section p{font-size:11px;line-height:1.5}.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.offline-note{margin-top:auto;padding:14px;border-top:1px solid var(--line);color:var(--text-muted);font-size:10px}.offline-note span{color:#71d5a1}dialog{background:var(--panel);color:var(--text-primary);border:1px solid #39465f;border-radius:14px;width:min(520px,90vw);padding:0}dialog::backdrop{background:#050811bb}dialog form{padding:20px}.dialog-head,.dialog-actions{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.dialog-head h2{font-size:16px}label{display:block;font-size:12px;color:var(--text-subtle);margin:14px 0}label input,label textarea{display:block;width:100%;margin-top:7px;background:var(--surface);border:1px solid var(--border-soft);border-radius:8px;padding:11px;color:white;font:inherit}.dialog-actions{justify-content:flex-end;gap:8px;margin:20px 0 0}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent-light);outline-offset:2px}@media(max-width:1050px){.workspace{grid-template-columns:220px minmax(360px,1fr) 280px;gap:8px;padding:8px}.topbar{padding:0 14px}}\n.library-footer .btn{margin-bottom:2px}.library-footer .btn:last-child{margin-bottom:0}\n
+.output-card{border:1px solid var(--border);background:var(--surface-dark);border-radius:9px;padding:11px;margin:10px 0}.output-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px}.state-pill{font-size:9px;border-radius:20px;padding:4px 7px;white-space:nowrap}.state-pill.ready{background:var(--success);color:var(--success-text)}.state-pill.pending{background:#493a1e;color:#f3d28b}.compact-label{font-size:10px;margin:10px 0}.compact-label input,.compact-label select{font-size:11px;padding:8px}.output-card p{margin:8px 0;line-height:1.45}
+
+/* Online hymn catalogue */
+.search-row{display:flex;align-items:center;gap:7px;padding:0 14px}
+.search-row .search{flex:1;min-width:0;margin:12px 0}
+.search-row button{flex:0 0 auto}
+.online-status{margin:0 14px 8px;color:#a6b5d4;font-size:10px;line-height:1.45}
+.empty-library{color:var(--text-muted);font-size:12px;line-height:1.55;padding:12px}
+.online-result{display:block;width:100%;text-align:left;background:transparent;color:inherit;font:inherit}
+.online-result:hover{background:var(--surface-hover)}
+.online-dialog{width:min(760px,92vw);max-height:86vh;overflow:auto}
+.online-dialog .dialog-head{margin:0 0 12px}
+.online-dialog .dialog-head h2{margin:0 0 4px}
+.online-dialog .muted{margin:0}
+.online-lyrics{white-space:pre-wrap;overflow:auto;max-height:48vh;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:15px;color:var(--text-primary);font:13px/1.6 Segoe UI,Arial,sans-serif}
+.rights-note{font-size:11px;line-height:1.5;color:var(--warning-text);background:var(--warning-background);border:1px solid var(--warning-border);border-radius:8px;padding:10px}
+.library-footer[hidden],.online-status[hidden],.search-row button[hidden]{display:none!important}
+
+/* PowerPoint import and presenter view */
+.pdf-slide-canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;background:#050914;border-radius:5px;box-shadow:0 8px 28px #0007}
+#preview:has(.pdf-slide-canvas),#livePreview:has(.pdf-slide-canvas){background:#050914;padding:8px}
+.provider-tools{display:flex;gap:6px;padding:0 14px 8px}
+.provider-tools select{min-width:0;flex:1;background:var(--surface);color:var(--text-primary);border:1px solid var(--border-soft);border-radius:8px;padding:8px;font-size:10px}
+.presenter-dialog{width:min(1160px,96vw);max-height:92vh;padding:18px;overflow:auto}
+.presenter-dialog>.dialog-head{margin-bottom:14px}
+.presenter-dialog .dialog-head h2{margin:0 0 4px}
+.presenter-dialog .dialog-head p{margin:0}
+.presenter-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,1fr);gap:18px}
+.presenter-grid section{min-width:0}
+.presenter-grid h3{font-size:12px;color:var(--text-subtle);margin:0 0 8px}
+.presenter-grid canvas{display:block;width:100%;height:auto;min-height:140px;max-height:54vh;object-fit:contain;background:#050914;border:1px solid var(--border-soft);border-radius:9px}
+.presenter-actions{display:flex;gap:8px;margin-top:10px;justify-content:space-between}
+#presenterNotes{white-space:pre-wrap;min-height:120px;max-height:28vh;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px;color:var(--text-primary);font:12px/1.6 Segoe UI,Arial,sans-serif}
+#lyricsKeyDialog{padding:20px;width:min(520px,92vw)}
+#lyricsKeyDialog form{padding:0}
+#lyricsKeyDialog .dialog-head h2{margin:0 0 4px}
+#lyricsKeyDialog .dialog-head p{margin:0}
+#lyricsKeyDialog .rights-note{line-height:1.5}
+#startNdi,#stopNdi{margin-top:8px}
+@media(max-width:1000px){.presenter-grid{grid-template-columns:1fr}.presenter-grid canvas{max-height:38vh}}
+
+.tabs{flex-wrap:wrap;gap:4px}.tab{font-size:10px;padding:7px 9px}
+.provider-tools[hidden]{display:none!important}
+
+.diagnostics-output {
+  margin: 10px 0 0;
+  padding: 12px;
+  max-height: 190px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line, #263247);
+  border-radius: 10px;
+  background: rgba(4, 9, 18, .55);
+  color: #c8d2e3;
+  font: 11px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.ndi-shortcut{padding:0 14px 12px}.ndi-shortcut .btn{border-color:#00b2e3;color:#cbd6ff}.live .control-section{scroll-margin-top:12px}#ndiCard{scroll-margin-top:12px}
+
+#editSelectedSong[hidden],#removeBackground[hidden]{display:none!important}#backgroundVideo{display:none!important}
+
+
+/* ChurchFlow identity and first-launch splash */
+.brand-logo{display:block;width:auto;height:38px;max-width:150px;object-fit:contain}
+.splash-screen{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(circle at 50% 38%,#1d2b49 0%,#101827 44%,#080d16 100%);opacity:1;visibility:visible;transition:opacity .45s ease,visibility .45s ease}
+.splash-screen.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+.splash-logo{display:block;width:min( min(72vw,360px), 360px);max-height:150px;object-fit:contain}
+.splash-screen p{margin:0;color:#aebbd2;font-size:13px;letter-spacing:.3px}
+.splash-loader{width:26px;height:26px;border:2px solid #43516c;border-top-color:var(--accent-light);border-radius:50%;animation:churchflow-spin .85s linear infinite}
+@keyframes churchflow-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.splash-screen{transition:none}.splash-loader{animation:none}}
+
+
+/* Song preview overview: show every generated lyric slide at once */
+.slide-preview:has(.song-slide-overview){display:block;text-align:left;padding:10px;overflow:auto}
+.song-slide-overview{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;align-content:start;width:100%}
+.song-slide-card{min-width:0;min-height:112px;display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:10px;border:1px solid var(--border-soft);border-radius:9px;background:linear-gradient(145deg,#202e49,#101827);color:var(--text-primary);text-align:left;cursor:pointer}
+.song-slide-card:hover{border-color:#718ce8;background:#263653}
+.song-slide-card.selected{border-color:var(--accent-light);box-shadow:inset 0 0 0 1px var(--accent-light);background:linear-gradient(145deg,#2b3e65,#17243a)}
+.song-slide-number{font-size:9px;letter-spacing:1px;color:#9fb2ff}
+.song-slide-card strong{font-size:10px;line-height:1.3}
+.song-slide-lyrics{font-size:10px;line-height:1.45;color:var(--text-secondary);white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+
+
+/* Dedicated settings pop-up */
+.settings-dialog{width:min(760px,94vw);max-height:90vh;padding:20px;overflow-y:auto;overscroll-behavior:contain}
+.settings-dialog>.dialog-head{position:sticky;top:-20px;z-index:2;margin:-20px -20px 8px;padding:18px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.settings-dialog .dialog-head h2{margin:0 0 4px}
+.settings-dialog .dialog-head p{margin:0}
+.settings-section{padding:14px 0;border-bottom:1px solid var(--line)}
+.settings-section:last-of-type{border-bottom:0}
+.settings-section>h3{font-size:13px;margin:0 0 7px}
+.settings-section>p{line-height:1.55;margin:0 0 12px}
+.settings-section>.output-card{margin:10px 0 0}
+.settings-section .output-card>p{font-size:11px}
+.settings-dialog .offline-note{margin-top:12px;padding:13px 0 0}
+#openAnother{min-width:190px}
+
+
+/* Song thumbnails use the exact program-output renderer */
+.song-slide-card{align-items:stretch}
+.song-slide-thumbnail{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#050914;border-radius:5px}
+.preview-output-canvas{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
+
+
+/* Unified song slide preview: selected slide, all thumbnails, and live marker. */
+.song-slide-strip{margin-top:12px;min-width:0}
+.song-slide-strip[hidden]{display:none!important}
+.song-slide-status{font-size:10px;font-weight:700;letter-spacing:.08em;color:#9fb2ff;margin:0 0 8px}
+.song-slide-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;max-height:270px;overflow-y:auto;padding:2px 2px 10px}
+.song-slide-card{min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:7px;text-align:left;padding:8px;border:1px solid var(--border-soft);border-radius:9px;background:var(--surface);color:var(--text-primary);cursor:pointer}
+.song-slide-card:hover{border-color:#7189c7;background:var(--surface-hover)}
+.song-slide-card.is-selected{border-color:#7189ff;box-shadow:0 0 0 1px #7189ff inset}
+.song-slide-card.is-live{border-color:#52c994;box-shadow:0 0 0 1px #52c994 inset}
+.song-slide-number{font-size:9px;font-weight:800;letter-spacing:.08em;color:#9fb2ff}
+.song-slide-thumbnail{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#050914;border-radius:5px}
+.song-slide-live-marker{font-size:9px;font-weight:800;color:#8ce0b6;min-height:11px}
+.song-slide-card.is-selected .song-slide-live-marker{color:#aabaff}
+.song-slide-card.is-live .song-slide-live-marker{color:#8ce0b6}
+
+
+/* Keep the Settings control obvious and the settings window above the workspace. */
+.topbar{position:relative;z-index:5}
+.top-actions{gap:10px;flex-shrink:0}
+.settings-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;white-space:nowrap}
+.settings-gear{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.settings-button:focus-visible{outline:2px solid var(--accent-light);outline-offset:3px}
+.settings-dialog{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);margin:0;z-index:10000}
+.settings-dialog[open]{display:block}
+.settings-dialog::backdrop{background:rgba(3,7,15,.78);backdrop-filter:blur(3px)}
+@media(max-width:1180px){.topbar{gap:10px;padding-left:12px;padding-right:12px}.top-actions{gap:6px}.top-actions .status{display:none}.top-actions .btn{padding:9px 10px}}
+
 
 /* Keep the Live control compact: prevent its preview canvas from stretching vertically. */
 .live{justify-content:flex-start;gap:0}
