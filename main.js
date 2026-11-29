@@ -813,7 +813,7 @@ let controllerServer = null;
 let controllerToken = null;
 let controllerState = { connected: false, updatedAt: 0 };
 const CONTROLLER_PORT = 47821;
-const CONTROLLER_COMMANDS = new Set(['previous', 'next', 'go-live', 'blackout']);
+const CONTROLLER_COMMANDS = new Set(['previous', 'next', 'go-live', 'blackout', 'clear']);
 
 function controllerAddresses() {
   const addresses = [];
@@ -860,6 +860,29 @@ async function startControllerServer() {
         return controllerJson(response, 401, { error: 'Pairing code is invalid.' });
       }
       if (request.method === 'GET' && pathname === '/api/state') return controllerJson(response, 200, controllerState);
+      if (request.method === 'GET' && pathname === '/api/library') return controllerJson(response, 200, { items: controllerState.items || [], service: controllerState.service || [] });
+      if (request.method === 'POST' && pathname === '/api/select') {
+        const body = await readControllerBody(request);
+        if (!controllerState.items?.some((item) => item.id === body.id)) return controllerJson(response, 404, { error: 'Library item not found.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'select', id: body.id });
+        return controllerJson(response, 202, { accepted: true });
+      }
+      if (request.method === 'POST' && pathname === '/api/service/add') {
+        const body = await readControllerBody(request);
+        if (!controllerState.items?.some((item) => item.id === body.id)) return controllerJson(response, 404, { error: 'Library item not found.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'service-add', id: body.id });
+        return controllerJson(response, 202, { accepted: true });
+      }
+      if (request.method === 'POST' && pathname === '/api/service/reorder') {
+        const body = await readControllerBody(request);
+        const current = controllerState.service || [];
+        if (!Array.isArray(body.ids) || body.ids.length !== current.length || new Set(body.ids).size !== current.length || body.ids.some((id) => !current.includes(id))) return controllerJson(response, 400, { error: 'Invalid service order.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'service-reorder', ids: body.ids });
+        return controllerJson(response, 202, { accepted: true });
+      }
       if (request.method === 'POST' && pathname === '/api/command') {
         const body = await readControllerBody(request);
         if (!CONTROLLER_COMMANDS.has(body.command)) return controllerJson(response, 400, { error: 'Unsupported controller command.' });
@@ -895,6 +918,8 @@ ipcMain.handle('churchflow:controller-state', (_event, state) => {
     liveTitle: String(state.liveTitle || '').slice(0, 160),
     liveIndex: Math.max(0, Number(state.liveIndex) || 0),
     liveBlank: Boolean(state.liveBlank),
+    items: Array.isArray(state.items) ? state.items.slice(0, 500).map((item) => ({ id: String(item.id).slice(0, 100), title: String(item.title || '').slice(0, 160), type: String(item.type || 'song').slice(0, 30), slideCount: Math.max(0, Number(item.slideCount) || 0) })) : [],
+    service: Array.isArray(state.service) ? state.service.slice(0, 200).map((id) => String(id).slice(0, 100)) : [],
     updatedAt: Date.now()
   };
   return true;
