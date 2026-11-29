@@ -32,28 +32,19 @@ jobs:
             throw "The repository ChurchFlow logo is not a valid PNG."
           }
 
-      - name: Verify bundled NDI 6 Runtime redistributable
+      - name: Verify separately downloadable NDI 6 Runtime installer
         shell: pwsh
         run: |
           $runtime = Get-Item "NDI 6 Runtime.exe" -ErrorAction Stop
           if ($runtime.Length -lt 1000000) {
             throw "The NDI 6 Runtime redistributable is missing or unexpectedly small."
           }
-          Write-Host "Bundling $($runtime.Name) ($($runtime.Length) bytes)."
+          Write-Host "The NDI 6 Runtime installer will be published as a separate optional release asset."
 
       - name: Set up Node.js 24 LTS
         uses: actions/setup-node@v4
         with:
           node-version: 24
-
-      - name: Verify bundled NDI 6 Runtime redistributable
-        shell: pwsh
-        run: |
-          $runtime = Get-Item "NDI 6 Runtime.exe" -ErrorAction Stop
-          if ($runtime.Length -lt 1000000) {
-            throw "The NDI 6 Runtime redistributable is missing or unexpectedly small."
-          }
-          Write-Host "Bundling $($runtime.Name) ($($runtime.Length) bytes)."
 
       - name: Install project dependencies
         run: npm install
@@ -83,7 +74,7 @@ jobs:
             --draft \
             --verify-tag \
             --title "ChurchFlow 0.9.${{ github.run_number }}" \
-            --notes "ChurchFlow Windows release with automatic in-app updates, corrected song slide rendering, and the official NDI 6 Runtime installer bundled for prompted installation when needed."
+            --notes "ChurchFlow Windows release with automatic in-app updates. The official NDI 6 Runtime installer is a separate release asset and is downloaded only when NDI is enabled on a computer without a compatible runtime."
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -141,7 +132,8 @@ jobs:
           if (-not ($assets.Name -contains "latest.yml")) {
             throw "latest.yml is not present in the release upload set."
           }
-          gh release upload "v0.9.${{ github.run_number }}" $assets.FullName --clobber
+          $runtime = (Resolve-Path "NDI 6 Runtime.exe").Path
+          gh release upload "v0.9.${{ github.run_number }}" $assets.FullName $runtime --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
