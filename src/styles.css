@@ -191,3 +191,5 @@ body{margin:0;min-width:900px}.topbar{height:72px;border-bottom:1px solid var(--
 .live>.panel-heading,.live>.live-buttons{flex:0 0 auto}
 .live>#livePreview{flex:0 0 auto;width:calc(100% - 28px);height:auto;min-height:0;max-height:min(28vh,230px);aspect-ratio:16/9;margin:8px 14px 10px;padding:10px}
 .live>.offline-note{margin-top:auto}
+
+.service-item[draggable="true"]{cursor:grab}.service-item.dragging{opacity:.45;cursor:grabbing}.service-item.drag-over{border-color:var(--accent);background:var(--selected)}.service-item .drag{cursor:grab;user-select:none}
