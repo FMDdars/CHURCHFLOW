@@ -37,6 +37,15 @@ jobs:
         with:
           node-version: 24
 
+      - name: Verify bundled NDI 6 Runtime redistributable
+        shell: pwsh
+        run: |
+          $runtime = Get-Item "NDI 6 Runtime.exe" -ErrorAction Stop
+          if ($runtime.Length -lt 1000000) {
+            throw "The NDI 6 Runtime redistributable is missing or unexpectedly small."
+          }
+          Write-Host "Bundling $($runtime.Name) ($($runtime.Length) bytes)."
+
       - name: Install project dependencies
         run: npm install
 
