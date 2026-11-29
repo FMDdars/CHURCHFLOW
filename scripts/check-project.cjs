@@ -46,6 +46,9 @@ const appJs = fs.existsSync(path.join(root, 'src/app.js')) ? fs.readFileSync(pat
 const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
 const appSelectors = [...appJs.matchAll(/\$\(['"]#([A-Za-z][A-Za-z0-9_-]*)['"]\)/g)].map((match) => match[1]);
 if (!htmlIds.has('settingsButton') || !htmlIds.has('settingsDialog')) problems.push('The Settings button or Settings dialog is missing from index.html.');
+if (/data-tab=["']slides["']/.test(html)) problems.push('The Library must not show a separate Slides tab.');
+if (/tab\\s*=\\s*['"]slides['"]/.test(appJs)) problems.push('Announcement slides should return to the Songs Library tab, not a removed Slides tab.');
+if (!appJs.includes('element.draggable = true') || !appJs.includes("dataset.dropPosition")) problems.push('Service items must support drag-and-drop reordering.');
 if (!appJs.includes("settingsButton?.addEventListener('click', openSettingsDialog)")) problems.push('The Settings button is not wired to open the Settings dialog.');
 if (!appJs.includes('settingsDialog.showModal') || !appJs.includes("settingsDialog.setAttribute('open', '')")) problems.push('The Settings dialog is missing its native and fallback open paths.');
 
@@ -65,6 +68,8 @@ try {
     if (!ndiUnpack.includes(pattern)) problems.push(`NDI release packaging is missing asarUnpack pattern: ${pattern}`);
   }
   if (!pkg.build?.win?.target?.includes('nsis') || !pkg.build?.win?.target?.includes('portable')) problems.push('Windows NSIS and portable targets must both be configured.');
+  if (pkg.build?.extraResources?.some((resource) => String(resource.from || '').toLowerCase().includes('ndi 6 runtime'))) problems.push('The NDI Runtime installer must not be bundled into every ChurchFlow app update.');
+  if (pkg.build?.nsis?.include) problems.push('The NSIS installer must not run the NDI Runtime installer during every app update.');
   try { JSON.parse(fs.readFileSync(path.join(root, 'native/ndi/binding.gyp'), 'utf8')); } catch (error) { problems.push(`NDI binding.gyp is not valid JSON: ${error.message}`); }
 } catch (error) { problems.push(`package.json could not be read: ${error.message}`); }
 
