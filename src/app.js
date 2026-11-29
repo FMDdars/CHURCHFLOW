@@ -8,6 +8,7 @@ const starter = [
 
 let data = load();
 let tab = 'songs';
+let draggedServiceId = null;
 let searchOpen = false;
 let selected = null;
 let slideIndex = 0;
@@ -124,12 +125,12 @@ function renderLibrary() {
   $('#editSelectedSong').hidden = current()?.type !== 'song';
   $('#onlineProviderTools').hidden = !online;
   $('#libraryFooter').hidden = online;
-  $('#search').placeholder = online ? 'Search online lyrics…' : tab === 'presentations' ? 'Search imported presentations…' : 'Search songs and slides…';
+  $('#search').placeholder = online ? 'Search online lyrics…' : tab === 'presentations' ? 'Search imported presentations…' : 'Search songs and announcements…';
   if (online) { renderOnlineResults(); return; }
 
   const typeForTab = { songs: 'song', slides: 'slide', presentations: 'presentation' }[tab] || 'song';
   data.items
-    .filter((item) => item.type === typeForTab)
+    .filter((item) => tab === 'songs' ? ['song', 'slide'].includes(item.type) : item.type === typeForTab)
     .map((item) => ({ item, score: searchScore(item, query) }))
     .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score)
@@ -180,7 +181,38 @@ function renderService() {
   data.service.forEach((id, index) => {
     const item = data.items.find((entry) => entry.id === id); if (!item) return;
     const element = document.createElement('div'); element.className = `service-item${id === selected ? ' selected' : ''}`;
-    const drag = document.createElement('span'); drag.className = 'drag'; drag.textContent = '⠿';
+    element.draggable = true;
+    element.dataset.serviceId = id;
+    element.title = 'Drag to reorder this service item';
+    element.addEventListener('dragstart', (event) => {
+      draggedServiceId = id;
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', id);
+      element.classList.add('dragging');
+    });
+    element.addEventListener('dragover', (event) => {
+      if (!draggedServiceId || draggedServiceId === id) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      box.querySelectorAll('.drag-over').forEach((node) => node.classList.remove('drag-over'));
+      element.classList.add('drag-over');
+    });
+    element.addEventListener('dragleave', () => element.classList.remove('drag-over'));
+    element.addEventListener('drop', (event) => {
+      event.preventDefault();
+      const from = data.service.indexOf(draggedServiceId || event.dataTransfer.getData('text/plain'));
+      const to = data.service.indexOf(id);
+      if (from < 0 || to < 0 || from === to) return;
+      const [moved] = data.service.splice(from, 1);
+      data.service.splice(to, 0, moved);
+      save();
+      renderService();
+    });
+    element.addEventListener('dragend', () => {
+      draggedServiceId = null;
+      box.querySelectorAll('.dragging, .drag-over').forEach((node) => node.classList.remove('dragging', 'drag-over'));
+    });
+    const drag = document.createElement('span'); drag.className = 'drag'; drag.textContent = '⠿'; drag.title = 'Drag to reorder';
     const content = document.createElement('div');
     const type = document.createElement('div'); type.className = 'service-type'; type.textContent = item.type === 'presentation' ? 'POWERPOINT' : item.type.toUpperCase();
     const name = document.createElement('div'); name.className = 'service-name'; name.textContent = item.title;
