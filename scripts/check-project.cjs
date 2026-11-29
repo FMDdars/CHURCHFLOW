@@ -47,7 +47,7 @@ const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => mat
 const appSelectors = [...appJs.matchAll(/\$\(['"]#([A-Za-z][A-Za-z0-9_-]*)['"]\)/g)].map((match) => match[1]);
 if (!htmlIds.has('settingsButton') || !htmlIds.has('settingsDialog')) problems.push('The Settings button or Settings dialog is missing from index.html.');
 if (/data-tab=["']slides["']/.test(html)) problems.push('The Library must not show a separate Slides tab.');
-if (/tab\\s*=\\s*['"]slides['"]/.test(appJs)) problems.push('Announcement slides should return to the Songs Library tab, not a removed Slides tab.');
+if (/tab\s*=\s*['"]slides['"]/.test(appJs)) problems.push('Announcement slides should return to the Songs Library tab, not a removed Slides tab.');
 if (!appJs.includes('element.draggable = true') || !appJs.includes("dataset.dropPosition")) problems.push('Service items must support drag-and-drop reordering.');
 if (!appJs.includes("settingsButton?.addEventListener('click', openSettingsDialog)")) problems.push('The Settings button is not wired to open the Settings dialog.');
 if (!appJs.includes('settingsDialog.showModal') || !appJs.includes("settingsDialog.setAttribute('open', '')")) problems.push('The Settings dialog is missing its native and fallback open paths.');
