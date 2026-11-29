@@ -565,9 +565,6 @@ async function openOnlineHymn(summary) {
   sourceLink.textContent = `Lyrics source: ${initialInfo.label}`;
   $('#onlineHymnLyrics').textContent = 'Loading lyrics…';
   $('#importOnlineHymn').disabled = true;
-  $('#onlineRightsNote').textContent = summary.provider === 'local'
-    ? 'This song is already saved in your local library.'
-    : 'Before adding lyrics to your local library, confirm that your church has permission to project or store them, or that the song is in the public domain. API access does not grant lyric rights.';
   $('#onlineHymnDialog').showModal();
 
   // A catalogue search hit is metadata, not proof that lyric text exists.
@@ -625,7 +622,6 @@ async function openOnlineHymn(summary) {
   $('#onlineHymnLyrics').textContent = alternatives.length
     ? 'Lyrics were not available from the matching catalogue records. Try another search term or import the song from an OpenLyrics collection.'
     : 'This search result contains song information, but no lyrics were returned. Try searching by the full song title and artist, or import the song from an OpenLyrics collection.';
-  $('#onlineRightsNote').textContent = 'ChurchFlow checked the matching records returned by its available lyrics catalogues. A search result does not guarantee that lyrics are available.';
   $('#onlineStatus').textContent = `No lyrics found for “${summary.title}”. ${errors.slice(0, 4).join(' · ')}`;
 }
 async function searchOnline() {
@@ -1101,10 +1097,8 @@ $('#cancelOnlineHymn').onclick = () => $('#onlineHymnDialog').close();
 $('#importOnlineHymn').onclick = () => {
   if (!loadedOnlineHymn?.body) return;
   const providerName = loadedOnlineHymn.source || 'lyrics provider';
-  const accepted = confirm(`Only import and project these lyrics if your church's licence or public-domain status permits it. ${providerName} access alone does not necessarily grant offline storage or projection rights. Continue?`);
-  if (!accepted) return;
   const id = `online-${Date.now()}`;
-  data.items.push({ id, type: 'song', title: loadedOnlineHymn.title, body: loadedOnlineHymn.body, source: loadedOnlineHymn.source || providerName, sourceUrl: loadedOnlineHymn.sourceUrl, lyricRightsConfirmed: true });
+  data.items.push({ id, type: 'song', title: loadedOnlineHymn.title, body: loadedOnlineHymn.body, source: loadedOnlineHymn.source || providerName, sourceUrl: loadedOnlineHymn.sourceUrl });
   data.service.push(id); selected = id; slideIndex = 0; tab = 'songs';
   $('#onlineHymnDialog').close();
   document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
