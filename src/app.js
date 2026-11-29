@@ -70,7 +70,7 @@ function slides(item) {
   if (item?.type === 'presentation') return Array.from({ length: Math.max(1, Number(item.slideCount) || 1) }, (_, index) => `Slide ${index + 1}`);
   if (item?.type === 'song') {
     const layout = songSlideLayout(item);
-    return [null, ...layout.pages.map((lines) => lines.join('\n'))];
+    return layout.pages.map((lines) => lines.join('\n'));
   }
   return (item?.body || '').split(/\n---\n/g).map((part) => part.trim()).filter(Boolean);
 }
@@ -330,7 +330,7 @@ function renderSongSlideStrip(item) {
     if (isLive) card.setAttribute('aria-current', 'true');
     const number = document.createElement('span');
     number.className = 'song-slide-number';
-    number.textContent = index === 0 ? 'TITLE SLIDE' : `SLIDE ${index + 1}`;
+    number.textContent = `SLIDE ${index + 1}`;
     const thumbnail = document.createElement('canvas');
     thumbnail.className = 'song-slide-thumbnail';
     thumbnail.width = 480;
@@ -363,6 +363,8 @@ function renderSongSlideStrip(item) {
 function render() {
   renderLibrary(); renderService();
   const item = current(); const count = item ? slides(item).length : 0;
+  $('#previewItemTitle').textContent = item?.title || '';
+  $('#previewItemTitle').hidden = !item?.title;
   $('#slideCounter').textContent = `Slide ${item ? slideIndex + 1 : 0} of ${count}`;
   $('#presenterViewButton').hidden = item?.type !== 'presentation' && liveItem?.type !== 'presentation';
   paint($('#preview'), item, slideIndex);
@@ -407,8 +409,7 @@ async function createOutputCanvas(item, index, blank = false) {
 
   const isSong = item?.type === 'song';
   const songLayout = isSong ? songSlideLayout(item) : null;
-  const isSongTitleSlide = isSong && index === 0;
-  const body = isSong ? (songLayout.pages[index - 1] || []).join('\n') : (slides(item)[index] || '');
+  const body = isSong ? (songLayout.pages[index] || []).join('\n') : (slides(item)[index] || '');
   if (item?.type !== 'presentation' && data.outputMode !== 'lower-third' && data.background?.url) {
     try {
       if (data.background.type === 'video') {
@@ -430,15 +431,8 @@ async function createOutputCanvas(item, index, blank = false) {
     } catch (error) { console.warn('Custom background could not be rendered:', error); }
   }
   if (data.outputMode === 'lower-third' && item?.type === 'song') {
-    // The lower-thirds canvas stays transparent; only the current title or lyric
-    // text is drawn so the same frame can be used by NDI and audience displays.
-    if (isSongTitleSlide) {
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#ffffff'; ctx.font = '600 58px Arial';
-      ctx.fillText(item.title || 'Untitled song', 960, 900, 1720);
-      return canvas;
-    }
-    const lines = isSong ? (songLayout.pages[index - 1] || []) : wrapCanvasText(ctx, body, 1720).filter((line) => line.trim());
+    // The lower-thirds canvas stays transparent and displays lyrics only.
+    const lines = isSong ? (songLayout.pages[index] || []) : wrapCanvasText(ctx, body, 1720).filter((line) => line.trim());
     const fontSize = isSong ? songLayout.fontSize : Math.max(28, Math.min(62, Math.floor(300 / Math.max(1, lines.length) / 1.28)));
     const lineHeight = fontSize * 1.28;
     ctx.textAlign = 'center';
@@ -451,13 +445,6 @@ async function createOutputCanvas(item, index, blank = false) {
     return canvas;
   }
 
-  // Full-screen output: the title is isolated on slide one, followed by lyrics-only slides.
-  if (isSongTitleSlide) {
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff'; ctx.font = '600 76px Arial';
-    ctx.fillText(item.title || 'Untitled song', 960, 540, 1680);
-    return canvas;
-  }
   if (!isSong) {
     const gradient = ctx.createRadialGradient(1320, 250, 30, 1000, 540, 1250);
     gradient.addColorStop(0, '#263a65'); gradient.addColorStop(1, '#050914');
@@ -467,7 +454,7 @@ async function createOutputCanvas(item, index, blank = false) {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffffff';
   ctx.font = '400 62px Arial';
-  const lines = isSong ? (songLayout.pages[index - 1] || []) : wrapCanvasText(ctx, body, 1560).filter((line) => line.trim()).slice(0, Number(data.lyricsLinesPerSlide) || 4);
+  const lines = isSong ? (songLayout.pages[index] || []) : wrapCanvasText(ctx, body, 1560).filter((line) => line.trim()).slice(0, Number(data.lyricsLinesPerSlide) || 4);
   const lineHeight = Math.min(88, 760 / Math.max(1, lines.length));
   let y = 540 - (lines.length * lineHeight) / 2 + lineHeight / 2;
   lines.forEach((line) => { ctx.fillText(line, 960, y); y += lineHeight; });
