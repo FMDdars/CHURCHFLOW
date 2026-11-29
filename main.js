@@ -706,7 +706,7 @@ async function downloadNdiRuntimeInstaller() {
   const response = await fetch(NDI_RUNTIME_DOWNLOAD_URL, { signal: AbortSignal.timeout(120000) });
   if (!response.ok) throw new Error(`NDI Runtime download failed (HTTP ${response.status}). Please try again later.`);
   const installer = Buffer.from(await response.arrayBuffer());
-  if (installer.length < 1000000 || installer.length > 50000000) {
+  if (installer.length < 1000000 || installer.length > 50000000 || installer[0] !== 0x4d || installer[1] !== 0x5a) {
     throw new Error('The downloaded NDI Runtime installer failed its size check. No installer was launched.');
   }
   await fsp.writeFile(temporaryPath, installer);
