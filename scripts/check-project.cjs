@@ -21,6 +21,11 @@ const requiredFiles = [
   '.github/workflows/windows-installer.yml'
 ];
 const problems = [];
+const iconPath = path.join(root, 'assets/churchflow.ico');
+if (fs.existsSync(iconPath)) {
+  const iconHeader = fs.readFileSync(iconPath).subarray(0, 6);
+  if (iconHeader.length !== 6 || iconHeader[0] !== 0 || iconHeader[1] !== 0 || iconHeader[2] !== 1 || iconHeader[3] !== 0 || (iconHeader[4] | (iconHeader[5] << 8)) === 0) problems.push('assets/churchflow.ico is not a valid Windows icon file.');
+}
 const ndiAddonPath = path.join(root, 'native/ndi/build/Release/churchflow_ndi.node');
 if (process.env.CI === 'true' && !fs.existsSync(ndiAddonPath)) {
   problems.push('The Electron-compatible NDI native addon was not built before packaging.');
@@ -40,6 +45,10 @@ const html = fs.existsSync(path.join(root, 'index.html')) ? fs.readFileSync(path
 const appJs = fs.existsSync(path.join(root, 'src/app.js')) ? fs.readFileSync(path.join(root, 'src/app.js'), 'utf8') : '';
 const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
 const appSelectors = [...appJs.matchAll(/\$\(['"]#([A-Za-z][A-Za-z0-9_-]*)['"]\)/g)].map((match) => match[1]);
+if (!htmlIds.has('settingsButton') || !htmlIds.has('settingsDialog')) problems.push('The Settings button or Settings dialog is missing from index.html.');
+if (!appJs.includes("settingsButton?.addEventListener('click', openSettingsDialog)")) problems.push('The Settings button is not wired to open the Settings dialog.');
+if (!appJs.includes('settingsDialog.showModal') || !appJs.includes("settingsDialog.setAttribute('open', '')")) problems.push('The Settings dialog is missing its native and fallback open paths.');
+
 for (const id of new Set(appSelectors)) {
   if (!htmlIds.has(id)) problems.push(`Renderer references missing HTML id: #${id}`);
 }
