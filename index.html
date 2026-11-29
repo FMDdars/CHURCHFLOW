@@ -34,9 +34,10 @@
     </aside>
     <section class="center panel">
       <div class="center-bottom">
-        <div class="preview-heading"><div><h3>Slide preview</h3><span id="slideCounter" class="muted">Slide 1 of 1</span></div><div class="preview-nav"><button id="presenterViewButton" class="btn btn-subtle" hidden>Presenter view</button><button id="prevSlide" class="icon-btn">←</button><button id="nextSlide" class="icon-btn">→</button></div></div>
+        <div class="preview-heading"><div class="preview-title-group"><div><h3>Slide preview</h3><span id="slideCounter" class="muted">Slide 1 of 1</span></div><span id="previewItemTitle" class="preview-item-title" hidden></span></div><div class="preview-nav"><button id="presenterViewButton" class="btn btn-subtle" hidden>Presenter view</button><button id="prevSlide" class="icon-btn">←</button><button id="nextSlide" class="icon-btn">→</button></div></div>
         <div id="songSlideStrip" class="song-slide-strip" aria-label="Live slide status and slide thumbnails" hidden></div>
         <div id="preview" class="slide-preview"><div class="preview-content"><span class="eyebrow">CHURCHFLOW PREVIEW</span><h1>Select an item</h1><p>Choose a song or slide from your library.</p></div></div>
+        
       </div>
     </section>
     <aside class="live panel">
@@ -134,7 +135,6 @@
   <dialog id="onlineHymnDialog" class="online-dialog">
     <div class="dialog-head"><div><h2 id="onlineHymnTitle">Online hymn</h2><p id="onlineHymnMeta" class="muted"></p><p class="muted"><a id="onlineSourceLink" href="https://lrc.red/" target="_blank" rel="noreferrer">Lyrics source</a></p></div><button id="closeOnlineHymn" class="icon-btn" type="button">×</button></div>
     <pre id="onlineHymnLyrics" class="online-lyrics">Loading…</pre>
-    <p id="onlineRightsNote" class="rights-note">Before adding lyrics to your local library, confirm that your church has the required permission or that the song is in the public domain. The provider does not automatically grant projection or offline storage rights.</p>
     <div class="dialog-actions"><button id="cancelOnlineHymn" class="btn btn-subtle" type="button">Close</button><button id="importOnlineHymn" class="btn btn-primary" type="button" disabled>Add to my library</button></div>
   </dialog>
   <video id="backgroundVideo" muted loop playsinline hidden></video>
