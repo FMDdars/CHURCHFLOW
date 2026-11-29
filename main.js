@@ -920,6 +920,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  stopControllerServer();
   if (ndiTimer) clearInterval(ndiTimer);
   if (ndiNative) { try { ndiNative.close(); } catch { /* exiting */ } }
 });
