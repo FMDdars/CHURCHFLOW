@@ -1163,3 +1163,24 @@ window.addEventListener('load', () => {
     }
   }, 6000);
 }, { once: true });
+
+
+// Web Controller bridge: the desktop remains the single source of presentation state.
+function publishWebControllerState() {
+  const preview = current();
+  window.churchflowDesktop?.publishControllerState?.({
+    selectedTitle: preview?.title || '',
+    slideIndex,
+    slideCount: preview ? slides(preview).length : 0,
+    liveTitle: liveItem?.title || '',
+    liveIndex,
+    liveBlank
+  }).catch(() => {});
+}
+window.churchflowDesktop?.onControllerCommand?.((command) => {
+  const actions = { previous: '#prevSlide', next: '#nextSlide', 'go-live': '#goLive', blackout: '#blackout' };
+  const selector = actions[command];
+  if (selector) $(selector)?.click();
+});
+window.setInterval(publishWebControllerState, 700);
+window.addEventListener('load', publishWebControllerState, { once: true });
