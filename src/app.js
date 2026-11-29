@@ -269,15 +269,11 @@ function paintSongOverview(element, item) {
     lyrics.className = 'song-slide-lyrics';
     lyrics.textContent = content || '(Empty slide)';
     card.append(number, title, lyrics);
-    card.addEventListener('click', async () => {
-      // Selecting a lyric preview selects and sends that exact slide to the
-      // live preview and every connected audience display.
+    card.addEventListener('click', () => {
+      // Selecting a lyric thumbnail changes preview only. The audience output
+      // remains untouched until the operator explicitly chooses Go Live.
       slideIndex = index;
-      liveItem = JSON.parse(JSON.stringify(item));
-      liveIndex = index;
-      liveBlank = false;
       render();
-      await sendDisplays();
     });
     grid.append(card);
   });
