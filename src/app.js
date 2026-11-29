@@ -1184,3 +1184,33 @@ window.churchflowDesktop?.onControllerCommand?.((command) => {
 });
 window.setInterval(publishWebControllerState, 700);
 window.addEventListener('load', publishWebControllerState, { once: true });
+
+async function refreshWebControllerSettings() {
+  const state = await window.churchflowDesktop?.getWebControllerStatus?.().catch(() => ({ running: false }));
+  const enabled = Boolean(state?.running);
+  $('#controllerStatePill').textContent = enabled ? 'On' : 'Off';
+  $('#controllerStatePill').className = `state-pill ${enabled ? 'ready' : 'pending'}`;
+  $('#enableWebController').hidden = enabled;
+  $('#disableWebController').hidden = !enabled;
+  if (!enabled) {
+    $('#controllerAddress').textContent = 'The controller is currently disabled.';
+    $('#controllerPairingCode').value = '';
+  }
+}
+$('#enableWebController').onclick = async () => {
+  const button = $('#enableWebController'); button.disabled = true;
+  try {
+    const result = await window.churchflowDesktop.startWebController();
+    const host = result.addresses?.[0] || '127.0.0.1';
+    $('#controllerAddress').textContent = `Open http://${host}:${result.port}/controller on a device connected to this network.`;
+    $('#controllerPairingCode').value = result.token;
+    await refreshWebControllerSettings();
+  } catch (error) {
+    $('#controllerAddress').textContent = error.message || 'Could not start the Web Controller.';
+  } finally { button.disabled = false; }
+};
+$('#disableWebController').onclick = async () => {
+  await window.churchflowDesktop.stopWebController();
+  await refreshWebControllerSettings();
+};
+refreshWebControllerSettings();
