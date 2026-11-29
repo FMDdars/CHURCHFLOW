@@ -669,7 +669,11 @@ function getNdiRuntimeDllCandidates() {
   const programFiles = process.env.PROGRAMFILES || 'C:\\Program Files';
   const programFilesX86 = process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)';
   const dll = 'Processing.NDI.Lib.x64.dll';
+  const addonRuntimeDirectory = app.isPackaged
+    ? path.join(process.resourcesPath, 'app.asar.unpacked', 'native', 'ndi', 'build', 'Release')
+    : path.join(__dirname, 'native', 'ndi', 'build', 'Release');
   return [
+    path.join(addonRuntimeDirectory, dll),
     process.env.NDI_RUNTIME_DIR_V6 ? path.join(process.env.NDI_RUNTIME_DIR_V6, dll) : '',
     process.env.NDI_RUNTIME_DIR_V5 ? path.join(process.env.NDI_RUNTIME_DIR_V5, dll) : '',
     process.env.NDI_RUNTIME_DIR ? path.join(process.env.NDI_RUNTIME_DIR, dll) : '',
