@@ -28,14 +28,14 @@ let backgroundVideoReadyUrl = null;
 let backgroundRefreshTimer = null;
 
 function defaultData() {
-  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 4, background: null, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
+  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 4, background: null, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', goLive: 'F5', blackout: 'b' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
 }
 
 function load() {
   try {
     const stored = JSON.parse(localStorage.getItem('churchflow-data'));
     if (!stored || !Array.isArray(stored.items)) return defaultData();
-    return { ...defaultData(), ...stored, items: stored.items, service: Array.isArray(stored.service) ? stored.service : [] };
+    return { ...defaultData(), ...stored, items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
   } catch { return defaultData(); }
 }
 
@@ -1002,10 +1002,64 @@ window.addEventListener('beforeunload', () => { if (ndiActive) window.churchflow
 
 // Presentation shortcuts move the workspace preview and audience output together.
 // When different items are selected for preview and live output, each advances independently.
+function shortcutMatches(event, shortcut) {
+  if (!shortcut) return false;
+  return event.key === shortcut || event.code === shortcut;
+}
+
+function refreshShortcutLabels() {
+  const labels = { next: 'shortcutNext', previous: 'shortcutPrevious', goLive: 'shortcutGoLive', blackout: 'shortcutBlackout' };
+  Object.entries(labels).forEach(([action, id]) => {
+    const button = document.getElementById(id);
+    if (button) button.textContent = data.shortcuts?.[action] || 'Not set';
+  });
+}
+
+function captureShortcut(action) {
+  const buttonIds = { next: 'shortcutNext', previous: 'shortcutPrevious', goLive: 'shortcutGoLive', blackout: 'shortcutBlackout' };
+  const button = document.getElementById(buttonIds[action]);
+  if (!button) return;
+  button.textContent = 'Press a key…';
+  const capture = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    document.removeEventListener('keydown', capture, true);
+    if (event.key === 'Escape') { refreshShortcutLabels(); return; }
+    if (['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) { button.textContent = 'Choose a non-modifier key'; return; }
+    data.shortcuts = { ...defaultData().shortcuts, ...(data.shortcuts || {}), [action]: event.key };
+    save();
+    refreshShortcutLabels();
+  };
+  document.addEventListener('keydown', capture, true);
+}
+
+['next', 'previous', 'goLive', 'blackout'].forEach((action) => {
+  const button = document.getElementById(({ next: 'shortcutNext', previous: 'shortcutPrevious', goLive: 'shortcutGoLive', blackout: 'shortcutBlackout' })[action]);
+  if (button) button.addEventListener('click', () => captureShortcut(action));
+});
+refreshShortcutLabels();
+
 window.addEventListener('keydown', async (event) => {
   const target = event.target;
   const isTyping = target && (target.matches('input, textarea, select') || target.isContentEditable);
-  if (isTyping || $('#editor').open || $('#onlineHymnDialog').open) return;
+  if ($('#onlineHymnDialog').open) return;
+  // Ctrl+Arrow navigation is deliberately available inside the lyrics editor,
+  // while ordinary arrow keys remain available for moving the text cursor.
+  if ((isTyping || $('#editor').open) && event.ctrlKey && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+    event.preventDefault();
+    const item = current();
+    const count = slides(item).length;
+    slideIndex = Math.max(0, Math.min(count - 1, slideIndex + (event.key === 'ArrowRight' ? 1 : -1)));
+    if (liveItem) liveIndex = Math.max(0, Math.min(slides(liveItem).length - 1, liveIndex + (event.key === 'ArrowRight' ? 1 : -1)));
+    liveBlank = false;
+    render();
+    await sendDisplays();
+    return;
+  }
+  if (isTyping || $('#editor').open) {
+    if (event.ctrlKey && event.key.toLowerCase() === 's') { event.preventDefault(); save(); }
+    return;
+  }
   const previewItem = current();
   const previewCount = slides(previewItem).length;
   const liveCount = slides(liveItem).length;
@@ -1016,12 +1070,12 @@ window.addEventListener('keydown', async (event) => {
     render();
     return sendDisplays();
   };
-  if (event.key === 'ArrowRight' || event.code === 'Space') {
+  if (shortcutMatches(event, data.shortcuts?.next)) {
     event.preventDefault(); await moveBoth(1);
-  } else if (event.key === 'ArrowLeft') {
+  } else if (shortcutMatches(event, data.shortcuts?.previous)) {
     event.preventDefault(); await moveBoth(-1);
-  } else if (event.key.toLowerCase() === 'b') {
-    liveBlank = true; render(); await sendDisplays();
+  } else if (shortcutMatches(event, data.shortcuts?.blackout)) {
+    event.preventDefault(); liveBlank = true; render(); await sendDisplays();
   } else if (event.key === 'Home') {
     if (previewItem) slideIndex = 0;
     if (liveItem) liveIndex = 0;
@@ -1032,7 +1086,7 @@ window.addEventListener('keydown', async (event) => {
     liveBlank = false; render(); await sendDisplays();
   } else if (event.ctrlKey && event.key.toLowerCase() === 's') {
     event.preventDefault(); save();
-  } else if (event.key === 'F5') {
+  } else if (shortcutMatches(event, data.shortcuts?.goLive)) {
     event.preventDefault(); if (previewItem) { liveItem = JSON.parse(JSON.stringify(previewItem)); liveIndex = slideIndex; liveBlank = false; render(); await sendDisplays(); }
   }
 });
