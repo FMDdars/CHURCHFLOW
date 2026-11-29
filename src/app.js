@@ -367,7 +367,7 @@ async function createOutputCanvas(item, index, blank = false) {
   const isSong = item?.type === 'song';
   const songLayout = isSong ? songSlideLayout(item) : null;
   const isSongTitleSlide = isSong && index === 0;
-  const body = isSong ? (songLayout.pages[index - 1] || []).join('\\n') : (slides(item)[index] || '');
+  const body = isSong ? (songLayout.pages[index - 1] || []).join('\n') : (slides(item)[index] || '');
   if (item?.type !== 'presentation' && data.outputMode !== 'lower-third' && data.background?.url) {
     try {
       if (data.background.type === 'video') {
