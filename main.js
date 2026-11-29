@@ -861,6 +861,21 @@ async function startControllerServer() {
       }
       if (request.method === 'GET' && pathname === '/api/state') return controllerJson(response, 200, controllerState);
       if (request.method === 'GET' && pathname === '/api/library') return controllerJson(response, 200, { items: controllerState.items || [], service: controllerState.service || [] });
+      if (request.method === 'POST' && pathname === '/api/action') {
+        const body = await readControllerBody(request);
+        const allowed = ['openDisplay', 'chooseBackground', 'startNdi', 'stopNdi', 'importPowerPoint'];
+        if (!allowed.includes(body.action)) return controllerJson(response, 400, { error: 'Unsupported action.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'click', id: body.action });
+        return controllerJson(response, 202, { accepted: true });
+      }
+      if (request.method === 'POST' && pathname === '/api/settings') {
+        const body = await readControllerBody(request);
+        if (!['full', 'lower-third'].includes(body.outputMode) || !Number.isInteger(body.lines) || body.lines < 1 || body.lines > 8) return controllerJson(response, 400, { error: 'Invalid output settings.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'settings', outputMode: body.outputMode, lines: body.lines });
+        return controllerJson(response, 202, { accepted: true });
+      }
       if (request.method === 'POST' && pathname === '/api/select') {
         const body = await readControllerBody(request);
         if (!controllerState.items?.some((item) => item.id === body.id)) return controllerJson(response, 404, { error: 'Library item not found.' });
@@ -920,6 +935,9 @@ ipcMain.handle('churchflow:controller-state', (_event, state) => {
     liveBlank: Boolean(state.liveBlank),
     items: Array.isArray(state.items) ? state.items.slice(0, 500).map((item) => ({ id: String(item.id).slice(0, 100), title: String(item.title || '').slice(0, 160), type: String(item.type || 'song').slice(0, 30), slideCount: Math.max(0, Number(item.slideCount) || 0) })) : [],
     service: Array.isArray(state.service) ? state.service.slice(0, 200).map((id) => String(id).slice(0, 100)) : [],
+    outputMode: state.outputMode === 'lower-third' ? 'lower-third' : 'full',
+    lines: Math.max(1, Math.min(8, Number(state.lines) || 4)),
+    ndiActive: Boolean(state.ndiActive),
     updatedAt: Date.now()
   };
   return true;
