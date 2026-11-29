@@ -7,6 +7,7 @@ on:
       - "website/**"
       - "assets/CHURCHFLOW MONOGRAM.svg"
       - "assets/cf BLUE.svg"
+      - "cf BLACK.png"
       - ".github/workflows/deploy-website.yml"
   workflow_dispatch:
 
@@ -38,12 +39,12 @@ jobs:
       - name: Copy official ChurchFlow website and app logos
         run: |
           mkdir -p website/assets
-          cp "assets/cf BLUE.svg" "website/assets/cf BLUE.svg"
+          cp "cf BLACK.png" "website/assets/cf BLACK.png"
           cp "assets/CHURCHFLOW MONOGRAM.svg" "website/assets/CHURCHFLOW MONOGRAM.svg"
 
       - name: Verify website branding assets
         run: |
-          test -s "website/assets/cf BLUE.svg"
+          test -s "website/assets/cf BLACK.png"
           test -s "website/assets/CHURCHFLOW MONOGRAM.svg"
 
       - name: Upload website files
