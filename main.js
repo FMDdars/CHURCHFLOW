@@ -710,6 +710,7 @@ async function downloadNdiRuntimeInstaller() {
     throw new Error('The downloaded NDI Runtime installer failed its size check. No installer was launched.');
   }
   await fsp.writeFile(temporaryPath, installer);
+  await fsp.rm(installerPath, { force: true });
   await fsp.rename(temporaryPath, installerPath);
   return installerPath;
 }
