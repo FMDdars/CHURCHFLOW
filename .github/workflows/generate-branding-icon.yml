@@ -1,0 +1,52 @@
+name: Generate official ChurchFlow Windows icon
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "assets/CHURCHFLOW MONOGRAM.svg"
+      - ".github/workflows/generate-branding-icon.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  generate-icon:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out branding branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install SVG and ICO tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install cairosvg pillow
+      - name: Export multi-resolution Windows ICO
+        run: |
+          python - <<'PY'
+          from io import BytesIO
+          from pathlib import Path
+          import cairosvg
+          from PIL import Image
+
+          source = Path("assets/CHURCHFLOW MONOGRAM.svg")
+          png = cairosvg.svg2png(url=str(source), output_width=256, output_height=256)
+          image = Image.open(BytesIO(png)).convert("RGBA")
+          image.save("assets/churchflow.ico", format="ICO",
+                     sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
+          print("Generated assets/churchflow.ico")
+          PY
+      - name: Commit updated installer and app icon
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/churchflow.ico
+          if git diff --cached --quiet; then
+            echo "The Windows icon is already current."
+          else
+            git commit -m "Generate Windows icon from official ChurchFlow monogram"
+            git push origin HEAD:${{ github.head_ref }}
+          fi
