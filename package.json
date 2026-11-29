@@ -57,12 +57,14 @@
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": false,
+      "perMachine": true,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "ChurchFlow",
-      "artifactName": "ChurchFlow-Setup-${version}-${arch}.${ext}"
+      "artifactName": "ChurchFlow-Setup-${version}-${arch}.${ext}",
+      "include": "build/installer.nsh",
+      "allowElevation": true
     },
     "portable": {
       "artifactName": "ChurchFlow-Portable-${version}-${arch}.${ext}"
@@ -74,20 +76,15 @@
         "repo": "CHURCHFLOW",
         "releaseType": "release"
       }
+    ],
+    "extraResources": [
+      {
+        "from": "NDI 6 Runtime.exe",
+        "to": "NDI 6 Runtime.exe"
+      }
     ]
   },
   "engines": {
     "node": ">=24.0.0 <27"
-  },
-  "extraResources": [
-    {
-      "from": "NDI 6 Runtime.exe",
-      "to": "NDI 6 Runtime.exe"
-    }
-  ],
-  "nsis": {
-    "include": "build/installer.nsh",
-    "perMachine": true,
-    "allowElevation": true
   }
 }
