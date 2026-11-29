@@ -78,5 +78,16 @@
   },
   "engines": {
     "node": ">=24.0.0 <27"
+  },
+  "extraResources": [
+    {
+      "from": "NDI 6 Runtime.exe",
+      "to": "NDI 6 Runtime.exe"
+    }
+  ],
+  "nsis": {
+    "include": "build/installer.nsh",
+    "perMachine": true,
+    "allowElevation": true
   }
 }
