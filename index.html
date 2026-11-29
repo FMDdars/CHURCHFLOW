@@ -118,11 +118,11 @@
   </dialog>
   <dialog id="editor">
     <form method="dialog" id="editorForm">
-      <div class="dialog-head"><h2 id="editorTitle">Add song</h2><button class="icon-btn" value="cancel">×</button></div>
+      <div class="dialog-head"><h2 id="editorTitle">Add song</h2><button class="icon-btn" type="submit" formnovalidate value="cancel" aria-label="Cancel">×</button></div>
       <label>Title<input id="itemTitle" required maxlength="100" placeholder="Song or slide title"></label>
       <label>Content<textarea id="itemBody" rows="8" placeholder="Enter lyrics or slide text. Separate slides with a line containing ---"></textarea></label>
       <p class="muted editor-shortcut-hint">While editing a song: press <strong>Alt + ←</strong> or <strong>Alt + →</strong> to browse slides. Your edits remain a draft until you click Save.</p>
-      <div class="dialog-actions"><button class="btn btn-subtle" value="cancel">Cancel</button><button id="saveItem" class="btn btn-primary" value="default">Save to library</button></div>
+      <div class="dialog-actions"><button class="btn btn-subtle" type="submit" formnovalidate value="cancel">Cancel</button><button id="saveItem" class="btn btn-primary" value="default">Save to library</button></div>
     </form>
   </dialog>
 
