@@ -680,9 +680,29 @@ function loadNdiAddon() {
   }
 }
 
+async function launchBundledNdiRuntime() {
+  const runtimePath = path.join(process.resourcesPath, 'NDI 6 Runtime.exe');
+  if (!app.isPackaged || !fs.existsSync(runtimePath)) return false;
+  const launchError = await shell.openPath(runtimePath);
+  return !launchError;
+}
+
+function bundledNdiAddonExists() {
+  const relative = path.join('native', 'ndi', 'build', 'Release', 'churchflow_ndi.node');
+  const addonPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'app.asar.unpacked', relative)
+    : path.join(__dirname, relative);
+  return fs.existsSync(addonPath);
+}
+
 ipcMain.handle('churchflow:ndi-start', async (_event, settings) => {
   const addon = loadNdiAddon();
-  if (!addon) throw new Error('The NDI native module is not available in this build. Reinstall or rebuild ChurchFlow with NDI support. Desktop Capture remains available in the meantime.');
+  if (!addon) {
+    if (bundledNdiAddonExists() && await launchBundledNdiRuntime()) {
+      throw new Error('The official NDI 6 Runtime installer has been opened. Complete its setup, restart ChurchFlow, and then start NDI output again.');
+    }
+    throw new Error('The NDI native module is not available in this build. Reinstall or rebuild ChurchFlow with NDI support. Desktop Capture remains available in the meantime.');
+  }
   const allowedProfiles = ['1080p · 30 fps', '1080p · 60 fps', '720p · 30 fps', '720p · 60 fps'];
   const requestedProfile = String(settings?.profile || '1080p · 30 fps');
   if (!allowedProfiles.includes(requestedProfile)) throw new Error('Choose a supported NDI output profile.');
