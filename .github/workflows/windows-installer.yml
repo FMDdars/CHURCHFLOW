@@ -132,8 +132,16 @@ jobs:
           if (-not ($assets.Name -contains "latest.yml")) {
             throw "latest.yml is not present in the release upload set."
           }
-          $runtime = (Resolve-Path "NDI 6 Runtime.exe").Path
-          gh release upload "v0.9.${{ github.run_number }}" $assets.FullName $runtime --clobber
+          # Stage the runtime under a filename without spaces. This keeps
+          # the GitHub Release asset name deterministic across PowerShell/gh.
+          $runtimeAssetPath = Join-Path "dist" "NDI-6-Runtime.exe"
+          Copy-Item -LiteralPath "NDI 6 Runtime.exe" -Destination $runtimeAssetPath -Force
+          $runtimeAsset = Get-Item -LiteralPath $runtimeAssetPath
+          $uploadFiles = @($assets.FullName) + @($runtimeAsset.FullName)
+          & gh release upload "v0.9.${{ github.run_number }}" @uploadFiles --clobber
+          if ($LASTEXITCODE -ne 0) {
+            throw "GitHub Release asset upload failed with exit code $LASTEXITCODE."
+          }
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -144,7 +152,7 @@ jobs:
           assets="$(gh release view "v0.9.${{ github.run_number }}" --json assets --jq '.assets[].name')"
           printf '%s\n' "$assets" | grep -Fx "latest.yml"
           printf '%s\n' "$assets" | grep -E '^ChurchFlow-Setup-.*\.exe$'
-          printf '%s\n' "$assets" | grep -Fx "NDI 6 Runtime.exe"
+          printf '%s\n' "$assets" | grep -Fx "NDI-6-Runtime.exe"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
