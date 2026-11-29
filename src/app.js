@@ -273,7 +273,8 @@ function renderSongSlideStrip(item) {
   const strip = $('#songSlideStrip');
   if (!strip) return;
   strip.innerHTML = '';
-  strip.hidden = item?.type !== 'song';
+  // Show the slide strip for songs, imported PowerPoint/PDF files, and ordinary slides.
+  strip.hidden = !item;
   if (strip.hidden) return;
 
   const pages = slides(item);
@@ -292,7 +293,7 @@ function renderSongSlideStrip(item) {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = `song-slide-card${slideIndex === index ? ' is-selected' : ''}${isLive ? ' is-live' : ''}`;
-    card.setAttribute('aria-label', index === 0 ? 'Preview song title slide' : `Preview lyric slide ${index + 1}`);
+    card.setAttribute('aria-label', `Send ${item.title || 'presentation'} slide ${index + 1} live`);
     if (isLive) card.setAttribute('aria-current', 'true');
     const number = document.createElement('span');
     number.className = 'song-slide-number';
@@ -311,9 +312,16 @@ function renderSongSlideStrip(item) {
     }).catch((error) => {
       marker.textContent = error.message || 'Preview unavailable';
     });
-    card.addEventListener('click', () => {
+    card.addEventListener('click', async () => {
+      // A thumbnail click selects the slide and immediately sends that exact
+      // slide to every audience output, including secondary displays and NDI.
       slideIndex = index;
+      liveItem = JSON.parse(JSON.stringify(item));
+      liveIndex = index;
+      liveBlank = false;
       render();
+      try { await sendDisplays(); }
+      catch (error) { console.error('Could not send the selected slide to the audience output:', error); }
     });
     list.append(card);
   });
