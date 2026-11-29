@@ -855,7 +855,7 @@ async function startControllerServer() {
       }
       if (!['GET', 'POST'].includes(request.method)) return controllerJson(response, 405, { error: 'Method not allowed.' });
       const supplied = String(request.headers.authorization || '').replace(/^Bearer\s+/i, '');
-      if (!controllerToken || !crypto.timingSafeEqual(Buffer.from(supplied.padEnd(controllerToken.length, '\0').slice(0, controllerToken.length)), Buffer.from(controllerToken))) {
+      const suppliedBuffer = Buffer.from(supplied);\n      const expectedBuffer = Buffer.from(controllerToken || '');\n      if (!controllerToken || suppliedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(suppliedBuffer, expectedBuffer)) {
         return controllerJson(response, 401, { error: 'Pairing code is invalid.' });
       }
       if (request.method === 'GET' && pathname === '/api/state') return controllerJson(response, 200, controllerState);
