@@ -6,8 +6,7 @@
   IfFileExists "$INSTDIR\resources\NDI 6 Runtime.exe" 0 ndi_runtime_missing
   DetailPrint "Starting the official NDI 6 Runtime installer..."
   ExecWait '"$INSTDIR\resources\NDI 6 Runtime.exe" /NORESTART' $0
-  IfErrors ndi_runtime_failed
-  Goto ndi_runtime_done
+  IntCmp $0 0 ndi_runtime_done ndi_runtime_failed ndi_runtime_failed
 ndi_runtime_present:
   DetailPrint "NDI 6 Runtime is already installed."
   Goto ndi_runtime_done
