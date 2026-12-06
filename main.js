@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 const { execFile } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const http = require('node:http');
+const QRCode = require('qrcode');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 
@@ -822,6 +823,9 @@ ipcMain.handle('churchflow:ndi-stop', () => {
 // exposes Electron IPC directly; it accepts a small allowlist of presentation commands.
 let controllerServer = null;
 let controllerToken = null;
+let controllerPairCode = null;
+let controllerQrDataUrl = null;
+const controllerPairAttempts = new Map();
 let controllerState = { connected: false, updatedAt: 0 };
 const CONTROLLER_PORT = 47821;
 const CONTROLLER_COMMANDS = new Set(['previous', 'next', 'go-live', 'blackout', 'clear']);
@@ -848,13 +852,19 @@ async function readControllerBody(request) {
   return body ? JSON.parse(body) : {};
 }
 async function startControllerServer() {
-  if (controllerServer) return { running: true, port: CONTROLLER_PORT, token: controllerToken, addresses: controllerAddresses() };
-  controllerToken = crypto.randomBytes(24).toString('base64url');
+  if (controllerServer) return { running: true, port: CONTROLLER_PORT, token: controllerToken, pairingCode: controllerPairCode, qrDataUrl: controllerQrDataUrl, addresses: controllerAddresses() };
+  controllerToken = crypto.randomBytes(32).toString('base64url');
+  controllerPairCode = String(crypto.randomInt(0, 100000000)).padStart(8, '0');
+  const addresses = controllerAddresses();
+  const qrHost = addresses[0] || '127.0.0.1';
+  const qrUrl = new URL(`http://${qrHost}:${CONTROLLER_PORT}/controller`);
+  qrUrl.searchParams.set('code', controllerPairCode);
+  controllerQrDataUrl = await QRCode.toDataURL(qrUrl.toString(), { errorCorrectionLevel: 'M', margin: 1, width: 240 });
   controllerServer = http.createServer(async (request, response) => {
     try {
       const pathname = new URL(request.url, 'http://localhost').pathname;
       if (request.method === 'GET' && pathname === '/controller') {
-        response.writeHead(302, { Location: '/controller.html', 'Cache-Control': 'no-store' });
+        response.writeHead(302, { Location: `/controller.html${new URL(request.url, 'http://localhost').search}`, 'Cache-Control': 'no-store' });
         response.end(); return;
       }
       if (request.method === 'GET' && ['/controller.html', '/controller.js', '/controller.css'].includes(pathname)) {
@@ -862,6 +872,25 @@ async function startControllerServer() {
         const type = pathname.endsWith('.html') ? 'text/html; charset=utf-8' : pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8';
         response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'self'; connect-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:" });
         fs.createReadStream(file).pipe(response); return;
+      }
+      if (request.method === 'POST' && pathname === '/api/pair') {
+        const ip = request.socket.remoteAddress || 'unknown';
+        const now = Date.now();
+        const attempt = controllerPairAttempts.get(ip) || { failures: 0, blockedUntil: 0 };
+        if (attempt.blockedUntil > now) return controllerJson(response, 429, { error: 'Too many pairing attempts. Wait five minutes and try again.' });
+        const body = await readControllerBody(request);
+        const suppliedCode = String(body.code || '');
+        const expectedCode = String(controllerPairCode || '');
+        const valid = /^\d{8}$/.test(suppliedCode) && suppliedCode.length === expectedCode.length
+          && crypto.timingSafeEqual(Buffer.from(suppliedCode), Buffer.from(expectedCode));
+        if (!valid) {
+          attempt.failures += 1;
+          if (attempt.failures >= 5) { attempt.failures = 0; attempt.blockedUntil = now + 5 * 60 * 1000; }
+          controllerPairAttempts.set(ip, attempt);
+          return controllerJson(response, 401, { error: 'Pairing code is incorrect or expired.' });
+        }
+        controllerPairAttempts.delete(ip);
+        return controllerJson(response, 200, { token: controllerToken });
       }
       if (!['GET', 'POST'].includes(request.method)) return controllerJson(response, 405, { error: 'Method not allowed.' });
       const supplied = String(request.headers.authorization || '').replace(/^Bearer\s+/i, '');
@@ -925,16 +954,16 @@ async function startControllerServer() {
     controllerServer.once('error', reject);
     controllerServer.listen(CONTROLLER_PORT, '0.0.0.0', resolve);
   });
-  return { running: true, port: CONTROLLER_PORT, token: controllerToken, addresses: controllerAddresses() };
+  return { running: true, port: CONTROLLER_PORT, token: controllerToken, pairingCode: controllerPairCode, qrDataUrl: controllerQrDataUrl, addresses };
 }
 function stopControllerServer() {
   if (controllerServer) controllerServer.close();
-  controllerServer = null; controllerToken = null;
+  controllerServer = null; controllerToken = null; controllerPairCode = null; controllerQrDataUrl = null; controllerPairAttempts.clear();
   return { running: false };
 }
 ipcMain.handle('churchflow:controller-start', startControllerServer);
 ipcMain.handle('churchflow:controller-stop', stopControllerServer);
-ipcMain.handle('churchflow:controller-status', () => ({ running: Boolean(controllerServer), port: CONTROLLER_PORT, addresses: controllerServer ? controllerAddresses() : [] }));
+ipcMain.handle('churchflow:controller-status', () => ({ running: Boolean(controllerServer), port: CONTROLLER_PORT, addresses: controllerServer ? controllerAddresses() : [], pairingCode: controllerServer ? controllerPairCode : null, qrDataUrl: controllerServer ? controllerQrDataUrl : null }));
 ipcMain.handle('churchflow:controller-state', (_event, state) => {
   if (!state || typeof state !== 'object') return false;
   controllerState = {
