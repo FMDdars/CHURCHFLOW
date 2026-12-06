@@ -98,20 +98,24 @@ function searchScore(item, queryText) {
   if (!query) return 1;
   const title = normalize(item.title);
   const body = normalize(item.body);
-  const all = `${title} ${body}`;
-  if (title.includes(query)) return 100;
-  if (all.includes(query)) return 85;
-  const words = query.split(' ');
-  let hits = 0;
+  if (title === query) return 120;
+  if (title.includes(query)) return 110;
+  if (body.includes(query)) return 100;
+  const words = query.split(' ').filter(Boolean);
+  const titleWords = title.split(' ');
+  const bodyWords = body.split(' ');
+  let titleHits = 0;
+  let lyricHits = 0;
   for (const word of words) {
-    if (!word) continue;
-    const titleWords = title.split(' ');
-    const bodyWords = body.split(' ');
-    const found = titleWords.some((candidate) => candidate.includes(word) || editDistance(word, candidate) <= Math.max(1, Math.floor(word.length * 0.25)))
-      || bodyWords.some((candidate) => candidate.includes(word));
-    if (found) hits += 1;
+    const titleMatch = titleWords.some((candidate) => candidate.includes(word)
+      || (word.length >= 4 && editDistance(word, candidate) <= Math.max(1, Math.floor(word.length * 0.25))));
+    const lyricMatch = bodyWords.some((candidate) => candidate.includes(word));
+    if (titleMatch) titleHits += 1;
+    if (lyricMatch) lyricHits += 1;
   }
-  return (hits / Math.max(1, words.length)) * 70;
+  const titleScore = titleHits / words.length;
+  const lyricScore = lyricHits / words.length;
+  return Math.max(titleScore * 82, lyricScore * 96, (titleScore * 0.35 + lyricScore * 0.65) * 90);
 }
 
 function renderLibrary() {
@@ -142,7 +146,28 @@ function renderLibrary() {
       if (item.type === 'presentation') meta.textContent = `POWERPOINT / PDF · ${item.slideCount || '…'} slides`;
       else meta.textContent = `${item.type === 'song' ? 'SONG' : 'ANNOUNCEMENT'} · ${slides(item).length} slides`;
       element.append(title, meta);
-      element.onclick = () => { searchOpen = false; selected = item.id; slideIndex = 0; render(); };
+      const inService = data.service.includes(item.id);
+      if (item.type === 'song') {
+        const serviceAction = document.createElement('button');
+        serviceAction.type = 'button';
+        serviceAction.className = 'search-add-service';
+        serviceAction.textContent = inService ? '✓ In service' : '＋ Add to service';
+        serviceAction.disabled = inService;
+        serviceAction.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (data.service.includes(item.id)) return;
+          data.service.push(item.id);
+          save();
+          renderService();
+          serviceAction.textContent = '✓ In service';
+          serviceAction.disabled = true;
+        });
+        element.append(serviceAction);
+      }
+      element.onclick = (event) => {
+        if (event.target.closest('.search-add-service')) return;
+        searchOpen = false; selected = item.id; slideIndex = 0; render();
+      };
       library.append(element);
     });
   if (!library.children.length && tab === 'presentations') {
@@ -151,7 +176,7 @@ function renderLibrary() {
     library.append(empty);
   } else if (!library.children.length && tab === 'songs' && query.trim()) {
     const empty = document.createElement('p'); empty.className = 'empty-library';
-    empty.textContent = 'No saved song found. Searching online lyrics catalogues automatically…';
+    empty.textContent = 'No saved song or matching lyric line found. To search online catalogues, choose the Online lyrics tab.';
     library.append(empty);
   }
 }
@@ -160,7 +185,7 @@ function renderOnlineResults() {
   const library = $('#libraryList'); library.innerHTML = '';
   if (!onlineResults.length) {
     const hint = document.createElement('p'); hint.className = 'empty-library';
-    hint.textContent = 'Search all online lyrics sources at once. Your saved songs and imported OpenLyrics collection remain available offline.';
+    hint.textContent = 'Search online catalogues by song title, artist, or a lyric line. Online search runs only when you choose this tab.';
     library.append(hint); return;
   }
   onlineResults.forEach((result) => {
@@ -793,23 +818,9 @@ $('#search').addEventListener('input', () => {
     return;
   }
 
+  // Local song search is always offline-first. Online catalogues are queried
+  // only after the operator explicitly opens the Online lyrics tab.
   renderLibrary();
-  if (tab !== 'songs' || query.length < 2) return;
-  // Only suppress online lookup when the complete title is already saved.
-  // Fuzzy lyric/body matches must not block a search for an unsaved song title.
-  const normalizedQuery = normalize(query);
-  const exactLocalTitle = data.items.some((item) =>
-    item.type === 'song' && normalize(item.title) === normalizedQuery
-  );
-  if (exactLocalTitle) return;
-  onlineSearchTimer = setTimeout(() => {
-    if ($('#search').value.trim() !== query || tab !== 'songs') return;
-    tab = 'online';
-    document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
-    onlineResults = [];
-    renderLibrary();
-    searchOnline();
-  }, 500);
 });
 $('#search').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && tab === 'online') {
