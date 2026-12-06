@@ -61,6 +61,18 @@
     </section>
 
     <section class="settings-section">
+      <h3>Keyboard shortcuts</h3>
+      <p class="muted">Choose a button, then press the key to assign. Escape cancels. While editing lyrics, Ctrl + Left / Right browses slides without moving the text cursor. Shortcuts are saved on this device.</p>
+      <div class="shortcut-grid">
+        <label>Previous<button id="shortcutPrevious" class="btn btn-subtle full" type="button">ArrowLeft</button></label>
+        <label>Next<button id="shortcutNext" class="btn btn-subtle full" type="button">ArrowRight</button></label>
+        <label>Go live<button id="shortcutGoLive" class="btn btn-subtle full" type="button">F5</button></label>
+        <label>Black screen<button id="shortcutBlackout" class="btn btn-subtle full" type="button">b</button></label>
+      </div>
+      <p id="shortcutStatus" class="muted" aria-live="polite">Default shortcuts are active.</p>
+    </section>
+
+    <section class="settings-section">
       <h3>Broadcast output</h3>
       <div class="output-card" id="ndiCard">
         <div class="output-title"><strong>NDI sender</strong><span id="ndiState" class="state-pill pending">SDK required</span></div>
