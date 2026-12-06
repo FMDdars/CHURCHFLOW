@@ -301,7 +301,9 @@ ipcMain.handle('churchflow:download-update', async () => {
 });
 ipcMain.handle('churchflow:install-update', () => {
   if (updateState.status !== 'downloaded') throw new Error('The update has not finished downloading.');
-  setImmediate(() => autoUpdater.quitAndInstall());
+  // NSIS updates must run silently: the user should never see the setup wizard again.
+  // The installer replaces the app files in place, then relaunches ChurchFlow.
+  setImmediate(() => autoUpdater.quitAndInstall(true, true));
   return true;
 });
 ipcMain.handle('churchflow:diagnostics', async () => {
