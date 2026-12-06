@@ -1055,7 +1055,7 @@ function showUpdateState(state) {
   const title = $('#updateTitle'); const message = $('#updateMessage'); const progress = $('#updateProgress'); const install = $('#installUpdate');
   if (state.status === 'available') {
     title.textContent = `ChurchFlow ${state.version} is available`;
-    message.textContent = 'A new version is ready to download. Your current installation will remain available until you choose to update.';
+    message.textContent = 'A new version is ready. Download it here, then restart ChurchFlow to finish the update—no setup wizard or manual reinstall.';
     install.hidden = false; install.textContent = 'Download update'; updateReadyToInstall = false;
     if (!updateDialog.open) updateDialog.showModal();
   } else if (state.status === 'current') {
@@ -1065,7 +1065,7 @@ function showUpdateState(state) {
   } else if (state.status === 'downloading') {
     title.textContent = 'Downloading ChurchFlow update'; message.textContent = 'Please keep ChurchFlow open while the update downloads.'; progress.textContent = `${state.percent || 0}%`; install.hidden = true;
   } else if (state.status === 'downloaded') {
-    title.textContent = 'Update ready to install'; message.textContent = `ChurchFlow ${state.version} has downloaded successfully.`; progress.textContent = 'ChurchFlow will restart to finish updating.'; install.hidden = false; install.textContent = 'Restart and install'; updateReadyToInstall = true;
+    title.textContent = 'Update ready'; message.textContent = `ChurchFlow ${state.version} has downloaded. Restart the app to apply it automatically; you will not need to run the installer.`; progress.textContent = 'ChurchFlow will close briefly, update its files, and reopen.'; install.hidden = false; install.textContent = 'Restart and update'; updateReadyToInstall = true;
     if (!updateDialog.open) updateDialog.showModal();
   } else if (state.status === 'error') {
     title.textContent = 'Update check unavailable'; message.textContent = state.message || 'Could not check for updates. You can try again later.'; progress.textContent = ''; install.hidden = true;
