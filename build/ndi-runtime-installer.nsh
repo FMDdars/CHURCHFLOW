@@ -9,6 +9,9 @@
   IfFileExists "$PROGRAMFILES64\NDI\NDI 6 Runtime\Processing.NDI.Lib.x64.dll" ndi_runtime_already_installed
   IfFileExists "$PROGRAMFILES\NDI\NDI 6 Runtime\v6\Processing.NDI.Lib.x64.dll" ndi_runtime_already_installed
   IfFileExists "$PROGRAMFILES\NDI\NDI 6 Runtime\Processing.NDI.Lib.x64.dll" ndi_runtime_already_installed
+  IfFileExists "$PROGRAMFILES64\NDI\NDI 5 Runtime\Processing.NDI.Lib.x64.dll" ndi_runtime_already_installed
+  IfFileExists "$PROGRAMFILES64\NDI\NDI 5 Runtime\v5\Processing.NDI.Lib.x64.dll" ndi_runtime_already_installed
+  IfFileExists "$PROGRAMFILES\NDI\NDI 5 Runtime\Processing.NDI.Lib.x64.dll" ndi_runtime_already_installed
   IfFileExists "$SYSDIR\Processing.NDI.Lib.x64.dll" ndi_runtime_already_installed
 
   DetailPrint "Installing the NDI Runtime..."
