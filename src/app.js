@@ -72,7 +72,7 @@ function slides(item) {
     const layout = songSlideLayout(item);
     return layout.pages.map((lines) => lines.join('\n'));
   }
-  return (item?.body || '').split(/\n---\n/g).map((part) => part.trim()).filter(Boolean);
+  return (item?.body || '').split(/\\n---\\n/g).map((part) => part.trim()).filter(Boolean);
 }
 function current() { return data.items.find((item) => item.id === selected) || null; }
 function normalize(value) {
