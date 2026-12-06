@@ -39,7 +39,7 @@ jobs:
           if ($runtime.Length -lt 1000000) {
             throw "The NDI 6 Runtime redistributable is missing or unexpectedly small."
           }
-          Write-Host "The NDI 6 Runtime installer will be published as a separate optional release asset."
+          Write-Host "The NDI 6 Runtime installer is bundled into ChurchFlow setup and also published as a portable-build fallback asset."
 
       - name: Set up Node.js 24 LTS
         uses: actions/setup-node@v4
@@ -74,7 +74,7 @@ jobs:
             --draft \
             --verify-tag \
             --title "ChurchFlow 0.9.${{ github.run_number }}" \
-            --notes "ChurchFlow Windows release with automatic in-app updates. The official NDI 6 Runtime installer is a separate release asset and is downloaded only when NDI is enabled on a computer without a compatible runtime."
+            --notes "ChurchFlow Windows release with automatic in-app updates. ChurchFlow setup silently installs the bundled official NDI 6 Runtime when it is missing; the portable build installs it automatically on first NDI use."
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
