@@ -225,3 +225,11 @@ body{margin:0;min-width:900px}.topbar{height:72px;border-bottom:1px solid var(--
 
 
 .shortcut-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.shortcut-grid label{display:grid;gap:6px;color:var(--muted);font-size:12px}.shortcut-grid button{font-size:13px}
+
+/* Compact local Web Controller pairing card */
+.controller-pairing{display:flex;align-items:center;gap:14px;margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.controller-pairing[hidden]{display:none}
+.controller-qr{width:148px;height:148px;object-fit:contain;background:#fff;border-radius:7px;padding:5px}
+.controller-pair-details{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
+.controller-pair-details strong{font-size:24px;letter-spacing:3px;color:var(--text);font-variant-numeric:tabular-nums}
+@media(max-width:560px){.controller-pairing{gap:9px}.controller-qr{width:120px;height:120px}.controller-pair-details strong{font-size:20px}}
