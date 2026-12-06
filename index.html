@@ -7,6 +7,7 @@
   <title>ChurchFlow — Worship Presentation</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="assets/CHURCHFLOW%20MONOGRAM.svg">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem('churchflow-theme')==='light'?'light':'dark'}catch{document.documentElement.dataset.theme='dark'}</script>
   <link rel="stylesheet" href="src/styles.css">
 </head>
 <body>
@@ -17,7 +18,7 @@
   </div>
   <header class="topbar">
     <div class="brand"><img class="brand-logo" src="assets/CHURCHFLOW MONOGRAM.svg" alt="ChurchFlow"><div><strong>ChurchFlow</strong><small>Worship presentation</small></div></div>
-    <div class="top-actions"><span id="saveStatus" class="status">Saved locally</span><button id="settingsButton" class="btn btn-subtle settings-button" type="button" aria-label="Open ChurchFlow settings" aria-haspopup="dialog" aria-controls="settingsDialog"><svg class="settings-gear" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.1"/><circle cx="15" cy="12" r="2.1"/><circle cx="8" cy="18" r="2.1"/></svg><span>Settings</span></button><button id="checkUpdates" class="btn btn-subtle">Check for updates</button><button id="importPowerPoint" class="btn btn-subtle">＋ Import PowerPoint</button><button id="openDisplay" class="btn btn-primary">Open display</button></div>
+    <div class="top-actions"><span id="saveStatus" class="status">Saved locally</span><button id="themeToggle" class="icon-btn theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode"><svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg><svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.6 8.6 0 1 0 20.5 14.2Z"/></svg></button><button id="settingsButton" class="btn btn-subtle settings-button" type="button" aria-label="Open ChurchFlow settings" aria-haspopup="dialog" aria-controls="settingsDialog"><svg class="settings-gear" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.1"/><circle cx="15" cy="12" r="2.1"/><circle cx="8" cy="18" r="2.1"/></svg><span>Settings</span></button><button id="checkUpdates" class="btn btn-subtle">Check for updates</button><button id="importPowerPoint" class="btn btn-subtle">＋ Import PowerPoint</button><button id="openDisplay" class="btn btn-primary">Open display</button></div>
   </header>
   <main class="workspace">
     <aside class="library panel">
