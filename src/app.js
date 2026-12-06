@@ -367,7 +367,6 @@ function render() {
   $('#previewItemTitle').hidden = !item?.title;
   $('#slideCounter').textContent = `Slide ${item ? slideIndex + 1 : 0} of ${count}`;
   $('#presenterViewButton').hidden = item?.type !== 'presentation' && liveItem?.type !== 'presentation';
-  paint($('#preview'), item, slideIndex);
   renderSongSlideStrip(item);
   paint($('#livePreview'), liveItem, liveIndex, liveBlank);
   if ($('#presenterDialog').open) updatePresenterView().catch(console.error);
@@ -836,11 +835,43 @@ $('#editSelectedSong').onclick = () => {
   const item = current();
   if (!item || item.type !== 'song') return;
   editingId = item.id;
-  $('#editorTitle').textContent = 'Edit song lyrics';
-  $('#itemTitle').value = item.title || '';
-  $('#itemBody').value = item.body || '';
-  $('#editor').dataset.type = 'song';
-  $('#editor').showModal();
+  $('#inlineSongTitle').value = item.title || '';
+  $('#inlineSongBody').value = item.body || '';
+  $('#inlineSongEditor').hidden = false;
+  $('#inlineSongEditor').classList.add('is-open');
+  $('#inlineSongTitle').focus();
+  renderSongSlideStrip(item);
+};
+function closeInlineSongEditor() {
+  $('#inlineSongEditor').hidden = true;
+  $('#inlineSongEditor').classList.remove('is-open');
+  editingId = null;
+  render();
+}
+$('#closeInlineSongEditor').onclick = closeInlineSongEditor;
+$('#cancelInlineSongEdit').onclick = closeInlineSongEditor;
+$('#saveInlineSongEdit').onclick = async () => {
+  const item = data.items.find((entry) => entry.id === editingId);
+  const title = $('#inlineSongTitle').value.trim();
+  if (!item || item.type !== 'song' || !title) {
+    $('#inlineSongTitle').focus();
+    return;
+  }
+  item.title = title;
+  item.body = $('#inlineSongBody').value;
+  let updateLiveOutput = false;
+  if (liveItem?.id === item.id) {
+    liveItem = JSON.parse(JSON.stringify(item));
+    liveIndex = Math.min(liveIndex, Math.max(0, slides(liveItem).length - 1));
+    updateLiveOutput = true;
+  }
+  if (selected === item.id) slideIndex = Math.min(slideIndex, Math.max(0, slides(item).length - 1));
+  save();
+  $('#inlineSongEditor').hidden = true;
+  $('#inlineSongEditor').classList.remove('is-open');
+  editingId = null;
+  render();
+  if (updateLiveOutput) await sendDisplays();
 };
 $('#addSlide').onclick = () => addItem('slide');
 $('#importPowerPoint').onclick = importPowerPoint;
