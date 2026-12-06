@@ -1175,3 +1175,90 @@ window.addEventListener('load', () => {
     }
   }, 6000);
 }, { once: true });
+
+
+// Web Controller bridge: the desktop remains the single source of presentation state.
+function publishWebControllerState() {
+  const preview = current();
+  window.churchflowDesktop?.publishControllerState?.({
+    selectedTitle: preview?.title || '',
+    slideIndex,
+    slideCount: preview ? slides(preview).length : 0,
+    liveTitle: liveItem?.title || '',
+    liveIndex,
+    liveBlank,
+    items: data.items.map((item) => ({ id: item.id, title: item.title, type: item.type, slideCount: slides(item).length })),
+    service: data.service,
+    outputMode: data.outputMode,
+    lines: data.lyricsLinesPerSlide,
+    ndiActive
+  }).catch(() => {});
+}
+window.churchflowDesktop?.onControllerCommand?.((command) => {
+  if (typeof command === 'object' && command) {
+    if (command.type === 'settings') {
+      data.outputMode = command.outputMode === 'lower-third' ? 'lower-third' : 'full';
+      data.lyricsLinesPerSlide = Math.max(1, Math.min(8, Number(command.lines) || 4));
+      $('#outputMode').value = data.outputMode;
+      $('#lyricsLinesPerSlide').value = String(data.lyricsLinesPerSlide);
+      if (current()) slideIndex = Math.min(slideIndex, slides(current()).length - 1);
+      if (liveItem) liveIndex = Math.min(liveIndex, slides(liveItem).length - 1);
+      save(); render(); sendDisplays().catch(console.error);
+    } else if (command.type === 'click' && ['openDisplay', 'startNdi', 'stopNdi', 'chooseBackground', 'importPowerPoint'].includes(command.id)) {
+      const selectors = { openDisplay: '#openDisplay', startNdi: '#startNdi', stopNdi: '#stopNdi', chooseBackground: '#chooseBackground', importPowerPoint: '#importPowerPoint' };
+      $(selectors[command.id])?.click();
+    } else if (command.type === 'select') {
+      const item = data.items.find((entry) => entry.id === command.id);
+      if (item) { selected = item.id; slideIndex = 0; render(); }
+    } else if (command.type === 'service-add') {
+      if (data.items.some((entry) => entry.id === command.id) && !data.service.includes(command.id)) {
+        data.service.push(command.id); save(); renderService();
+      }
+    } else if (command.type === 'service-reorder' && Array.isArray(command.ids)) {
+      const valid = command.ids.length === data.service.length && new Set(command.ids).size === data.service.length && command.ids.every((id) => data.service.includes(id));
+      if (valid) { data.service = command.ids.slice(); save(); renderService(); }
+    }
+    publishWebControllerState();
+    return;
+  }
+  if (command === 'previous' || command === 'next') {
+    const key = command === 'previous' ? 'ArrowLeft' : 'ArrowRight';
+    window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    return;
+  }
+  const actions = { 'go-live': '#goLive', blackout: '#blackout', clear: '#blackout' };
+  const selector = actions[command];
+  if (selector) $(selector)?.click();
+});
+window.setInterval(publishWebControllerState, 700);
+window.addEventListener('load', publishWebControllerState, { once: true });
+
+async function refreshWebControllerSettings() {
+  const state = await window.churchflowDesktop?.getWebControllerStatus?.().catch(() => ({ running: false }));
+  const enabled = Boolean(state?.running);
+  $('#controllerStatePill').textContent = enabled ? 'On' : 'Off';
+  $('#controllerStatePill').className = `state-pill ${enabled ? 'ready' : 'pending'}`;
+  $('#enableWebController').hidden = enabled;
+  $('#disableWebController').hidden = !enabled;
+  if (!enabled) {
+    $('#controllerAddress').textContent = 'The controller is currently disabled.';
+    $('#controllerPairingCode').value = '';
+  }
+}
+$('#enableWebController').onclick = async () => {
+  const button = $('#enableWebController'); button.disabled = true;
+  try {
+    const result = await window.churchflowDesktop.startWebController();
+    const host = result.addresses?.[0] || '127.0.0.1';
+    $('#controllerAddress').textContent = `Open http://${host}:${result.port}/controller on a device connected to this network.`;
+    $('#controllerPairingCode').value = result.token;
+    await refreshWebControllerSettings();
+  } catch (error) {
+    $('#controllerAddress').textContent = error.message || 'Could not start the Web Controller.';
+  } finally { button.disabled = false; }
+};
+$('#disableWebController').onclick = async () => {
+  await window.churchflowDesktop.stopWebController();
+  await refreshWebControllerSettings();
+};
+refreshWebControllerSettings();
