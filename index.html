@@ -34,10 +34,17 @@
     </aside>
     <section class="center panel">
       <div class="center-bottom">
-        <div class="preview-heading"><div class="preview-title-group"><div><h3>Slide preview</h3><span id="slideCounter" class="muted">Slide 1 of 1</span></div><span id="previewItemTitle" class="preview-item-title" hidden></span></div><div class="preview-nav"><button id="presenterViewButton" class="btn btn-subtle" hidden>Presenter view</button><button id="prevSlide" class="icon-btn">←</button><button id="nextSlide" class="icon-btn">→</button></div></div>
-        <div id="preview" class="slide-preview"><div class="preview-content"><span class="eyebrow">CHURCHFLOW PREVIEW</span><h1>Select an item</h1><p>Choose a song or slide from your library.</p></div></div>
+        <div class="slides-toolbar">
+          <div class="slides-toolbar-title"><h3>Slides</h3><span id="slideCounter" class="muted">Slide 1 of 1</span><span id="previewItemTitle" class="preview-item-title" hidden></span></div>
+          <div class="preview-nav"><button id="presenterViewButton" class="btn btn-subtle" hidden>Presenter view</button><button id="prevSlide" class="icon-btn" aria-label="Previous slide">←</button><button id="nextSlide" class="icon-btn" aria-label="Next slide">→</button></div>
+        </div>
         <div id="songSlideStrip" class="song-slide-strip" aria-label="Live slide status and slide thumbnails" hidden></div>
-        
+        <section id="inlineSongEditor" class="inline-song-editor" aria-label="Edit selected song" hidden>
+          <div class="inline-editor-heading"><div><h3>Edit selected song</h3><p class="muted">Changes stay in draft until you save.</p></div><button id="closeInlineSongEditor" class="icon-btn" type="button" aria-label="Close song editor">×</button></div>
+          <label class="inline-editor-label">Song title<input id="inlineSongTitle" type="text" maxlength="100" autocomplete="off"></label>
+          <label class="inline-editor-label">Lyrics<textarea id="inlineSongBody" rows="7" spellcheck="true"></textarea></label>
+          <div class="inline-editor-actions"><button id="cancelInlineSongEdit" class="btn btn-subtle" type="button">Cancel</button><button id="saveInlineSongEdit" class="btn btn-primary" type="button">Save changes</button></div>
+        </section>
       </div>
     </section>
     <aside class="live panel">
