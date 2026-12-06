@@ -961,6 +961,10 @@ function closeSettingsDialog() {
   else settingsDialog.removeAttribute('open');
 }
 
+const settingsSections = [...(settingsDialog?.querySelectorAll('.settings-section') || [])];
+settingsSections.forEach((section) => section.addEventListener('toggle', () => {
+  if (section.open) settingsSections.forEach((other) => { if (other !== section) other.open = false; });
+}));
 settingsButton?.addEventListener('click', openSettingsDialog);
 closeSettingsButton?.addEventListener('click', closeSettingsDialog);
 settingsDialog?.addEventListener('click', (event) => {
