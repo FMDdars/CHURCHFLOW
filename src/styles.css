@@ -193,3 +193,35 @@ body{margin:0;min-width:900px}.topbar{height:72px;border-bottom:1px solid var(--
 .live>.offline-note{margin-top:auto}
 
 .service-item[draggable="true"]{cursor:grab}.service-item.dragging{opacity:.45;cursor:grabbing}.service-item.drag-over{border-color:var(--accent);background:var(--selected)}.service-item .drag{cursor:grab;user-select:none}
+
+/* Final Library spacing fix: keep exactly three tabs and collapse the hidden search-results region. */
+.library>.tabs {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-auto-flow: column;
+  width: 100%;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+.library>.tabs>.tab {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  white-space: nowrap;
+}
+.library>.library-list[hidden] {
+  display: none !important;
+  flex: 0 0 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+.library>.search-row {
+  flex: 0 0 auto;
+}
+
+
+.shortcut-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.shortcut-grid label{display:grid;gap:6px;color:var(--muted);font-size:12px}.shortcut-grid button{font-size:13px}

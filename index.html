@@ -61,6 +61,18 @@
     </section>
 
     <section class="settings-section">
+      <h3>Keyboard shortcuts</h3>
+      <p class="muted">Choose a button, then press the key to assign. Escape cancels. While editing lyrics, Ctrl + Left / Right browses slides without moving the text cursor. Shortcuts are saved on this device.</p>
+      <div class="shortcut-grid">
+        <label>Previous<button id="shortcutPrevious" class="btn btn-subtle full" type="button">ArrowLeft</button></label>
+        <label>Next<button id="shortcutNext" class="btn btn-subtle full" type="button">ArrowRight</button></label>
+        <label>Go live<button id="shortcutGoLive" class="btn btn-subtle full" type="button">F5</button></label>
+        <label>Black screen<button id="shortcutBlackout" class="btn btn-subtle full" type="button">b</button></label>
+      </div>
+      <p id="shortcutStatus" class="muted" aria-live="polite">Default shortcuts are active.</p>
+    </section>
+
+    <section class="settings-section">
       <h3>Broadcast output</h3>
       <div class="output-card" id="ndiCard">
         <div class="output-title"><strong>NDI sender</strong><span id="ndiState" class="state-pill pending">SDK required</span></div>
@@ -74,6 +86,20 @@
         <p class="muted">NDI® is a registered trademark of Vizrt NDI AB.</p>
         <button id="runDiagnostics" class="btn btn-subtle full" type="button">Run system checks</button>
         <pre id="diagnosticsOutput" class="diagnostics-output" aria-live="polite">System checks have not been run yet.</pre>
+      </div>
+    </section>
+
+    <section class="settings-section">
+      <h3>Web Controller</h3>
+      <div class="output-card">
+        <div class="output-title"><strong>Local network controller</strong><span id="controllerStatePill" class="state-pill pending">Off</span></div>
+        <p class="muted">Control ChurchFlow from a phone, tablet or another computer on the same Wi-Fi or LAN. Internet is not required.</p>
+        <button id="enableWebController" class="btn btn-primary full" type="button">Enable local controller</button>
+        <button id="disableWebController" class="btn btn-subtle full" type="button" hidden>Disable controller</button>
+        <p id="controllerAddress" class="muted">The controller is currently disabled.</p>
+        <label class="compact-label">Pairing code<input id="controllerPairingCode" type="text" readonly autocomplete="off" placeholder="Generated when enabled"></label>
+        <p class="muted">Only share this pairing code with trusted operators. Disabling the controller invalidates it. This first version uses local HTTP, so use it only on a trusted private network, never public Wi-Fi.</p>
+        <p id="controllerRemoteStatus" class="muted">Remote internet access: planned as an optional encrypted relay. It will not expose this computer directly to the internet.</p>
       </div>
     </section>
 

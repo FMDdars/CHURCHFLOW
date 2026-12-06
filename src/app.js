@@ -29,14 +29,14 @@ let backgroundVideoReadyUrl = null;
 let backgroundRefreshTimer = null;
 
 function defaultData() {
-  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 4, background: null, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
+  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 4, background: null, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', goLive: 'F5', blackout: 'b' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
 }
 
 function load() {
   try {
     const stored = JSON.parse(localStorage.getItem('churchflow-data'));
     if (!stored || !Array.isArray(stored.items)) return defaultData();
-    return { ...defaultData(), ...stored, items: stored.items, service: Array.isArray(stored.service) ? stored.service : [] };
+    return { ...defaultData(), ...stored, items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
   } catch { return defaultData(); }
 }
 
@@ -1113,6 +1113,57 @@ window.addEventListener('beforeunload', () => { if (ndiActive) window.churchflow
 
 // Presentation shortcuts move the workspace preview and audience output together.
 // When different items are selected for preview and live output, each advances independently.
+
+function shortcutMatches(event, shortcut) {
+  return Boolean(shortcut && (event.key === shortcut || event.code === shortcut));
+}
+function refreshShortcutLabels() {
+  const labels = { previous: 'shortcutPrevious', next: 'shortcutNext', goLive: 'shortcutGoLive', blackout: 'shortcutBlackout' };
+  for (const [action, id] of Object.entries(labels)) {
+    const button = document.getElementById(id);
+    if (button) button.textContent = data.shortcuts?.[action] || 'Not set';
+  }
+}
+function captureShortcut(action) {
+  const buttonIds = { previous: 'shortcutPrevious', next: 'shortcutNext', goLive: 'shortcutGoLive', blackout: 'shortcutBlackout' };
+  const button = document.getElementById(buttonIds[action]);
+  const status = $('#shortcutStatus');
+  if (!button) return;
+  button.textContent = 'Press a key…';
+  status.textContent = 'Press a key. Escape cancels.';
+  const capture = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      document.removeEventListener('keydown', capture, true);
+      refreshShortcutLabels();
+      status.textContent = 'Shortcut assignment cancelled.';
+      return;
+    }
+    if (['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) {
+      status.textContent = 'Choose a key, not a modifier by itself.';
+      return;
+    }
+    const key = event.key === ' ' ? 'Space' : event.key;
+    const duplicate = Object.entries(data.shortcuts || {}).find(([other, value]) => other !== action && value === key);
+    if (duplicate) {
+      status.textContent = 'That key is already assigned. Choose a different key.';
+      return;
+    }
+    document.removeEventListener('keydown', capture, true);
+    data.shortcuts = { ...defaultData().shortcuts, ...(data.shortcuts || {}), [action]: key };
+    save();
+    refreshShortcutLabels();
+    status.textContent = 'Shortcut saved on this device.';
+  };
+  document.addEventListener('keydown', capture, true);
+}
+for (const action of ['previous', 'next', 'goLive', 'blackout']) {
+  const id = ({ previous: 'shortcutPrevious', next: 'shortcutNext', goLive: 'shortcutGoLive', blackout: 'shortcutBlackout' })[action];
+  document.getElementById(id)?.addEventListener('click', () => captureShortcut(action));
+}
+refreshShortcutLabels();
+
 window.addEventListener('keydown', async (event) => {
   const target = event.target;
   const isTyping = target && (target.matches('input, textarea, select') || target.isContentEditable);
@@ -1131,7 +1182,24 @@ window.addEventListener('keydown', async (event) => {
     return;
   }
 
-  if (isTyping || editorOpen || $('#onlineHymnDialog').open) return;
+  if ($('#onlineHymnDialog').open) return;
+  if (editorOpen && event.ctrlKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    const editingItem = data.items.find((item) => item.id === editingId);
+    if (editingItem?.type === 'song') {
+      event.preventDefault();
+      const direction = event.key === 'ArrowRight' ? 1 : -1;
+      slideIndex = Math.max(0, Math.min(slides(editingItem).length - 1, slideIndex + direction));
+      render();
+    }
+    return;
+  }
+  if (isTyping || editorOpen) {
+    if (event.ctrlKey && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      if (editorOpen) $('#saveItem').click(); else save();
+    }
+    return;
+  }
   const previewItem = current();
   const previewCount = slides(previewItem).length;
   const liveCount = slides(liveItem).length;
@@ -1142,11 +1210,11 @@ window.addEventListener('keydown', async (event) => {
     render();
     return sendDisplays();
   };
-  if (event.key === 'ArrowRight' || event.code === 'Space') {
+  if (shortcutMatches(event, data.shortcuts?.next) || event.code === 'Space') {
     event.preventDefault(); await moveBoth(1);
-  } else if (event.key === 'ArrowLeft') {
+  } else if (shortcutMatches(event, data.shortcuts?.previous)) {
     event.preventDefault(); await moveBoth(-1);
-  } else if (event.key.toLowerCase() === 'b') {
+  } else if (shortcutMatches(event, data.shortcuts?.blackout)) {
     liveBlank = true; render(); await sendDisplays();
   } else if (event.key === 'Home') {
     if (previewItem) slideIndex = 0;
@@ -1158,7 +1226,7 @@ window.addEventListener('keydown', async (event) => {
     liveBlank = false; render(); await sendDisplays();
   } else if (event.ctrlKey && event.key.toLowerCase() === 's') {
     event.preventDefault(); save();
-  } else if (event.key === 'F5') {
+  } else if (shortcutMatches(event, data.shortcuts?.goLive)) {
     event.preventDefault(); if (previewItem) { liveItem = JSON.parse(JSON.stringify(previewItem)); liveIndex = slideIndex; liveBlank = false; render(); await sendDisplays(); }
   }
 });
@@ -1175,3 +1243,90 @@ window.addEventListener('load', () => {
     }
   }, 6000);
 }, { once: true });
+
+
+// Web Controller bridge: the desktop remains the single source of presentation state.
+function publishWebControllerState() {
+  const preview = current();
+  window.churchflowDesktop?.publishControllerState?.({
+    selectedTitle: preview?.title || '',
+    slideIndex,
+    slideCount: preview ? slides(preview).length : 0,
+    liveTitle: liveItem?.title || '',
+    liveIndex,
+    liveBlank,
+    items: data.items.map((item) => ({ id: item.id, title: item.title, type: item.type, slideCount: slides(item).length })),
+    service: data.service,
+    outputMode: data.outputMode,
+    lines: data.lyricsLinesPerSlide,
+    ndiActive
+  }).catch(() => {});
+}
+window.churchflowDesktop?.onControllerCommand?.((command) => {
+  if (typeof command === 'object' && command) {
+    if (command.type === 'settings') {
+      data.outputMode = command.outputMode === 'lower-third' ? 'lower-third' : 'full';
+      data.lyricsLinesPerSlide = Math.max(1, Math.min(8, Number(command.lines) || 4));
+      $('#outputMode').value = data.outputMode;
+      $('#lyricsLinesPerSlide').value = String(data.lyricsLinesPerSlide);
+      if (current()) slideIndex = Math.min(slideIndex, slides(current()).length - 1);
+      if (liveItem) liveIndex = Math.min(liveIndex, slides(liveItem).length - 1);
+      save(); render(); sendDisplays().catch(console.error);
+    } else if (command.type === 'click' && ['openDisplay', 'startNdi', 'stopNdi', 'chooseBackground', 'importPowerPoint'].includes(command.id)) {
+      const selectors = { openDisplay: '#openDisplay', startNdi: '#startNdi', stopNdi: '#stopNdi', chooseBackground: '#chooseBackground', importPowerPoint: '#importPowerPoint' };
+      $(selectors[command.id])?.click();
+    } else if (command.type === 'select') {
+      const item = data.items.find((entry) => entry.id === command.id);
+      if (item) { selected = item.id; slideIndex = 0; render(); }
+    } else if (command.type === 'service-add') {
+      if (data.items.some((entry) => entry.id === command.id) && !data.service.includes(command.id)) {
+        data.service.push(command.id); save(); renderService();
+      }
+    } else if (command.type === 'service-reorder' && Array.isArray(command.ids)) {
+      const valid = command.ids.length === data.service.length && new Set(command.ids).size === data.service.length && command.ids.every((id) => data.service.includes(id));
+      if (valid) { data.service = command.ids.slice(); save(); renderService(); }
+    }
+    publishWebControllerState();
+    return;
+  }
+  if (command === 'previous' || command === 'next') {
+    const key = command === 'previous' ? 'ArrowLeft' : 'ArrowRight';
+    window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    return;
+  }
+  const actions = { 'go-live': '#goLive', blackout: '#blackout', clear: '#blackout' };
+  const selector = actions[command];
+  if (selector) $(selector)?.click();
+});
+window.setInterval(publishWebControllerState, 700);
+window.addEventListener('load', publishWebControllerState, { once: true });
+
+async function refreshWebControllerSettings() {
+  const state = await window.churchflowDesktop?.getWebControllerStatus?.().catch(() => ({ running: false }));
+  const enabled = Boolean(state?.running);
+  $('#controllerStatePill').textContent = enabled ? 'On' : 'Off';
+  $('#controllerStatePill').className = `state-pill ${enabled ? 'ready' : 'pending'}`;
+  $('#enableWebController').hidden = enabled;
+  $('#disableWebController').hidden = !enabled;
+  if (!enabled) {
+    $('#controllerAddress').textContent = 'The controller is currently disabled.';
+    $('#controllerPairingCode').value = '';
+  }
+}
+$('#enableWebController').onclick = async () => {
+  const button = $('#enableWebController'); button.disabled = true;
+  try {
+    const result = await window.churchflowDesktop.startWebController();
+    const host = result.addresses?.[0] || '127.0.0.1';
+    $('#controllerAddress').textContent = `Open http://${host}:${result.port}/controller on a device connected to this network.`;
+    $('#controllerPairingCode').value = result.token;
+    await refreshWebControllerSettings();
+  } catch (error) {
+    $('#controllerAddress').textContent = error.message || 'Could not start the Web Controller.';
+  } finally { button.disabled = false; }
+};
+$('#disableWebController').onclick = async () => {
+  await window.churchflowDesktop.stopWebController();
+  await refreshWebControllerSettings();
+};
+refreshWebControllerSettings();
