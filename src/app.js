@@ -54,14 +54,22 @@ function songSlideLayout(item) {
   const measure = document.createElement('canvas').getContext('2d');
   measure.font = `${lowerThird ? '600' : '400'} ${fontSize}px Arial`;
   const maxWidth = lowerThird ? 1720 : 1560;
-  const normalizedBody = String(item?.body || '').replace(/\r\n?/g, '\n');
-  const lyricLines = normalizedBody.split(/\n---\n/g)
-    .flatMap((stanza) => stanza.split('\n'))
+  // Normalize line endings from local edits and online lyric providers before
+  // pagination. Treat separator-only lines as stanza breaks even when the
+  // source includes surrounding spaces or uses a different newline style.
+  const normalizedBody = String(item?.body || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u2028\u2029]/g, '\n');
+  const sourceLines = normalizedBody.split('\n');
+  const lyricLines = sourceLines
+    .filter((line) => !/^\s*(?:-{3,}|={3,}|\*{3,})\s*$/.test(line))
     .flatMap((line) => wrapCanvasText(measure, line.trim(), maxWidth))
-    .filter((line) => line.trim());
+    .map((line) => line.trim())
+    .filter(Boolean);
   const pages = [];
   for (let index = 0; index < lyricLines.length; index += maxLines) {
-    pages.push(lyricLines.slice(index, index + maxLines));
+    const page = lyricLines.slice(index, index + maxLines);
+    if (page.length) pages.push(page);
   }
   return { pages: pages.length ? pages : [[]], fontSize, maxWidth, lowerThird };
 }
