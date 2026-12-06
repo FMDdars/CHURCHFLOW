@@ -1402,3 +1402,20 @@ $('#disableWebController').onclick = async () => {
   await refreshWebControllerSettings();
 };
 refreshWebControllerSettings();
+
+
+// The appearance preference is stored separately from presentation content.
+const themeToggle = $('#themeToggle');
+function applyTheme(theme) {
+  const nextTheme = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = nextTheme;
+  const switchTo = nextTheme === 'dark' ? 'light' : 'dark';
+  themeToggle?.setAttribute('aria-label', `Switch to ${switchTo} mode`);
+  themeToggle?.setAttribute('title', `Switch to ${switchTo} mode`);
+}
+applyTheme(document.documentElement.dataset.theme || 'dark');
+themeToggle?.addEventListener('click', () => {
+  const nextTheme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  try { localStorage.setItem('churchflow-theme', nextTheme); } catch (error) { console.warn('Could not save appearance preference:', error); }
+  applyTheme(nextTheme);
+});
