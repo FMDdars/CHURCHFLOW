@@ -864,7 +864,7 @@ async function startControllerServer() {
     try {
       const pathname = new URL(request.url, 'http://localhost').pathname;
       if (request.method === 'GET' && pathname === '/controller') {
-        response.writeHead(302, { Location: '/controller.html', 'Cache-Control': 'no-store' });
+        response.writeHead(302, { Location: `/controller.html${new URL(request.url, 'http://localhost').search}`, 'Cache-Control': 'no-store' });
         response.end(); return;
       }
       if (request.method === 'GET' && ['/controller.html', '/controller.js', '/controller.css'].includes(pathname)) {
