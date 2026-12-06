@@ -1376,7 +1376,7 @@ $('#enableWebController').onclick = async () => {
 };
 $('#copyControllerCode').onclick = async () => {
   const code = $('#controllerPairingCode').textContent;
-  if (/^\\d{8}$/.test(code)) { await navigator.clipboard.writeText(code); $('#copyControllerCode').textContent = 'Copied'; }
+  if (/^\d{8}$/.test(code)) { await navigator.clipboard.writeText(code); $('#copyControllerCode').textContent = 'Copied'; }
 };
 $('#disableWebController').onclick = async () => {
   await window.churchflowDesktop.stopWebController();
