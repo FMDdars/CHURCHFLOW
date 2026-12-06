@@ -21,6 +21,8 @@ let ndiTimer = null;
 let ndiHasFrame = false;
 let ndiSettings = { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' };
 let updateState = { status: 'idle' };
+let updateDownloadPercent = 0;
+let updateDownloadPromise = null;
 
 function publishUpdateState(status, details = {}) {
   updateState = { status, ...details };
@@ -28,12 +30,14 @@ function publishUpdateState(status, details = {}) {
 }
 
 autoUpdater.autoDownload = false;
+// Avoid differential blockmap retries that can restart progress partway through a download.
+autoUpdater.disableDifferentialDownload = true;
 // Updates install only after the operator explicitly chooses Restart and install.
 autoUpdater.autoInstallOnAppQuit = false;
 autoUpdater.on('checking-for-update', () => publishUpdateState('checking'));
-autoUpdater.on('update-available', (info) => publishUpdateState('available', { version: info.version, releaseNotes: typeof info.releaseNotes === 'string' ? info.releaseNotes : '' }));
+autoUpdater.on('update-available', (info) => { updateDownloadPercent = 0; updateDownloadPromise = null; publishUpdateState('available', { version: info.version, releaseNotes: typeof info.releaseNotes === 'string' ? info.releaseNotes : '' }); });
 autoUpdater.on('update-not-available', (info) => publishUpdateState('current', { version: info.version }));
-autoUpdater.on('download-progress', (progress) => publishUpdateState('downloading', { percent: Math.round(progress.percent || 0) }));
+autoUpdater.on('download-progress', (progress) => { updateDownloadPercent = Math.max(updateDownloadPercent, Math.min(100, Math.round(progress.percent || 0))); publishUpdateState('downloading', { percent: updateDownloadPercent }); });
 autoUpdater.on('update-downloaded', (info) => publishUpdateState('downloaded', { version: info.version }));
 autoUpdater.on('error', (error) => publishUpdateState('error', { message: error?.message || 'Update check failed.' }));
 
@@ -297,8 +301,13 @@ ipcMain.handle('churchflow:check-for-updates', async () => {
 });
 ipcMain.handle('churchflow:download-update', async () => {
   if (!app.isPackaged) throw new Error('Install ChurchFlow to download updates.');
-  await autoUpdater.downloadUpdate();
-  return updateState;
+  if (updateDownloadPromise) return updateDownloadPromise;
+  updateDownloadPercent = 0;
+  updateDownloadPromise = autoUpdater.downloadUpdate().then(() => updateState).catch((error) => {
+    publishUpdateState('error', { message: error?.message || 'The update download failed.' });
+    throw error;
+  }).finally(() => { updateDownloadPromise = null; });
+  return updateDownloadPromise;
 });
 ipcMain.handle('churchflow:install-update', () => {
   if (updateState.status !== 'downloaded') throw new Error('The update has not finished downloading.');
