@@ -961,6 +961,10 @@ function closeSettingsDialog() {
   else settingsDialog.removeAttribute('open');
 }
 
+const settingsSections = [...(settingsDialog?.querySelectorAll('.settings-section') || [])];
+settingsSections.forEach((section) => section.addEventListener('toggle', () => {
+  if (section.open) settingsSections.forEach((other) => { if (other !== section) other.open = false; });
+}));
 settingsButton?.addEventListener('click', openSettingsDialog);
 closeSettingsButton?.addEventListener('click', closeSettingsDialog);
 settingsDialog?.addEventListener('click', (event) => {
@@ -1247,34 +1251,36 @@ window.addEventListener('keydown', async (event) => {
     }
     return;
   }
-  const previewItem = current();
-  const previewCount = slides(previewItem).length;
-  const liveCount = slides(liveItem).length;
-  const moveBoth = (direction) => {
-    if (previewItem) slideIndex = Math.max(0, Math.min(previewCount - 1, slideIndex + direction));
-    if (liveItem) liveIndex = Math.max(0, Math.min(liveCount - 1, liveIndex + direction));
+  const selectedItem = current();
+  const liveCount = liveItem ? slides(liveItem).length : 0;
+  const moveLive = async (direction) => {
+    if (!liveItem || liveCount < 1) return;
+    liveIndex = Math.max(0, Math.min(liveCount - 1, liveIndex + direction));
     liveBlank = false;
     render();
-    return sendDisplays();
+    await sendDisplays();
   };
   if (shortcutMatches(event, data.shortcuts?.next) || event.code === 'Space') {
-    event.preventDefault(); await moveBoth(1);
+    event.preventDefault(); await moveLive(1);
   } else if (shortcutMatches(event, data.shortcuts?.previous)) {
-    event.preventDefault(); await moveBoth(-1);
+    event.preventDefault(); await moveLive(-1);
   } else if (shortcutMatches(event, data.shortcuts?.blackout)) {
     liveBlank = true; render(); await sendDisplays();
   } else if (event.key === 'Home') {
-    if (previewItem) slideIndex = 0;
     if (liveItem) liveIndex = 0;
     liveBlank = false; render(); await sendDisplays();
   } else if (event.key === 'End') {
-    if (previewItem) slideIndex = Math.max(0, previewCount - 1);
     if (liveItem) liveIndex = Math.max(0, liveCount - 1);
     liveBlank = false; render(); await sendDisplays();
   } else if (event.ctrlKey && event.key.toLowerCase() === 's') {
     event.preventDefault(); save();
   } else if (shortcutMatches(event, data.shortcuts?.goLive)) {
-    event.preventDefault(); if (previewItem) { liveItem = JSON.parse(JSON.stringify(previewItem)); liveIndex = slideIndex; liveBlank = false; render(); await sendDisplays(); }
+    event.preventDefault();
+    if (selectedItem) {
+      liveItem = JSON.parse(JSON.stringify(selectedItem));
+      liveIndex = Math.max(0, Math.min(slides(liveItem).length - 1, slideIndex));
+      liveBlank = false; render(); await sendDisplays();
+    }
   }
 });
 

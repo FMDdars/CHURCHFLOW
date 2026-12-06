@@ -17,7 +17,7 @@
   </div>
   <header class="topbar">
     <div class="brand"><img class="brand-logo" src="assets/CHURCHFLOW MONOGRAM.svg" alt="ChurchFlow"><div><strong>ChurchFlow</strong><small>Worship presentation</small></div></div>
-    <div class="top-actions"><span id="saveStatus" class="status">Saved locally</span><button id="settingsButton" class="btn btn-subtle settings-button" type="button" aria-label="Open ChurchFlow settings" aria-haspopup="dialog" aria-controls="settingsDialog"><svg class="settings-gear" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"/><path d="m19.4 13.5 1.1.85-1.5 2.6-1.3-.5a7.8 7.8 0 0 1-1.6.93l-.2 1.4h-3l-.2-1.4a7.8 7.8 0 0 1-1.6-.93l-1.3.5-1.5-2.6 1.1-.85a7.3 7.3 0 0 1 0-1.86l-1.1-.85 1.5-2.6 1.3.5a7.8 7.8 0 0 1 1.6-.93l.2-1.4h3l.2 1.4a7.8 7.8 0 0 1 1.6.93l1.3-.5 1.5 2.6-1.1.85a7.3 7.3 0 0 1 0 1.86Z"/></svg><span>Settings</span></button><button id="checkUpdates" class="btn btn-subtle">Check for updates</button><button id="importPowerPoint" class="btn btn-subtle">＋ Import PowerPoint</button><button id="openDisplay" class="btn btn-primary">Open display</button></div>
+    <div class="top-actions"><span id="saveStatus" class="status">Saved locally</span><button id="settingsButton" class="btn btn-subtle settings-button" type="button" aria-label="Open ChurchFlow settings" aria-haspopup="dialog" aria-controls="settingsDialog"><svg class="settings-gear" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.1"/><circle cx="15" cy="12" r="2.1"/><circle cx="8" cy="18" r="2.1"/></svg><span>Settings</span></button><button id="checkUpdates" class="btn btn-subtle">Check for updates</button><button id="importPowerPoint" class="btn btn-subtle">＋ Import PowerPoint</button><button id="openDisplay" class="btn btn-primary">Open display</button></div>
   </header>
   <main class="workspace">
     <aside class="library panel">
@@ -61,27 +61,27 @@
       <button id="closeSettings" class="icon-btn" type="button" aria-label="Close settings">×</button>
     </div>
 
-    <section class="settings-section">
-      <h3>Display windows</h3>
-      <p class="muted">Open a separate output window for each connected screen. Your computer and graphics hardware determine the number of simultaneous displays.</p>
-      <button id="openAnother" class="btn btn-subtle">＋ Open another display</button>
-    </section>
+    <details class="settings-section" open>
+      <summary><h3>Display windows</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
+      <div class="settings-section-content"><p class="muted">Open a separate output window for each connected screen. Your computer and graphics hardware determine the number of simultaneous displays.</p>
+      <button id="openAnother" class="btn btn-subtle">＋ Open another display</button></div>
+    </details>
 
-    <section class="settings-section">
-      <h3>Keyboard shortcuts</h3>
-      <p class="muted">Choose a button, then press the key to assign. Escape cancels. While editing lyrics, Ctrl + Left / Right browses slides without moving the text cursor. Shortcuts are saved on this device.</p>
+    <details class="settings-section">
+      <summary><h3>Keyboard shortcuts</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
+      <div class="settings-section-content"><p class="muted">Choose a button, then press the key to assign. Escape cancels. While editing lyrics, Ctrl + Left / Right browses slides without moving the text cursor. Shortcuts are saved on this device.</p>
       <div class="shortcut-grid">
         <label>Previous<button id="shortcutPrevious" class="btn btn-subtle full" type="button">ArrowLeft</button></label>
         <label>Next<button id="shortcutNext" class="btn btn-subtle full" type="button">ArrowRight</button></label>
         <label>Go live<button id="shortcutGoLive" class="btn btn-subtle full" type="button">F5</button></label>
         <label>Black screen<button id="shortcutBlackout" class="btn btn-subtle full" type="button">b</button></label>
       </div>
-      <p id="shortcutStatus" class="muted" aria-live="polite">Default shortcuts are active.</p>
-    </section>
+      <p id="shortcutStatus" class="muted" aria-live="polite">Default shortcuts are active.</p></div>
+    </details>
 
-    <section class="settings-section">
-      <h3>Broadcast output</h3>
-      <div class="output-card" id="ndiCard">
+    <details class="settings-section">
+      <summary><h3>Broadcast output</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
+      <div class="settings-section-content"><div class="output-card" id="ndiCard">
         <div class="output-title"><strong>NDI sender</strong><span id="ndiState" class="state-pill pending">SDK required</span></div>
         <label class="compact-label">Source name<input id="ndiName" type="text" value="ChurchFlow - Main Output"></label>
         <label class="compact-label">Output profile<select id="ndiProfile"><option>1080p · 30 fps</option><option>1080p · 60 fps</option><option>720p · 30 fps</option><option>720p · 60 fps</option></select></label>
@@ -93,12 +93,12 @@
         <p class="muted">NDI® is a registered trademark of Vizrt NDI AB.</p>
         <button id="runDiagnostics" class="btn btn-subtle full" type="button">Run system checks</button>
         <pre id="diagnosticsOutput" class="diagnostics-output" aria-live="polite">System checks have not been run yet.</pre>
-      </div>
-    </section>
+      </div></div>
+    </details>
 
-    <section class="settings-section">
-      <h3>Web Controller</h3>
-      <div class="output-card">
+    <details class="settings-section">
+      <summary><h3>Web Controller</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
+      <div class="settings-section-content"><div class="output-card">
         <div class="output-title"><strong>Local network controller</strong><span id="controllerStatePill" class="state-pill pending">Off</span></div>
         <p class="muted">Control ChurchFlow from a phone, tablet or another computer on the same Wi-Fi or LAN. Internet is not required.</p>
         <button id="enableWebController" class="btn btn-primary full" type="button">Enable local controller</button>
@@ -110,39 +110,39 @@
         </div>
         <p class="muted">Scan the QR code with your phone camera. The code is generated for this session and changes whenever the controller is restarted. Only share it with trusted operators. Local HTTP: use a trusted private network, not public Wi-Fi.</p>
         <p id="controllerRemoteStatus" class="muted">Remote internet access: planned as an optional encrypted relay. It will not expose this computer directly to the internet.</p>
-      </div>
-    </section>
+      </div></div>
+    </details>
 
-    <section class="settings-section">
-      <h3>Custom background</h3>
-      <div class="output-card">
+    <details class="settings-section">
+      <summary><h3>Custom background</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
+      <div class="settings-section-content"><div class="output-card">
         <div class="output-title"><strong>Image / video background</strong><span class="state-pill ready">Optional</span></div>
         <p class="muted">Choose an image or video to appear behind full-screen lyrics.</p>
         <button id="chooseBackground" class="btn btn-subtle full" type="button">＋ Upload background</button>
         <button id="removeBackground" class="btn btn-subtle full" type="button" hidden>Remove background</button>
         <p id="backgroundStatus" class="muted">No custom background selected.</p>
-      </div>
-    </section>
+      </div></div>
+    </details>
 
-    <section class="settings-section">
-      <h3>Lyrics display</h3>
-      <div class="output-card">
+    <details class="settings-section">
+      <summary><h3>Lyrics display</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
+      <div class="settings-section-content"><div class="output-card">
         <div class="output-title"><strong>Output layout</strong><span class="state-pill ready">Alpha output</span></div>
         <label class="compact-label">Lyrics display mode<select id="outputMode"><option value="full">Full-screen lyrics</option><option value="lower-third">Transparent lower thirds</option></select></label>
         <label class="compact-label">Lines per lyric slide<select id="lyricsLinesPerSlide"><option value="1">1 line</option><option value="2">2 lines</option><option value="3">3 lines</option><option value="4" selected>4 lines</option><option value="5">5 lines</option><option value="6">6 lines</option><option value="7">7 lines</option><option value="8">8 lines</option></select></label>
         <p class="muted">Choose how many wrapped lyric lines appear on each slide. This applies to full-screen and lower-thirds lyrics.</p>
         <p class="muted">Lower-thirds mode places song lyrics along the bottom on a transparent canvas. Announcements and PowerPoint slides remain full-screen. For vMix transparency, use NDI when the optional NDI module is built; ordinary desktop capture may flatten the alpha channel.</p>
-      </div>
-    </section>
+      </div></div>
+    </details>
 
-    <section class="settings-section">
-      <h3>Clean capture window</h3>
-      <div class="output-card">
+    <details class="settings-section">
+      <summary><h3>Clean capture window</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
+      <div class="settings-section-content"><div class="output-card">
         <div class="output-title"><strong>Clean capture window</strong><span class="state-pill ready">Available</span></div>
         <p class="muted">Open a clean audience-only window for capture. Desktop capture may not preserve transparency; use NDI for an alpha-capable workflow when available.</p>
         <button id="openCapture" class="btn btn-subtle full">Open clean capture output</button>
-      </div>
-    </section>
+      </div></div>
+    </details>
 
     <div class="offline-note"><span>●</span> Offline-ready · Changes save on this device</div>
   </dialog>
