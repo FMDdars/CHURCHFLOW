@@ -29,14 +29,14 @@ let backgroundVideoReadyUrl = null;
 let backgroundRefreshTimer = null;
 
 function defaultData() {
-  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 4, background: null, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
+  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 4, background: null, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', goLive: 'F5', blackout: 'b' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
 }
 
 function load() {
   try {
     const stored = JSON.parse(localStorage.getItem('churchflow-data'));
     if (!stored || !Array.isArray(stored.items)) return defaultData();
-    return { ...defaultData(), ...stored, items: stored.items, service: Array.isArray(stored.service) ? stored.service : [] };
+    return { ...defaultData(), ...stored, items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
   } catch { return defaultData(); }
 }
 
@@ -1113,6 +1113,57 @@ window.addEventListener('beforeunload', () => { if (ndiActive) window.churchflow
 
 // Presentation shortcuts move the workspace preview and audience output together.
 // When different items are selected for preview and live output, each advances independently.
+
+function shortcutMatches(event, shortcut) {
+  return Boolean(shortcut && (event.key === shortcut || event.code === shortcut));
+}
+function refreshShortcutLabels() {
+  const labels = { previous: 'shortcutPrevious', next: 'shortcutNext', goLive: 'shortcutGoLive', blackout: 'shortcutBlackout' };
+  for (const [action, id] of Object.entries(labels)) {
+    const button = document.getElementById(id);
+    if (button) button.textContent = data.shortcuts?.[action] || 'Not set';
+  }
+}
+function captureShortcut(action) {
+  const buttonIds = { previous: 'shortcutPrevious', next: 'shortcutNext', goLive: 'shortcutGoLive', blackout: 'shortcutBlackout' };
+  const button = document.getElementById(buttonIds[action]);
+  const status = $('#shortcutStatus');
+  if (!button) return;
+  button.textContent = 'Press a key…';
+  status.textContent = 'Press a key. Escape cancels.';
+  const capture = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      document.removeEventListener('keydown', capture, true);
+      refreshShortcutLabels();
+      status.textContent = 'Shortcut assignment cancelled.';
+      return;
+    }
+    if (['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) {
+      status.textContent = 'Choose a key, not a modifier by itself.';
+      return;
+    }
+    const key = event.key === ' ' ? 'Space' : event.key;
+    const duplicate = Object.entries(data.shortcuts || {}).find(([other, value]) => other !== action && value === key);
+    if (duplicate) {
+      status.textContent = 'That key is already assigned. Choose a different key.';
+      return;
+    }
+    document.removeEventListener('keydown', capture, true);
+    data.shortcuts = { ...defaultData().shortcuts, ...(data.shortcuts || {}), [action]: key };
+    save();
+    refreshShortcutLabels();
+    status.textContent = 'Shortcut saved on this device.';
+  };
+  document.addEventListener('keydown', capture, true);
+}
+for (const action of ['previous', 'next', 'goLive', 'blackout']) {
+  const id = ({ previous: 'shortcutPrevious', next: 'shortcutNext', goLive: 'shortcutGoLive', blackout: 'shortcutBlackout' })[action];
+  document.getElementById(id)?.addEventListener('click', () => captureShortcut(action));
+}
+refreshShortcutLabels();
+
 window.addEventListener('keydown', async (event) => {
   const target = event.target;
   const isTyping = target && (target.matches('input, textarea, select') || target.isContentEditable);
@@ -1131,7 +1182,24 @@ window.addEventListener('keydown', async (event) => {
     return;
   }
 
-  if (isTyping || editorOpen || $('#onlineHymnDialog').open) return;
+  if ($('#onlineHymnDialog').open) return;
+  if (editorOpen && event.ctrlKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    const editingItem = data.items.find((item) => item.id === editingId);
+    if (editingItem?.type === 'song') {
+      event.preventDefault();
+      const direction = event.key === 'ArrowRight' ? 1 : -1;
+      slideIndex = Math.max(0, Math.min(slides(editingItem).length - 1, slideIndex + direction));
+      render();
+    }
+    return;
+  }
+  if (isTyping || editorOpen) {
+    if (event.ctrlKey && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      if (editorOpen) $('#saveItem').click(); else save();
+    }
+    return;
+  }
   const previewItem = current();
   const previewCount = slides(previewItem).length;
   const liveCount = slides(liveItem).length;
@@ -1142,11 +1210,11 @@ window.addEventListener('keydown', async (event) => {
     render();
     return sendDisplays();
   };
-  if (event.key === 'ArrowRight' || event.code === 'Space') {
+  if (shortcutMatches(event, data.shortcuts?.next) || event.code === 'Space') {
     event.preventDefault(); await moveBoth(1);
-  } else if (event.key === 'ArrowLeft') {
+  } else if (shortcutMatches(event, data.shortcuts?.previous)) {
     event.preventDefault(); await moveBoth(-1);
-  } else if (event.key.toLowerCase() === 'b') {
+  } else if (shortcutMatches(event, data.shortcuts?.blackout)) {
     liveBlank = true; render(); await sendDisplays();
   } else if (event.key === 'Home') {
     if (previewItem) slideIndex = 0;
@@ -1158,7 +1226,7 @@ window.addEventListener('keydown', async (event) => {
     liveBlank = false; render(); await sendDisplays();
   } else if (event.ctrlKey && event.key.toLowerCase() === 's') {
     event.preventDefault(); save();
-  } else if (event.key === 'F5') {
+  } else if (shortcutMatches(event, data.shortcuts?.goLive)) {
     event.preventDefault(); if (previewItem) { liveItem = JSON.parse(JSON.stringify(previewItem)); liveIndex = slideIndex; liveBlank = false; render(); await sendDisplays(); }
   }
 });
