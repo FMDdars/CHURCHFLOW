@@ -845,20 +845,36 @@ $('#editSelectedSong').onclick = () => {
 $('#addSlide').onclick = () => addItem('slide');
 $('#importPowerPoint').onclick = importPowerPoint;
 $('#importPowerPointLibrary').onclick = importPowerPoint;
-$('#saveItem').onclick = (event) => {
-  event.preventDefault(); const title = $('#itemTitle').value.trim(); if (!title) return;
+$('#saveItem').onclick = async (event) => {
+  event.preventDefault();
+  const title = $('#itemTitle').value.trim();
+  if (!title) return;
+  let updateLiveOutput = false;
   if (editingId) {
     const item = data.items.find((entry) => entry.id === editingId);
-    if (item) { item.title = title; item.body = $('#itemBody').value; }
+    if (item) {
+      // The editor fields are only a draft. Persist them to the library here,
+      // after the operator explicitly clicks Save.
+      item.title = title;
+      item.body = $('#itemBody').value;
+      if (selected === item.id) slideIndex = Math.min(slideIndex, Math.max(0, slides(item).length - 1));
+      if (liveItem?.id === item.id) {
+        liveItem = JSON.parse(JSON.stringify(item));
+        liveIndex = Math.min(liveIndex, Math.max(0, slides(liveItem).length - 1));
+        updateLiveOutput = true;
+      }
+    }
   } else {
     const id = `item-${Date.now()}`;
     data.items.push({ id, type: $('#editor').dataset.type, title, body: $('#itemBody').value });
     selected = id; data.service.push(id);
   }
-  save(); $('#editor').close();
+  save();
+  $('#editor').close();
   tab = 'songs';
   document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
   render();
+  if (updateLiveOutput) await sendDisplays();
 };
 
 $('#prevSlide').onclick = () => { slideIndex = Math.max(0, slideIndex - 1); render(); };
@@ -1100,7 +1116,22 @@ window.addEventListener('beforeunload', () => { if (ndiActive) window.churchflow
 window.addEventListener('keydown', async (event) => {
   const target = event.target;
   const isTyping = target && (target.matches('input, textarea, select') || target.isContentEditable);
-  if (isTyping || $('#editor').open || $('#onlineHymnDialog').open) return;
+  const editorOpen = $('#editor').open;
+
+  // While editing a song, Alt + Left/Right browses its slides without
+  // moving the text cursor, closing the editor, or changing the live output.
+  if (editorOpen && event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    const editingItem = data.items.find((item) => item.id === editingId);
+    if (editingItem?.type === 'song') {
+      event.preventDefault();
+      const direction = event.key === 'ArrowRight' ? 1 : -1;
+      slideIndex = Math.max(0, Math.min(slides(editingItem).length - 1, slideIndex + direction));
+      render();
+    }
+    return;
+  }
+
+  if (isTyping || editorOpen || $('#onlineHymnDialog').open) return;
   const previewItem = current();
   const previewCount = slides(previewItem).length;
   const liveCount = slides(liveItem).length;
