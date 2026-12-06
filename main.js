@@ -881,7 +881,7 @@ async function startControllerServer() {
         const body = await readControllerBody(request);
         const suppliedCode = String(body.code || '');
         const expectedCode = String(controllerPairCode || '');
-        const valid = /^\\d{8}$/.test(suppliedCode) && suppliedCode.length === expectedCode.length
+        const valid = /^\d{8}$/.test(suppliedCode) && suppliedCode.length === expectedCode.length
           && crypto.timingSafeEqual(Buffer.from(suppliedCode), Buffer.from(expectedCode));
         if (!valid) {
           attempt.failures += 1;
