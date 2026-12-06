@@ -1252,9 +1252,16 @@ window.addEventListener('keydown', async (event) => {
     return;
   }
   const selectedItem = current();
-  const liveCount = liveItem ? slides(liveItem).length : 0;
+  const activeLiveItem = liveItem || selectedItem;
+  const liveCount = activeLiveItem ? slides(activeLiveItem).length : 0;
   const moveLive = async (direction) => {
-    if (!liveItem || liveCount < 1) return;
+    if (!activeLiveItem || liveCount < 1) return;
+    // If nothing has been sent live yet, start from the selected item and
+    // immediately establish it as the program item before moving.
+    if (!liveItem) {
+      liveItem = JSON.parse(JSON.stringify(activeLiveItem));
+      liveIndex = Math.max(0, Math.min(liveCount - 1, slideIndex));
+    }
     liveIndex = Math.max(0, Math.min(liveCount - 1, liveIndex + direction));
     liveBlank = false;
     render();
@@ -1265,12 +1272,18 @@ window.addEventListener('keydown', async (event) => {
   } else if (shortcutMatches(event, data.shortcuts?.previous)) {
     event.preventDefault(); await moveLive(-1);
   } else if (shortcutMatches(event, data.shortcuts?.blackout)) {
-    liveBlank = true; render(); await sendDisplays();
+    event.preventDefault(); liveBlank = true; render(); await sendDisplays();
   } else if (event.key === 'Home') {
-    if (liveItem) liveIndex = 0;
+    if (activeLiveItem) {
+      if (!liveItem) liveItem = JSON.parse(JSON.stringify(activeLiveItem));
+      liveIndex = 0;
+    }
     liveBlank = false; render(); await sendDisplays();
   } else if (event.key === 'End') {
-    if (liveItem) liveIndex = Math.max(0, liveCount - 1);
+    if (activeLiveItem) {
+      if (!liveItem) liveItem = JSON.parse(JSON.stringify(activeLiveItem));
+      liveIndex = Math.max(0, liveCount - 1);
+    }
     liveBlank = false; render(); await sendDisplays();
   } else if (event.ctrlKey && event.key.toLowerCase() === 's') {
     event.preventDefault(); save();
