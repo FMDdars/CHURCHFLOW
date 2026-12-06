@@ -679,7 +679,9 @@ function getNdiRuntimeDllCandidates() {
     process.env.NDI_RUNTIME_DIR ? path.join(process.env.NDI_RUNTIME_DIR, dll) : '',
     ...[programFiles, programFilesX86].flatMap((root) => [
       path.join(root, 'NDI', 'NDI 6 Runtime', dll),
-      path.join(root, 'NDI', 'NDI 5 Runtime', dll)
+      path.join(root, 'NDI', 'NDI 6 Runtime', 'v6', dll),
+      path.join(root, 'NDI', 'NDI 5 Runtime', dll),
+      path.join(root, 'NDI', 'NDI 5 Runtime', 'v5', dll)
     ]),
     path.join(process.env.WINDIR || 'C:\\Windows', 'System32', dll),
     path.join(process.resourcesPath || '', dll),
@@ -698,6 +700,14 @@ async function hasNdiRuntime() {
 }
 
 async function downloadNdiRuntimeInstaller() {
+  const bundledInstallerPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'NDI 6 Runtime.exe')
+    : path.join(__dirname, 'NDI 6 Runtime.exe');
+  try {
+    const bundledInstaller = await fsp.stat(bundledInstallerPath);
+    if (bundledInstaller.size > 1000000) return bundledInstallerPath;
+  } catch { /* use the official release download if this build has no bundled copy */ }
+
   const directory = path.join(app.getPath('userData'), 'installers');
   const installerPath = path.join(directory, 'NDI 6 Runtime.exe');
   await fsp.mkdir(directory, { recursive: true });
@@ -719,22 +729,26 @@ async function downloadNdiRuntimeInstaller() {
   return installerPath;
 }
 
-async function promptAndLaunchNdiRuntimeInstaller() {
-  const answer = await dialog.showMessageBox(mainWindow, {
-    type: 'question',
-    title: 'NDI Runtime required',
-    message: 'ChurchFlow could not find a compatible NDI Runtime on this computer.',
-    detail: 'Download the official NDI 6 Runtime installer now? This download is only needed once on this computer. If you cancel, ChurchFlow will leave your existing installation unchanged.',
-    buttons: ['Download and install', 'Not now'],
-    defaultId: 0,
-    cancelId: 1,
-    noLink: true
-  });
-  if (answer.response !== 0) return false;
+async function installNdiRuntimeSilently(installerPath) {
+  if (process.platform !== 'win32') throw new Error('Automatic NDI Runtime installation is supported on Windows only.');
+  const escapedPath = installerPath.replace(/'/g, "''");
+  const command = `$installer = '${escapedPath}'; $arguments = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-'; $process = Start-Process -FilePath $installer -ArgumentList $arguments -Verb RunAs -Wait -PassThru; exit $process.ExitCode`;
+  try {
+    await execFileAsync('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command
+    ], { timeout: 180000, windowsHide: true });
+  } catch (error) {
+    throw new Error(`ChurchFlow could not install the NDI Runtime automatically: ${error.message}`);
+  }
+  if (!await hasNdiRuntime()) {
+    throw new Error('The NDI Runtime installer finished, but ChurchFlow could not detect the runtime. Restart Windows and try again.');
+  }
+}
+
+async function ensureNdiRuntimeInstalled() {
+  if (await hasNdiRuntime()) return;
   const installerPath = await downloadNdiRuntimeInstaller();
-  const launchError = await shell.openPath(installerPath);
-  if (launchError) throw new Error(`The NDI Runtime installer could not be opened: ${launchError}`);
-  return true;
+  await installNdiRuntimeSilently(installerPath);
 }
 
 function bundledNdiAddonExists() {
@@ -749,14 +763,9 @@ ipcMain.handle('churchflow:ndi-start', async (_event, settings) => {
   if (!bundledNdiAddonExists()) {
     throw new Error('The NDI native module is not available in this build. Reinstall or rebuild ChurchFlow with NDI support. Desktop Capture remains available in the meantime.');
   }
-  // Check the installed system runtime before offering or downloading an installer.
-  if (!await hasNdiRuntime()) {
-    const installerOpened = await promptAndLaunchNdiRuntimeInstaller();
-    if (installerOpened) {
-      throw new Error('The official NDI 6 Runtime installer has been opened. Complete its setup, restart ChurchFlow, and then start NDI output again.');
-    }
-    throw new Error('NDI Runtime installation was cancelled. No installer was downloaded.');
-  }
+  // Install the official runtime automatically when it is missing. The NSIS
+  // setup normally handles this; this fallback covers the portable build.
+  if (!await hasNdiRuntime()) await ensureNdiRuntimeInstalled();
   const addon = loadNdiAddon();
   if (!addon) {
     throw new Error('The NDI native module could not load even though an NDI Runtime was detected. Check the NDI installation and restart ChurchFlow.');
