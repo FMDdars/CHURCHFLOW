@@ -58,11 +58,11 @@ function songSlideLayout(item) {
   // pagination. Treat separator-only lines as stanza breaks even when the
   // source includes surrounding spaces or uses a different newline style.
   const normalizedBody = String(item?.body || '')
-    .replace(/\\r\\n?/g, '\\n')
-    .replace(/[\\u2028\\u2029]/g, '\\n');
-  const sourceLines = normalizedBody.split('\\n');
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u2028\u2029]/g, '\n');
+  const sourceLines = normalizedBody.split('\n');
   const lyricLines = sourceLines
-    .filter((line) => !/^\\s*(?:-{3,}|={3,}|\\*{3,})\\s*$/.test(line))
+    .filter((line) => !/^\s*(?:-{3,}|={3,}|\*{3,})\s*$/.test(line))
     .flatMap((line) => wrapCanvasText(measure, line.trim(), maxWidth))
     .map((line) => line.trim())
     .filter(Boolean);
