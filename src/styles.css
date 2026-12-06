@@ -304,3 +304,11 @@ html[data-theme="light"] .library-list.search-history-popover .library-item:hove
 html[data-theme="light"] .topbar{background:#fff}
 html[data-theme="light"] .panel{background:#fff}
 html[data-theme="light"] .panel-heading,html[data-theme="light"] .library-footer,html[data-theme="light"] .service-order-panel{border-color:#dce2ec}
+
+
+ /* Branded empty state for the otherwise-unused centre workspace. */
+.workspace-empty-state{display:flex;flex:1 1 auto;min-height:0;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:28px;pointer-events:none}
+.workspace-empty-state[hidden]{display:none!important}
+.workspace-empty-logo{display:block;width:clamp(72px,10vw,116px);height:clamp(72px,10vw,116px);object-fit:contain;opacity:.92}
+.workspace-empty-wordmark{font-size:clamp(25px,3vw,38px);line-height:1.15;font-weight:750;letter-spacing:-.035em;color:var(--text-primary)}
+html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26385818)}
