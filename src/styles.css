@@ -222,3 +222,6 @@ body{margin:0;min-width:900px}.topbar{height:72px;border-bottom:1px solid var(--
 .library>.search-row {
   flex: 0 0 auto;
 }
+
+
+.shortcut-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.shortcut-grid label{display:grid;gap:6px;color:var(--muted);font-size:12px}.shortcut-grid button{font-size:13px}
