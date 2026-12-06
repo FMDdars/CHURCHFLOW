@@ -98,20 +98,23 @@ function searchScore(item, queryText) {
   if (!query) return 1;
   const title = normalize(item.title);
   const body = normalize(item.body);
-  const all = `${title} ${body}`;
-  if (title.includes(query)) return 100;
-  if (all.includes(query)) return 85;
-  const words = query.split(' ');
-  let hits = 0;
+  if (title === query) return 120;
+  if (title.includes(query)) return 110;
+  if (body.includes(query)) return 100;
+  const words = query.split(' ').filter(Boolean);
+  const titleWords = title.split(' ');
+  const bodyWords = body.split(' ');
+  let titleHits = 0, lyricHits = 0;
   for (const word of words) {
-    if (!word) continue;
-    const titleWords = title.split(' ');
-    const bodyWords = body.split(' ');
-    const found = titleWords.some((candidate) => candidate.includes(word) || editDistance(word, candidate) <= Math.max(1, Math.floor(word.length * 0.25)))
-      || bodyWords.some((candidate) => candidate.includes(word));
-    if (found) hits += 1;
+    const titleMatch = titleWords.some((candidate) => candidate.includes(word)
+      || (word.length >= 4 && editDistance(word, candidate) <= Math.max(1, Math.floor(word.length * 0.25))));
+    const lyricMatch = bodyWords.some((candidate) => candidate.includes(word));
+    if (titleMatch) titleHits += 1;
+    if (lyricMatch) lyricHits += 1;
   }
-  return (hits / Math.max(1, words.length)) * 70;
+  const titleScore = titleHits / words.length;
+  const lyricScore = lyricHits / words.length;
+  return Math.max(titleScore * 82, lyricScore * 96, (titleScore * 0.35 + lyricScore * 0.65) * 90);
 }
 
 function renderLibrary() {
@@ -142,7 +145,25 @@ function renderLibrary() {
       if (item.type === 'presentation') meta.textContent = `POWERPOINT / PDF · ${item.slideCount || '…'} slides`;
       else meta.textContent = `${item.type === 'song' ? 'SONG' : 'ANNOUNCEMENT'} · ${slides(item).length} slides`;
       element.append(title, meta);
-      element.onclick = () => { searchOpen = false; selected = item.id; slideIndex = 0; render(); };
+      const inService = data.service.includes(item.id);
+      if (item.type === 'song') {
+        const serviceAction = document.createElement('button');
+        serviceAction.type = 'button';
+        serviceAction.className = 'search-add-service';
+        serviceAction.textContent = inService ? '✓ In service' : '＋ Add to service';
+        serviceAction.disabled = inService;
+        serviceAction.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (data.service.includes(item.id)) return;
+          data.service.push(item.id); save(); renderService();
+          serviceAction.textContent = '✓ In service'; serviceAction.disabled = true;
+        });
+        element.append(serviceAction);
+      }
+      element.onclick = (event) => {
+        if (event.target.closest('.search-add-service')) return;
+        searchOpen = false; selected = item.id; slideIndex = 0; render();
+      };
       library.append(element);
     });
   if (!library.children.length && tab === 'presentations') {
@@ -151,7 +172,7 @@ function renderLibrary() {
     library.append(empty);
   } else if (!library.children.length && tab === 'songs' && query.trim()) {
     const empty = document.createElement('p'); empty.className = 'empty-library';
-    empty.textContent = 'No saved song found. Searching online lyrics catalogues automatically…';
+    empty.textContent = 'No saved song or matching lyric line found. To search online catalogues, choose the Online lyrics tab.';
     library.append(empty);
   }
 }
@@ -160,7 +181,7 @@ function renderOnlineResults() {
   const library = $('#libraryList'); library.innerHTML = '';
   if (!onlineResults.length) {
     const hint = document.createElement('p'); hint.className = 'empty-library';
-    hint.textContent = 'Search all online lyrics sources at once. Your saved songs and imported OpenLyrics collection remain available offline.';
+    hint.textContent = 'Search online catalogues by song title, artist, or a lyric line. Online search runs only when you choose this tab.';
     library.append(hint); return;
   }
   onlineResults.forEach((result) => {
@@ -551,6 +572,7 @@ async function openOnlineHymn(summary) {
   sourceLink.textContent = `Lyrics source: ${initialInfo.label}`;
   $('#onlineHymnLyrics').textContent = 'Loading lyrics…';
   $('#importOnlineHymn').disabled = true;
+  $('#addOnlineHymnToService').disabled = true;
   $('#onlineHymnDialog').showModal();
 
   // A catalogue search hit is metadata, not proof that lyric text exists.
@@ -596,6 +618,7 @@ async function openOnlineHymn(summary) {
       sourceLink.textContent = `Lyrics source: ${actualInfo.label}`;
       $('#onlineHymnLyrics').textContent = hymn.body.trim();
       $('#importOnlineHymn').disabled = false;
+      $('#addOnlineHymnToService').disabled = false;
       if (candidate !== summary) {
         $('#onlineStatus').textContent = `${summary.title}: lyrics were unavailable from ${initialInfo.label}; ChurchFlow found a matching record from ${actualInfo.label} instead.`;
       }
@@ -792,23 +815,9 @@ $('#search').addEventListener('input', () => {
     return;
   }
 
+  // Local song search is offline-first. Online providers run only when
+  // the operator explicitly selects the Online lyrics tab.
   renderLibrary();
-  if (tab !== 'songs' || query.length < 2) return;
-  // Only suppress online lookup when the complete title is already saved.
-  // Fuzzy lyric/body matches must not block a search for an unsaved song title.
-  const normalizedQuery = normalize(query);
-  const exactLocalTitle = data.items.some((item) =>
-    item.type === 'song' && normalize(item.title) === normalizedQuery
-  );
-  if (exactLocalTitle) return;
-  onlineSearchTimer = setTimeout(() => {
-    if ($('#search').value.trim() !== query || tab !== 'songs') return;
-    tab = 'online';
-    document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
-    onlineResults = [];
-    renderLibrary();
-    searchOnline();
-  }, 500);
 });
 $('#search').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && tab === 'online') {
@@ -1128,16 +1137,23 @@ $('#newService').onclick = () => {
 
 $('#closeOnlineHymn').onclick = () => $('#onlineHymnDialog').close();
 $('#cancelOnlineHymn').onclick = () => $('#onlineHymnDialog').close();
-$('#importOnlineHymn').onclick = () => {
+function saveOnlineSong(addToService = false) {
   if (!loadedOnlineHymn?.body) return;
-  const providerName = loadedOnlineHymn.source || 'lyrics provider';
-  const id = `online-${Date.now()}`;
-  data.items.push({ id, type: 'song', title: loadedOnlineHymn.title, body: loadedOnlineHymn.body, source: loadedOnlineHymn.source || providerName, sourceUrl: loadedOnlineHymn.sourceUrl });
-  data.service.push(id); selected = id; slideIndex = 0; tab = 'songs';
+  const existing = data.items.find((item) => item.type === 'song'
+    && normalize(item.title) === normalize(loadedOnlineHymn.title)
+    && normalize(item.body) === normalize(loadedOnlineHymn.body));
+  const item = existing || { id: `online-${Date.now()}`, type: 'song',
+    title: loadedOnlineHymn.title, body: loadedOnlineHymn.body,
+    source: loadedOnlineHymn.source || 'lyrics provider', sourceUrl: loadedOnlineHymn.sourceUrl };
+  if (!existing) data.items.push(item);
+  if (addToService && !data.service.includes(item.id)) data.service.push(item.id);
+  selected = item.id; slideIndex = 0; tab = 'songs';
   $('#onlineHymnDialog').close();
   document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
   save(); render();
-};
+}
+$('#importOnlineHymn').onclick = () => saveOnlineSong(false);
+$('#addOnlineHymnToService').onclick = () => saveOnlineSong(true);
 
 window.addEventListener('storage', (event) => { if (event.key === 'churchflow-data') { data = load(); render(); } });
 window.addEventListener('beforeunload', () => { if (ndiActive) window.churchflowDesktop?.ndiStop(); });
@@ -1339,22 +1355,28 @@ async function refreshWebControllerSettings() {
   $('#controllerStatePill').className = `state-pill ${enabled ? 'ready' : 'pending'}`;
   $('#enableWebController').hidden = enabled;
   $('#disableWebController').hidden = !enabled;
+  const panel = $('#controllerPairingPanel');
   if (!enabled) {
     $('#controllerAddress').textContent = 'The controller is currently disabled.';
-    $('#controllerPairingCode').value = '';
+    $('#controllerPairingCode').textContent = '••••••••';
+    $('#controllerQrCode').removeAttribute('src'); panel.hidden = true;
+  } else {
+    const host = state.addresses?.[0] || '127.0.0.1';
+    $('#controllerAddress').textContent = `Open http://${host}:${state.port}/controller on a device connected to this network.`;
+    $('#controllerPairingCode').textContent = state.pairingCode || '••••••••';
+    if (state.qrDataUrl) $('#controllerQrCode').src = state.qrDataUrl;
+    panel.hidden = !state.qrDataUrl;
   }
 }
 $('#enableWebController').onclick = async () => {
   const button = $('#enableWebController'); button.disabled = true;
-  try {
-    const result = await window.churchflowDesktop.startWebController();
-    const host = result.addresses?.[0] || '127.0.0.1';
-    $('#controllerAddress').textContent = `Open http://${host}:${result.port}/controller on a device connected to this network.`;
-    $('#controllerPairingCode').value = result.token;
-    await refreshWebControllerSettings();
-  } catch (error) {
-    $('#controllerAddress').textContent = error.message || 'Could not start the Web Controller.';
-  } finally { button.disabled = false; }
+  try { await window.churchflowDesktop.startWebController(); await refreshWebControllerSettings(); }
+  catch (error) { $('#controllerAddress').textContent = error.message || 'Could not start the Web Controller.'; }
+  finally { button.disabled = false; }
+};
+$('#copyControllerCode').onclick = async () => {
+  const code = $('#controllerPairingCode').textContent;
+  if (/^\\d{8}$/.test(code)) { await navigator.clipboard.writeText(code); $('#copyControllerCode').textContent = 'Copied'; }
 };
 $('#disableWebController').onclick = async () => {
   await window.churchflowDesktop.stopWebController();
