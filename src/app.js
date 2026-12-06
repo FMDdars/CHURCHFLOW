@@ -577,6 +577,7 @@ async function openOnlineHymn(summary) {
   sourceLink.textContent = `Lyrics source: ${initialInfo.label}`;
   $('#onlineHymnLyrics').textContent = 'Loading lyrics…';
   $('#importOnlineHymn').disabled = true;
+  $('#addOnlineHymnToService').disabled = true;
   $('#onlineHymnDialog').showModal();
 
   // A catalogue search hit is metadata, not proof that lyric text exists.
@@ -622,6 +623,7 @@ async function openOnlineHymn(summary) {
       sourceLink.textContent = `Lyrics source: ${actualInfo.label}`;
       $('#onlineHymnLyrics').textContent = hymn.body.trim();
       $('#importOnlineHymn').disabled = false;
+      $('#addOnlineHymnToService').disabled = false;
       if (candidate !== summary) {
         $('#onlineStatus').textContent = `${summary.title}: lyrics were unavailable from ${initialInfo.label}; ChurchFlow found a matching record from ${actualInfo.label} instead.`;
       }
@@ -1108,16 +1110,25 @@ $('#newService').onclick = () => {
 
 $('#closeOnlineHymn').onclick = () => $('#onlineHymnDialog').close();
 $('#cancelOnlineHymn').onclick = () => $('#onlineHymnDialog').close();
-$('#importOnlineHymn').onclick = () => {
+function saveOnlineSong(addToService = false) {
   if (!loadedOnlineHymn?.body) return;
-  const providerName = loadedOnlineHymn.source || 'lyrics provider';
-  const id = `online-${Date.now()}`;
-  data.items.push({ id, type: 'song', title: loadedOnlineHymn.title, body: loadedOnlineHymn.body, source: loadedOnlineHymn.source || providerName, sourceUrl: loadedOnlineHymn.sourceUrl });
-  data.service.push(id); selected = id; slideIndex = 0; tab = 'songs';
+  const existing = data.items.find((item) => item.type === 'song'
+    && normalize(item.title) === normalize(loadedOnlineHymn.title)
+    && normalize(item.body) === normalize(loadedOnlineHymn.body));
+  const item = existing || {
+    id: `online-${Date.now()}`, type: 'song', title: loadedOnlineHymn.title,
+    body: loadedOnlineHymn.body, source: loadedOnlineHymn.source || 'lyrics provider',
+    sourceUrl: loadedOnlineHymn.sourceUrl
+  };
+  if (!existing) data.items.push(item);
+  if (addToService && !data.service.includes(item.id)) data.service.push(item.id);
+  selected = item.id; slideIndex = 0; tab = 'songs';
   $('#onlineHymnDialog').close();
   document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
   save(); render();
-};
+}
+$('#importOnlineHymn').onclick = () => saveOnlineSong(false);
+$('#addOnlineHymnToService').onclick = () => saveOnlineSong(true);
 
 window.addEventListener('storage', (event) => { if (event.key === 'churchflow-data') { data = load(); render(); } });
 window.addEventListener('beforeunload', () => { if (ndiActive) window.churchflowDesktop?.ndiStop(); });
