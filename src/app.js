@@ -1308,22 +1308,36 @@ async function refreshWebControllerSettings() {
   $('#controllerStatePill').className = `state-pill ${enabled ? 'ready' : 'pending'}`;
   $('#enableWebController').hidden = enabled;
   $('#disableWebController').hidden = !enabled;
+  const panel = $('#controllerPairingPanel');
   if (!enabled) {
     $('#controllerAddress').textContent = 'The controller is currently disabled.';
-    $('#controllerPairingCode').value = '';
+    $('#controllerPairingCode').textContent = '••••••••';
+    $('#controllerQrCode').removeAttribute('src');
+    panel.hidden = true;
+  } else {
+    const host = state.addresses?.[0] || '127.0.0.1';
+    $('#controllerAddress').textContent = `Open http://${host}:${state.port}/controller on a device connected to this network.`;
+    $('#controllerPairingCode').textContent = state.pairingCode || '••••••••';
+    if (state.qrDataUrl) $('#controllerQrCode').src = state.qrDataUrl;
+    panel.hidden = !state.qrDataUrl;
   }
 }
 $('#enableWebController').onclick = async () => {
   const button = $('#enableWebController'); button.disabled = true;
   try {
-    const result = await window.churchflowDesktop.startWebController();
-    const host = result.addresses?.[0] || '127.0.0.1';
-    $('#controllerAddress').textContent = `Open http://${host}:${result.port}/controller on a device connected to this network.`;
-    $('#controllerPairingCode').value = result.token;
+    await window.churchflowDesktop.startWebController();
     await refreshWebControllerSettings();
   } catch (error) {
     $('#controllerAddress').textContent = error.message || 'Could not start the Web Controller.';
   } finally { button.disabled = false; }
+};
+$('#copyControllerCode').onclick = async () => {
+  const code = $('#controllerPairingCode').textContent;
+  if (/^\\d{8}$/.test(code)) {
+    await navigator.clipboard.writeText(code);
+    $('#copyControllerCode').textContent = 'Copied';
+    window.setTimeout(() => { $('#copyControllerCode').textContent = 'Copy code'; }, 1600);
+  }
 };
 $('#disableWebController').onclick = async () => {
   await window.churchflowDesktop.stopWebController();
