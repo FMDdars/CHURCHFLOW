@@ -225,3 +225,6 @@ body{margin:0;min-width:900px}.topbar{height:72px;border-bottom:1px solid var(--
 
 
 .shortcut-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.shortcut-grid label{display:grid;gap:6px;color:var(--muted);font-size:12px}.shortcut-grid button{font-size:13px}
+
+.search-add-service{display:inline-flex;align-items:center;justify-content:center;margin-top:7px;padding:5px 9px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:10px;cursor:pointer}
+.search-add-service:disabled{opacity:.65;cursor:default;color:var(--success-text)}
