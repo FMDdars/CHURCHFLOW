@@ -78,6 +78,20 @@
     </section>
 
     <section class="settings-section">
+      <h3>Web Controller</h3>
+      <div class="output-card">
+        <div class="output-title"><strong>Local network controller</strong><span id="controllerStatePill" class="state-pill pending">Off</span></div>
+        <p class="muted">Control ChurchFlow from a phone, tablet or another computer on the same Wi-Fi or LAN. Internet is not required.</p>
+        <button id="enableWebController" class="btn btn-primary full" type="button">Enable local controller</button>
+        <button id="disableWebController" class="btn btn-subtle full" type="button" hidden>Disable controller</button>
+        <p id="controllerAddress" class="muted">The controller is currently disabled.</p>
+        <label class="compact-label">Pairing code<input id="controllerPairingCode" type="text" readonly autocomplete="off" placeholder="Generated when enabled"></label>
+        <p class="muted">Only share this pairing code with trusted operators. Disabling the controller invalidates it. This first version uses local HTTP, so use it only on a trusted private network, never public Wi-Fi.</p>
+        <p id="controllerRemoteStatus" class="muted">Remote internet access: planned as an optional encrypted relay. It will not expose this computer directly to the internet.</p>
+      </div>
+    </section>
+
+    <section class="settings-section">
       <h3>Custom background</h3>
       <div class="output-card">
         <div class="output-title"><strong>Image / video background</strong><span class="state-pill ready">Optional</span></div>
