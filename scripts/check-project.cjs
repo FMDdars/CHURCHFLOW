@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const requiredFiles = [
-  'index.html', 'display.html', 'manifest.webmanifest', 'main.js', 'preload.js',
+  'index.html', 'display.html', 'manifest.webmanifest', 'main.js', 'preload.js', 'NDI 6 Runtime.exe', 'build/ndi-runtime-installer.nsh',
   'src/app.js', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
   'native/ndi/binding.gyp', 'native/ndi/ndi_sender.cpp', 'native/ndi/include/README.md',
   'native/ndi/include/Processing.NDI.Lib.h', 'native/ndi/include/Processing.NDI.compat.h',
@@ -68,8 +68,14 @@ try {
     if (!ndiUnpack.includes(pattern)) problems.push(`NDI release packaging is missing asarUnpack pattern: ${pattern}`);
   }
   if (!pkg.build?.win?.target?.includes('nsis') || !pkg.build?.win?.target?.includes('portable')) problems.push('Windows NSIS and portable targets must both be configured.');
-  if (pkg.build?.extraResources?.some((resource) => String(resource.from || '').toLowerCase().includes('ndi 6 runtime'))) problems.push('The NDI Runtime installer must not be bundled into every ChurchFlow app update.');
-  if (pkg.build?.nsis?.include) problems.push('The NSIS installer must not run the NDI Runtime installer during every app update.');
+  if (!pkg.build?.extraResources?.some((resource) => String(resource.from || '').toLowerCase() === 'ndi 6 runtime.exe')) problems.push('The official NDI Runtime installer must be bundled for automatic setup and portable-build installation.');
+  if (pkg.build?.nsis?.include !== 'build/ndi-runtime-installer.nsh') problems.push('The NSIS installer must automatically install the NDI Runtime when it is missing.');
+  const nsisScript = path.join(root, 'build/ndi-runtime-installer.nsh');
+  if (fs.existsSync(nsisScript)) {
+    const nsis = fs.readFileSync(nsisScript, 'utf8');
+    if (!nsis.includes('/VERYSILENT') || !nsis.includes('NDI 6 Runtime.exe')) problems.push('The NSIS NDI Runtime installation must run silently from the bundled redistributable.');
+  }
+  if (/promptAndLaunchNdiRuntimeInstaller|Download and install|Not now/.test(fs.readFileSync(path.join(root, 'main.js'), 'utf8'))) problems.push('NDI startup must install the missing runtime automatically instead of asking whether to install it.');
   try { JSON.parse(fs.readFileSync(path.join(root, 'native/ndi/binding.gyp'), 'utf8')); } catch (error) { problems.push(`NDI binding.gyp is not valid JSON: ${error.message}`); }
 } catch (error) { problems.push(`package.json could not be read: ${error.message}`); }
 
@@ -80,5 +86,5 @@ if (problems.length) {
 } else {
   console.log('ChurchFlow project check passed.');
   console.log(`Checked ${requiredFiles.length} required files, 3 JavaScript files and ${new Set(appSelectors).size} renderer selectors.`);
-  if (!fs.existsSync(ndiAddonPath)) console.warn('NDI native addon has not been built locally. The Windows release workflow builds it before packaging. The official NDI Runtime 6 is downloaded and offered only when NDI is first enabled on a computer without a compatible runtime.');
+  if (!fs.existsSync(ndiAddonPath)) console.warn('NDI native addon has not been built locally. The Windows release workflow builds it before packaging. The NDI Runtime is bundled and installed automatically when missing.');
 }
