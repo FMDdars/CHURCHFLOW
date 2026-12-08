@@ -7,6 +7,7 @@ $Functions = @(
   "get-pro-prices",
   "create-flutterwave-checkout",
   "flutterwave-webhook",
+  "flutterwave-refund-webhook",
   "activate-device",
   "validate-device",
   "deactivate-device",
@@ -31,7 +32,7 @@ Invoke-Supabase db push
 
 foreach ($FunctionName in $Functions) {
   Write-Host "Deploying $FunctionName ..." -ForegroundColor Cyan
-  Invoke-Supabase functions deploy $FunctionName
+  Invoke-Supabase functions deploy $FunctionName --yes
 }
 
 Write-Host ""
