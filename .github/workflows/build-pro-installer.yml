@@ -77,6 +77,14 @@ jobs:
           }
           Write-Host "Verified $($installer.Name) ($($installer.Length) bytes)."
 
+      - name: Publish a temporary private test artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: ChurchFlow-Pro-Installer-Test-${{ env.CHURCHFLOW_PRO_VERSION }}
+          path: dist-pro/ChurchFlow-Pro-Setup-${{ env.CHURCHFLOW_PRO_VERSION }}-x64.exe
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload Pro installer to the private Supabase bucket
         shell: pwsh
         run: |
