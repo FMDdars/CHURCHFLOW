@@ -28,7 +28,8 @@ A Nigerian business may be able to accept NGN and USD, but USD acceptance must b
 6. Deploy the Edge Functions:
    - `get-pro-prices`
    - `create-flutterwave-checkout`
-   - `flutterwave-webhook`\n   - `flutterwave-refund-webhook`
+   - `flutterwave-webhook`
+   - `flutterwave-refund-webhook`
    - `activate-device`
    - `validate-device`
    - `deactivate-device`
@@ -41,7 +42,8 @@ supabase link --project-ref YOUR_PROJECT_REF
 supabase db push
 supabase functions deploy get-pro-prices
 supabase functions deploy create-flutterwave-checkout
-supabase functions deploy flutterwave-webhook\nsupabase functions deploy flutterwave-refund-webhook
+supabase functions deploy flutterwave-webhook
+supabase functions deploy flutterwave-refund-webhook
 supabase functions deploy activate-device
 supabase functions deploy validate-device
 supabase functions deploy deactivate-device
