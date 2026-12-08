@@ -156,7 +156,7 @@ async function importBackground() {
   const videoTypes = ['.mp4', '.webm'];
   if (![...imageTypes, ...videoTypes].includes(extension)) throw new Error('Choose a PNG, JPG, WEBP, GIF, MP4 or WEBM file.');
   const stat = await fsp.stat(source);
-  if (stat.size > 300 * 1024 * 1024) throw new Error('The selected background is larger than 300 MB.');
+  if (stat.size > 50 * 1024 * 1024) throw new Error('The selected background is larger than 300 MB.');
   const directory = backgroundRoot();
   await fsp.mkdir(directory, { recursive: true });
   const target = path.join(directory, `${crypto.randomUUID()}${extension}`);
@@ -502,6 +502,92 @@ ipcMain.handle('churchflow:cloud-backup-restore', async (_event, passphrase) => 
   fs.mkdirSync(path.dirname(CLOUD_BACKUP_REVISION_PATH()), { recursive: true });
   fs.writeFileSync(CLOUD_BACKUP_REVISION_PATH(), JSON.stringify({ revision: remote.revision, updatedAt: remote.updatedAt }), { mode: 0o600 });
   return { exists: true, revision: remote.revision, updatedAt: remote.updatedAt, data };
+});
+
+
+const TEAM_MEDIA_MAX_BYTES = 300 * 1024 * 1024;
+const TEAM_MEDIA_ROOT = () => path.join(app.getPath('userData'), 'team-media');
+const TEAM_MEDIA_MIME = Object.freeze({
+  '.pdf': 'application/pdf',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4', '.webm': 'video/webm'
+});
+function safeTeamMediaName(value) {
+  const name = path.basename(String(value || 'shared-media')).replace(/[<>:"/\\|?*\\u0000-\\u001f]/g, '_').trim().slice(0, 160);
+  return name || 'shared-media';
+}
+function teamMediaSignedUrl(value) {
+  const raw = String(value || '');
+  const project = new URL(proConfig.supabaseUrl);
+  const resolved = /^https:\/\//i.test(raw)
+    ? new URL(raw)
+    : new URL('/storage/v1' + (raw.startsWith('/') ? raw : '/' + raw), project.origin);
+  if (resolved.origin !== project.origin || !resolved.pathname.startsWith('/storage/v1/')) {
+    throw new Error('The team media service returned an invalid storage link.');
+  }
+  return resolved.toString();
+}
+ipcMain.handle('churchflow:team-media-list', async () => {
+  const access = await checkProFeatureAccess('media-sharing');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro team subscription is required.');
+  const result = await proFunction('team-media', { action: 'list', deviceId: getProDeviceId() });
+  return result.items || [];
+});
+ipcMain.handle('churchflow:team-media-share', async () => {
+  const access = await checkProFeatureAccess('media-sharing');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro team subscription is required.');
+  const picked = await dialog.showOpenDialog(mainWindow, {
+    title: 'Share media with your ChurchFlow team',
+    properties: ['openFile'],
+    filters: [{ name: 'ChurchFlow media', extensions: ['pptx','pdf','png','jpg','jpeg','webp','gif','mp4','webm'] }]
+  });
+  if (picked.canceled || !picked.filePaths.length) return { canceled: true };
+  const sourcePath = picked.filePaths[0];
+  const stat = await fsp.stat(sourcePath);
+  if (!stat.isFile() || stat.size < 1 || stat.size > TEAM_MEDIA_MAX_BYTES) throw new Error('Choose a supported file no larger than 50 MB.');
+  const fileName = path.basename(sourcePath);
+  const mimeType = TEAM_MEDIA_MIME[path.extname(fileName).toLowerCase()];
+  if (!mimeType) throw new Error('This file type is not supported for team sharing.');
+  const prepared = await proFunction('team-media', {
+    action: 'prepare-upload', deviceId: getProDeviceId(), fileName, mimeType, sizeBytes: stat.size
+  });
+  const uploadResponse = await fetch(teamMediaSignedUrl(prepared.signedUrl), {
+    method: 'PUT', headers: { apikey: proConfig.supabaseAnonKey, 'Content-Type': mimeType, 'x-upsert': 'false' },
+    body: await fsp.readFile(sourcePath), signal: AbortSignal.timeout(10 * 60 * 1000)
+  });
+  if (!uploadResponse.ok) {
+    const detail = await uploadResponse.text().catch(() => '');
+    throw new Error(detail || 'The media file could not be uploaded.');
+  }
+  await proFunction('team-media', { action: 'complete-upload', deviceId: getProDeviceId(), id: prepared.id });
+  return { uploaded: true, fileName };
+});
+ipcMain.handle('churchflow:team-media-download', async (_event, id) => {
+  const access = await checkProFeatureAccess('media-sharing');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro team subscription is required.');
+  const result = await proFunction('team-media', { action: 'download', deviceId: getProDeviceId(), id: String(id || '') });
+  const response = await fetch(teamMediaSignedUrl(result.downloadUrl), { headers: { apikey: proConfig.supabaseAnonKey }, signal: AbortSignal.timeout(10 * 60 * 1000) });
+  if (!response.ok) throw new Error('The shared media file could not be downloaded.');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > TEAM_MEDIA_MAX_BYTES || bytes.length !== Number(result.sizeBytes)) throw new Error('The downloaded media file failed its size check.');
+  const directory = TEAM_MEDIA_ROOT();
+  await fsp.mkdir(directory, { recursive: true });
+  const target = path.join(directory, crypto.randomUUID() + '-' + safeTeamMediaName(result.fileName));
+  await fsp.writeFile(target, bytes, { flag: 'wx' });
+  return { downloaded: true, fileName: safeTeamMediaName(result.fileName), path: target, folder: directory };
+});
+ipcMain.handle('churchflow:team-media-delete', async (_event, id) => {
+  const access = await checkProFeatureAccess('media-sharing');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro team subscription is required.');
+  return proFunction('team-media', { action: 'delete', deviceId: getProDeviceId(), id: String(id || '') });
+});
+ipcMain.handle('churchflow:team-media-open-folder', async () => {
+  const directory = TEAM_MEDIA_ROOT();
+  await fsp.mkdir(directory, { recursive: true });
+  const error = await shell.openPath(directory);
+  if (error) throw new Error(error);
+  return { opened: true };
 });
 
 ipcMain.handle('churchflow:pro-feature-access', async (_event, featureKey) => checkProFeatureAccess(featureKey));

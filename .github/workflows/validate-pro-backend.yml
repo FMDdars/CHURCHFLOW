@@ -56,3 +56,4 @@ jobs:
           deno check supabase/functions/request-download/index.ts
           deno check supabase/functions/cloud-backup/index.ts
           deno check supabase/functions/team-accounts/index.ts
+          deno check supabase/functions/team-media/index.ts

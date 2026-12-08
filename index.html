@@ -84,6 +84,13 @@
           <div class="pro-account-actions"><button id="cloudBackupSave" class="btn btn-primary" type="button" disabled>Back up now</button><button id="cloudBackupRestore" class="btn btn-subtle" type="button" disabled>Restore backup</button></div>
           <p id="cloudBackupStatus" class="pro-account-notice" aria-live="polite">Sign in and activate ChurchFlow Pro to use cloud backup.</p>
         </div>
+        <div class="cloud-backup-tools team-media-tools">
+          <h4>Share media between church computers</h4>
+          <p class="muted">Share PowerPoint, PDF, image and video files with members of your ChurchFlow Pro team. Files are stored privately and can be up to 50 MB each. Team storage limit: 1 GB.</p>
+          <div class="pro-account-actions"><button id="teamMediaShare" class="btn btn-primary" type="button" disabled>＋ Share a file</button><button id="teamMediaRefresh" class="btn btn-subtle" type="button" disabled>Refresh library</button><button id="teamMediaFolder" class="btn btn-subtle" type="button">Open downloaded files</button></div>
+          <p id="teamMediaStatus" class="pro-account-notice" aria-live="polite">Sign in, activate this computer and use a ChurchFlow Pro team account.</p>
+          <div id="teamMediaList" class="team-media-list" aria-live="polite"></div>
+        </div>
       </div></div>
     </details>
 
@@ -206,5 +213,6 @@
   <script src="src/app.js"></script>
   <script src="src/pro-account.js"></script>
   <script src="src/pro-cloud-backup.js"></script>
+  <script src="src/pro-media-sharing.js"></script>
 </body>
 </html>
