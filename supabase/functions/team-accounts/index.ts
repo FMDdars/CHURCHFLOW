@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
 
   if (action === "list") {
     const [{ data: members, error: membersError }, { data: invitations, error: invitationsError }] = await Promise.all([
-      admin.from("church_team_memberships").select("user_id,role,status,joined_at").eq("team_id", membership.team_id).order("joined_at"),
+      admin.from("church_team_memberships").select("user_id,role,status,joined_at").eq("team_id", membership.team_id).eq("status", "active").order("joined_at"),
       isAdmin
         ? admin.from("church_team_invitations").select("id,email_normalized,role,expires_at,created_at,accepted_at,revoked_at").eq("team_id", membership.team_id).order("created_at", { ascending: false })
         : Promise.resolve({ data: [], error: null }),
