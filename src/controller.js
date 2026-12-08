@@ -53,6 +53,7 @@ function renderSelectedSlides(){
  const list=$('#selectedSlidesList');list.replaceChildren();
  const song=libraryItems.find(x=>x.id===selectedSongId&&x.type==='song');
  $('#selectedSlidesCount').textContent=song?(selectedSlides.length+' slides'):'Select a song';
+ if(!song){list.textContent='Select a song in the library to view its slides.';return;}
  selectedSlides.forEach((slide,index)=>{
   const card=document.createElement('article');card.className='remote-slide-card';
   const number=document.createElement('small');number.textContent='SLIDE '+(index+1);
