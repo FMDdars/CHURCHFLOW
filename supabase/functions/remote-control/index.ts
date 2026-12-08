@@ -92,6 +92,12 @@ Deno.serve(async(req)=>{
    const ids=(commands||[]).map((c:any)=>c.id);if(ids.length)await admin.from("church_remote_commands").update({consumed_at:new Date().toISOString()}).in("id",ids);
    return reply({active:true,commands:commands||[]});
   }
+  if(action==="unpair"){
+   const sessionId=String(body.sessionId||"");if(!uuid(sessionId))return reply({error:"Invalid session."},400);
+   const {data:removed,error:removeError}=await admin.from("church_remote_session_controllers").update({revoked_at:new Date().toISOString()}).eq("session_id",sessionId).eq("user_id",user.id).is("revoked_at",null).select("user_id").maybeSingle();
+   if(removeError||!removed)return reply({error:"This device is not paired to the remote session."},404);
+   return reply({unpaired:true});
+  }
   if(action==="revoke"){
    const sessionId=String(body.sessionId||"");if(!uuid(sessionId))return reply({error:"Invalid session."},400);
    const {data:s,error}=await admin.from("church_remote_sessions").select("id,team_id,host_user_id,controller_user_id,revoked_at").eq("id",sessionId).maybeSingle();
