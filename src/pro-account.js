@@ -28,11 +28,13 @@
       ? (deviceActive ? 'Pro active on this computer' : 'Activation required')
       : 'Signed in · Free licence';
     signInForm.hidden = true; signOut.hidden = false; activate.hidden = !hasEntitlement || deviceActive;
-    show(state.email + (hasEntitlement
-      ? (deviceActive
-        ? ' · ' + state.entitlement.planId + ' licence verified on this computer.'
-        : ' · Pro licence found. Activate this computer before using Pro features.')
-      : ' · No active Pro licence on this account.'));
+    show(state.message
+      ? state.email + ' · Licence verification unavailable: ' + state.message
+      : state.email + (hasEntitlement
+        ? (deviceActive
+          ? ' · ' + state.entitlement.planId + ' licence verified on this computer.'
+          : ' · Pro licence found. Activate this computer before using Pro features.')
+        : ' · No active Pro licence on this account.'));
   };
   const refresh = async () => { try { render(await desktop.getProAccountStatus()); } catch (error) { show(error.message || 'Could not load account status.', true); } };
   signInForm.addEventListener('submit', async (event) => {
