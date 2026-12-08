@@ -113,7 +113,7 @@ create or replace function public.accept_church_team_invitation(
 language plpgsql
 security definer
 set search_path = public
-as $
+as $invite_fn$
 declare
   invite public.church_team_invitations%rowtype;
   team_name text;
@@ -152,7 +152,7 @@ begin
   select name into team_name from public.church_teams where id = invite.team_id;
   return jsonb_build_object('ok', true, 'teamId', invite.team_id, 'teamName', team_name, 'role', invite.role);
 end;
-$;
+$invite_fn$;
 
 revoke all on function public.accept_church_team_invitation(text, uuid, text) from public, anon, authenticated;
 grant execute on function public.accept_church_team_invitation(text, uuid, text) to service_role;
