@@ -881,11 +881,25 @@ $('#importOpenLyrics').onclick = importOpenLyrics;
 
 document.querySelectorAll('.tab').forEach((button) => {
   button.onclick = () => {
-    searchOpen = false;
-    $('#libraryList').hidden = true;
     tab = button.dataset.tab;
+    // The Online lyrics tab is a search view: reveal its results immediately
+    // and run every configured provider against the text already in the search box.
+    searchOpen = tab === 'online';
+    clearTimeout(onlineSearchTimer);
+    onlineSearchRequest += 1;
     document.querySelectorAll('.tab').forEach((other) => other.classList.toggle('active', other === button));
     renderLibrary();
+    if (tab === 'online') {
+      const query = $('#search').value.trim();
+      if (query.length >= 2) {
+        searchOnline();
+      } else {
+        onlineResults = [];
+        $('#onlineStatus').textContent = 'Enter a song title, artist, or lyric line. ChurchFlow will search all connected online lyrics sources automatically.';
+        renderOnlineResults();
+        $('#search').focus();
+      }
+    }
   };
 });
 
