@@ -91,6 +91,9 @@ const mainJs = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
 const preloadJs = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 if (!preloadJs.includes('teamMediaShare') || !mainJs.includes("ipcMain.handle('churchflow:team-media-share'")) problems.push('The desktop team media sharing bridge is missing.');
 if (!html.includes('id="teamMediaShare"') || !html.includes('id="teamMediaList"') || !html.includes('src/pro-media-sharing.js')) problems.push('The ChurchFlow Pro team media interface is incomplete.');
+if (!html.includes('id="commandCentrePanel"') || !html.includes('id="commandCentreLiveState"') || !html.includes('id="commandCentreRefresh"')) problems.push('The Pro Command Centre monitoring panel is incomplete.');
+if (!appJs.includes("checkProFeatureAccess?.('command-centre')") || !appJs.includes('renderCommandCentre()') || !appJs.includes('commandCentreControllerRunning')) problems.push('The Pro Command Centre must be entitlement-gated and monitor live outputs.');
+
 
 for (const feature of ['cloud-backup', 'team-accounts', 'advanced-screen-layouts', 'service-automation', 'media-sharing', 'command-centre']) {
   if (!mainJs.includes(`'${feature}'`)) problems.push(`Pro feature access registry is missing: ${feature}`);
