@@ -62,6 +62,7 @@ jobs:
             cloud-backup
             team-accounts
             team-media
+          remote-control
           )
           for function_name in "${functions[@]}"; do
             echo "Deploying ${function_name}..."
