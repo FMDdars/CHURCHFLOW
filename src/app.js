@@ -1608,7 +1608,7 @@ function publishWebControllerState() {
     ndiActive
   }).catch(() => {});
 }
-window.churchflowDesktop?.onControllerCommand?.((command) => {
+const handleControllerCommand = (command) => {
   if (typeof command === 'object' && command) {
     if (command.type === 'settings') {
       data.outputMode = command.outputMode === 'lower-third' ? 'lower-third' : 'full';
@@ -1643,7 +1643,11 @@ window.churchflowDesktop?.onControllerCommand?.((command) => {
   const actions = { 'go-live': '#goLive', blackout: '#blackout', clear: '#blackout' };
   const selector = actions[command];
   if (selector) $(selector)?.click();
-});
+};
+window.churchflowDesktop?.onControllerCommand?.(handleControllerCommand);
+window.churchflowDesktop?.onRemoteControllerCommand?.(handleControllerCommand);
+
+
 window.setInterval(publishWebControllerState, 700);
 window.addEventListener('load', publishWebControllerState, { once: true });
 
@@ -1672,7 +1676,45 @@ async function refreshWebControllerSettings() {
 }
 $('#enableWebController').onclick = async () => {
   const button = $('#enableWebController'); button.disabled = true;
-  try { await window.churchflowDesktop.startWebController(); await refreshWebControllerSettings(); }
+  try { await window.churchflowDesktop.startWebController(); await refreshWebControllerSettings();
+
+async function refreshProRemoteController() {
+  const state = await window.churchflowDesktop?.getProRemoteControllerStatus?.().catch(() => ({ running:false }));
+  const running = state?.running === true;
+  $('#proRemoteStatePill').textContent = running ? 'On' : 'Off';
+  $('#proRemoteStatePill').className = 'state-pill ' + (running ? 'ready' : 'pending');
+  $('#enableProRemoteController').hidden = running;
+  $('#disableProRemoteController').hidden = !running;
+  $('#proRemotePairingPanel').hidden = !running;
+  $('#proRemotePairingCode').textContent = running ? state.pairingCode : '—';
+  $('#proRemoteExpiry').textContent = running ? 'Expires ' + new Date(state.expiresAt).toLocaleString() : '';
+  if (!running) $('#proRemoteStatus').textContent = 'No internet remote session is active.';
+}
+$('#enableProRemoteController').onclick = async () => {
+  const button = $('#enableProRemoteController'); button.disabled = true;
+  $('#proRemoteStatus').textContent = 'Verifying your Pro licence and starting a secure session…';
+  try { await window.churchflowDesktop.startProRemoteController(); await refreshProRemoteController(); $('#proRemoteStatus').textContent = 'Session active. Share the one-time pairing code only with an authorised ChurchFlow team member.'; }
+  catch (error) { $('#proRemoteStatus').textContent = error.message || 'Could not start the internet remote session.'; }
+  finally { button.disabled = false; }
+};
+$('#disableProRemoteController').onclick = async () => {
+  $('#disableProRemoteController').disabled = true;
+  try { await window.churchflowDesktop.stopProRemoteController(); await refreshProRemoteController(); }
+  catch (error) { $('#proRemoteStatus').textContent = error.message || 'Could not end the remote session.'; }
+  finally { $('#disableProRemoteController').disabled = false; }
+};
+$('#copyProRemotePairingCode').onclick = async () => {
+  const code = $('#proRemotePairingCode').textContent;
+  if (/^[a-f0-9]{32}$/.test(code)) {
+    try { await navigator.clipboard.writeText(code); $('#copyProRemotePairingCode').textContent = 'Copied'; }
+    catch { $('#proRemoteStatus').textContent = 'Clipboard access is unavailable. Select the code to copy it manually.'; }
+  }
+};
+refreshProRemoteController();
+window.setInterval(refreshProRemoteController, 5000);
+
+
+ }
   catch (error) { $('#controllerAddress').textContent = error.message || 'Could not start the Web Controller.'; }
   finally { button.disabled = false; }
 };

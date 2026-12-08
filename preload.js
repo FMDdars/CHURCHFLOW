@@ -41,6 +41,14 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   importBackground: () => ipcRenderer.invoke('churchflow:import-background'),
   getPresentationPdf: (presentationId) => ipcRenderer.invoke('churchflow:get-presentation-pdf', presentationId),
   deletePresentation: (presentationId) => ipcRenderer.invoke('churchflow:delete-presentation', presentationId),
+  startProRemoteController: () => ipcRenderer.invoke('churchflow:remote-controller-start'),
+  stopProRemoteController: () => ipcRenderer.invoke('churchflow:remote-controller-stop'),
+  getProRemoteControllerStatus: () => ipcRenderer.invoke('churchflow:remote-controller-status'),
+  onRemoteControllerCommand: (callback) => {
+    const listener = (_event, command) => callback(command);
+    ipcRenderer.on('churchflow:remote-controller-command', listener);
+    return () => ipcRenderer.removeListener('churchflow:remote-controller-command', listener);
+  },
   startWebController: () => ipcRenderer.invoke('churchflow:controller-start'),
   stopWebController: () => ipcRenderer.invoke('churchflow:controller-stop'),
   getWebControllerStatus: () => ipcRenderer.invoke('churchflow:controller-status'),

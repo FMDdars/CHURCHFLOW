@@ -11,7 +11,7 @@ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body)
   status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
 const normalizeEmail = (value: unknown) => String(value || "").trim().toLowerCase();
-const validRole = (value: unknown): value is "admin" | "operator" => value === "admin" || value === "operator";
+const validRole = (value: unknown): value is "admin" | "operator" | "pastor" => value === "admin" || value === "operator" || value === "pastor";
 const digest = async (value: string) => {
   const bytes = new TextEncoder().encode(value);
   const hash = await crypto.subtle.digest("SHA-256", bytes);
