@@ -34,6 +34,17 @@
       <section class="service-order-panel">
         <div class="service-order-heading"><div><h2>Service order</h2><p class="muted">Arrange what happens during the service</p></div><button id="newService" class="btn btn-subtle">New service</button></div>
         <div id="serviceList" class="service-list"></div>
+<section id="teamServicePlansPanel" class="team-service-plans" hidden aria-label="Shared team service plans">
+          <div class="team-service-plans-heading"><div><h3>Shared service plans</h3><p class="muted">Save upcoming services to your church team cloud library</p></div><button id="teamServiceRefresh" class="btn btn-subtle" type="button">Refresh</button></div>
+          <div class="team-service-plan-form">
+            <label>Service title<input id="teamServiceTitle" type="text" maxlength="120" placeholder="e.g. Sunday worship service"></label>
+            <label>Scheduled date and time<input id="teamServiceDate" type="datetime-local"></label>
+            <label>Operator notes<textarea id="teamServiceNotes" rows="2" maxlength="2000" placeholder="Preparation notes for the team…"></textarea></label>
+            <button id="teamServiceSave" class="btn btn-primary full" type="button">Save service plan to cloud</button>
+          </div>
+          <p id="teamServiceStatus" class="muted" role="status">Checking team cloud access…</p>
+          <div id="teamServicePlanList" class="team-service-plan-list"></div>
+        </section>
         <section id="serviceAutomationPanel" class="service-automation-panel" aria-label="Pro service automation" hidden>
           <div class="service-automation-heading"><div><h3>Service automation</h3><p class="muted">Segment timers and operator cue notes</p></div><span class="service-automation-pro">PRO</span></div>
           <div class="service-automation-current"><span class="muted">Selected segment</span><strong id="serviceAutomationItem">Select a service item</strong></div>
