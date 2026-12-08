@@ -125,7 +125,8 @@ Paystack recommends webhook confirmation because a browser callback can fail if 
 ## 5. Device licensing and important current boundaries
 
 - This is the account/payment foundation, not the finished commercial launch.
-- The desktop ChurchFlow app does not yet enforce Pro entitlements or device activation. That is the next licensing milestone.
+- The desktop app now has a ChurchFlow account sign-in panel, encrypted session storage using Electron safeStorage, entitlement lookup, and device activation/validation calls. The desktop build must be configured with `CHURCHFLOW_SUPABASE_URL` and `CHURCHFLOW_SUPABASE_ANON_KEY` at build/launch time or the public values must be entered in `src/pro-config.js` before packaging.
+- The desktop account panel does not yet lock individual premium product features. Keep existing offline presentation features available; add explicit feature gates only when the exact Pro-only features and their UI entry points are finalized. The server-side device validation endpoint is the authority for those gates.
 - A separate Pro installer with the premium feature set must be built and uploaded to the private bucket before downloads can be enabled.
 - The account page remains in setup mode until Supabase is configured.
 - Monthly and annual access periods are 30 and 365 days. Automatic renewal is only used when a matching Paystack plan code is configured and confirmed to work for that currency. Flutterwave checkout currently creates one-time payments; do not describe it as recurring until subscription billing is implemented and tested.
