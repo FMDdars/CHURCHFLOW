@@ -9,7 +9,7 @@ Deno.serve(async (req) => {
   const authorization = req.headers.get("Authorization");
   const url = Deno.env.get("SUPABASE_URL");
   const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
-  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.env?.("SUPABASE_SECRET_KEY");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
   if (!authorization || !url || !anon || !service) return reply({ error: "Sign in to validate this licence." }, 401);
   const userClient = createClient(url, anon, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
   const { data: authData, error: authError } = await userClient.auth.getUser();
