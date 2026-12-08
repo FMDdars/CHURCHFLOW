@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
       if (order.status !== "paid") {
         const now = new Date();
         const { data: previous } = await admin.from("pro_entitlements")
-          .select("plan_id,status,expires_at").eq("user_id", order.user_id).maybeSingle();
+          .select("plan_id,status,expires_at,source_order_id").eq("user_id", order.user_id).maybeSingle();
         let expiresAt: string | null = null;
         if (order.plan_id !== "lifetime" && !(previous?.plan_id === "lifetime" && previous.status === "active")) {
           const currentExpiry = previous?.expires_at ? new Date(previous.expires_at) : now;
@@ -125,6 +125,7 @@ Deno.serve(async (req) => {
           starts_at: previous?.status === "active" ? undefined : now.toISOString(),
           expires_at: expiresAt,
           provider_subscription_code: subscriptionCode,
+          source_order_id: previous?.plan_id === "lifetime" && previous.status === "active" ? previous.source_order_id : order.id,
           updated_at: now.toISOString(),
         }, { onConflict: "user_id" });
         if (entitlementError) throw entitlementError;
@@ -133,7 +134,7 @@ Deno.serve(async (req) => {
         }).eq("id", order.id);
         if (orderUpdateError) throw orderUpdateError;
       }
-    } else if (event.event === "invoice.update" && (data.paid === true || data.status === "success")) {
+    } else if (event.event === "invoice.update" && (Boolean(data.paid) || data.status === "success")) {
       const subscriptionCode = data.subscription?.subscription_code;
       if (subscriptionCode) {
         const { data: entitlement } = await admin.from("pro_entitlements")
@@ -150,10 +151,11 @@ Deno.serve(async (req) => {
         }
       }
     } else if (event.event === "refund.processed" && reference) {
-      const { data: order } = await admin.from("pro_orders").select("user_id").eq("reference", reference).maybeSingle();
+      const { data: order } = await admin.from("pro_orders").select("id,user_id").eq("reference", reference).maybeSingle();
       if (order?.user_id) {
         await admin.from("pro_orders").update({ status: "refunded", updated_at: new Date().toISOString() }).eq("reference", reference);
-        await admin.from("pro_entitlements").update({ status: "inactive", updated_at: new Date().toISOString() }).eq("user_id", order.user_id);
+        await admin.from("pro_entitlements").update({ status: "inactive", updated_at: new Date().toISOString() })
+          .eq("user_id", order.user_id).eq("source_order_id", order.id);
       }
     }
 
