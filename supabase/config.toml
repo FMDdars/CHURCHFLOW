@@ -1,0 +1,13 @@
+project_id = "churchflow"
+
+[functions.create-checkout]
+verify_jwt = true
+
+[functions.get-pro-prices]
+verify_jwt = false
+
+[functions.request-download]
+verify_jwt = true
+
+[functions.paystack-webhook]
+verify_jwt = false
