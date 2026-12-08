@@ -54,7 +54,8 @@ jobs:
           functions=(
             get-pro-prices
             create-flutterwave-checkout
-            flutterwave-webhook\n            flutterwave-refund-webhook
+            flutterwave-webhook
+            flutterwave-refund-webhook
             activate-device
             validate-device
             deactivate-device
