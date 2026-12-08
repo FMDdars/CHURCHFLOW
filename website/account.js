@@ -95,7 +95,8 @@ function renderPlans() {
     if (price && plan.id !== "lifetime") {
       const renewal = document.createElement("p");
       renewal.className = "plan-note";
-      renewal.textContent = price.recurringEnabled ? "Automatic renewal is enabled for this plan." : "Renew manually when this access period ends.";
+      const recurring = provider === "paystack" && price.recurringEnabled;
+      renewal.textContent = recurring ? "Automatic renewal is enabled for this Paystack plan." : "Renew manually when this access period ends.";
       card.append(renewal);
     }
     card.append(action);
@@ -321,7 +322,6 @@ async function start() {
   }
 
   try {
-    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
     supabase = createClient(config.supabaseUrl, config.supabaseAnonKey, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
