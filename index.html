@@ -13,7 +13,10 @@
 </head>
 <body>
   <div id="splashScreen" class="splash-screen" role="status" aria-label="Starting ChurchFlow">
-    <img class="splash-logo" src="assets/CHURCHFLOW MONOGRAM.svg" alt="ChurchFlow">
+    <video id="splashMotion" class="splash-motion" autoplay muted playsinline loop preload="auto">
+      <source src="assets/churchflow_logo_motion.mp4" type="video/mp4">
+    </video>
+    <img id="splashFallbackLogo" class="splash-logo" src="assets/CHURCHFLOW MONOGRAM.svg" alt="ChurchFlow">
     <p>Preparing your worship workspace…</p>
     <span class="splash-loader" aria-hidden="true"></span>
   </div>
@@ -196,6 +199,21 @@
         <button id="chooseBackground" class="btn btn-subtle full" type="button">＋ Upload background</button>
         <button id="removeBackground" class="btn btn-subtle full" type="button" hidden>Remove background</button>
         <p id="backgroundStatus" class="muted">No custom background selected.</p>
+      </div></div>
+    </details>
+
+    <details class="settings-section" id="cameraInputSection">
+      <summary><h3>Camera inputs · Pro production</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
+      <div class="settings-section-content"><div class="output-card">
+        <div class="output-title"><strong>Camera source</strong><span class="state-pill pending" id="cameraInputPill">Stopped</span></div>
+        <p class="muted">Bring a connected camera into the ChurchFlow production output. When enabled, the camera can appear as a picture-in-picture layer in the program feed and NDI output for OBS or other production software.</p>
+        <label class="compact-label">Camera device<select id="cameraInputSelect"><option value="">Choose a camera</option></select></label>
+        <div class="camera-input-actions"><button id="refreshCameraInputs" class="btn btn-subtle" type="button">Refresh cameras</button><button id="startCameraInput" class="btn btn-primary" type="button">Start camera</button><button id="stopCameraInput" class="btn btn-subtle" type="button" disabled>Stop camera</button></div>
+        <video id="cameraInputVideo" class="camera-input-preview" muted autoplay playsinline></video>
+        <label class="camera-overlay-toggle"><input id="cameraProgramOverlay" type="checkbox"> Include camera in program / NDI output</label>
+        <label class="compact-label">Camera position<select id="cameraOverlayPosition"><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option><option value="top-right">Top right</option><option value="top-left">Top left</option></select></label>
+        <label class="compact-label">Camera size<select id="cameraOverlaySize"><option value="small">Small</option><option value="medium" selected>Medium</option><option value="large">Large</option></select></label>
+        <p id="cameraInputStatus" class="muted" role="status">Connect a camera, then refresh the device list. Camera capture starts only when you press Start.</p>
       </div></div>
     </details>
 
