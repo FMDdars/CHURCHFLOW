@@ -661,7 +661,7 @@ ipcMain.handle('churchflow:pro-sign-in', async (_event, credentials) => {
   writeProSession({ ...session, expires_at: Date.now() + Number(session.expires_in || 3600) * 1000 });
   return { signedIn: true, email: session.user?.email || email };
 });
-ipcMain.handle('churchflow:pro-sign-out', () => { clearProSession(); return { signedOut: true }; });
+ipcMain.handle('churchflow:pro-sign-out', async () => { await stopProRemoteController(true); clearProSession(); return { signedOut: true }; });
 ipcMain.handle('churchflow:pro-activate-device', async () => {
   const result = await proFunction('activate-device', { deviceId: getProDeviceId(), deviceName: os.hostname() || 'ChurchFlow computer' });
   return { ...result, message: 'This computer is activated for ChurchFlow Pro.' };
