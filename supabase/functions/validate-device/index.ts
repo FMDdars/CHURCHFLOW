@@ -23,7 +23,8 @@ Deno.serve(async (req) => {
   if (error) return reply({ active: false, error: "Could not verify device activation." }, 500);
   const { data: entitlement, error: entitlementError } = await admin.from("pro_entitlements").select("plan_id,status,expires_at").eq("user_id", authData.user.id).maybeSingle();
   if (entitlementError) return reply({ active: false, error: "Could not verify your licence." }, 500);
-  const active = Boolean(activation?.status === "active" && entitlement?.status === "active" && (!entitlement.expires_at || new Date(entitlement.expires_at).getTime() > Date.now()));
-  if (active) await admin.from("pro_device_activations").update({ last_seen_at: new Date().toISOString() }).eq("id", activation.id);
-  return reply({ active, planId: active ? entitlement.plan_id : null, expiresAt: active ? entitlement.expires_at : null });
+  const active = Boolean(activation && entitlement && activation.status === "active" && entitlement.status === "active" && (!entitlement.expires_at || new Date(entitlement.expires_at).getTime() > Date.now()));
+  if (!active || !activation || !entitlement) return reply({ active: false, planId: null, expiresAt: null });
+  await admin.from("pro_device_activations").update({ last_seen_at: new Date().toISOString() }).eq("id", activation.id);
+  return reply({ active: true, planId: entitlement.plan_id, expiresAt: entitlement.expires_at });
 });
