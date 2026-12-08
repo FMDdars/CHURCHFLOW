@@ -119,6 +119,7 @@ set search_path = public
 as $invite_fn$
 declare
   invite public.church_team_invitations%rowtype;
+  existing_membership public.church_team_memberships%rowtype;
   team_name text;
 begin
   if auth.role() <> 'service_role' then
@@ -145,8 +146,19 @@ begin
     return jsonb_build_object('ok', false, 'message', 'This account already belongs to a ChurchFlow team.');
   end if;
 
-  insert into public.church_team_memberships(team_id, user_id, role, status)
-    values (invite.team_id, p_user_id, invite.role, 'active');
+  select * into existing_membership
+    from public.church_team_memberships
+    where team_id = invite.team_id and user_id = p_user_id
+    for update;
+
+  if found then
+    update public.church_team_memberships
+      set role = invite.role, status = 'active', joined_at = now()
+      where id = existing_membership.id;
+  else
+    insert into public.church_team_memberships(team_id, user_id, role, status)
+      values (invite.team_id, p_user_id, invite.role, 'active');
+  end if;
 
   update public.church_team_invitations
     set accepted_at = now()
