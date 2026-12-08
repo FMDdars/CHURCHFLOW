@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_deployment:
-        description: "Type DEPLOY to apply database migrations and deploy the eight Edge Functions"
+        description: "Type DEPLOY to apply database migrations and deploy the nine Edge Functions"
         required: true
         type: string
 
@@ -48,7 +48,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Remove previously deployed Paystack endpoints.
           npx --yes supabase@latest functions delete create-checkout --project-ref "$PROJECT_REF" --yes || true
           npx --yes supabase@latest functions delete paystack-webhook --project-ref "$PROJECT_REF" --yes || true
           functions=(
@@ -60,6 +59,7 @@ jobs:
             validate-device
             deactivate-device
             request-download
+            cloud-backup
           )
           for function_name in "${functions[@]}"; do
             echo "Deploying ${function_name}..."
@@ -67,4 +67,4 @@ jobs:
           done
 
       - name: Deployment summary
-        run: echo "Database migrations and all eight Edge Functions were deployed. Flutterwave secrets, approved prices, and the private Pro installer still require separate configuration."
+        run: echo "Database migrations and all nine Edge Functions were deployed. Flutterwave secrets, approved prices, and the private Pro installer still require separate configuration."
