@@ -52,7 +52,7 @@ const accountJs = fs.existsSync(path.join(root, 'website/account.js')) ? fs.read
 const teamFunction = fs.existsSync(path.join(root, 'supabase/functions/team-accounts/index.ts')) ? fs.readFileSync(path.join(root, 'supabase/functions/team-accounts/index.ts'), 'utf8') : '';
 const teamMigration = fs.existsSync(path.join(root, 'supabase/migrations/20261208000700_pro_team_accounts.sql')) ? fs.readFileSync(path.join(root, 'supabase/migrations/20261208000700_pro_team_accounts.sql'), 'utf8') : '';
 try {
-  const accountSyntax = accountJs.replace(/^import\\s+\\{\\s*createClient\\s*\\}\\s+from\\s+[^;]+;\\s*/m, 'const createClient = () => {};');
+  const accountSyntax = accountJs.replace(/^import\s+\{\s*createClient\s*\}\s+from\s+[^;]+;\s*/m, 'const createClient = () => {};');
   new vm.Script(accountSyntax, { filename: 'website/account.js' });
 } catch (error) { problems.push(`website/account.js syntax error: ${error.message}`); }
 for (const id of ['createTeamForm', 'teamInviteForm', 'teamMembers', 'teamInvitations']) {
