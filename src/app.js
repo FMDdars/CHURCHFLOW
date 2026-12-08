@@ -46,7 +46,7 @@ function load() {
   try {
     const stored = JSON.parse(localStorage.getItem('churchflow-data'));
     if (!stored || !Array.isArray(stored.items)) return defaultData();
-    return { ...defaultData(), ...stored, items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
+    return { ...defaultData(), ...stored, items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], camera: { ...defaultData().camera, ...(stored.camera || {}) }, shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
   } catch { return defaultData(); }
 }
 
