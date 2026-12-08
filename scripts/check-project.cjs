@@ -112,7 +112,7 @@ if (!appJs.includes("checkProFeatureAccess?.(feature)") || !appJs.includes("cons
 if (!appJs.includes('createOutputCanvas(liveItem, liveIndex, liveBlank, mode)')) problems.push('Audience displays must render their assigned output layout independently.');
 
 const remoteControllerJs = fs.existsSync(path.join(root, 'website/remote-controller.js')) ? fs.readFileSync(path.join(root, 'website/remote-controller.js'), 'utf8') : '';
-try { new vm.Script(remoteControllerJs.replace(/^import[^\\n]*\\n/, ''), { filename: 'website/remote-controller.js' }); }
+try { new vm.Script(remoteControllerJs.split('\n').slice(1).join('\n'), { filename: 'website/remote-controller.js' }); }
 catch (error) { problems.push('website/remote-controller.js syntax error: ' + error.message); }
 const remoteRelay = fs.existsSync(path.join(root, 'supabase/functions/remote-control/index.ts')) ? fs.readFileSync(path.join(root, 'supabase/functions/remote-control/index.ts'), 'utf8') : '';
 if (!remoteRelay.includes('host-create') || !remoteRelay.includes('host-poll') || !remoteRelay.includes('controller_user_id') || !remoteRelay.includes('operatorCommands') || !remoteRelay.includes('pastorCommands')) problems.push('The secure Pro remote relay must verify hosts, pair team members and enforce operator permissions.');
