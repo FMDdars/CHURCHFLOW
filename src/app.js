@@ -462,10 +462,15 @@ function renderSongSlideStrip(item) {
   strip.append(list);
 }
 window.addEventListener('message', (event) => {
-  if (!event.data || event.data.type !== 'health-pong') return;
   const display = displayWindows.find((candidate) => candidate === event.source);
-  if (!display || !display.__healthNonce || event.data.nonce !== display.__healthNonce) return;
+  if (!display || !event.data) return;
+  if (event.data.type === 'health-sync-request') {
+    syncDisplayWindow(display).catch((error) => console.warn('Display recovery sync failed:', error));
+    return;
+  }
+  if (event.data.type !== 'health-pong' || !display.__healthNonce || event.data.nonce !== display.__healthNonce) return;
   display.__healthAckAt = Date.now();
+  display.__healthUnresponsiveSince = 0;
 });
 
 function renderCommandCentre() {
@@ -491,9 +496,19 @@ function renderCommandCentre() {
 async function refreshCommandCentre() {
   displayWindows = displayWindows.filter((display) => !display.closed);
   for (const display of displayWindows) {
-    const nonce = (globalThis.crypto && globalThis.crypto.randomUUID) ? globalThis.crypto.randomUUID() : String(Date.now()) + Math.random();
+    const now = Date.now();
+    display.__healthFirstPingAt ||= now;
+    const stale = display.__healthAckAt ? now - display.__healthAckAt > 8000 : now - display.__healthFirstPingAt > 10000;
+    if (stale) {
+      display.__healthUnresponsiveSince ||= now;
+      if (now - display.__healthUnresponsiveSince > 5000 && (!display.__healthReloadAt || now - display.__healthReloadAt > 20000)) {
+        display.__healthReloadAt = now;
+        try { display.location.reload(); } catch (error) { console.warn('Could not recover an unresponsive display window:', error); }
+      }
+    } else display.__healthUnresponsiveSince = 0;
+    const nonce = (globalThis.crypto && globalThis.crypto.randomUUID) ? globalThis.crypto.randomUUID() : String(now) + Math.random();
     display.__healthNonce = nonce;
-    display.__healthPingAt = Date.now();
+    display.__healthPingAt = now;
     try { display.postMessage({ type: 'health-ping', nonce }, '*'); } catch { /* missing acknowledgement marks it unhealthy */ }
   }
   if (!commandCentreAllowed) {
