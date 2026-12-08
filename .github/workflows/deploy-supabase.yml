@@ -1,0 +1,68 @@
+name: Deploy ChurchFlow Pro backend
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deployment:
+        description: "Type DEPLOY to apply database migrations and deploy the nine Edge Functions"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: churchflow-supabase-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_deployment == 'DEPLOY' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: owbmfwnkkcrkeaxetktc
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Verify deployment credentials are configured
+        shell: bash
+        run: |
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN repository secret."; exit 1; }
+          test -n "$SUPABASE_DB_PASSWORD" || { echo "::error::Missing SUPABASE_DB_PASSWORD repository secret."; exit 1; }
+
+      - name: Link the production Supabase project
+        shell: bash
+        run: npx --yes supabase@latest link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Apply pending database migrations
+        shell: bash
+        run: npx --yes supabase@latest db push --linked --yes
+
+      - name: Deploy all ChurchFlow Pro Edge Functions
+        shell: bash
+        run: |
+          set -euo pipefail
+          functions=(
+            get-pro-prices
+            create-checkout
+            create-flutterwave-checkout
+            paystack-webhook
+            flutterwave-webhook
+            activate-device
+            validate-device
+            deactivate-device
+            request-download
+          )
+          for function_name in "${functions[@]}}"; do
+            echo "Deploying ${function_name}..."
+            npx --yes supabase@latest functions deploy "${function_name}" --project-ref "$PROJECT_REF"
+          done
+
+      - name: Deployment summary
+        run: echo "Database migrations and all nine Edge Functions were deployed. Payment-provider secrets, approved prices, and the private Pro installer still require separate configuration."
