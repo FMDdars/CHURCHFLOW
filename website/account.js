@@ -457,14 +457,38 @@ document.getElementById("downloadPro").addEventListener("click", async () => {
   const button = document.getElementById("downloadPro");
   button.disabled = true;
   button.textContent = "Preparing download…";
-  const { data, error } = await supabase.functions.invoke("request-download", { body: {} });
-  button.textContent = "Download Pro ↓";
-  renderEntitlement();
-  if (error || !data?.downloadUrl) {
-    showNotice(data?.error || error?.message || "Your download could not be prepared.", "error");
-    return;
+  try {
+    const { data, error } = await supabase.functions.invoke("request-download", { body: {} });
+    if (error || !Array.isArray(data?.parts) || !data.parts.length || !data.fileName) {
+      throw new Error(data?.error || error?.message || "Your download could not be prepared.");
+    }
+    const chunks = [];
+    for (let index = 0; index < data.parts.length; index += 1) {
+      button.textContent = `Downloading part ${index + 1} of ${data.parts.length}…`;
+      const response = await fetch(data.parts[index].url);
+      if (!response.ok) throw new Error(`Download part ${index + 1} failed (HTTP ${response.status}). Please try again.`);
+      chunks.push(await response.blob());
+    }
+    button.textContent = "Preparing installer…";
+    const installer = new Blob(chunks, { type: "application/octet-stream" });
+    if (data.totalBytes && installer.size !== data.totalBytes) {
+      throw new Error("The downloaded installer failed its size check. Please retry the download.");
+    }
+    const objectUrl = URL.createObjectURL(installer);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = data.fileName;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    showNotice("Your ChurchFlow Pro installer download has started.", "success");
+  } catch (error) {
+    showNotice(error.message || "Your download could not be completed.", "error");
+  } finally {
+    button.textContent = "Download Pro ↓";
+    renderEntitlement();
   }
-  window.location.assign(data.downloadUrl);
 });
 
 async function start() {
