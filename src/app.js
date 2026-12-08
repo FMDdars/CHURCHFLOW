@@ -622,8 +622,37 @@ async function publishNdiFrame(canvas) {
   }
 }
 
+function confidenceDisplayPayload() {
+  const item = liveItem;
+  const pages = item ? slides(item) : [];
+  const currentText = item?.type === 'presentation'
+    ? `PowerPoint / PDF slide ${liveIndex + 1}`
+    : (pages[liveIndex] || '');
+  const nextText = item?.type === 'presentation'
+    ? (liveIndex + 1 < pages.length ? `PowerPoint / PDF slide ${liveIndex + 2}` : 'End of presentation')
+    : (pages[liveIndex + 1] || 'End of item');
+  const serviceIndex = item ? data.service.indexOf(item.id) : -1;
+  const progress = serviceIndex >= 0
+    ? `SERVICE ITEM ${serviceIndex + 1} OF ${data.service.length}`
+    : 'LIVE SERVICE MONITOR';
+  const notes = item?.notes?.[String(liveIndex)] || item?.notes?.[liveIndex] || item?.operatorNotes || '';
+  return {
+    type: 'renderConfidence',
+    title: item?.title || item?.originalName || 'ChurchFlow Confidence Monitor',
+    currentText,
+    nextText,
+    notes,
+    progress,
+    blank: liveBlank
+  };
+}
+
 async function syncDisplayWindow(display) {
   if (!display || display.closed) return;
+  if (display.__churchflowOutputRole === 'confidence') {
+    try { display.postMessage(confidenceDisplayPayload(), '*'); } catch (error) { console.warn('Confidence monitor update failed:', error); }
+    return;
+  }
   const mode = display.__churchflowOutputMode || data.outputMode;
   const canvas = await createOutputCanvas(liveItem, liveIndex, liveBlank, mode);
   const payload = liveBlank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
@@ -632,31 +661,42 @@ async function syncDisplayWindow(display) {
 
 async function openDisplay() {
   const requestedMode = $('#displayOutputMode')?.value || 'inherit';
+  const confidence = requestedMode === 'confidence';
   const independent = requestedMode !== 'inherit';
   const display = window.open('display.html', 'churchflow-display-' + Date.now(), 'popup,width=1280,height=720');
   if (!display) { alert('ChurchFlow could not open the display window. Check whether Windows security settings are blocking it.'); return; }
   if (independent) {
+    const feature = confidence ? 'confidence-monitor' : 'advanced-screen-layouts';
     let access = { allowed: false };
-    try { access = await window.churchflowDesktop?.checkProFeatureAccess?.('advanced-screen-layouts') || access; } catch (error) { access = { allowed: false, message: error.message }; }
+    try { access = await window.churchflowDesktop?.checkProFeatureAccess?.(feature) || access; } catch (error) { access = { allowed: false, message: error.message }; }
     if (!access.allowed) {
       display.close();
-      $('#displayLayoutStatus').textContent = access.message || 'An active ChurchFlow Pro licence and activated computer are required for independent display layouts.';
+      $('#displayLayoutStatus').textContent = access.message || 'An active ChurchFlow Pro licence and activated computer are required for this output.';
       $('#displayOutputMode').value = 'inherit';
       return;
     }
   }
-  display.__churchflowOutputMode = requestedMode === 'inherit' ? null : requestedMode;
+  display.__churchflowOutputRole = confidence ? 'confidence' : 'audience';
+  display.__churchflowOutputMode = requestedMode === 'inherit' || confidence ? null : requestedMode;
   displayWindows.push(display);
-  $('#displayLayoutStatus').textContent = independent ? 'Pro layout active: ' + (display.__churchflowOutputMode === 'lower-third' ? 'transparent lower thirds' : 'full-screen') + ' on the new display.' : 'The new display will mirror the main output.';
+  $('#displayLayoutStatus').textContent = confidence
+    ? 'Pro confidence monitor active: current slide, next slide, service position and notes.'
+    : independent ? 'Pro layout active: ' + (display.__churchflowOutputMode === 'lower-third' ? 'transparent lower thirds' : 'full-screen') + ' on the new display.'
+    : 'The new display will mirror the main output.';
   setTimeout(() => syncDisplayWindow(display).catch((error) => console.error(error)), 400);
 }
 
 async function sendDisplays() {
   displayWindows = displayWindows.filter((display) => !display.closed);
   if (!displayWindows.length && !ndiActive) return;
-  // NDI always follows the main output. Each additional display can render its own Pro layout.
+  // NDI always follows the main audience output. Pro confidence monitors receive
+  // their own operator-only payload and never leak speaker notes to audience displays.
   const mainCanvas = await createOutputCanvas(liveItem, liveIndex, liveBlank, data.outputMode);
   await Promise.all(displayWindows.map(async (display) => {
+    if (display.__churchflowOutputRole === 'confidence') {
+      try { display.postMessage(confidenceDisplayPayload(), '*'); } catch (error) { /* display may be closing */ }
+      return;
+    }
     const mode = display.__churchflowOutputMode || data.outputMode;
     const canvas = mode === data.outputMode ? mainCanvas : await createOutputCanvas(liveItem, liveIndex, liveBlank, mode);
     const payload = liveBlank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
