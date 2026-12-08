@@ -9,6 +9,7 @@ const signupForm = document.getElementById("signupForm");
 const loginForm = document.getElementById("loginForm");
 const planGrid = document.getElementById("planGrid");
 const currencySelect = document.getElementById("currencySelect");
+const paymentProvider = document.getElementById("paymentProvider");
 let supabase = null;
 let currentUser = null;
 let prices = {};
@@ -53,12 +54,17 @@ async function loadPrices() {
   const { data, error } = await supabase.functions.invoke("get-pro-prices", { method: "GET" });
   if (error) throw error;
   prices = data?.plans || {};
+  const providers = data?.providers || {};
+  paymentProvider.querySelector('option[value="paystack"]').disabled = providers.paystack === false;
+  paymentProvider.querySelector('option[value="flutterwave"]').disabled = providers.flutterwave === false;
+  if (paymentProvider.selectedOptions[0]?.disabled) paymentProvider.value = providers.paystack ? "paystack" : "flutterwave";
   renderPlans();
 }
 
 function renderPlans() {
   const currency = currencySelect.value;
   const currencyPlans = prices[currency] || {};
+  const provider = paymentProvider.value;
   const definitions = [
     { id: "monthly", title: "Monthly Pro", note: "30 days of ChurchFlow Pro access." },
     { id: "annual", title: "Annual Pro", note: "365 days of ChurchFlow Pro access.", featured: true },
@@ -82,8 +88,9 @@ function renderPlans() {
     action.className = "button button-primary";
     action.type = "button";
     action.textContent = "Choose plan";
-    action.disabled = !price;
+    action.disabled = !price || (provider === "flutterwave" && !price.flutterwaveEnabled);
     action.addEventListener("click", () => beginCheckout(plan.id, currency));
+    if (price && provider === "flutterwave" && !price.flutterwaveEnabled) action.textContent = "Unavailable with Flutterwave";
     card.append(heading, amount, description);
     if (price && plan.id !== "lifetime") {
       const renewal = document.createElement("p");
@@ -145,7 +152,7 @@ async function loadDashboard() {
 
   const [{ data: entitlementData, error: entitlementError }, { data: orders, error: ordersError }] = await Promise.all([
     supabase.from("pro_entitlements").select("plan_id,status,starts_at,expires_at").maybeSingle(),
-    supabase.from("pro_orders").select("plan_id,currency,amount_minor,status,created_at").order("created_at", { ascending: false }).limit(10)
+    supabase.from("pro_orders").select("plan_id,currency,amount_minor,status,provider,created_at").order("created_at", { ascending: false }).limit(10)
   ]);
 
   if (entitlementError) throw entitlementError;
@@ -172,7 +179,7 @@ function renderOrders(orders) {
     const left = document.createElement("span");
     left.textContent = order.plan_id + " · " + new Date(order.created_at).toLocaleDateString();
     const right = document.createElement("span");
-    right.textContent = formatPrice(order.currency, order.amount_minor) + " · " + order.status;
+    right.textContent = formatPrice(order.currency, order.amount_minor) + " · " + order.status + " · " + (order.provider || "paystack");
     row.append(left, right);
     history.append(row);
   }
@@ -245,6 +252,7 @@ document.getElementById("signOut").addEventListener("click", async () => {
 });
 
 currencySelect.addEventListener("change", renderPlans);
+paymentProvider.addEventListener("change", renderPlans);
 
 document.getElementById("downloadPro").addEventListener("click", async () => {
   const button = document.getElementById("downloadPro");
