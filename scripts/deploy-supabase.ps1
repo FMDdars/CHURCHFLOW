@@ -21,7 +21,7 @@ function Invoke-Supabase {
 }
 
 Write-Host "ChurchFlow Pro deployment for project $ProjectRef" -ForegroundColor Cyan
-Write-Host "This will apply pending database migrations and deploy the nine Edge Functions."
+Write-Host "This will apply pending database migrations and deploy the eight Edge Functions."
 Write-Host "It does NOT configure payment secrets or enable paid plans."
 Write-Host ""
 
