@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, screen, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, screen, safeStorage, session } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -1494,6 +1494,11 @@ if (!hasSingleInstanceLock) {
 }
 
 app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    const trustedAppWindow = Boolean(mainWindow && !mainWindow.isDestroyed() && webContents === mainWindow.webContents);
+    const cameraOnly = permission === 'media' && Array.isArray(details?.mediaTypes) && details.mediaTypes.includes('video') && !details.mediaTypes.includes('audio');
+    callback(trustedAppWindow && cameraOnly);
+  });
   if (!hasSingleInstanceLock) return;
   createWindow();
   if (app.isPackaged) {
