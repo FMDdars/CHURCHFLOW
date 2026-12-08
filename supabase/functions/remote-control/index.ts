@@ -8,6 +8,7 @@ const uuid=(v:unknown)=>/^[a-f0-9-]{36}$/i.test(String(v||""));
 const active=(e:any)=>e?.status==="active"&&(!e.expires_at||new Date(e.expires_at).getTime()>Date.now());
 const allCommands=new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings"]);
 const operatorCommands=new Set(["previous","next","go-live","clear","select"]);
+const pastorCommands=new Set(["previous","next","go-live","blackout","clear","select"]);
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return reply({error:"Method not allowed."},405);
@@ -47,12 +48,12 @@ Deno.serve(async(req)=>{
    const code=String(body.pairingCode||"").toLowerCase();if(!/^[a-f0-9]{32}$/.test(code))return reply({error:"Invalid or expired pairing code."},400);
    const {data:s,error}=await admin.from("church_remote_sessions").select("id,team_id,expires_at,revoked_at,controller_user_id").eq("pairing_code_hash",await hash(code)).maybeSingle();
    if(error||!s||s.revoked_at||new Date(s.expires_at).getTime()<=Date.now())return reply({error:"Pairing code is invalid or expired."},404);
-   const m=await member(s.team_id);if(!m||!["owner","admin","operator"].includes(m.role)||!await subscription(m.ownerId))return reply({error:"Active team membership and Pro subscription are required."},403);
+   const m=await member(s.team_id);if(!m||!["owner","admin","operator","pastor"].includes(m.role)||!await subscription(m.ownerId))return reply({error:"Active team membership and Pro subscription are required."},403);
    const {count}=await admin.from("church_remote_session_controllers").select("user_id",{count:"exact",head:true}).eq("session_id",s.id).is("revoked_at",null);
    if((count||0)>=10)return reply({error:"This session already has the maximum of ten connected operators."},409);
    const {error:pairError}=await admin.from("church_remote_session_controllers").upsert({session_id:s.id,user_id:user.id,role:m.role,revoked_at:null},{onConflict:"session_id,user_id"});
    if(pairError)return reply({error:"Could not add this operator to the remote session."},409);
-   return reply({paired:true,sessionId:s.id,role:m.role,permissions:m.role==="operator"?[...operatorCommands]:[...allCommands]});
+   return reply({paired:true,sessionId:s.id,role:m.role,permissions:m.role==="operator"?[...operatorCommands]:m.role==="pastor"?[...pastorCommands]:[...allCommands]});
   }
   if(action==="status"){
    const sessionId=String(body.sessionId||"");if(!uuid(sessionId))return reply({error:"Invalid remote session."},400);
@@ -71,6 +72,7 @@ Deno.serve(async(req)=>{
    const {data:controller}=await admin.from("church_remote_session_controllers").select("role").eq("session_id",s.id).eq("user_id",user.id).is("revoked_at",null).maybeSingle();
    if(!controller)return reply({error:"This account is not connected to the remote session."},403);
    if(m.role==="operator"&&!operatorCommands.has(command))return reply({error:"Your role cannot perform that action."},403);
+   if(m.role==="pastor"&&!pastorCommands.has(command))return reply({error:"Pastor access does not include team settings or service administration."},403);
    const payload=body.payload&&typeof body.payload==="object"&&!Array.isArray(body.payload)?body.payload:{};
    if(JSON.stringify(payload).length>3000)return reply({error:"Command payload too large."},413);
    const {count:recentCount}=await admin.from("church_remote_commands").select("id",{count:"exact",head:true}).eq("session_id",s.id).eq("issued_by",user.id).gt("issued_at",new Date(Date.now()-1000).toISOString());
