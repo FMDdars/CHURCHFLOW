@@ -4,18 +4,18 @@ This folder contains the first implementation of the ChurchFlow Pro customer sys
 
 - Supabase Auth for account registration, email verification, sign-in and password reset.
 - A private Postgres schema for pending/paid orders and Pro entitlements.
-- Paystack and Flutterwave checkout initialization with server-side transaction verification.
+- Flutterwave checkout initialization with server-side transaction verification.
 - Signed, short-lived download links from a private Supabase Storage bucket.
-- Paystack webhook signature validation, including timestamped and legacy formats; Flutterwave webhook hash validation and transaction verification.
+- Flutterwave webhook hash validation and transaction verification.
 - Account-bound device activation, validation and deactivation endpoints with a configurable device limit.
 
 The public website remains on GitHub Pages. GitHub Pages is static hosting; it does not store passwords, verify payments or activate licences. Those operations run in Supabase Edge Functions.
 
 ## Before enabling real payments
 
-The payment processor account, business verification and any payout accounts must be owned and managed by an eligible adult or authorised business owner. Do not bypass provider identity checks. Start with Paystack test mode; do not add live keys until the business owner has completed the provider's approval process.
+The payment processor account, business verification and any payout accounts must be owned and managed by an eligible adult or authorised business owner. Do not bypass provider identity checks. Start with Flutterwave test mode; do not add live keys until the business owner has completed the provider's approval process.
 
-A Nigerian business may be able to accept NGN and USD, but USD acceptance must be enabled for the merchant account. USD settlement has additional bank-account requirements. Check the current eligibility and settlement terms with Paystack before advertising USD checkout.
+A Nigerian business may be able to accept NGN and USD, but USD acceptance must be enabled for the merchant account. USD settlement has additional bank-account requirements. Check the current eligibility and settlement terms with Flutterwave before advertising USD checkout.
 
 ## 1. Create and configure Supabase
 
@@ -27,9 +27,7 @@ A Nigerian business may be able to accept NGN and USD, but USD acceptance must b
 5. Upload the separately built ChurchFlow Pro installer to that private bucket. Do not upload the ordinary Free installer and label it Pro.
 6. Deploy the Edge Functions:
    - `get-pro-prices`
-   - `create-checkout`
    - `create-flutterwave-checkout`
-   - `paystack-webhook`
    - `flutterwave-webhook`
    - `activate-device`
    - `validate-device`
@@ -42,9 +40,7 @@ Example CLI commands from the repository root:
 supabase link --project-ref YOUR_PROJECT_REF
 supabase db push
 supabase functions deploy get-pro-prices
-supabase functions deploy create-checkout
 supabase functions deploy create-flutterwave-checkout
-supabase functions deploy paystack-webhook
 supabase functions deploy flutterwave-webhook
 supabase functions deploy activate-device
 supabase functions deploy validate-device
@@ -68,8 +64,6 @@ The helper links project `owbmfwnkkcrkeaxetktc`, applies every pending migration
 
 Set these secrets in the Supabase project (never in website JavaScript or GitHub source):
 
-- `PAYSTACK_SECRET_KEY`: Paystack **test** secret key while testing.
-- `PAYSTACK_WEBHOOK_SECRET`: Paystack test webhook signing secret beginning with `whsec_`.
 - `FLUTTERWAVE_SECRET_KEY`: Flutterwave test secret key.
 - `FLUTTERWAVE_WEBHOOK_SECRET_HASH`: secret hash configured in the Flutterwave dashboard; it is checked against the `verif-hash` webhook header.
 - `CHURCHFLOW_PRO_MAX_DEVICES`: optional device activation limit (defaults to 2; allowed range 1–10).
@@ -100,9 +94,9 @@ Prices are stored in the smallest currency unit: kobo for NGN and cents for USD.
 }
 ```
 
-Replace every zero and display label with approved values before checkout is enabled. To enable Paystack-managed recurring billing for a monthly or annual plan, add its `planCode` to that plan entry after creating and testing a matching Paystack plan in the same currency. If no planCode is supplied, that plan is a fixed access period that customers renew manually. Do not advertise automatic renewal for a plan without a verified provider plan code.
+Replace every zero and display label with approved values before checkout is enabled. ChurchFlow Pro currently uses one-time Flutterwave payments. Customers renew manually when their access period ends.
 
-Paystack's subscription channel support and available currencies depend on the merchant market and provider approval. In particular, confirm USD recurring plan availability in the merchant dashboard before enabling it. The code supports a plan code when configured; it does not assume that every currency/interval combination is eligible.
+Flutterwave currency availability depends on the merchant account and provider approval. Confirm NGN and USD acceptance in the merchant dashboard before enabling either currency.
 
 ## 3. Connect the public website
 
@@ -111,20 +105,17 @@ Edit `website/config.js` and set only:
 - `supabaseUrl`: the Supabase project URL.
 - `supabaseAnonKey`: the Supabase publishable/anon key.
 
-These are browser-visible values. Row Level Security is enabled on customer tables. **Never put** a Paystack secret key, Supabase service-role/secret key, or webhook signing secret in `website/config.js`.
+These are browser-visible values. Row Level Security is enabled on customer tables. **Never put** a payment secret key, Supabase service-role/secret key, or webhook signing secret in `website/config.js`.
 
 The account page is `website/account.html`. It is deployed with the existing GitHub Pages website workflow.
 
-## 4. Configure Paystack and Flutterwave test mode
+## 4. Configure Flutterwave test mode
 
-1. The authorised business owner creates/configures the Paystack merchant account and enables the required currencies.
-2. Use the test secret key and test webhook signing secret in Supabase.
-3. Set the webhook URL in the Paystack test dashboard to:
-   `https://YOUR_PROJECT_REF.supabase.co/functions/v1/paystack-webhook`
-4. Subscribe to at least `charge.success`, `invoice.update` and `refund.processed`.
-5. In the Flutterwave test dashboard, set the webhook URL to `https://YOUR_PROJECT_REF.supabase.co/functions/v1/flutterwave-webhook` and configure the exact secret hash in `FLUTTERWAVE_WEBHOOK_SECRET_HASH`.
-6. Set `flutterwaveEnabled: true` only for currency/plan combinations that the verified merchant account can accept. Provider approval and supported settlement currencies must be checked before enabling them.
-7. Make test purchases for every enabled provider/plan/currency combination and confirm:
+1. The authorised business owner configures the Flutterwave merchant account and enables the required currencies.
+2. Add the Flutterwave test secret and webhook secret hash in Supabase.
+3. In the Flutterwave test dashboard, set the webhook URL to `https://YOUR_PROJECT_REF.supabase.co/functions/v1/flutterwave-webhook` and configure the exact secret hash in `FLUTTERWAVE_WEBHOOK_SECRET_HASH`.
+4. Set `flutterwaveEnabled: true` only for currency/plan combinations that the verified merchant account can accept. Provider approval and supported settlement currencies must be checked before enabling them.
+5. Make test purchases for every enabled plan/currency combination and confirm:
    - the transaction is verified by the server;
    - the order amount and currency match the server-side catalogue;
    - only the matching account receives the entitlement;
@@ -132,7 +123,7 @@ The account page is `website/account.html`. It is deployed with the existing Git
    - expired or refunded access cannot request the private download;
    - the signed download URL expires.
 
-Paystack recommends webhook confirmation because a browser callback can fail if a customer's connection drops. The webhook handler verifies the raw request body and timestamped signature before processing the event.
+Flutterwave webhook confirmation is required because a browser callback can fail if a customer's connection drops. The webhook validates the configured secret hash and independently verifies the transaction with Flutterwave.
 
 ## 5. Device licensing and important current boundaries
 
@@ -141,7 +132,7 @@ Paystack recommends webhook confirmation because a browser callback can fail if 
 - The desktop account panel does not yet lock individual premium product features. Keep existing offline presentation features available; add explicit feature gates only when the exact Pro-only features and their UI entry points are finalized. The server-side device validation endpoint is the authority for those gates.
 - A separate Pro installer with the premium feature set must be built and uploaded to the private bucket before downloads can be enabled.
 - The account page remains in setup mode until Supabase is configured.
-- Monthly and annual access periods are 30 and 365 days. Automatic renewal is only used when a matching Paystack plan code is configured and confirmed to work for that currency. Flutterwave checkout currently creates one-time payments; do not describe it as recurring until subscription billing is implemented and tested.
+- Monthly and annual access periods are 30 and 365 days. Flutterwave checkout currently creates one-time payments; customers renew manually. Do not describe it as recurring until subscription billing is implemented and tested.
 - Device activation endpoints require a valid signed-in user session and an active, unexpired entitlement. The default device cap is two and can be changed with `CHURCHFLOW_PRO_MAX_DEVICES`.
-- The webhook updates a customer's entitlement after a successful first payment and handles configured recurring invoice events. Refund and subscription lifecycle handling should be fully exercised in test mode before live launch.
+- The Flutterwave webhook updates a customer's entitlement after a verified successful payment. Refund handling should be fully exercised in test mode before live launch.
 - Do not use a public GitHub Release URL for a paid installer if download access is meant to be restricted. The private bucket and short-lived signed URL are used for that reason.
