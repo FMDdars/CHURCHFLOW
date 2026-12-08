@@ -31,6 +31,11 @@
       <section class="service-order-panel">
         <div class="service-order-heading"><div><h2>Service order</h2><p class="muted">Arrange what happens during the service</p></div><button id="newService" class="btn btn-subtle">New service</button></div>
         <div id="serviceList" class="service-list"></div>
+        <section id="serviceHistoryPanel" class="service-history-panel" aria-label="Pro service history" hidden>
+          <div class="service-history-heading"><div><h3>Service history</h3><p class="muted">Saved service orders on this computer</p></div><span class="service-automation-pro">PRO</span></div>
+          <p id="serviceHistoryStatus" class="service-history-status" aria-live="polite">Checking Pro access…</p>
+          <div id="serviceHistoryList" class="service-history-list"></div>
+        </section>
         <section id="serviceAutomationPanel" class="service-automation-panel" aria-label="Pro service automation" hidden>
           <div class="service-automation-heading"><div><h3>Service automation</h3><p class="muted">Segment timers and operator cue notes</p></div><span class="service-automation-pro">PRO</span></div>
           <div class="service-automation-current"><span class="muted">Selected segment</span><strong id="serviceAutomationItem">Select a service item</strong></div>
@@ -234,5 +239,6 @@
   <script src="src/pro-cloud-backup.js"></script>
   <script src="src/pro-media-sharing.js"></script>
   <script src="src/service-automation.js"></script>
+  <script src="src/service-history.js"></script>
 </body>
 </html>
