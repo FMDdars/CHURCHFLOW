@@ -449,3 +449,13 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .pro-remote-controller>a{font-size:11px;color:var(--accent);text-decoration:none}
 .pro-remote-controller .controller-pairing{justify-content:flex-start}
 .pro-remote-controller .controller-pair-details{align-items:flex-start}
+
+.lyrics-style-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;border:1px solid var(--border-soft);border-radius:8px;background:var(--panel)}
+.lyrics-style-editor label{display:grid;gap:5px;min-width:0;color:var(--text-subtle);font-size:10px}
+.lyrics-style-editor input:not([type=checkbox]):not([type=range]),.lyrics-style-editor select{width:100%;min-width:0;padding:7px;border:1px solid var(--border-soft);border-radius:6px;background:var(--surface);color:var(--text-primary);font:inherit}
+.lyrics-style-editor input[type=range]{width:100%;accent-color:var(--accent)}
+.lyrics-style-editor input[type=color]{height:32px;padding:2px!important}
+.lyrics-style-editor output{color:var(--text-primary);font-variant-numeric:tabular-nums}
+.lyrics-style-editor .lyrics-style-check{display:flex;align-items:center;gap:7px}
+.lyrics-style-editor .lyrics-style-check input{accent-color:var(--accent)}
+#backgroundVideo{position:fixed!important;left:-2px!important;top:-2px!important;width:1px!important;height:1px!important;opacity:.001!important;pointer-events:none!important;display:block!important}
