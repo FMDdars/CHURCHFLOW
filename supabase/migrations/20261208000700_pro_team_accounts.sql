@@ -82,6 +82,60 @@ create policy "Team administrators can view invitations"
       and m.role in ('owner', 'admin')
   ));
 
+
+-- Atomically consume a one-time invitation and create its membership.
+create or replace function public.accept_church_team_invitation(
+  p_token_hash text,
+  p_user_id uuid,
+  p_email_normalized text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+  invite public.church_team_invitations%rowtype;
+  team_name text;
+begin
+  if auth.role() <> 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+  if p_token_hash is null or p_user_id is null or p_email_normalized is null then
+    raise exception 'invalid invitation request' using errcode = '22023';
+  end if;
+
+  select * into invite
+    from public.church_team_invitations
+    where token_hash = p_token_hash
+    for update;
+
+  if not found or invite.accepted_at is not null or invite.revoked_at is not null
+     or invite.expires_at <= now() or invite.email_normalized <> lower(btrim(p_email_normalized)) then
+    return jsonb_build_object('ok', false, 'message', 'This invitation is invalid or has expired.');
+  end if;
+
+  if exists (
+    select 1 from public.church_team_memberships
+    where user_id = p_user_id and status = 'active'
+  ) then
+    return jsonb_build_object('ok', false, 'message', 'This account already belongs to a ChurchFlow team.');
+  end if;
+
+  insert into public.church_team_memberships(team_id, user_id, role, status)
+    values (invite.team_id, p_user_id, invite.role, 'active');
+
+  update public.church_team_invitations
+    set accepted_at = now()
+    where id = invite.id;
+
+  select name into team_name from public.church_teams where id = invite.team_id;
+  return jsonb_build_object('ok', true, 'teamId', invite.team_id, 'teamName', team_name, 'role', invite.role);
+end;
+$;
+
+revoke all on function public.accept_church_team_invitation(text, uuid, text) from public, anon, authenticated;
+grant execute on function public.accept_church_team_invitation(text, uuid, text) to service_role;
+
 -- No client insert/update/delete policies: privileged mutations go through the
 -- Edge Function, which verifies the caller's session and role on every request.
 revoke all on public.church_teams, public.church_team_memberships, public.church_team_invitations from anon;
