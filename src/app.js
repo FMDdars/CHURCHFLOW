@@ -1653,7 +1653,7 @@ function renderTeamServicePlans(plans) {
         : 'Loaded "' + (plan.title || 'service') + '" into the service order. Audience output was not changed.';
     });
     actions.append(loadButton);
-    if (plan.created_by) {
+    if (plan.canDelete) {
       const deleteButton = document.createElement('button'); deleteButton.className = 'btn btn-subtle'; deleteButton.type = 'button'; deleteButton.textContent = 'Delete';
       deleteButton.addEventListener('click', async () => {
         if (!window.confirm('Remove this shared service plan from the team cloud library?')) return;
