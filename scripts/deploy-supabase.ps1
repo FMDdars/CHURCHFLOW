@@ -7,6 +7,7 @@ $Functions = @(
   "get-pro-prices",
   "create-flutterwave-checkout",
   "flutterwave-webhook",
+  "flutterwave-refund-webhook",
   "activate-device",
   "validate-device",
   "deactivate-device",
@@ -21,7 +22,7 @@ function Invoke-Supabase {
 }
 
 Write-Host "ChurchFlow Pro deployment for project $ProjectRef" -ForegroundColor Cyan
-Write-Host "This will apply pending database migrations and deploy the nine Edge Functions."
+Write-Host "This will apply pending database migrations and deploy the eight Edge Functions."
 Write-Host "It does NOT configure payment secrets or enable paid plans."
 Write-Host ""
 
@@ -31,7 +32,7 @@ Invoke-Supabase db push
 
 foreach ($FunctionName in $Functions) {
   Write-Host "Deploying $FunctionName ..." -ForegroundColor Cyan
-  Invoke-Supabase functions deploy $FunctionName
+  Invoke-Supabase functions deploy $FunctionName --yes
 }
 
 Write-Host ""

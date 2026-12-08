@@ -6,7 +6,7 @@ This folder contains the first implementation of the ChurchFlow Pro customer sys
 - A private Postgres schema for pending/paid orders and Pro entitlements.
 - Flutterwave checkout initialization with server-side transaction verification.
 - Signed, short-lived download links from a private Supabase Storage bucket.
-- Flutterwave webhook hash validation and transaction verification.
+- Flutterwave payment and refund webhook signature validation with server-side verification and idempotent refund accounting.
 - Account-bound device activation, validation and deactivation endpoints with a configurable device limit.
 
 The public website remains on GitHub Pages. GitHub Pages is static hosting; it does not store passwords, verify payments or activate licences. Those operations run in Supabase Edge Functions.
@@ -29,6 +29,7 @@ A Nigerian business may be able to accept NGN and USD, but USD acceptance must b
    - `get-pro-prices`
    - `create-flutterwave-checkout`
    - `flutterwave-webhook`
+   - `flutterwave-refund-webhook`
    - `activate-device`
    - `validate-device`
    - `deactivate-device`
@@ -42,6 +43,7 @@ supabase db push
 supabase functions deploy get-pro-prices
 supabase functions deploy create-flutterwave-checkout
 supabase functions deploy flutterwave-webhook
+supabase functions deploy flutterwave-refund-webhook
 supabase functions deploy activate-device
 supabase functions deploy validate-device
 supabase functions deploy deactivate-device
@@ -58,7 +60,7 @@ npx supabase login
 powershell -ExecutionPolicy Bypass -File .\\scripts\\deploy-supabase.ps1
 ```
 
-The helper links project `owbmfwnkkcrkeaxetktc`, applies every pending migration with `supabase db push`, and deploys all nine functions listed above. It requires an authorised Supabase project administrator to sign in and provide the database password if the CLI requests it. Review the migrations before running them. The script does not set payment secrets, choose prices, or enable live payments.
+The helper links project `owbmfwnkkcrkeaxetktc`, applies every pending migration with `supabase db push`, and deploys all eight functions listed above. It requires an authorised Supabase project administrator to sign in and provide the database password if the CLI requests it. Review the migrations before running them. The script does not set payment secrets, choose prices, or enable live payments.
 
 ## 2. Configure Supabase secrets
 
@@ -134,5 +136,5 @@ Flutterwave webhook confirmation is required because a browser callback can fail
 - The account page remains in setup mode until Supabase is configured.
 - Monthly and annual access periods are 30 and 365 days. Flutterwave checkout currently creates one-time payments; customers renew manually. Do not describe it as recurring until subscription billing is implemented and tested.
 - Device activation endpoints require a valid signed-in user session and an active, unexpired entitlement. The default device cap is two and can be changed with `CHURCHFLOW_PRO_MAX_DEVICES`.
-- The Flutterwave webhook updates a customer's entitlement after a verified successful payment. Refund handling should be fully exercised in test mode before live launch.
+- The payment webhook records the verified Flutterwave transaction ID against its order. Configure a separate Flutterwave V3 refund webhook URL ending in `/functions/v1/flutterwave-refund-webhook` and enable refund notifications in the Flutterwave dashboard. The refund function retrieves each refund from Flutterwave before recording it. Partial refunds are tracked; a fully refunded order is marked refunded and only the entitlement sourced from that order is deactivated. Refund webhook behavior must be exercised in test mode before live launch.
 - Do not use a public GitHub Release URL for a paid installer if download access is meant to be restricted. The private bucket and short-lived signed URL are used for that reason.
