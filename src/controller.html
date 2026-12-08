@@ -2,11 +2,31 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101522"><title>ChurchFlow Web Controller</title><link rel="stylesheet" href="/controller.css"></head>
 <body><main class="app"><header><div class="brand"><span class="mark">CF</span><div><strong>ChurchFlow</strong><small>Web Controller</small></div></div><span id="connection" class="status">Not connected</span></header>
 <section class="pair card" id="pairPanel"><h1>Connect to ChurchFlow</h1><p>Scan the QR code shown in ChurchFlow Settings, or enter its 8-digit pairing code.</p><label>Pairing code<input id="pairCode" type="password" autocomplete="off" placeholder="8-digit code" inputmode="numeric" maxlength="8"></label><button id="connect" class="primary">Connect</button><p id="pairError" class="error" aria-live="polite"></p></section>
-<section id="controls" hidden><div class="card now"><small>NOW ON SCREEN</small><h1 id="liveTitle">Nothing live</h1><p id="liveSlide">No active slide</p><span id="blankState"></span></div>
+<section id="controls" hidden><div class="card now"><small>NOW ON SCREEN</small><h1 id="liveTitle">Nothing live</h1><p id="liveSlide">No active slide</p><span id="blankState"></span><img id="livePreviewImage" class="remote-live-preview" alt="Current audience output preview" hidden><p id="livePreviewStatus" class="muted">Live preview will appear when an output is active.</p></div>
 <div class="transport"><button data-command="previous" aria-label="Previous slide">←</button><button data-command="next" class="primary" aria-label="Next slide">NEXT →</button></div>
 <div class="actions"><button data-command="go-live" class="primary">GO LIVE</button><button data-command="blackout" class="danger">BLACK SCREEN</button></div>
 <section class="card library"><div class="section-head"><strong>Library</strong><small id="libraryCount">Loading…</small></div><input id="librarySearch" type="search" placeholder="Search songs and presentations"><div id="libraryList" class="item-list"></div></section>
 <section class="card service"><div class="section-head"><strong>Service order</strong><small>Tap arrows to reorder</small></div><div id="serviceList" class="item-list"></div></section>
+<section class="card selected-slides"><div class="section-head"><strong>Selected song slides</strong><small id="selectedSlidesCount">Select a song</small></div><div id="selectedSlidesList" class="remote-slide-list"></div></section>
+<section id="songEditorPanel" class="card remote-song-editor" hidden>
+ <div class="section-head"><strong>Edit selected song</strong><small>Save to update the library</small></div>
+ <label>Song title<input id="remoteSongTitle" maxlength="120"></label><label>Lyrics<textarea id="remoteSongBody" rows="7" maxlength="100000"></textarea></label>
+ <div class="remote-style-grid">
+  <label>Font<select id="remoteFontFamily"><option>Arial</option><option>Inter</option><option>Georgia</option><option>Verdana</option><option>Tahoma</option><option>Trebuchet MS</option></select></label>
+  <label>Size<input id="remoteFontSize" type="range" min="28" max="100" value="62"><output id="remoteFontSizeValue">62 px</output></label>
+  <label>Colour<input id="remoteFontColor" type="color" value="#ffffff"></label>
+  <label>Alignment<select id="remoteTextAlign"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label>
+  <label>Vertical position<input id="remoteVerticalPosition" type="range" min="10" max="90" value="50"><output id="remoteVerticalValue">50%</output></label>
+  <label>Horizontal position<input id="remoteHorizontalPosition" type="range" min="10" max="90" value="50"><output id="remoteHorizontalValue">50%</output></label>
+  <label class="remote-check"><input id="remoteBold" type="checkbox"> Bold</label><label class="remote-check"><input id="remoteItalic" type="checkbox"> Italic</label>
+ </div><button id="remoteSaveSong" class="primary">Save song and display style</button><p id="remoteSongStatus" class="muted" role="status"></p>
+</section>
+<section class="card online-search"><div class="section-head"><strong>Online lyrics databases</strong><small>Title or artist search</small></div>
+ <form id="remoteOnlineSearchForm"><input id="remoteOnlineQuery" type="search" minlength="2" maxlength="100" placeholder="Search song title or artist"><button class="primary" type="submit">Search online</button></form>
+ <p id="remoteOnlineStatus" class="muted" role="status">Search Gospel Hymns &amp; Songs, LRCLIB, lrc.red and Lyrics.ovh.</p>
+ <div id="remoteOnlineResults" class="item-list"></div>
+ <div id="remoteOnlinePreview" hidden><strong id="remoteOnlineTitle"></strong><pre id="remoteOnlineLyrics"></pre><button id="remoteOnlineAdd" class="primary" type="button">Add to service</button></div>
+</section>
 <section class="card output-controls"><div class="section-head"><strong>Output controls</strong><small>ChurchFlow settings</small></div><label>Lyrics mode<select id="outputMode"><option value="full">Full-screen</option><option value="lower-third">Lower thirds</option></select></label><label>Lines per slide<select id="lineCount"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label><div class="actions"><button id="openDisplay" class="primary">OPEN DISPLAY</button><button id="chooseBackground">BACKGROUND</button></div><div class="actions"><button id="startNdi" class="primary">START NDI</button><button id="stopNdi" class="danger">STOP NDI</button></div><button id="importPowerPoint" class="quiet">Import PowerPoint / PDF on desktop</button></section>
 <div class="card preview"><small>SELECTED IN DESKTOP PREVIEW</small><strong id="selectedTitle">No item selected</strong><span id="selectedSlide">—</span></div>
 <button id="disconnect" class="quiet">Disconnect this device</button></section>
