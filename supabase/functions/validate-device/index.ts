@@ -53,7 +53,8 @@ Deno.serve(async (req) => {
         entitlement = data;
         teamId = membership.team_id;
         if (activation.team_id !== teamId) {
-          await admin.from("pro_device_activations").update({ team_id: teamId }).eq("id", activation.id);
+          const { error: attachError } = await admin.from("pro_device_activations").update({ team_id: teamId }).eq("id", activation.id);
+          if (attachError) return reply({ active: false, error: "Could not attach this computer to the team subscription." }, 500);
         }
       }
     }
