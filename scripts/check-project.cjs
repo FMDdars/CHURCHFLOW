@@ -57,6 +57,15 @@ if (/tab\s*=\s*['"]slides['"]/.test(appJs)) problems.push('Announcement slides s
 if (!appJs.includes('element.draggable = true') || !appJs.includes("dataset.dropPosition")) problems.push('Service items must support drag-and-drop reordering.');
 if (!appJs.includes("settingsButton?.addEventListener('click', openSettingsDialog)")) problems.push('The Settings button is not wired to open the Settings dialog.');
 if (!appJs.includes('settingsDialog.showModal') || !appJs.includes("settingsDialog.setAttribute('open', '')")) problems.push('The Settings dialog is missing its native and fallback open paths.');
+const mainJs = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
+const preloadJs = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
+for (const feature of ['cloud-backup', 'team-accounts', 'advanced-screen-layouts', 'service-automation', 'media-sharing', 'command-centre']) {
+  if (!mainJs.includes(`'${feature}'`)) problems.push(`Pro feature access registry is missing: ${feature}`);
+}
+if (!mainJs.includes("ipcMain.handle('churchflow:pro-feature-access'") || !mainJs.includes("device.active !== true")) problems.push('Pro feature access must verify an active entitlement and activated device, and fail closed.');
+if (!mainJs.includes('hasProAccess: entitlement?.active === true && deviceActive === true')) problems.push('Pro status must require both an active entitlement and an activated device.');
+if (!preloadJs.includes('checkProFeatureAccess')) problems.push('The secure Pro feature-access bridge is missing from preload.js.');
+
 
 for (const id of new Set(appSelectors)) {
   if (!htmlIds.has(id)) problems.push(`Renderer references missing HTML id: #${id}`);

@@ -13,6 +13,16 @@ const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 const proConfig = require('./src/pro-config.js');
 
+// Stable feature identifiers shared by the desktop's Pro feature gates.
+const PRO_FEATURE_KEYS = new Set([
+  'cloud-backup',
+  'team-accounts',
+  'advanced-screen-layouts',
+  'service-automation',
+  'media-sharing',
+  'command-centre'
+]);
+
 const APP_TITLE = 'ChurchFlow';
 const NDI_RUNTIME_DOWNLOAD_URL = 'https://github.com/FMDdars/CHURCHFLOW/releases/latest/download/NDI%206%20Runtime.exe';
 const GOSPEL_HYMNS_API = 'https://gospel-hymns.onrender.com/api/v1';
@@ -360,6 +370,22 @@ async function proEntitlement() {
   if (!item || item.status !== 'active' || (item.expires_at && new Date(item.expires_at).getTime() <= Date.now())) return null;
   return { active: true, planId: item.plan_id, expiresAt: item.expires_at };
 }
+async function checkProFeatureAccess(featureKey) {
+  const key = String(featureKey || '');
+  if (!PRO_FEATURE_KEYS.has(key)) return { allowed: false, reason: 'unknown-feature' };
+  if (!proConfigured()) return { allowed: false, reason: 'not-configured' };
+  try {
+    const entitlement = await proEntitlement();
+    if (!entitlement?.active) return { allowed: false, reason: 'no-active-licence' };
+    const device = await proFunction('validate-device', { deviceId: getProDeviceId() });
+    if (device.active !== true) return { allowed: false, reason: 'device-not-activated' };
+    return { allowed: true, feature: key, planId: entitlement.planId };
+  } catch (error) {
+    // Fail closed: an unavailable licensing service must never unlock a Pro feature.
+    return { allowed: false, reason: 'verification-unavailable', message: error.message };
+  }
+}
+ipcMain.handle('churchflow:pro-feature-access', async (_event, featureKey) => checkProFeatureAccess(featureKey));
 ipcMain.handle('churchflow:pro-status', async () => {
   if (!proConfigured()) return { configured: false, signedIn: false };
   const session = readProSession();
@@ -377,9 +403,9 @@ ipcMain.handle('churchflow:pro-status', async () => {
       try { const checked = await proFunction('validate-device', { deviceId: getProDeviceId() }); deviceActive = checked.active === true; }
       catch { deviceActive = false; }
     }
-    return { configured: true, signedIn: true, email: user.email || session.user?.email || '', entitlement, deviceActive, deviceId: getProDeviceId() };
+    return { configured: true, signedIn: true, email: user.email || session.user?.email || '', entitlement, deviceActive, hasProAccess: entitlement?.active === true && deviceActive === true, deviceId: getProDeviceId() };
   } catch (error) {
-    return { configured: true, signedIn: true, email: session.user?.email || '', entitlement: null, deviceActive: false, message: error.message };
+    return { configured: true, signedIn: true, email: session.user?.email || '', entitlement: null, deviceActive: false, hasProAccess: false, message: error.message };
   }
 });
 ipcMain.handle('churchflow:pro-sign-in', async (_event, credentials) => {
