@@ -31,7 +31,7 @@ $("remotePairForm").addEventListener("submit",async event=>{
  event.preventDefault();const button=event.currentTarget.querySelector("button");button.disabled=true;show("Verifying pairing code and team permissions…");
  try{
   const result=await invoke({action:"pair",pairingCode:$("remotePairCode").value.trim().toLowerCase()});
-  sessionId=result.sessionId;role=result.role;sessionStorage.setItem("churchflow-remote-session",sessionId);
+  sessionId=result.sessionId;role=result.role;sessionStorage.setItem("churchflow-remote-session",sessionId);sessionStorage.setItem("churchflow-remote-role",role);
   $("remotePairCode").value="";show("This device is paired. Remote controls are ready.");render();
  }catch(error){show(error.message||"Could not pair this device.",true);}
  finally{button.disabled=false;}
@@ -46,7 +46,7 @@ $("remoteEndSession").addEventListener("click",async()=>{
  if(!sessionId)return;
  try{await invoke({action:"revoke",sessionId});show("Remote session ended.");}
  catch(error){show(error.message||"Could not end the session.",true);}
- sessionId=null;role=null;sessionStorage.removeItem("churchflow-remote-session");render();
+ sessionId=null;role=null;sessionStorage.removeItem("churchflow-remote-session");sessionStorage.removeItem("churchflow-remote-role");sessionStorage.removeItem("churchflow-remote-role");render();
 });
 async function signOut(){if(supabase)await supabase.auth.signOut();supabase=null;sessionId=null;role=null;sessionStorage.removeItem("churchflow-remote-session");render();show("You have signed out.");}
 $("remoteSignOut").addEventListener("click",signOut);
@@ -55,8 +55,8 @@ async function start(){
  if(!config.supabaseUrl||!config.supabaseAnonKey){show("ChurchFlow account services are not configured.",true);return;}
  supabase=createClient(config.supabaseUrl,config.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true}});
  const {data}=await supabase.auth.getSession();
- if(!data.session){supabase=null;sessionId=null;sessionStorage.removeItem("churchflow-remote-session");}
- else if(sessionId){try{const {data:user}=await supabase.auth.getUser();role=user?.user?.app_metadata?.churchflow_role||"team member";}catch{}}
+ if(!data.session){supabase=null;sessionId=null;role=null;sessionStorage.removeItem("churchflow-remote-session");sessionStorage.removeItem("churchflow-remote-role");}
+ else if(sessionId){role=sessionStorage.getItem("churchflow-remote-role")||"team member";}
  render();
  if(sessionId)show("This device is paired. Send commands to the host computer.");
 }
