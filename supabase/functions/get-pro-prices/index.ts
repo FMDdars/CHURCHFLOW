@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
 
   try {
     const catalog = JSON.parse(raw);
-    const plans: Record<string, Record<string, { amountMinor: number; displayPrice?: string }>> = {};
+    const plans: Record<string, Record<string, { amountMinor: number; displayPrice?: string; recurringEnabled?: boolean }>> = {};
     for (const currency of ["NGN", "USD"]) {
       plans[currency] = {};
       for (const planId of ["monthly", "annual", "lifetime"]) {
