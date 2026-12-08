@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
   const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || publishableKeys.default;
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY") || secretKeys.default;
   const bucket = Deno.env.get("CHURCHFLOW_PRO_DOWNLOAD_BUCKET") || "pro-downloads";
-  const objectPath = Deno.env.get("CHURCHFLOW_PRO_DOWNLOAD_OBJECT");
+  const objectPath = Deno.env.get("CHURCHFLOW_PRO_DOWNLOAD_OBJECT") || "ChurchFlow-Pro-Setup-x64.exe";
   if (!url || !anon || !service || !objectPath) return reply({ error: "The Pro download is not published yet." }, 503);
 
   const userClient = createClient(url, anon, {
