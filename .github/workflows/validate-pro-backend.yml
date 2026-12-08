@@ -54,3 +54,4 @@ jobs:
           deno check supabase/functions/validate-device/index.ts
           deno check supabase/functions/deactivate-device/index.ts
           deno check supabase/functions/request-download/index.ts
+          deno check supabase/functions/cloud-backup/index.ts
