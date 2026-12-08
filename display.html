@@ -34,6 +34,11 @@
   <script>
     addEventListener('message', (event) => {
       const data = event.data || {};
+      if (data.type === 'health-ping') {
+        if (event.source === window.opener && typeof data.nonce === 'string') event.source.postMessage({ type: 'health-pong', nonce: data.nonce }, '*');
+        return;
+      }
+      if (data.type === 'health-sync-request') return;
       if (data.type === 'renderConfidence') {
         document.body.style.visibility = 'visible';
         document.querySelector('img')?.remove();
@@ -99,6 +104,9 @@
       const paragraph = document.createElement('p'); paragraph.textContent = slides[data.index] || '';
       main.append(paragraph);
     });
+    addEventListener('load', () => {
+      if (window.opener) window.opener.postMessage({ type: 'health-sync-request' }, '*');
+    }, { once: true });
   </script>
 </body>
 </html>

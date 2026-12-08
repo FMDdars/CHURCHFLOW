@@ -461,6 +461,18 @@ function renderSongSlideStrip(item) {
   });
   strip.append(list);
 }
+window.addEventListener('message', (event) => {
+  const display = displayWindows.find((candidate) => candidate === event.source);
+  if (!display || !event.data) return;
+  if (event.data.type === 'health-sync-request') {
+    syncDisplayWindow(display).catch((error) => console.warn('Display recovery sync failed:', error));
+    return;
+  }
+  if (event.data.type !== 'health-pong' || !display.__healthNonce || event.data.nonce !== display.__healthNonce) return;
+  display.__healthAckAt = Date.now();
+  display.__healthUnresponsiveSince = 0;
+});
+
 function renderCommandCentre() {
   const panel = $('#commandCentrePanel');
   if (!panel || !commandCentreAllowed) return;
@@ -470,14 +482,20 @@ function renderCommandCentre() {
   $('#commandCentreLiveState').textContent = state;
   $('#commandCentreLiveItem').textContent = activeItem ? String(activeItem.title || activeItem.originalName || 'Untitled item') : 'No item on air';
   $('#commandCentreSlide').textContent = activeItem && !liveBlank ? `Slide ${Math.min(liveIndex + 1, slideTotal)} of ${slideTotal}` : '—';
-  const displayCount = displayWindows.filter((display) => !display.closed).length;
-  $('#commandCentreDisplays').textContent = displayCount ? `${displayCount} display window${displayCount === 1 ? '' : 's'} connected` : 'No external display window open';
+  const activeDisplays = displayWindows.filter((display) => !display.closed);
+  const responding = activeDisplays.filter((display) => display.__healthAckAt && Date.now() - display.__healthAckAt < 8000).length;
+  const unresponsive = activeDisplays.length - responding;
+  $('#commandCentreDisplays').textContent = activeDisplays.length
+    ? responding + ' of ' + activeDisplays.length + ' display' + (activeDisplays.length === 1 ? '' : 's') + ' responding' + (unresponsive ? ' · ' + unresponsive + ' not responding' : '')
+    : 'No external display window open';
   $('#commandCentreNdi').textContent = ndiActive ? 'Sending' : 'Stopped';
   $('#commandCentreController').textContent = commandCentreControllerRunning ? 'Enabled on local network' : 'Disabled';
   $('#commandCentreLivePill').textContent = liveBlank ? 'BLACK' : activeItem ? 'ON AIR' : 'STANDBY';
   $('#commandCentreLivePill').className = `state-pill ${liveBlank || activeItem ? 'ready' : 'pending'}`;
 }
 async function refreshCommandCentre() {
+  displayWindows = displayWindows.filter((display) => !display.closed);
+
   if (!commandCentreAllowed) {
     try {
       const access = await window.churchflowDesktop?.checkProFeatureAccess?.('command-centre');
@@ -486,6 +504,22 @@ async function refreshCommandCentre() {
     $('#commandCentrePanel').hidden = !commandCentreAllowed;
   }
   if (!commandCentreAllowed) return;
+  for (const display of displayWindows) {
+    const now = Date.now();
+    display.__healthFirstPingAt ||= now;
+    const stale = display.__healthAckAt ? now - display.__healthAckAt > 8000 : now - display.__healthFirstPingAt > 10000;
+    if (stale) {
+      display.__healthUnresponsiveSince ||= now;
+      if (now - display.__healthUnresponsiveSince > 5000 && (!display.__healthReloadAt || now - display.__healthReloadAt > 20000)) {
+        display.__healthReloadAt = now;
+        try { display.location.reload(); } catch (error) { console.warn('Could not recover an unresponsive display window:', error); }
+      }
+    } else display.__healthUnresponsiveSince = 0;
+    const nonce = (globalThis.crypto && globalThis.crypto.randomUUID) ? globalThis.crypto.randomUUID() : String(now) + Math.random();
+    display.__healthNonce = nonce;
+    display.__healthPingAt = now;
+    try { display.postMessage({ type: 'health-ping', nonce }, '*'); } catch { /* missing acknowledgement marks it unhealthy */ }
+  }
   try {
     const status = await window.churchflowDesktop?.getWebControllerStatus?.();
     commandCentreControllerRunning = status?.running === true;
