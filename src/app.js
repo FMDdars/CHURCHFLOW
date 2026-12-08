@@ -347,7 +347,7 @@ function drawSongThumbnail(canvas, item, content) {
     context.fillRect(0, 0, width, height);
   }
 
-  const lines = String(content || '').split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+  const lines = String(content || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   if (!lines.length) return;
   const fontSize = lowerThird
     ? Math.max(8, Math.min(13, Math.floor(76 / Math.max(1, lines.length))))
