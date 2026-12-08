@@ -519,8 +519,14 @@ function safeTeamMediaName(value) {
 }
 function teamMediaSignedUrl(value) {
   const raw = String(value || '');
-  if (/^https:\/\//i.test(raw)) return raw;
-  return proConfig.supabaseUrl.replace(/\/$/, '') + '/storage/v1' + (raw.startsWith('/') ? raw : '/' + raw);
+  const project = new URL(proConfig.supabaseUrl);
+  const resolved = /^https:\/\//i.test(raw)
+    ? new URL(raw)
+    : new URL('/storage/v1' + (raw.startsWith('/') ? raw : '/' + raw), project.origin);
+  if (resolved.origin !== project.origin || !resolved.pathname.startsWith('/storage/v1/')) {
+    throw new Error('The team media service returned an invalid storage link.');
+  }
+  return resolved.toString();
 }
 ipcMain.handle('churchflow:team-media-list', async () => {
   const access = await checkProFeatureAccess('media-sharing');
