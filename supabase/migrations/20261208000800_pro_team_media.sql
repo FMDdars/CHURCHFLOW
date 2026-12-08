@@ -4,7 +4,7 @@ values (
   'churchflow-team-media',
   'churchflow-team-media',
   false,
-  314572800,
+  52428800,
   array[
     'application/pdf',
     'application/vnd.openxmlformats-officedocument.presentationml.presentation',
