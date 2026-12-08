@@ -90,8 +90,9 @@ jobs:
         run: |
           $installer = "dist-pro/ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe"
           $uri = "$env:SUPABASE_URL/storage/v1/object/$env:PRO_BUCKET/$env:PRO_OBJECT"
-          & curl.exe --fail --silent --show-error --request POST $uri --header "Authorization: Bearer $env:SUPABASE_SERVICE_ROLE_KEY" --header "apikey: $env:SUPABASE_SERVICE_ROLE_KEY" --header "x-upsert: true" --header "Content-Type: application/octet-stream" --data-binary "@$installer"
-          if ($LASTEXITCODE -ne 0) {
-            throw "Private Supabase upload failed. Confirm the pro-downloads bucket and service-role permissions."
+          $status = & curl.exe --silent --show-error --output upload-response.txt --write-out "%{http_code}" --request POST $uri --header "Authorization: Bearer $env:SUPABASE_SERVICE_ROLE_KEY" --header "apikey: $env:SUPABASE_SERVICE_ROLE_KEY" --header "x-upsert: true" --header "Content-Type: application/octet-stream" --data-binary "@$installer"
+          $responseBody = if (Test-Path upload-response.txt) { Get-Content upload-response.txt -Raw } else { "(empty response)" }
+          if ($LASTEXITCODE -ne 0 -or $status -notin @("200", "201")) {
+            throw "Private Supabase upload failed (HTTP $status): $responseBody"
           }
           Write-Host "Uploaded the Pro installer to the private bucket. It is not exposed as a public GitHub release asset."
