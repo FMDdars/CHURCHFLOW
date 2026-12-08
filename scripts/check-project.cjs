@@ -129,6 +129,14 @@ if (!appJs.includes('async function moveLiveSlide(direction)') || !appJs.include
 if (!appJs.includes('function getLyricsStyle(item)') || !appJs.includes('item.lyricsStyle = { ...(editingLyricsStyle')) problems.push('Song typography and position settings must be saved and rendered with the song.');
 if (!appJs.includes('startBackgroundRefreshLoop') || !appJs.includes('publishNdiFrame(frame)')) problems.push('Video backgrounds must refresh continuously for audience displays and NDI.');
 
+if (!html.includes('id="splashMotion"') || !appJs.includes('}, 7000);')) problems.push('The branded motion splash must play for seven seconds with a fallback logo.');
+if (!html.includes('id="cameraInputSelect"') || !html.includes('id="cameraProgramOverlay"') || !appJs.includes('async function startCameraInput()') || !appJs.includes('function drawCameraOverlay(ctx)')) problems.push('ChurchFlow Pro camera inputs must be selectable and composited into production output.');
+const proBuildConfigPathForChecks = path.join(root, 'build/electron-builder.pro.yml');
+if (fs.existsSync(proBuildConfigPathForChecks)) {
+  const proInstallerConfig = fs.readFileSync(proBuildConfigPathForChecks, 'utf8');
+  for (const marker of ['native/ndi/build/Release/**/*.node','build/ndi-runtime-installer.nsh','NDI 6 Runtime.exe','ChurchFlow-Pro-Setup-']) if (!proInstallerConfig.includes(marker)) problems.push('The ChurchFlow Pro installer configuration is missing required NDI runtime or native-addon packaging: ' + marker);
+}
+
 const proBuildConfigPath = path.join(root, 'build/electron-builder.pro.yml');
 if (!fs.existsSync(proBuildConfigPath)) problems.push('The separate private ChurchFlow Pro installer build configuration is missing.');
 else {
