@@ -127,6 +127,9 @@ Deno.serve(async (req) => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !validRole(role)) return reply({ error: "Enter a valid email address and team role." }, 400);
     if (email === normalizeEmail(user.email)) return reply({ error: "You are already a member of this team." }, 409);
     if (role === "admin" && !isOwner) return reply({ error: "Only the team owner can invite another administrator." }, 403);
+    await admin.from("church_team_invitations").update({ revoked_at: new Date().toISOString() })
+      .eq("team_id", membership.team_id).eq("email_normalized", email)
+      .is("accepted_at", null).is("revoked_at", null);
     const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
     const token = [...tokenBytes].map((part) => part.toString(16).padStart(2, "0")).join("");
     const tokenHash = await digest(token);
