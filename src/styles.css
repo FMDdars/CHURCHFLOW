@@ -466,3 +466,5 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .camera-input-preview{display:block;width:100%;max-height:220px;aspect-ratio:16/9;object-fit:contain;background:#050914;border:1px solid var(--border);border-radius:8px;margin:10px 0}
 .camera-overlay-toggle{display:flex;align-items:center;gap:8px;margin:10px 0;color:var(--text-primary);font-size:11px}
 .camera-overlay-toggle input{accent-color:var(--accent)}
+
+.splash-logo.is-video-ready{opacity:0;transition:opacity .25s ease}
