@@ -30,6 +30,11 @@
       show(error.message || 'Could not verify your Pro licence.', true);
     }
   };
+  window.addEventListener('churchflow:pro-status-updated', (event) => {
+    proReady = event.detail?.hasProAccess === true;
+    updateButtons();
+    if (proReady) show('Your Pro licence is active. Enter a passphrase to back up or restore your library.');
+  });
   passphrase.addEventListener('input', updateButtons);
   saveButton.addEventListener('click', async () => {
     if (!proReady || passphrase.value.length < 12) return;
