@@ -27,19 +27,38 @@ Deno.serve(async (req) => {
 
   let entitlement: { plan_id: string; status: string; expires_at: string | null } | null = null;
   let teamId: string | null = null;
+  let membership: { team_id: string; church_teams: { owner_user_id: string } | { owner_user_id: string }[] | null } | null = null;
   if (activation.team_id) {
-    const { data: membership, error: membershipError } = await admin.from("church_team_memberships")
+    const { data, error: membershipError } = await admin.from("church_team_memberships")
       .select("team_id,church_teams(owner_user_id)").eq("team_id", activation.team_id)
       .eq("user_id", authData.user.id).eq("status", "active").maybeSingle();
     if (membershipError) return reply({ active: false, error: "Could not verify team membership." }, 500);
-    const team = Array.isArray(membership?.church_teams) ? membership.church_teams[0] : membership?.church_teams;
-    if (membership && team?.owner_user_id) {
+    membership = data;
+    if (!membership) return reply({ active: false, planId: null, expiresAt: null });
+  } else {
+    const { data, error: membershipError } = await admin.from("church_team_memberships")
+      .select("team_id,church_teams(owner_user_id)").eq("user_id", authData.user.id)
+      .eq("status", "active").maybeSingle();
+    if (membershipError) return reply({ active: false, error: "Could not verify team membership." }, 500);
+    membership = data;
+  }
+
+  if (membership) {
+    const team = Array.isArray(membership.church_teams) ? membership.church_teams[0] : membership.church_teams;
+    if (team?.owner_user_id) {
       const { data, error: entitlementError } = await admin.from("pro_entitlements")
         .select("plan_id,status,expires_at").eq("user_id", team.owner_user_id).maybeSingle();
       if (entitlementError) return reply({ active: false, error: "Could not verify the team's Pro subscription." }, 500);
-      if (isActive(data)) { entitlement = data; teamId = activation.team_id; }
+      if (isActive(data)) {
+        entitlement = data;
+        teamId = membership.team_id;
+        if (activation.team_id !== teamId) {
+          await admin.from("pro_device_activations").update({ team_id: teamId }).eq("id", activation.id);
+        }
+      }
     }
-  } else {
+  }
+  if (!entitlement && !activation.team_id) {
     const { data, error: entitlementError } = await admin.from("pro_entitlements")
       .select("plan_id,status,expires_at").eq("user_id", authData.user.id).maybeSingle();
     if (entitlementError) return reply({ active: false, error: "Could not verify your Pro licence." }, 500);
