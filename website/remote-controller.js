@@ -44,11 +44,11 @@ document.querySelectorAll("[data-command]").forEach(button=>button.addEventListe
 }));
 $("remoteEndSession").addEventListener("click",async()=>{
  if(!sessionId)return;
- try{await invoke({action:"revoke",sessionId});show("Remote session ended.");}
+ try{await invoke({action:"unpair",sessionId});show("This device has been unpaired.");}
  catch(error){show(error.message||"Could not end the session.",true);}
- sessionId=null;role=null;sessionStorage.removeItem("churchflow-remote-session");sessionStorage.removeItem("churchflow-remote-role");sessionStorage.removeItem("churchflow-remote-role");render();
+ sessionId=null;role=null;sessionStorage.removeItem("churchflow-remote-session");sessionStorage.removeItem("churchflow-remote-role");render();
 });
-async function signOut(){if(supabase)await supabase.auth.signOut();supabase=null;sessionId=null;role=null;sessionStorage.removeItem("churchflow-remote-session");render();show("You have signed out.");}
+async function signOut(){if(sessionId&&supabase){try{await invoke({action:"unpair",sessionId});}catch{}}if(supabase)await supabase.auth.signOut();supabase=null;sessionId=null;role=null;sessionStorage.removeItem("churchflow-remote-session");sessionStorage.removeItem("churchflow-remote-role");render();show("You have signed out.");}
 $("remoteSignOut").addEventListener("click",signOut);
 $("remoteSignOutPaired").addEventListener("click",signOut);
 async function refreshRemoteStatus(){
