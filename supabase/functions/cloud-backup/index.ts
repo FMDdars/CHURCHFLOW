@@ -35,14 +35,27 @@ Deno.serve(async (req) => {
   if (!/^[a-f0-9-]{36}$/i.test(deviceId)) return reply({ error: "Invalid device identifier." }, 400);
 
   const admin = createClient(url, service, { auth: { persistSession: false } });
-  const [{ data: entitlement, error: entitlementError }, { data: activation, error: activationError }] = await Promise.all([
+  const [{ data: activation, error: activationError }, { data: personalEntitlement, error: entitlementError }] = await Promise.all([
+    admin.from("pro_device_activations").select("status,team_id").eq("user_id", authData.user.id).eq("device_id", deviceId).maybeSingle(),
     admin.from("pro_entitlements").select("status,expires_at").eq("user_id", authData.user.id).maybeSingle(),
-    admin.from("pro_device_activations").select("status").eq("user_id", authData.user.id).eq("device_id", deviceId).maybeSingle(),
   ]);
   if (entitlementError || activationError) return reply({ error: "Could not verify Pro access." }, 500);
+  let entitlement = personalEntitlement;
+  if (activation?.team_id) {
+    const { data: membership, error: membershipError } = await admin.from("church_team_memberships")
+      .select("church_teams(owner_user_id)").eq("team_id", activation.team_id)
+      .eq("user_id", authData.user.id).eq("status", "active").maybeSingle();
+    if (membershipError) return reply({ error: "Could not verify team membership." }, 500);
+    const team = Array.isArray(membership?.church_teams) ? membership.church_teams[0] : membership?.church_teams;
+    if (!team?.owner_user_id) return reply({ error: "Your ChurchFlow team membership is no longer active." }, 403);
+    const { data: teamEntitlement, error: teamError } = await admin.from("pro_entitlements")
+      .select("status,expires_at").eq("user_id", team.owner_user_id).maybeSingle();
+    if (teamError) return reply({ error: "Could not verify the team's Pro subscription." }, 500);
+    entitlement = teamEntitlement;
+  }
   const entitled = entitlement?.status === "active" &&
     (!entitlement.expires_at || new Date(entitlement.expires_at).getTime() > Date.now());
-  if (!entitled || activation?.status !== "active") return reply({ error: "An active Pro licence and activated device are required." }, 403);
+  if (!entitled || activation?.status !== "active") return reply({ error: "An active Pro or team subscription and activated device are required." }, 403);
 
   if (action === "restore") {
     const { data, error } = await admin.from("pro_cloud_backups")
