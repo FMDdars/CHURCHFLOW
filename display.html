@@ -23,6 +23,9 @@
     .confidence-notes h2{font-size:clamp(11px,1vw,15px);margin:0 0 8px;color:#9fb2d0;text-transform:uppercase;letter-spacing:.1em}
     .confidence-notes p{font-size:clamp(13px,1.2vw,19px);line-height:1.5;white-space:pre-wrap}
     .confidence-black{color:#ffcf76!important;font-weight:700}
+    .confidence-slide-preview{display:block;width:100%;max-height:42vh;object-fit:contain;background:#080d16;border-radius:8px}
+    .confidence-card:has(.confidence-slide-preview){display:flex;flex-direction:column;min-height:0}
+    .confidence-card .confidence-slide-preview{flex:1;min-height:0}
     @media(max-width:700px){.confidence-grid{grid-template-columns:1fr}.confidence-notes{max-height:22vh}}
   </style>
 </head>
@@ -50,10 +53,20 @@
         const grid = make('div', 'confidence-grid');
         const current = make('section', 'confidence-card');
         current.append(make('h2', '', 'Current slide'));
-        current.append(make('p', '', data.currentText || 'No live slide'));
+        if (data.currentImage) {
+          const image = make('img', 'confidence-slide-preview');
+          image.src = data.currentImage;
+          image.alt = 'Current PowerPoint or PDF slide';
+          current.append(image);
+        } else current.append(make('p', '', data.currentText || 'No live slide'));
         const next = make('section', 'confidence-card');
         next.append(make('h2', '', 'Up next'));
-        next.append(make('p', '', data.nextText || 'End of item'));
+        if (data.nextImage) {
+          const image = make('img', 'confidence-slide-preview');
+          image.src = data.nextImage;
+          image.alt = 'Next PowerPoint or PDF slide';
+          next.append(image);
+        } else next.append(make('p', '', data.nextText || 'End of item'));
         const notes = make('section', 'confidence-notes');
         notes.append(make('h2', '', 'Speaker / operator notes'));
         notes.append(make('p', '', data.notes || 'No notes for this item.'));

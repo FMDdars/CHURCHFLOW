@@ -622,7 +622,7 @@ async function publishNdiFrame(canvas) {
   }
 }
 
-function confidenceDisplayPayload() {
+async function confidenceDisplayPayload() {
   const item = liveItem;
   const pages = item ? slides(item) : [];
   const currentText = item?.type === 'presentation'
@@ -636,11 +636,29 @@ function confidenceDisplayPayload() {
     ? `SERVICE ITEM ${serviceIndex + 1} OF ${data.service.length}`
     : 'LIVE SERVICE MONITOR';
   const notes = item?.notes?.[String(liveIndex)] || item?.notes?.[liveIndex] || item?.operatorNotes || '';
+  let currentImage = null;
+  let nextImage = null;
+  // Imported PowerPoint/PDF slides are rendered as images so the confidence
+  // monitor shows the actual slide artwork, not only a slide number.
+  if (!liveBlank && item?.type === 'presentation') {
+    try {
+      const currentCanvas = await createOutputCanvas(item, liveIndex, false, 'full');
+      currentImage = currentCanvas.toDataURL('image/jpeg', 0.82);
+      if (liveIndex + 1 < pages.length) {
+        const nextCanvas = await createOutputCanvas(item, liveIndex + 1, false, 'full');
+        nextImage = nextCanvas.toDataURL('image/jpeg', 0.82);
+      }
+    } catch (error) {
+      console.warn('Could not render confidence-monitor slide previews:', error);
+    }
+  }
   return {
     type: 'renderConfidence',
     title: item?.title || item?.originalName || 'ChurchFlow Confidence Monitor',
     currentText,
     nextText,
+    currentImage,
+    nextImage,
     notes,
     progress,
     blank: liveBlank
@@ -650,7 +668,10 @@ function confidenceDisplayPayload() {
 async function syncDisplayWindow(display) {
   if (!display || display.closed) return;
   if (display.__churchflowOutputRole === 'confidence') {
-    try { display.postMessage(confidenceDisplayPayload(), '*'); } catch (error) { console.warn('Confidence monitor update failed:', error); }
+    try {
+      const payload = await confidenceDisplayPayload();
+      if (!display.closed) display.postMessage(payload, '*');
+    } catch (error) { console.warn('Confidence monitor update failed:', error); }
     return;
   }
   const mode = display.__churchflowOutputMode || data.outputMode;
