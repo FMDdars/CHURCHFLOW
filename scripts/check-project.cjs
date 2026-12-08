@@ -98,6 +98,8 @@ if (!html.includes('id="serviceAutomationPanel"') || !html.includes('id="service
 if (!serviceAutomationJs.includes("checkProFeatureAccess?.('service-automation')") || !serviceAutomationJs.includes('setInterval(')) problems.push('Service automation must be Pro-gated and provide a working segment timer.');
 if (!serviceAutomationJs.includes('Live output was not changed') || !serviceAutomationJs.includes('items[currentIndex + 1].click()')) problems.push('Service automation must keep live output manual and make next-item selection non-live.');
 if (!serviceAutomationJs.includes('localStorage') || !serviceAutomationJs.includes('Cue notes')) problems.push('Service automation must persist per-item timing and operator cue notes.');
+if (!html.includes('id="serviceHistoryPanel"') || !html.includes('id="serviceHistoryList"') || !html.includes('id="serviceHistoryClear"')) problems.push('The Pro service activity history interface is incomplete.');
+if (!serviceAutomationJs.includes("checkProFeatureAccess('service-history')") || !serviceAutomationJs.includes('Timer completed') || !serviceAutomationJs.includes('RUNTIME_KEY') || !serviceAutomationJs.includes('restoreTimer()')) problems.push('Pro service history must be entitlement-gated and timer state must recover after restart.');
 
 
 for (const feature of ['cloud-backup', 'team-accounts', 'advanced-screen-layouts', 'service-automation', 'media-sharing', 'command-centre', 'confidence-monitor', 'internet-controller', 'advanced-automation', 'motion-backgrounds', 'ai-live-captions', 'ai-slide-designer', 'scripture-assistant', 'song-assistant', 'livestream-outputs', 'lower-thirds-designer', 'cloud-library', 'service-history', 'church-branding', 'output-health', 'remote-operator-management']) {
