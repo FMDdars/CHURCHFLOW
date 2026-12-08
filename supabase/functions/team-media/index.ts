@@ -4,8 +4,8 @@ const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || "https://fmddars.github
 const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const BUCKET = "churchflow-team-media";
-const MAX_FILE_BYTES = 300 * 1024 * 1024;
-const TEAM_QUOTA_BYTES = 5 * 1024 * 1024 * 1024;
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const TEAM_QUOTA_BYTES = 1024 * 1024 * 1024;
 const allowed = new Set([
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
@@ -62,13 +62,13 @@ Deno.serve(async (req) => {
     const mimeType = String(body.mimeType || "").toLowerCase();
     const sizeBytes = Number(body.sizeBytes);
     if (!fileName || !allowed.has(mimeType) || !Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > MAX_FILE_BYTES) {
-      return reply({ error: "Choose a supported PowerPoint, PDF, image or video file no larger than 300 MB." }, 400);
+      return reply({ error: "Choose a supported PowerPoint, PDF, image or video file no larger than 50 MB." }, 400);
     }
     const { data: existing, error: quotaError } = await admin.from("church_team_media")
       .select("size_bytes").eq("team_id", activation.team_id).eq("status", "ready");
     if (quotaError) return reply({ error: "Could not check team storage usage." }, 500);
     const used = (existing || []).reduce((sum, item) => sum + Number(item.size_bytes || 0), 0);
-    if (used + sizeBytes > TEAM_QUOTA_BYTES) return reply({ error: "The team media storage limit of 5 GB has been reached. Remove unused shared files first." }, 413);
+    if (used + sizeBytes > TEAM_QUOTA_BYTES) return reply({ error: "The team media storage limit of 1 GB has been reached. Remove unused shared files first." }, 413);
 
     const id = crypto.randomUUID();
     const objectPath = activation.team_id + "/" + id;
