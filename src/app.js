@@ -637,9 +637,15 @@ async function refreshCameraInputs(requestPermission=false) {
 async function refreshCameraInputAccess(){
  const panel=$('#cameraInputSection');if(!panel)return;
  try{const access=await window.churchflowDesktop?.checkProFeatureAccess?.('livestream-outputs');cameraInputAllowed=access?.allowed===true;panel.hidden=!cameraInputAllowed;
-  if(cameraInputAllowed)await refreshCameraInputs(false);
+  if(cameraInputAllowed){
+   $('#cameraProgramOverlay').checked=Boolean(data.camera?.overlay);
+   $('#cameraOverlayPosition').value=data.camera?.position||'bottom-right';
+   $('#cameraOverlaySize').value=data.camera?.size||'medium';
+   await refreshCameraInputs(false);
+  }
  }catch{cameraInputAllowed=false;panel.hidden=true;}
 }
+refreshCameraInputAccess();
 async function startCameraInput(){
  if(!cameraInputAllowed)throw new Error('An active ChurchFlow Pro licence is required for camera production inputs.');
  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera capture is not available in this Windows environment.');
@@ -686,8 +692,10 @@ function startBackgroundRefreshLoop(){
  if(videoUrl&&video?.paused)video.play().catch(()=>{});
  backgroundRefreshTimer=window.setInterval(async()=>{
   if(!liveItem||liveBlank||animatedBackgroundBusy)return;
-  if(videoUrl&&data.outputMode!=='lower-third'&&liveItem.type!=='presentation'&&(!video||video.readyState<2||video.paused))return;
+  if(videoUrl&&!cameraOverlay&&(data.outputMode==='lower-third'||liveItem.type==='presentation'))return;
+  if(videoUrl&&data.outputMode!=='lower-third'&&liveItem.type!=='presentation'&&(!video||video.readyState<2||video.paused)&&!cameraOverlay)return;
   if(cameraOverlay&&$('#cameraInputVideo')?.readyState<2)return;
+  if(!ndiActive&&!displayWindows.some(display=>!display.closed))return;
   animatedBackgroundBusy=true;
   try{
    const frame=await createOutputCanvas(liveItem,liveIndex,false);
