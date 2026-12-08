@@ -951,7 +951,12 @@ function controllerAddresses() {
   const addresses = [];
   for (const entries of Object.values(os.networkInterfaces())) {
     for (const entry of entries || []) {
-      if (entry.family === 'IPv4' && !entry.internal) addresses.push(entry.address);
+      if (entry.family !== 'IPv4' || entry.internal) continue;
+      const octets = entry.address.split('.').map(Number);
+      if (octets.length !== 4 || octets.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) continue;
+      const [a, b] = octets;
+      const isPrivateLan = a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+      if (isPrivateLan) addresses.push(entry.address);
     }
   }
   return [...new Set(addresses)];

@@ -80,7 +80,7 @@ function slides(item) {
     const layout = songSlideLayout(item);
     return layout.pages.map((lines) => lines.join('\n'));
   }
-  return (item?.body || '').split(/\\n---\\n/g).map((part) => part.trim()).filter(Boolean);
+  return (item?.body || '').split(/\n---\n/g).map((part) => part.trim()).filter(Boolean);
 }
 function current() { return data.items.find((item) => item.id === selected) || null; }
 function normalize(value) {
@@ -1430,8 +1430,11 @@ async function refreshWebControllerSettings() {
     $('#controllerPairingCode').textContent = '••••••••';
     $('#controllerQrCode').removeAttribute('src'); panel.hidden = true;
   } else {
-    const host = state.addresses?.[0] || '127.0.0.1';
-    $('#controllerAddress').textContent = `Open http://${host}:${state.port}/controller on a device connected to this network.`;
+    const addresses = [...new Set(state.addresses || [])];
+    const links = addresses.map((host) => `http://${host}:${state.port}/controller`);
+    $('#controllerAddress').textContent = links.length
+      ? `On a phone or computer connected to the same router (Wi-Fi or Ethernet), open any of these addresses:\n${links.join('\n')}`
+      : 'No private LAN address is available. Connect this computer to the church router using Wi-Fi or Ethernet, then try again.';
     $('#controllerPairingCode').textContent = state.pairingCode || '••••••••';
     if (state.qrDataUrl) $('#controllerQrCode').src = state.qrDataUrl;
     panel.hidden = !state.qrDataUrl;
