@@ -1,0 +1,52 @@
+// Small renderer-side controller for the account panel. Secrets and tokens remain in Electron main.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const desktop = window.churchflowDesktop;
+  if (!desktop?.getProAccountStatus) return;
+  const status = $('proAccountStatus');
+  const notice = $('proAccountNotice');
+  const signInForm = $('proSignInForm');
+  const signOut = $('proSignOut');
+  const activate = $('proActivateDevice');
+  const email = $('proEmail');
+  const password = $('proPassword');
+  const show = (message, isError = false) => { notice.textContent = message; notice.dataset.state = isError ? 'error' : 'info'; };
+  const render = (state) => {
+    if (!state?.configured) {
+      status.textContent = 'Not configured';
+      show('ChurchFlow Pro sign-in will be available after the project administrator configures the public Supabase project settings.');
+      signInForm.hidden = true; signOut.hidden = true; activate.hidden = true; return;
+    }
+    if (!state.signedIn) {
+      status.textContent = 'Not signed in';
+      signInForm.hidden = false; signOut.hidden = true; activate.hidden = true;
+      show(state.message || 'Sign in with the account used to purchase ChurchFlow Pro.'); return;
+    }
+    status.textContent = state.entitlement?.active ? 'ChurchFlow Pro active' : 'Signed in · Free licence';
+    signInForm.hidden = true; signOut.hidden = false; activate.hidden = !state.entitlement?.active;
+    show(state.email + (state.entitlement?.active ? ' · ' + state.entitlement.planId + ' licence' : ' · No active Pro licence on this account.'));
+  };
+  const refresh = async () => { try { render(await desktop.getProAccountStatus()); } catch (error) { show(error.message || 'Could not load account status.', true); } };
+  signInForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = signInForm.querySelector('button[type="submit"]'); button.disabled = true;
+    show('Signing in securely…');
+    try {
+      const result = await desktop.proSignIn({ email: email.value.trim(), password: password.value });
+      password.value = '';
+      if (!result?.signedIn) throw new Error(result?.error || 'Sign-in failed.');
+      show('Signed in. Checking your ChurchFlow Pro licence…');
+      await desktop.proValidateDevice();
+      await refresh();
+    } catch (error) { show(error.message || 'Sign-in failed.', true); }
+    finally { button.disabled = false; }
+  });
+  signOut.addEventListener('click', async () => { await desktop.proSignOut(); await refresh(); });
+  activate.addEventListener('click', async () => {
+    activate.disabled = true; show('Activating this computer…');
+    try { const result = await desktop.proActivateDevice(); show(result.message || 'This computer is activated for ChurchFlow Pro.'); await refresh(); }
+    catch (error) { show(error.message || 'Could not activate this computer.', true); }
+    finally { activate.disabled = false; }
+  });
+  refresh();
+})();
