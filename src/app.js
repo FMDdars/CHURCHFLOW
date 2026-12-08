@@ -25,6 +25,8 @@ let loadedOnlineHymn = null;
 let pdfjsPromise = null;
 const presentationDocs = new Map();
 let ndiActive = false;
+let commandCentreAllowed = false;
+let commandCentreControllerRunning = false;
 let backgroundImageCache = null;
 let backgroundVideoReadyUrl = null;
 let backgroundRefreshTimer = null;
@@ -459,6 +461,40 @@ function renderSongSlideStrip(item) {
   });
   strip.append(list);
 }
+function renderCommandCentre() {
+  const panel = $('#commandCentrePanel');
+  if (!panel || !commandCentreAllowed) return;
+  const activeItem = liveItem;
+  const slideTotal = activeItem ? slides(activeItem).length : 0;
+  const state = liveBlank ? 'Black screen' : activeItem ? 'Live output active' : 'Waiting for presentation';
+  $('#commandCentreLiveState').textContent = state;
+  $('#commandCentreLiveItem').textContent = activeItem ? String(activeItem.title || activeItem.originalName || 'Untitled item') : 'No item on air';
+  $('#commandCentreSlide').textContent = activeItem && !liveBlank ? `Slide ${Math.min(liveIndex + 1, slideTotal)} of ${slideTotal}` : '—';
+  const displayCount = displayWindows.filter((display) => !display.closed).length;
+  $('#commandCentreDisplays').textContent = displayCount ? `${displayCount} display window${displayCount === 1 ? '' : 's'} connected` : 'No external display window open';
+  $('#commandCentreNdi').textContent = ndiActive ? 'Sending' : 'Stopped';
+  $('#commandCentreController').textContent = commandCentreControllerRunning ? 'Enabled on local network' : 'Disabled';
+  $('#commandCentreLivePill').textContent = liveBlank ? 'BLACK' : activeItem ? 'ON AIR' : 'STANDBY';
+  $('#commandCentreLivePill').className = `state-pill ${liveBlank || activeItem ? 'ready' : 'pending'}`;
+}
+async function refreshCommandCentre() {
+  if (!commandCentreAllowed) {
+    try {
+      const access = await window.churchflowDesktop?.checkProFeatureAccess?.('command-centre');
+      commandCentreAllowed = access?.allowed === true;
+    } catch { commandCentreAllowed = false; }
+    $('#commandCentrePanel').hidden = !commandCentreAllowed;
+  }
+  if (!commandCentreAllowed) return;
+  try {
+    const status = await window.churchflowDesktop?.getWebControllerStatus?.();
+    commandCentreControllerRunning = status?.running === true;
+  } catch { commandCentreControllerRunning = false; }
+  renderCommandCentre();
+}
+$('#commandCentreRefresh')?.addEventListener('click', refreshCommandCentre);
+window.setInterval(refreshCommandCentre, 2500);
+
 function render() {
   renderLibrary(); renderService();
   const item = current(); const count = item ? slides(item).length : 0;
@@ -469,6 +505,7 @@ function render() {
   renderSongSlideStrip(item);
   $('#workspaceEmptyState').hidden = Boolean(item);
   paint($('#livePreview'), liveItem, liveIndex, liveBlank);
+  renderCommandCentre();
   if ($('#presenterDialog').open) updatePresenterView().catch(console.error);
 }
 
