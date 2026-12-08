@@ -107,7 +107,14 @@ Deno.serve(async (req) => {
       const { data } = await admin.auth.admin.getUserById(id);
       return { id, email: data?.user?.email || "", name: data?.user?.user_metadata?.full_name || "" };
     }));
-    return reply({ team: { id: team.id, name: team.name, role: membership.role }, members: (members || []).map((member) => ({
+    const { data: teamEntitlement, error: teamEntitlementError } = await admin.from("pro_entitlements")
+      .select("plan_id,status,expires_at").eq("user_id", team.owner_user_id).maybeSingle();
+    if (teamEntitlementError) return reply({ error: "Could not verify the team's subscription." }, 500);
+    const subscriptionActive = teamEntitlement?.status === "active" &&
+      (!teamEntitlement.expires_at || new Date(teamEntitlement.expires_at).getTime() > Date.now());
+    return reply({ team: { id: team.id, name: team.name, role: membership.role,
+      subscriptionActive, planId: subscriptionActive ? teamEntitlement.plan_id : null,
+      expiresAt: teamEntitlement?.expires_at || null }, members: (members || []).map((member) => ({
       ...member, email: profiles.find((profile) => profile.id === member.user_id)?.email || "",
       name: profiles.find((profile) => profile.id === member.user_id)?.name || "",
     })), invitations: invitations || [] });
