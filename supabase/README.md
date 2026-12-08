@@ -8,6 +8,7 @@ This folder contains the first implementation of the ChurchFlow Pro customer sys
 - Signed, short-lived download links from a private Supabase Storage bucket.
 - Flutterwave payment and refund webhook signature validation with server-side verification and idempotent refund accounting.
 - Account-bound device activation, validation and deactivation endpoints with a configurable device limit.
+- Encrypted cloud-backup API with Pro/device checks, an 8 MB limit and revision-based conflict detection. The API stores ciphertext only; client-side encryption and restore UI remain separate desktop work.
 
 The public website remains on GitHub Pages. GitHub Pages is static hosting; it does not store passwords, verify payments or activate licences. Those operations run in Supabase Edge Functions.
 
@@ -34,6 +35,7 @@ A Nigerian business may be able to accept NGN and USD, but USD acceptance must b
    - `validate-device`
    - `deactivate-device`
    - `request-download`
+   - `cloud-backup`
 
 Example CLI commands from the repository root:
 
@@ -48,6 +50,7 @@ supabase functions deploy activate-device
 supabase functions deploy validate-device
 supabase functions deploy deactivate-device
 supabase functions deploy request-download
+supabase functions deploy cloud-backup
 ```
 
 
@@ -60,7 +63,7 @@ npx supabase login
 powershell -ExecutionPolicy Bypass -File .\\scripts\\deploy-supabase.ps1
 ```
 
-The helper links project `owbmfwnkkcrkeaxetktc`, applies every pending migration with `supabase db push`, and deploys all eight functions listed above. It requires an authorised Supabase project administrator to sign in and provide the database password if the CLI requests it. Review the migrations before running them. The script does not set payment secrets, choose prices, or enable live payments.
+The helper links project `owbmfwnkkcrkeaxetktc`, applies every pending migration with `supabase db push`, and deploys all nine functions listed above. It requires an authorised Supabase project administrator to sign in and provide the database password if the CLI requests it. Review the migrations before running them. The script does not set payment secrets, choose prices, or enable live payments.
 
 ## 2. Configure Supabase secrets
 

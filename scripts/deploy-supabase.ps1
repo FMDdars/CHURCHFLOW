@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 # ChurchFlow Pro Supabase deployment helper.
-# Run this from the ChurchFlow repository root in PowerShell.
+# Run this from the repository root in PowerShell as an authorised project administrator.
 $ProjectRef = "owbmfwnkkcrkeaxetktc"
 $Functions = @(
   "get-pro-prices",
@@ -11,7 +11,8 @@ $Functions = @(
   "activate-device",
   "validate-device",
   "deactivate-device",
-  "request-download"
+  "request-download",
+  "cloud-backup"
 )
 
 function Invoke-Supabase {
@@ -22,7 +23,7 @@ function Invoke-Supabase {
 }
 
 Write-Host "ChurchFlow Pro deployment for project $ProjectRef" -ForegroundColor Cyan
-Write-Host "This will apply pending database migrations and deploy the eight Edge Functions."
+Write-Host "This will apply pending database migrations and deploy nine Edge Functions."
 Write-Host "It does NOT configure payment secrets or enable paid plans."
 Write-Host ""
 
@@ -37,4 +38,4 @@ foreach ($FunctionName in $Functions) {
 
 Write-Host ""
 Write-Host "Database migrations and Edge Functions deployed." -ForegroundColor Green
-Write-Host "Next: configure the required secrets in Supabase Dashboard before testing checkout."
+Write-Host "Next: configure required project secrets before testing account features."

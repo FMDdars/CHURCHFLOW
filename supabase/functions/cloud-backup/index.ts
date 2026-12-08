@@ -1,0 +1,82 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || "https://fmddars.github.io";
+const cors = {
+  "Access-Control-Allow-Origin": origin,
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+});
+const MAX_BYTES = 8 * 1024 * 1024;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+
+  const authorization = req.headers.get("Authorization");
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
+  if (!authorization || !url || !anon || !service) return reply({ error: "Sign in to ChurchFlow Pro." }, 401);
+
+  const userClient = createClient(url, anon, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false },
+  });
+  const { data: authData, error: authError } = await userClient.auth.getUser();
+  if (authError || !authData.user) return reply({ error: "Your account session could not be verified." }, 401);
+
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return reply({ error: "Invalid request." }, 400); }
+  const action = body.action;
+  const deviceId = String(body.deviceId || "");
+  if (!/^[a-f0-9-]{36}$/i.test(deviceId)) return reply({ error: "Invalid device identifier." }, 400);
+
+  const admin = createClient(url, service, { auth: { persistSession: false } });
+  const [{ data: entitlement, error: entitlementError }, { data: activation, error: activationError }] = await Promise.all([
+    admin.from("pro_entitlements").select("status,expires_at").eq("user_id", authData.user.id).maybeSingle(),
+    admin.from("pro_device_activations").select("status").eq("user_id", authData.user.id).eq("device_id", deviceId).maybeSingle(),
+  ]);
+  if (entitlementError || activationError) return reply({ error: "Could not verify Pro access." }, 500);
+  const entitled = entitlement?.status === "active" &&
+    (!entitlement.expires_at || new Date(entitlement.expires_at).getTime() > Date.now());
+  if (!entitled || activation?.status !== "active") return reply({ error: "An active Pro licence and activated device are required." }, 403);
+
+  if (action === "restore") {
+    const { data, error } = await admin.from("pro_cloud_backups")
+      .select("revision,format_version,ciphertext,ciphertext_bytes,updated_at")
+      .eq("user_id", authData.user.id).maybeSingle();
+    if (error) return reply({ error: "Could not retrieve the cloud backup." }, 500);
+    if (!data) return reply({ exists: false, revision: 0 });
+    return reply({ exists: true, revision: data.revision, formatVersion: data.format_version,
+      ciphertext: data.ciphertext, ciphertextBytes: data.ciphertext_bytes, updatedAt: data.updated_at });
+  }
+
+  if (action !== "save") return reply({ error: "Unsupported backup action." }, 400);
+  const formatVersion = Number(body.formatVersion);
+  const expectedRevision = Number(body.expectedRevision);
+  const ciphertext = String(body.ciphertext || "");
+  if (formatVersion !== 1 || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0 ||
+      !/^(?:CFB1\.)[A-Za-z0-9+/]+={0,2}$/.test(ciphertext) || ciphertext.length < 64) {
+    return reply({ error: "The encrypted backup format is invalid." }, 400);
+  }
+  const encodedPayload = ciphertext.slice(5);
+  const decodedBytes = Math.floor(encodedPayload.length * 3 / 4) -
+    (encodedPayload.endsWith("==") ? 2 : encodedPayload.endsWith("=") ? 1 : 0);
+  if (decodedBytes > MAX_BYTES) return reply({ error: "Backups are limited to 8 MB." }, 413);
+
+  const { data, error } = await admin.rpc("save_pro_cloud_backup", {
+    p_user_id: authData.user.id,
+    p_expected_revision: expectedRevision,
+    p_format_version: formatVersion,
+    p_ciphertext: ciphertext,
+    p_ciphertext_bytes: decodedBytes,
+    p_device_id: deviceId,
+  });
+  if (error) return reply({ error: "Could not save the encrypted backup." }, 500);
+  if (!data?.ok && data?.conflict) return reply({ error: "A newer backup exists on another device.", conflict: true, revision: data.revision }, 409);
+  if (!data?.ok) return reply({ error: "The backup could not be saved." }, 500);
+  return reply({ saved: true, revision: data.revision, updatedAt: data.updatedAt });
+});
