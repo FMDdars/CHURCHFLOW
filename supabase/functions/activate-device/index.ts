@@ -46,9 +46,9 @@ Deno.serve(async (req) => {
     ? Math.max(1, Math.min(50, Number(Deno.env.get("CHURCHFLOW_TEAM_MAX_DEVICES") || 10)))
     : Math.max(1, Math.min(10, Number(Deno.env.get("CHURCHFLOW_PRO_MAX_DEVICES") || 2)));
   const { data: existing, error: existingError } = await admin.from("pro_device_activations")
-    .select("id,status").eq("user_id", authData.user.id).eq("device_id", deviceId).maybeSingle();
+    .select("id,status,team_id").eq("user_id", authData.user.id).eq("device_id", deviceId).maybeSingle();
   if (existingError) return reply({ error: "Could not check device activation." }, 500);
-  if (!existing || existing.status !== "active") {
+  if (!existing || existing.status !== "active" || (existing.team_id || null) !== teamId) {
     let countQuery = admin.from("pro_device_activations").select("id", { count: "exact", head: true }).eq("status", "active");
     countQuery = teamId ? countQuery.eq("team_id", teamId) : countQuery.eq("user_id", authData.user.id).is("team_id", null);
     const { count, error: countError } = await countQuery;
