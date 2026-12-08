@@ -247,6 +247,8 @@ function renderTeam(teamState) {
     return;
   }
   const team = teamState.team;
+  const adminRoleOption = document.querySelector('#teamInviteRole option[value="admin"]');
+  if (adminRoleOption) adminRoleOption.hidden = team.role !== "owner";
   status.textContent = team.name + " · " + team.role + (team.subscriptionActive ? " · Pro subscription active" : " · Team subscription inactive");
   createForm.hidden = true;
   manage.hidden = team.role === "operator";
