@@ -161,7 +161,16 @@
           <div class="controller-pair-details"><span class="muted">8-digit pairing code</span><strong id="controllerPairingCode">••••••••</strong><button id="copyControllerCode" class="btn btn-subtle" type="button">Copy code</button></div>
         </div>
         <p class="muted">Scan the QR code with your phone camera. The code is generated for this session and changes whenever the controller is restarted. Only share it with trusted operators. Local HTTP: use a trusted private network, not public Wi-Fi.</p>
-        <p id="controllerRemoteStatus" class="muted">LAN-only access: your phone and ChurchFlow computer must be connected to the same trusted local network. Internet-based remote access is not supported.</p>
+        <p id="controllerRemoteStatus" class="muted">LAN controller: your phone and ChurchFlow computer must be connected to the same trusted local network.</p>
+        <div class="pro-remote-controller">
+          <div class="output-title"><strong>ChurchFlow Pro · Internet controller</strong><span id="proRemoteStatePill" class="state-pill pending">Off</span></div>
+          <p class="muted">Start a secure, time-limited session. An authorised team member signs in on the remote controller page and pairs using this one-time code.</p>
+          <button id="enableProRemoteController" class="btn btn-primary full" type="button">Start internet remote session</button>
+          <button id="disableProRemoteController" class="btn btn-subtle full" type="button" hidden>End remote session</button>
+          <div id="proRemotePairingPanel" class="controller-pairing" hidden><div class="controller-pair-details"><span class="muted">One-time pairing code</span><strong id="proRemotePairingCode">—</strong><button id="copyProRemotePairingCode" class="btn btn-subtle" type="button">Copy code</button><span id="proRemoteExpiry" class="muted"></span></div></div>
+          <p id="proRemoteStatus" class="muted" role="status">Requires an active Pro licence, an activated computer and a ChurchFlow team.</p>
+          <a href="../website/remote-controller.html" target="_blank" rel="noopener noreferrer">Open the mobile remote controller</a>
+        </div>
       </div></div>
     </details>
 
