@@ -59,7 +59,7 @@ jobs:
             deactivate-device
             request-download
           )
-          for function_name in "${functions[@]}}"; do
+          for function_name in "${functions[@]}"; do
             echo "Deploying ${function_name}..."
             npx --yes supabase@latest functions deploy "${function_name}" --project-ref "$PROJECT_REF"
           done
