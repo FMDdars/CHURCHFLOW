@@ -22,8 +22,8 @@ A Nigerian business may be able to accept NGN and USD, but USD acceptance must b
 1. Create a Supabase project owned by the authorised project/business owner.
 2. In Supabase Auth settings, add the ChurchFlow Pages URL to the allowed redirect URLs:
    - `https://fmddars.github.io/CHURCHFLOW/account.html`
-3. Apply the migration in `migrations/20261208000100_churchflow_pro.sql` using the Supabase SQL editor or Supabase CLI.
-4. Create a **private** Storage bucket named `pro-downloads`.
+3. Apply all migrations in `migrations/` using the Supabase SQL editor or Supabase CLI, in timestamp order. This includes the Pro schema, device licensing and private download bucket.
+4. The third migration (`20261208000300_private_pro_download_bucket.sql`) creates the **private** Storage bucket named `pro-downloads` automatically.
 5. Upload the separately built ChurchFlow Pro installer to that private bucket. Do not upload the ordinary Free installer and label it Pro.
 6. Deploy the Edge Functions:
    - `get-pro-prices`
@@ -51,6 +51,18 @@ supabase functions deploy validate-device
 supabase functions deploy deactivate-device
 supabase functions deploy request-download
 ```
+
+
+### Windows one-command deployment
+
+From a PowerShell terminal opened at the ChurchFlow repository root, run:
+
+```powershell
+npx supabase login
+powershell -ExecutionPolicy Bypass -File .\\scripts\\deploy-supabase.ps1
+```
+
+The helper links project `owbmfwnkkcrkeaxetktc`, applies every pending migration with `supabase db push`, and deploys all nine functions listed above. It requires an authorised Supabase project administrator to sign in and provide the database password if the CLI requests it. Review the migrations before running them. The script does not set payment secrets, choose prices, or enable live payments.
 
 ## 2. Configure Supabase secrets
 
