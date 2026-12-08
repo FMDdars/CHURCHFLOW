@@ -445,7 +445,8 @@ function decryptCloudBackup(value, passphrase) {
   const salt = envelope.subarray(1, 17), iv = envelope.subarray(17, 29), tag = envelope.subarray(29, 45);
   const decipher = crypto.createDecipheriv('aes-256-gcm', deriveBackupKey(password, salt), iv);
   decipher.setAuthTag(tag);
-  return Buffer.concat([decipher.update(envelope.subarray(45)), decipher.final()]);
+  try { return Buffer.concat([decipher.update(envelope.subarray(45)), decipher.final()]); }
+  catch { throw new Error('The passphrase is incorrect or the encrypted backup is damaged.'); }
 }
 async function restoreCloudBackupFiles(archiveBuffer) {
   const AdmZip = require('adm-zip');
