@@ -1,0 +1,71 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || "https://fmddars.github.io";
+const headers = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...headers, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers });
+  if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+  const authorization = req.headers.get("Authorization");
+  if (!authorization) return reply({ error: "Sign in before purchasing ChurchFlow Pro." }, 401);
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
+  const secret = Deno.env.get("FLUTTERWAVE_SECRET_KEY");
+  const catalogRaw = Deno.env.get("CHURCHFLOW_PRO_PRICE_CATALOG");
+  const siteUrl = Deno.env.get("CHURCHFLOW_SITE_URL");
+  if (!url || !anon || !service || !secret || !catalogRaw || !siteUrl) return reply({ error: "Flutterwave checkout is not configured yet." }, 503);
+
+  const userClient = createClient(url, anon, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
+  const { data: authData, error: authError } = await userClient.auth.getUser();
+  if (authError || !authData.user?.email) return reply({ error: "Your session could not be verified. Please sign in again." }, 401);
+
+  let body: { planId?: string; currency?: string };
+  try { body = await req.json(); } catch { return reply({ error: "Invalid request." }, 400); }
+  const planId = String(body.planId || "");
+  const currency = String(body.currency || "");
+  if (!["monthly", "annual", "lifetime"].includes(planId) || !["NGN", "USD"].includes(currency)) return reply({ error: "Choose a valid plan and currency." }, 400);
+
+  let catalog: Record<string, Record<string, { amountMinor?: number; flutterwaveEnabled?: boolean }>>;
+  try { catalog = JSON.parse(catalogRaw); } catch { return reply({ error: "The Pro price catalogue is invalid." }, 503); }
+  const price = catalog?.[currency]?.[planId];
+  const amountMinor = Number(price?.amountMinor);
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0 || price?.flutterwaveEnabled !== true) return reply({ error: "This plan is not enabled for Flutterwave in the selected currency." }, 400);
+
+  const admin = createClient(url, service, { auth: { persistSession: false } });
+  const txRef = "CFPRO_FW_" + crypto.randomUUID().replaceAll("-", "");
+  const { data: order, error: orderError } = await admin.from("pro_orders").insert({
+    user_id: authData.user.id, plan_id: planId, currency, amount_minor: amountMinor,
+    reference: txRef, provider: "flutterwave", status: "pending",
+  }).select("id").single();
+  if (orderError || !order) return reply({ error: "Could not create your order. Please try again." }, 500);
+
+  const payload = {
+    tx_ref: txRef,
+    amount: amountMinor / 100,
+    currency,
+    redirect_url: siteUrl.replace(/\/$/, "") + "/account.html",
+    customer: { email: authData.user.email, name: String(authData.user.user_metadata?.full_name || "") },
+    meta: { order_id: order.id, user_id: authData.user.id, plan_id: planId, product: "ChurchFlow Pro" },
+    customizations: { title: "ChurchFlow Pro", description: planId + " ChurchFlow Pro licence", logo: siteUrl.replace(/\/$/, "") + "/assets/CHURCHFLOW%20MONOGRAM.svg" },
+  };
+
+  let response: Response;
+  try {
+    response = await fetch("https://api.flutterwave.com/v3/payments", {
+      method: "POST", headers: { Authorization: "Bearer " + secret, "Content-Type": "application/json" }, body: JSON.stringify(payload),
+    });
+  } catch {
+    await admin.from("pro_orders").update({ status: "failed" }).eq("id", order.id);
+    return reply({ error: "Flutterwave could not be reached. Please try again." }, 502);
+  }
+  const result = await response.json();
+  if (!response.ok || result?.status !== "success" || !result?.data?.link) {
+    await admin.from("pro_orders").update({ status: "failed" }).eq("id", order.id);
+    return reply({ error: result?.message || "Could not start Flutterwave checkout." }, 502);
+  }
+  await admin.from("pro_orders").update({ authorization_url: result.data.link }).eq("id", order.id);
+  return reply({ authorizationUrl: result.data.link, reference: txRef, provider: "flutterwave" });
+});
