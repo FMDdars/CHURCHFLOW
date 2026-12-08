@@ -595,7 +595,7 @@ async function syncDisplayWindow(display) {
 
 async function openDisplay() {
   const requestedMode = $('#displayOutputMode')?.value || 'inherit';
-  const independent = requestedMode !== 'inherit' && requestedMode !== data.outputMode;
+  const independent = requestedMode !== 'inherit';
   const display = window.open('display.html', 'churchflow-display-' + Date.now(), 'popup,width=1280,height=720');
   if (!display) { alert('ChurchFlow could not open the display window. Check whether Windows security settings are blocking it.'); return; }
   if (independent) {
@@ -608,7 +608,7 @@ async function openDisplay() {
       return;
     }
   }
-  display.__churchflowOutputMode = requestedMode === 'inherit' ? data.outputMode : requestedMode;
+  display.__churchflowOutputMode = requestedMode === 'inherit' ? null : requestedMode;
   displayWindows.push(display);
   $('#displayLayoutStatus').textContent = independent ? 'Pro layout active: ' + (display.__churchflowOutputMode === 'lower-third' ? 'transparent lower thirds' : 'full-screen') + ' on the new display.' : 'The new display will mirror the main output.';
   setTimeout(() => syncDisplayWindow(display).catch((error) => console.error(error)), 400);
