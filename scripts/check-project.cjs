@@ -20,7 +20,8 @@ const requiredFiles = [
   'native/ndi/include/Processing.NDI.Lib.cplusplus.h',
   '.github/workflows/windows-installer.yml',
   'website/account.html', 'website/account.js', 'website/account.css',
-  'supabase/functions/team-accounts/index.ts', 'supabase/migrations/20261208000700_pro_team_accounts.sql'
+  'supabase/functions/team-accounts/index.ts', 'supabase/migrations/20261208000700_pro_team_accounts.sql',
+  'supabase/functions/team-media/index.ts', 'supabase/migrations/20261208000800_pro_team_media.sql'
 ];
 const problems = [];
 const iconPath = path.join(root, 'assets/churchflow.ico');
@@ -66,6 +67,13 @@ for (const required of ['church_teams', 'church_team_memberships', 'church_team_
 }
 if (!teamFunction.includes('auth.getUser()') || !teamFunction.includes('if (authError || !user)')) problems.push('Team account mutations must verify the authenticated user server-side.');
 if (!teamFunction.includes('expires_at') || !teamFunction.includes('token_hash')) problems.push('Team invitations must be expiring and store only token hashes.');
+const mediaFunction = fs.existsSync(path.join(root, 'supabase/functions/team-media/index.ts')) ? fs.readFileSync(path.join(root, 'supabase/functions/team-media/index.ts'), 'utf8') : '';
+const mediaMigration = fs.existsSync(path.join(root, 'supabase/migrations/20261208000800_pro_team_media.sql')) ? fs.readFileSync(path.join(root, 'supabase/migrations/20261208000800_pro_team_media.sql'), 'utf8') : '';
+for (const action of ['prepare-upload', 'complete-upload', 'download', 'delete']) if (!mediaFunction.includes(action)) problems.push(`Team media API is missing action: ${action}`);
+for (const required of ['church_team_media', 'churchflow-team-media', 'is_church_team_member']) if (!mediaMigration.includes(required)) problems.push(`Team media migration is missing: ${required}`);
+if (!mediaFunction.includes('auth.getUser()') || !mediaFunction.includes('activation.team_id')) problems.push('Team media operations must verify the signed-in team member and activated device.');
+if (!preloadJs.includes('teamMediaShare') || !mainJs.includes("ipcMain.handle('churchflow:team-media-share'")) problems.push('The desktop team media sharing bridge is missing.');
+
 
 if (!html.includes('id="enableWebController"') || !html.includes('id="disableWebController"')) problems.push('Web Controller enable/disable controls are missing from Settings.');
 if (!controllerHtml.includes('id="pairCode"') || !controllerHtml.includes('id="libraryList"') || !controllerHtml.includes('id="serviceList"')) problems.push('Web Controller pairing, library or service interface is incomplete.');
