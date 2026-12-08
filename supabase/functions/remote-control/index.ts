@@ -46,10 +46,12 @@ Deno.serve(async(req)=>{
   if(action==="pair"){
    const code=String(body.pairingCode||"").toLowerCase();if(!/^[a-f0-9]{32}$/.test(code))return reply({error:"Invalid or expired pairing code."},400);
    const {data:s,error}=await admin.from("church_remote_sessions").select("id,team_id,expires_at,revoked_at,controller_user_id").eq("pairing_code_hash",await hash(code)).maybeSingle();
-   if(error||!s||s.revoked_at||new Date(s.expires_at).getTime()<=Date.now()||s.controller_user_id)return reply({error:"Pairing code is invalid, expired, or already used."},404);
+   if(error||!s||s.revoked_at||new Date(s.expires_at).getTime()<=Date.now())return reply({error:"Pairing code is invalid or expired."},404);
    const m=await member(s.team_id);if(!m||!["owner","admin","operator"].includes(m.role)||!await subscription(m.ownerId))return reply({error:"Active team membership and Pro subscription are required."},403);
-   const {data:paired,error:pairError}=await admin.from("church_remote_sessions").update({controller_user_id:user.id,controller_role:m.role,pairing_code_hash:null}).eq("id",s.id).is("controller_user_id",null).select("id").maybeSingle();
-   if(pairError||!paired)return reply({error:"This session has already been paired."},409);
+   const {count}=await admin.from("church_remote_session_controllers").select("user_id",{count:"exact",head:true}).eq("session_id",s.id).is("revoked_at",null);
+   if((count||0)>=10)return reply({error:"This session already has the maximum of ten connected operators."},409);
+   const {error:pairError}=await admin.from("church_remote_session_controllers").upsert({session_id:s.id,user_id:user.id,role:m.role,revoked_at:null},{onConflict:"session_id,user_id"});
+   if(pairError)return reply({error:"Could not add this operator to the remote session."},409);
    return reply({paired:true,sessionId:s.id,role:m.role,permissions:m.role==="operator"?[...operatorCommands]:[...allCommands]});
   }
   if(action==="command"){
@@ -57,9 +59,14 @@ Deno.serve(async(req)=>{
    const {data:s,error}=await admin.from("church_remote_sessions").select("id,team_id,expires_at,revoked_at,controller_user_id").eq("id",sessionId).maybeSingle();
    if(error||!s||s.revoked_at||new Date(s.expires_at).getTime()<=Date.now()||s.controller_user_id!==user.id)return reply({error:"Remote session is no longer active."},403);
    const m=await member(s.team_id);if(!m||!await subscription(m.ownerId))return reply({error:"Team access or Pro subscription is no longer active."},403);
+   const {data:controller}=await admin.from("church_remote_session_controllers").select("role").eq("session_id",s.id).eq("user_id",user.id).is("revoked_at",null).maybeSingle();
+   if(!controller)return reply({error:"This account is not connected to the remote session."},403);
    if(m.role==="operator"&&!operatorCommands.has(command))return reply({error:"Your role cannot perform that action."},403);
    const payload=body.payload&&typeof body.payload==="object"&&!Array.isArray(body.payload)?body.payload:{};
    if(JSON.stringify(payload).length>3000)return reply({error:"Command payload too large."},413);
+   const {count:recentCount}=await admin.from("church_remote_commands").select("id",{count:"exact",head:true}).eq("session_id",s.id).eq("issued_by",user.id).gt("issued_at",new Date(Date.now()-1000).toISOString());
+   const {count:pendingCount}=await admin.from("church_remote_commands").select("id",{count:"exact",head:true}).eq("session_id",s.id).is("consumed_at",null).gt("expires_at",new Date().toISOString());
+   if((recentCount||0)>=5||(pendingCount||0)>=20)return reply({error:"Remote controller is receiving commands too quickly. Wait a moment and try again."},429);
    const {error:insertError}=await admin.from("church_remote_commands").insert({session_id:s.id,issued_by:user.id,command,payload,expires_at:new Date(Date.now()+30000).toISOString()});
    if(insertError)return reply({error:"Could not queue command."},500);
    return reply({accepted:true});
@@ -80,9 +87,14 @@ Deno.serve(async(req)=>{
    const sessionId=String(body.sessionId||"");if(!uuid(sessionId))return reply({error:"Invalid session."},400);
    const {data:s,error}=await admin.from("church_remote_sessions").select("id,team_id,host_user_id,controller_user_id,revoked_at").eq("id",sessionId).maybeSingle();
    if(error||!s||s.revoked_at)return reply({error:"Session not found."},404);
-   const m=await member(s.team_id);if(user.id!==s.host_user_id&&user.id!==s.controller_user_id&&(!m||!["owner","admin"].includes(m.role)))return reply({error:"You cannot revoke this session."},403);
-   await admin.from("church_remote_sessions").update({revoked_at:new Date().toISOString(),pairing_code_hash:null}).eq("id",s.id);
-   await admin.from("church_remote_commands").delete().eq("session_id",s.id);return reply({revoked:true});
+   const m=await member(s.team_id);if(user.id===s.host_user_id||(m&&["owner","admin"].includes(m.role))){
+    await admin.from("church_remote_sessions").update({revoked_at:new Date().toISOString(),pairing_code_hash:null}).eq("id",s.id);
+    await admin.from("church_remote_commands").delete().eq("session_id",s.id);
+    return reply({revoked:true,sessionEnded:true});
+   }
+   const {data:removed,error:removeError}=await admin.from("church_remote_session_controllers").update({revoked_at:new Date().toISOString()}).eq("session_id",s.id).eq("user_id",user.id).is("revoked_at",null).select("user_id").maybeSingle();
+   if(removeError||!removed)return reply({error:"You cannot revoke this session."},403);
+   return reply({revoked:true,sessionEnded:false});
   }
   return reply({error:"Unsupported action."},400);
  }catch(error){return reply({error:error instanceof Error?error.message:"Remote-control request failed."},500)}
