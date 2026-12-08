@@ -64,7 +64,7 @@ for (const action of ['create-team', 'accept-invitation', 'invite', 'remove-memb
 for (const required of ['church_teams', 'church_team_memberships', 'church_team_invitations', 'accept_church_team_invitation', 'is_church_team_member']) {
   if (!teamMigration.includes(required)) problems.push(`ChurchFlow team migration is missing: ${required}`);
 }
-if (!teamFunction.includes('auth.getUser()') || !teamFunction.includes('authData.user')) problems.push('Team account mutations must verify the authenticated user server-side.');
+if (!teamFunction.includes('auth.getUser()') || !teamFunction.includes('if (authError || !user)')) problems.push('Team account mutations must verify the authenticated user server-side.');
 if (!teamFunction.includes('expires_at') || !teamFunction.includes('token_hash')) problems.push('Team invitations must be expiring and store only token hashes.');
 
 if (!html.includes('id="enableWebController"') || !html.includes('id="disableWebController"')) problems.push('Web Controller enable/disable controls are missing from Settings.');
