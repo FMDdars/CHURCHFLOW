@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
 
   try {
     const catalog = JSON.parse(raw);
-    const plans: Record<string, Record<string, { amountMinor: number; displayPrice?: string; recurringEnabled?: boolean; flutterwaveEnabled?: boolean }>> = {};
+    const plans: Record<string, Record<string, { amountMinor: number; displayPrice?: string; flutterwaveEnabled?: boolean }>> = {};
     for (const currency of ["NGN", "USD"]) {
       plans[currency] = {};
       for (const planId of ["monthly", "annual", "lifetime"]) {
@@ -28,14 +28,13 @@ Deno.serve(async (req) => {
         if (entry && Number.isSafeInteger(Number(entry.amountMinor)) && Number(entry.amountMinor) > 0) {
           plans[currency][planId] = {
             amountMinor: Number(entry.amountMinor),
-            recurringEnabled: Boolean(entry.planCode),
             flutterwaveEnabled: entry.flutterwaveEnabled === true && Boolean(Deno.env.get("FLUTTERWAVE_SECRET_KEY")),
             ...(typeof entry.displayPrice === "string" ? { displayPrice: entry.displayPrice } : {}),
           };
         }
       }
     }
-    return reply({ configured: true, plans, providers: { paystack: Boolean(Deno.env.get("PAYSTACK_SECRET_KEY")), flutterwave: Boolean(Deno.env.get("FLUTTERWAVE_SECRET_KEY")) } });
+    return reply({ configured: true, plans, providers: { flutterwave: Boolean(Deno.env.get("FLUTTERWAVE_SECRET_KEY")) } });
   } catch {
     return reply({ configured: false, error: "The Pro price catalogue is not valid JSON.", plans: {} }, 500);
   }
