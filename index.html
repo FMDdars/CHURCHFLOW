@@ -54,6 +54,18 @@
       <div class="panel-heading"><h2>Live control</h2><span class="live-dot">● READY</span></div>
       <div id="livePreview" class="live-screen"><div><span class="eyebrow">LIVE OUTPUT</span><h2>ChurchFlow</h2><p>Your presentation starts here.</p></div></div>
       <div class="live-buttons"><button id="goLive" class="btn btn-primary">Go live</button><button id="blackout" class="btn btn-danger">Black screen</button></div>
+      <section id="commandCentrePanel" class="command-centre-panel" aria-label="Pro Command Centre" hidden>
+        <div class="command-centre-heading"><div><h3>Command Centre</h3><p class="muted">Live output monitoring</p></div><span id="commandCentreLivePill" class="state-pill pending">STANDBY</span></div>
+        <div class="command-centre-grid">
+          <div><span class="muted">Output state</span><strong id="commandCentreLiveState">Checking…</strong></div>
+          <div><span class="muted">On-air item</span><strong id="commandCentreLiveItem">—</strong></div>
+          <div><span class="muted">Slide position</span><strong id="commandCentreSlide">—</strong></div>
+          <div><span class="muted">Audience displays</span><strong id="commandCentreDisplays">Checking…</strong></div>
+          <div><span class="muted">NDI output</span><strong id="commandCentreNdi">Checking…</strong></div>
+          <div><span class="muted">LAN controller</span><strong id="commandCentreController">Checking…</strong></div>
+        </div>
+        <button id="commandCentreRefresh" class="btn btn-subtle full" type="button">Refresh monitoring</button>
+      </section>
       <div class="offline-note"><span>●</span> Offline-ready · Changes save on this device</div>
     </aside>
   </main>
