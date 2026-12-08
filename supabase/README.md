@@ -1,0 +1,117 @@
+# ChurchFlow Pro account, payment and licence backend
+
+This folder contains the first implementation of the ChurchFlow Pro customer system:
+
+- Supabase Auth for account registration, email verification, sign-in and password reset.
+- A private Postgres schema for pending/paid orders and Pro entitlements.
+- Paystack checkout initialization and server-side transaction verification.
+- Signed, short-lived download links from a private Supabase Storage bucket.
+- Paystack webhook signature validation, including the current timestamped Paystack-Signature format and the legacy X-Paystack-Signature format.
+
+The public website remains on GitHub Pages. GitHub Pages is static hosting; it does not store passwords, verify payments or activate licences. Those operations run in Supabase Edge Functions.
+
+## Before enabling real payments
+
+The payment processor account, business verification and any payout accounts must be owned and managed by an eligible adult or authorised business owner. Do not bypass provider identity checks. Start with Paystack test mode; do not add live keys until the business owner has completed the provider's approval process.
+
+A Nigerian business may be able to accept NGN and USD, but USD acceptance must be enabled for the merchant account. USD settlement has additional bank-account requirements. Check the current eligibility and settlement terms with Paystack before advertising USD checkout.
+
+## 1. Create and configure Supabase
+
+1. Create a Supabase project owned by the authorised project/business owner.
+2. In Supabase Auth settings, add the ChurchFlow Pages URL to the allowed redirect URLs:
+   - `https://fmddars.github.io/CHURCHFLOW/account.html`
+3. Apply the migration in `migrations/20261208000100_churchflow_pro.sql` using the Supabase SQL editor or Supabase CLI.
+4. Create a **private** Storage bucket named `pro-downloads`.
+5. Upload the separately built ChurchFlow Pro installer to that private bucket. Do not upload the ordinary Free installer and label it Pro.
+6. Deploy the Edge Functions:
+   - `get-pro-prices`
+   - `create-checkout`
+   - `paystack-webhook`
+   - `request-download`
+
+Example CLI commands from the repository root:
+
+```sh
+supabase link --project-ref YOUR_PROJECT_REF
+supabase db push
+supabase functions deploy get-pro-prices
+supabase functions deploy create-checkout
+supabase functions deploy paystack-webhook
+supabase functions deploy request-download
+```
+
+## 2. Configure Supabase secrets
+
+Set these secrets in the Supabase project (never in website JavaScript or GitHub source):
+
+- `PAYSTACK_SECRET_KEY`: Paystack **test** secret key while testing.
+- `PAYSTACK_WEBHOOK_SECRET`: Paystack test webhook signing secret beginning with `whsec_`.
+- `CHURCHFLOW_SITE_ORIGIN`: `https://fmddars.github.io`
+- `CHURCHFLOW_SITE_URL`: `https://fmddars.github.io/CHURCHFLOW`
+- `CHURCHFLOW_PRO_DOWNLOAD_BUCKET`: `pro-downloads`
+- `CHURCHFLOW_PRO_DOWNLOAD_OBJECT`: exact object path of the Pro installer in that bucket.
+- `CHURCHFLOW_PRO_PRICE_CATALOG`: JSON catalogue described below.
+
+Supabase provides project URL and API keys to Edge Functions. The functions support the legacy `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` names and the newer publishable/secret key names. The secret/service key must remain server-side.
+
+### Price catalogue format
+
+Prices are stored in the smallest currency unit: kobo for NGN and cents for USD. The website does not invent or convert prices. The business owner must choose and approve the real prices before populating this catalogue.
+
+```json
+{
+  "NGN": {
+    "monthly": { "amountMinor": 0, "displayPrice": "Set approved NGN monthly price" },
+    "annual": { "amountMinor": 0, "displayPrice": "Set approved NGN annual price" },
+    "lifetime": { "amountMinor": 0, "displayPrice": "Set approved NGN lifetime price" }
+  },
+  "USD": {
+    "monthly": { "amountMinor": 0, "displayPrice": "Set approved USD monthly price" },
+    "annual": { "amountMinor": 0, "displayPrice": "Set approved USD annual price" },
+    "lifetime": { "amountMinor": 0, "displayPrice": "Set approved USD lifetime price" }
+  }
+}
+```
+
+Replace every zero and display label with approved values before checkout is enabled. To enable Paystack-managed recurring billing for a monthly or annual plan, add its `planCode` to that plan entry after creating and testing a matching Paystack plan in the same currency. If no planCode is supplied, that plan is a fixed access period that customers renew manually. Do not advertise automatic renewal for a plan without a verified provider plan code.
+
+Paystack's subscription channel support and available currencies depend on the merchant market and provider approval. In particular, confirm USD recurring plan availability in the merchant dashboard before enabling it. The code supports a plan code when configured; it does not assume that every currency/interval combination is eligible.
+
+## 3. Connect the public website
+
+Edit `website/config.js` and set only:
+
+- `supabaseUrl`: the Supabase project URL.
+- `supabaseAnonKey`: the Supabase publishable/anon key.
+
+These are browser-visible values. Row Level Security is enabled on customer tables. **Never put** a Paystack secret key, Supabase service-role/secret key, or webhook signing secret in `website/config.js`.
+
+The account page is `website/account.html`. It is deployed with the existing GitHub Pages website workflow.
+
+## 4. Configure Paystack test mode
+
+1. The authorised business owner creates/configures the Paystack merchant account and enables the required currencies.
+2. Use the test secret key and test webhook signing secret in Supabase.
+3. Set the webhook URL in the Paystack test dashboard to:
+   `https://YOUR_PROJECT_REF.supabase.co/functions/v1/paystack-webhook`
+4. Subscribe to at least `charge.success`, `invoice.update` and `refund.processed`.
+5. Make test purchases for every plan/currency combination and confirm:
+   - the transaction is verified by the server;
+   - the order amount and currency match the server-side catalogue;
+   - only the matching account receives the entitlement;
+   - a repeated webhook does not create duplicate access;
+   - expired or refunded access cannot request the private download;
+   - the signed download URL expires.
+
+Paystack recommends webhook confirmation because a browser callback can fail if a customer's connection drops. The webhook handler verifies the raw request body and timestamped signature before processing the event.
+
+## 5. Important current boundaries
+
+- This is the account/payment foundation, not the finished commercial launch.
+- The desktop ChurchFlow app does not yet enforce Pro entitlements or device activation. That is the next licensing milestone.
+- A separate Pro installer with the premium feature set must be built and uploaded to the private bucket before downloads can be enabled.
+- The account page remains in setup mode until Supabase is configured.
+- Monthly and annual access periods are 30 and 365 days. Automatic renewal is only used when a matching Paystack plan code is configured and confirmed to work for that currency. Otherwise, customers renew manually.
+- The webhook updates a customer's entitlement after a successful first payment and handles configured recurring invoice events. Refund and subscription lifecycle handling should be fully exercised in test mode before live launch.
+- Do not use a public GitHub Release URL for a paid installer if download access is meant to be restricted. The private bucket and short-lived signed URL are used for that reason.
