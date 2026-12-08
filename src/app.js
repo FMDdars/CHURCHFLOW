@@ -331,6 +331,39 @@ function paint(element, item, index, blank = false) {
   wrap.append(heading, paragraph); element.append(wrap);
 }
 
+function drawSongThumbnail(canvas, item, content) {
+  const context = canvas.getContext('2d', { alpha: true });
+  if (!context) return;
+  const width = canvas.width;
+  const height = canvas.height;
+  const lowerThird = data.outputMode === 'lower-third';
+  context.clearRect(0, 0, width, height);
+
+  if (!lowerThird) {
+    const gradient = context.createRadialGradient(width * .68, height * .22, 4, width * .52, height * .5, width);
+    gradient.addColorStop(0, '#263a65');
+    gradient.addColorStop(1, '#050914');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, width, height);
+  }
+
+  const lines = String(content || '').split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+  if (!lines.length) return;
+  const fontSize = lowerThird
+    ? Math.max(8, Math.min(13, Math.floor(76 / Math.max(1, lines.length))))
+    : Math.max(11, Math.min(18, Math.floor(94 / Math.max(1, lines.length))));
+  const lineHeight = fontSize * 1.28;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillStyle = '#ffffff';
+  context.font = `${lowerThird ? '600' : '400'} ${fontSize}px Arial`;
+  const wrapped = lines.flatMap((line) => wrapCanvasText(context, line, width * .82));
+  const yStart = lowerThird
+    ? height * .82 - (wrapped.length * lineHeight) / 2 + lineHeight / 2
+    : height / 2 - (wrapped.length * lineHeight) / 2 + lineHeight / 2;
+  wrapped.forEach((line, index) => context.fillText(line, width / 2, yStart + index * lineHeight));
+}
+
 function renderSongSlideStrip(item) {
   const strip = $('#songSlideStrip');
   if (!strip) return;
@@ -368,12 +401,20 @@ function renderSongSlideStrip(item) {
     marker.className = 'song-slide-live-marker';
     marker.textContent = isLive ? '● LIVE NOW' : slideIndex === index ? 'PREVIEW' : '';
     card.append(number, thumbnail, marker);
-    createOutputCanvas(item, index).then((frame) => {
-      if (!card.isConnected) return;
-      thumbnail.getContext('2d', { alpha: true }).drawImage(frame, 0, 0, thumbnail.width, thumbnail.height);
-    }).catch((error) => {
-      marker.textContent = error.message || 'Preview unavailable';
-    });
+    if (item.type === 'song') {
+      // Draw the thumbnail directly from the already-paginated lyric text.
+      // This avoids transparent/empty intermediate output canvases leaving
+      // an apparently black thumbnail in the slide overview.
+      drawSongThumbnail(thumbnail, item, content);
+    } else {
+      createOutputCanvas(item, index).then((frame) => {
+        if (!card.isConnected) return;
+        const context = thumbnail.getContext('2d', { alpha: true });
+        if (context) context.drawImage(frame, 0, 0, thumbnail.width, thumbnail.height);
+      }).catch((error) => {
+        marker.textContent = error.message || 'Preview unavailable';
+      });
+    }
     card.addEventListener('click', async () => {
       // A thumbnail click selects the slide and immediately sends that exact
       // slide to every audience output, including secondary displays and NDI.
