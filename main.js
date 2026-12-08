@@ -504,6 +504,87 @@ ipcMain.handle('churchflow:cloud-backup-restore', async (_event, passphrase) => 
   return { exists: true, revision: remote.revision, updatedAt: remote.updatedAt, data };
 });
 
+
+const TEAM_MEDIA_MAX_BYTES = 300 * 1024 * 1024;
+const TEAM_MEDIA_ROOT = () => path.join(app.getPath('userData'), 'team-media');
+const TEAM_MEDIA_MIME = Object.freeze({
+  '.pdf': 'application/pdf',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4', '.webm': 'video/webm'
+});
+function safeTeamMediaName(value) {
+  const name = path.basename(String(value || 'shared-media')).replace(/[<>:"/\\|?*\\x00-\\x1f]/g, '_').trim().slice(0, 160);
+  return name || 'shared-media';
+}
+function teamMediaSignedUrl(value) {
+  const raw = String(value || '');
+  if (/^https:\/\//i.test(raw)) return raw;
+  return proConfig.supabaseUrl.replace(/\/$/, '') + '/storage/v1' + (raw.startsWith('/') ? raw : '/' + raw);
+}
+ipcMain.handle('churchflow:team-media-list', async () => {
+  const access = await checkProFeatureAccess('media-sharing');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro team subscription is required.');
+  const result = await proFunction('team-media', { action: 'list', deviceId: getProDeviceId() });
+  return result.items || [];
+});
+ipcMain.handle('churchflow:team-media-share', async () => {
+  const access = await checkProFeatureAccess('media-sharing');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro team subscription is required.');
+  const picked = await dialog.showOpenDialog(mainWindow, {
+    title: 'Share media with your ChurchFlow team',
+    properties: ['openFile'],
+    filters: [{ name: 'ChurchFlow media', extensions: ['pptx','pdf','png','jpg','jpeg','webp','gif','mp4','webm'] }]
+  });
+  if (picked.canceled || !picked.filePaths.length) return { canceled: true };
+  const sourcePath = picked.filePaths[0];
+  const stat = await fsp.stat(sourcePath);
+  if (!stat.isFile() || stat.size < 1 || stat.size > TEAM_MEDIA_MAX_BYTES) throw new Error('Choose a supported file no larger than 300 MB.');
+  const fileName = path.basename(sourcePath);
+  const mimeType = TEAM_MEDIA_MIME[path.extname(fileName).toLowerCase()];
+  if (!mimeType) throw new Error('This file type is not supported for team sharing.');
+  const prepared = await proFunction('team-media', {
+    action: 'prepare-upload', deviceId: getProDeviceId(), fileName, mimeType, sizeBytes: stat.size
+  });
+  const uploadResponse = await fetch(teamMediaSignedUrl(prepared.signedUrl), {
+    method: 'POST', headers: { 'Content-Type': mimeType, 'x-upsert': 'false' },
+    body: await fsp.readFile(sourcePath), signal: AbortSignal.timeout(10 * 60 * 1000)
+  });
+  if (!uploadResponse.ok) {
+    const detail = await uploadResponse.text().catch(() => '');
+    throw new Error(detail || 'The media file could not be uploaded.');
+  }
+  await proFunction('team-media', { action: 'complete-upload', deviceId: getProDeviceId(), id: prepared.id });
+  return { uploaded: true, fileName };
+});
+ipcMain.handle('churchflow:team-media-download', async (_event, id) => {
+  const access = await checkProFeatureAccess('media-sharing');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro team subscription is required.');
+  const result = await proFunction('team-media', { action: 'download', deviceId: getProDeviceId(), id: String(id || '') });
+  const response = await fetch(teamMediaSignedUrl(result.downloadUrl), { signal: AbortSignal.timeout(10 * 60 * 1000) });
+  if (!response.ok) throw new Error('The shared media file could not be downloaded.');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > TEAM_MEDIA_MAX_BYTES || bytes.length !== Number(result.sizeBytes)) throw new Error('The downloaded media file failed its size check.');
+  const directory = TEAM_MEDIA_ROOT();
+  await fsp.mkdir(directory, { recursive: true });
+  const extension = path.extname(safeTeamMediaName(result.fileName));
+  const target = path.join(directory, crypto.randomUUID() + extension);
+  await fsp.writeFile(target, bytes, { flag: 'wx' });
+  return { downloaded: true, fileName: safeTeamMediaName(result.fileName), path: target, folder: directory };
+});
+ipcMain.handle('churchflow:team-media-delete', async (_event, id) => {
+  const access = await checkProFeatureAccess('media-sharing');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro team subscription is required.');
+  return proFunction('team-media', { action: 'delete', deviceId: getProDeviceId(), id: String(id || '') });
+});
+ipcMain.handle('churchflow:team-media-open-folder', async () => {
+  const directory = TEAM_MEDIA_ROOT();
+  await fsp.mkdir(directory, { recursive: true });
+  const error = await shell.openPath(directory);
+  if (error) throw new Error(error);
+  return { opened: true };
+});
+
 ipcMain.handle('churchflow:pro-feature-access', async (_event, featureKey) => checkProFeatureAccess(featureKey));
 ipcMain.handle('churchflow:pro-status', async () => {
   if (!proConfigured()) return { configured: false, signedIn: false };
