@@ -567,7 +567,6 @@ ipcMain.handle('churchflow:team-media-download', async (_event, id) => {
   if (!bytes.length || bytes.length > TEAM_MEDIA_MAX_BYTES || bytes.length !== Number(result.sizeBytes)) throw new Error('The downloaded media file failed its size check.');
   const directory = TEAM_MEDIA_ROOT();
   await fsp.mkdir(directory, { recursive: true });
-  const extension = path.extname(safeTeamMediaName(result.fileName));
   const target = path.join(directory, crypto.randomUUID() + '-' + safeTeamMediaName(result.fileName));
   await fsp.writeFile(target, bytes, { flag: 'wx' });
   return { downloaded: true, fileName: safeTeamMediaName(result.fileName), path: target, folder: directory };
