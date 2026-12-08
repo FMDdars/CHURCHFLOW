@@ -119,8 +119,9 @@ body{margin:0;min-width:900px}.topbar{height:72px;border-bottom:1px solid var(--
 .brand-logo{display:block;width:auto;height:38px;max-width:150px;object-fit:contain}
 .splash-screen{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(circle at 50% 38%,#1d2b49 0%,#101827 44%,#080d16 100%);opacity:1;visibility:visible;transition:opacity .45s ease,visibility .45s ease}
 .splash-screen.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
-.splash-logo{display:block;width:min( min(72vw,360px), 360px);max-height:150px;object-fit:contain}
-.splash-screen p{margin:0;color:#aebbd2;font-size:13px;letter-spacing:.3px}
+.splash-motion{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:0;background:transparent}
+.splash-logo{position:relative;z-index:1;display:block;width:min( min(72vw,360px), 360px);max-height:150px;object-fit:contain}
+.splash-screen p,.splash-loader{position:relative;z-index:1}.splash-screen p{margin:0;color:#aebbd2;font-size:13px;letter-spacing:.3px}
 .splash-loader{width:26px;height:26px;border:2px solid #43516c;border-top-color:var(--accent-light);border-radius:50%;animation:churchflow-spin .85s linear infinite}
 @keyframes churchflow-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.splash-screen{transition:none}.splash-loader{animation:none}}
@@ -459,3 +460,9 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .lyrics-style-editor .lyrics-style-check{display:flex;align-items:center;gap:7px}
 .lyrics-style-editor .lyrics-style-check input{accent-color:var(--accent)}
 #backgroundVideo{position:fixed!important;left:-2px!important;top:-2px!important;width:1px!important;height:1px!important;opacity:.001!important;pointer-events:none!important;display:block!important}
+
+.camera-input-actions{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
+.camera-input-actions button{flex:1;min-width:100px}
+.camera-input-preview{display:block;width:100%;max-height:220px;aspect-ratio:16/9;object-fit:contain;background:#050914;border:1px solid var(--border);border-radius:8px;margin:10px 0}
+.camera-overlay-toggle{display:flex;align-items:center;gap:8px;margin:10px 0;color:var(--text-primary);font-size:11px}
+.camera-overlay-toggle input{accent-color:var(--accent)}
