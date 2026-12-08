@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
   if (activation?.status !== "active" || !activation.team_id) return reply({ error: "An activated ChurchFlow Pro team computer is required." }, 403);
 
   const { data: membership, error: membershipError } = await admin.from("church_team_memberships")
-    .select("team_id,church_teams(owner_user_id)").eq("team_id", activation.team_id)
+    .select("team_id,role,church_teams(owner_user_id)").eq("team_id", activation.team_id)
     .eq("user_id", user.id).eq("status", "active").maybeSingle();
   if (membershipError) return reply({ error: "Could not verify your team membership." }, 500);
   const team = Array.isArray(membership?.church_teams) ? membership.church_teams[0] : membership?.church_teams;
