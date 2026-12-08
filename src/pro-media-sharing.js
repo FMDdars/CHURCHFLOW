@@ -57,21 +57,24 @@
         } catch (error) { show(error.message || 'Download failed.', true); }
         finally { setBusy(false); }
       });
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'text-action';
-      remove.textContent = 'Remove';
-      remove.addEventListener('click', async () => {
-        if (!window.confirm('Remove ' + item.file_name + ' from the shared team library?')) return;
-        setBusy(true, 'Removing shared file…');
-        try {
-          await desktop.teamMediaDelete(item.id);
-          show('Shared file removed.');
-          await load();
-        } catch (error) { show(error.message || 'Could not remove that file.', true); }
-        finally { setBusy(false); }
-      });
-      actions.append(download, remove);
+      actions.append(download);
+      if (item.canDelete === true) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'text-action';
+        remove.textContent = 'Remove';
+        remove.addEventListener('click', async () => {
+          if (!window.confirm('Remove ' + item.file_name + ' from the shared team library?')) return;
+          setBusy(true, 'Removing shared file…');
+          try {
+            await desktop.teamMediaDelete(item.id);
+            show('Shared file removed.');
+            await load();
+          } catch (error) { show(error.message || 'Could not remove that file.', true); }
+          finally { setBusy(false); }
+        });
+        actions.append(remove);
+      }
       row.append(info, actions);
       list.append(row);
     }
