@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const requiredFiles = [
   'index.html', 'display.html', 'manifest.webmanifest', 'main.js', 'preload.js', 'NDI 6 Runtime.exe', 'build/ndi-runtime-installer.nsh',
-  'src/app.js', 'src/pro-media-sharing.js', 'src/service-automation.js', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
+  'src/app.js', 'src/pro-media-sharing.js', 'src/service-automation.js', 'src/service-history.js', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
   'native/ndi/binding.gyp', 'native/ndi/ndi_sender.cpp', 'native/ndi/include/README.md',
   'native/ndi/include/Processing.NDI.Lib.h', 'native/ndi/include/Processing.NDI.compat.h',
   'native/ndi/include/Processing.NDI.structs.h', 'native/ndi/include/Processing.NDI.Find.h',
@@ -37,7 +37,7 @@ for (const relative of requiredFiles) {
   if (!fs.existsSync(path.join(root, relative))) problems.push(`Missing required file: ${relative}`);
 }
 
-for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js', 'src/pro-media-sharing.js', 'src/service-automation.js']) {
+for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js', 'src/pro-media-sharing.js', 'src/service-automation.js', 'src/service-history.js']) {
   const file = path.join(root, relative);
   if (!fs.existsSync(file)) continue;
   try { new vm.Script(fs.readFileSync(file, 'utf8'), { filename: relative }); }
@@ -47,6 +47,7 @@ for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.j
 const html = fs.existsSync(path.join(root, 'index.html')) ? fs.readFileSync(path.join(root, 'index.html'), 'utf8') : '';
 const appJs = fs.existsSync(path.join(root, 'src/app.js')) ? fs.readFileSync(path.join(root, 'src/app.js'), 'utf8') : '';
 const serviceAutomationJs = fs.existsSync(path.join(root, 'src/service-automation.js')) ? fs.readFileSync(path.join(root, 'src/service-automation.js'), 'utf8') : '';
+const serviceHistoryJs = fs.existsSync(path.join(root, 'src/service-history.js')) ? fs.readFileSync(path.join(root, 'src/service-history.js'), 'utf8') : '';
 const controllerJs = fs.existsSync(path.join(root, 'src/controller.js')) ? fs.readFileSync(path.join(root, 'src/controller.js'), 'utf8') : '';
 const controllerHtml = fs.existsSync(path.join(root, 'src/controller.html')) ? fs.readFileSync(path.join(root, 'src/controller.html'), 'utf8') : '';
 const accountHtml = fs.existsSync(path.join(root, 'website/account.html')) ? fs.readFileSync(path.join(root, 'website/account.html'), 'utf8') : '';
@@ -103,6 +104,7 @@ if (!serviceAutomationJs.includes('localStorage') || !serviceAutomationJs.includ
 for (const feature of ['cloud-backup', 'team-accounts', 'advanced-screen-layouts', 'service-automation', 'media-sharing', 'command-centre', 'confidence-monitor', 'internet-controller', 'advanced-automation', 'motion-backgrounds', 'ai-live-captions', 'ai-slide-designer', 'scripture-assistant', 'song-assistant', 'livestream-outputs', 'lower-thirds-designer', 'cloud-library', 'service-history', 'church-branding', 'output-health', 'remote-operator-management']) {
   if (!mainJs.includes(`'${feature}'`)) problems.push(`Pro feature access registry is missing: ${feature}`);
 }
+if (!html.includes('id="serviceHistoryPanel"') || !html.includes('src/service-history.js') || !serviceHistoryJs.includes("checkProFeatureAccess?.('service-history')") || !serviceHistoryJs.includes('churchflow-service-history-v1') || !appJs.includes("churchflow:restore-service-history")) problems.push('Pro service history must be persisted locally, gated, and able to restore a saved service order.');
 if (!mainJs.includes("ipcMain.handle('churchflow:pro-feature-access'") || !mainJs.includes("device.active !== true")) problems.push('Pro feature access must verify an active entitlement and activated device, and fail closed.');
 if (!mainJs.includes('hasProAccess: entitlement?.active === true && deviceActive === true')) problems.push('Pro status must require both an active entitlement and an activated device.');
 if (!preloadJs.includes('checkProFeatureAccess')) problems.push('The secure Pro feature-access bridge is missing from preload.js.');
