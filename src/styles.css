@@ -321,3 +321,31 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .song-slide-thumbnail{width:100%;aspect-ratio:16/9;object-fit:contain;background:#050914;border:1px solid #344158;border-radius:7px}
 .song-slide-live-marker{font-size:11px;min-height:14px}
 @media(max-width:1100px){.song-slide-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}}
+
+
+/* Prevent global canvas sizing rules from collapsing slide thumbnails. */
+.center-bottom .song-slide-list{
+  grid-auto-rows:max-content;
+  align-content:start;
+}
+.center-bottom .song-slide-card{
+  display:flex;
+  flex-direction:column;
+  align-self:start;
+  height:auto;
+  min-height:0;
+  overflow:hidden;
+}
+.center-bottom .song-slide-thumbnail{
+  display:block;
+  flex:0 0 auto;
+  width:100%;
+  height:auto !important;
+  min-height:0 !important;
+  max-height:none !important;
+  aspect-ratio:16 / 9;
+  object-fit:contain;
+  background:#050914;
+  border:1px solid var(--border-soft);
+  border-radius:7px;
+}
