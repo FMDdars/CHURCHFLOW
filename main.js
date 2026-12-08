@@ -547,7 +547,7 @@ ipcMain.handle('churchflow:team-media-share', async () => {
     action: 'prepare-upload', deviceId: getProDeviceId(), fileName, mimeType, sizeBytes: stat.size
   });
   const uploadResponse = await fetch(teamMediaSignedUrl(prepared.signedUrl), {
-    method: 'PUT', headers: { 'Content-Type': mimeType, 'x-upsert': 'false' },
+    method: 'PUT', headers: { apikey: proConfig.supabaseAnonKey, 'Content-Type': mimeType, 'x-upsert': 'false' },
     body: await fsp.readFile(sourcePath), signal: AbortSignal.timeout(10 * 60 * 1000)
   });
   if (!uploadResponse.ok) {
@@ -561,7 +561,7 @@ ipcMain.handle('churchflow:team-media-download', async (_event, id) => {
   const access = await checkProFeatureAccess('media-sharing');
   if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro team subscription is required.');
   const result = await proFunction('team-media', { action: 'download', deviceId: getProDeviceId(), id: String(id || '') });
-  const response = await fetch(teamMediaSignedUrl(result.downloadUrl), { signal: AbortSignal.timeout(10 * 60 * 1000) });
+  const response = await fetch(teamMediaSignedUrl(result.downloadUrl), { headers: { apikey: proConfig.supabaseAnonKey }, signal: AbortSignal.timeout(10 * 60 * 1000) });
   if (!response.ok) throw new Error('The shared media file could not be downloaded.');
   const bytes = Buffer.from(await response.arrayBuffer());
   if (!bytes.length || bytes.length > TEAM_MEDIA_MAX_BYTES || bytes.length !== Number(result.sizeBytes)) throw new Error('The downloaded media file failed its size check.');
