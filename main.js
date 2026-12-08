@@ -547,7 +547,7 @@ ipcMain.handle('churchflow:team-media-share', async () => {
     action: 'prepare-upload', deviceId: getProDeviceId(), fileName, mimeType, sizeBytes: stat.size
   });
   const uploadResponse = await fetch(teamMediaSignedUrl(prepared.signedUrl), {
-    method: 'POST', headers: { 'Content-Type': mimeType, 'x-upsert': 'false' },
+    method: 'PUT', headers: { 'Content-Type': mimeType, 'x-upsert': 'false' },
     body: await fsp.readFile(sourcePath), signal: AbortSignal.timeout(10 * 60 * 1000)
   });
   if (!uploadResponse.ok) {
@@ -568,7 +568,7 @@ ipcMain.handle('churchflow:team-media-download', async (_event, id) => {
   const directory = TEAM_MEDIA_ROOT();
   await fsp.mkdir(directory, { recursive: true });
   const extension = path.extname(safeTeamMediaName(result.fileName));
-  const target = path.join(directory, crypto.randomUUID() + extension);
+  const target = path.join(directory, crypto.randomUUID() + '-' + safeTeamMediaName(result.fileName));
   await fsp.writeFile(target, bytes, { flag: 'wx' });
   return { downloaded: true, fileName: safeTeamMediaName(result.fileName), path: target, folder: directory };
 });
