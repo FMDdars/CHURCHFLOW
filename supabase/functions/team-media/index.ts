@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     const { data, error } = await admin.from("church_team_media").select("id,file_name,mime_type,size_bytes,uploaded_by,created_at")
       .eq("team_id", activation.team_id).eq("status", "ready").order("created_at", { ascending: false }).limit(200);
     if (error) return reply({ error: "Could not load the team media library." }, 500);
-    return reply({ items: data || [] });
+    return reply({ items: (data || []).map((item) => ({ ...item, canDelete: membership.role === "owner" || membership.role === "admin" || item.uploaded_by === user.id })) });
   }
 
   if (action === "prepare-upload") {
