@@ -152,9 +152,14 @@ async function loadDashboard() {
   if (ordersError) throw ordersError;
   if (devicesError) throw devicesError;
   entitlement = entitlementData;
+  const teamState = await loadTeamState();
+  if (entitlement?.status !== "active" && teamState.team?.subscriptionActive) {
+    entitlement = { plan_id: teamState.team.planId, status: "active", expires_at: teamState.team.expiresAt, team_id: teamState.team.id };
+  }
   renderEntitlement();
   renderOrders(orders || []);
   renderDevices(devices || []);
+  renderTeam(teamState);
   await loadPrices();
 }
 
@@ -220,12 +225,165 @@ function renderOrders(orders) {
   }
 }
 
+
+async function teamRequest(action, extra = {}) {
+  const { data, error } = await supabase.functions.invoke("team-accounts", { body: { action, ...extra } });
+  if (error || data?.error) throw new Error(data?.error || error?.message || "Team request failed.");
+  return data;
+}
+
+function renderTeam(teamState) {
+  const status = document.getElementById("teamStatus");
+  const createForm = document.getElementById("createTeamForm");
+  const manage = document.getElementById("teamManage");
+  const inviteLink = document.getElementById("teamInviteLink");
+  inviteLink.hidden = true;
+  if (!teamState?.team) {
+    status.textContent = entitlement?.status === "active"
+      ? "Your Pro subscription can create one church team."
+      : "A ChurchFlow Pro subscription is required to create a team. You can still accept an invitation from another church.";
+    createForm.hidden = entitlement?.status !== "active";
+    manage.hidden = true;
+    return;
+  }
+  const team = teamState.team;
+  status.textContent = team.name + " · " + team.role + (team.subscriptionActive ? " · Pro subscription active" : " · Team subscription inactive");
+  createForm.hidden = true;
+  manage.hidden = team.role === "operator";
+  const members = document.getElementById("teamMembers");
+  members.replaceChildren();
+  for (const member of teamState.members || []) {
+    const row = document.createElement("div");
+    row.className = "order-row";
+    const label = document.createElement("span");
+    label.textContent = (member.name || member.email || member.user_id) + " · " + member.role;
+    row.append(label);
+    if (team.role === "owner" && member.role !== "owner") {
+      const controls = document.createElement("span");
+      const role = document.createElement("select");
+      role.setAttribute("aria-label", "Role for " + (member.email || member.user_id));
+      role.innerHTML = '<option value="operator">Operator</option><option value="admin">Administrator</option>';
+      role.value = member.role;
+      role.addEventListener("change", async () => {
+        role.disabled = true;
+        try { await teamRequest("change-role", { userId: member.user_id, role: role.value }); showNotice("Team role updated.", "success"); await loadDashboard(); }
+        catch (error) { showNotice(error.message, "error"); role.disabled = false; }
+      });
+      controls.append(role);
+      const remove = document.createElement("button");
+      remove.type = "button"; remove.className = "text-action"; remove.textContent = "Remove";
+      remove.addEventListener("click", async () => {
+        remove.disabled = true;
+        try { await teamRequest("remove-member", { userId: member.user_id }); showNotice("Member removed from the team.", "success"); await loadDashboard(); }
+        catch (error) { showNotice(error.message, "error"); remove.disabled = false; }
+      });
+      controls.append(" ", remove);
+      row.append(controls);
+    } else if (team.role === "admin" && member.role === "operator") {
+      const remove = document.createElement("button");
+      remove.type = "button"; remove.className = "text-action"; remove.textContent = "Remove";
+      remove.addEventListener("click", async () => {
+        remove.disabled = true;
+        try { await teamRequest("remove-member", { userId: member.user_id }); showNotice("Member removed from the team.", "success"); await loadDashboard(); }
+        catch (error) { showNotice(error.message, "error"); remove.disabled = false; }
+      });
+      row.append(remove);
+    }
+    members.append(row);
+  }
+  if (!teamState.members?.length) members.textContent = "No members yet.";
+  const invitations = document.getElementById("teamInvitations");
+  invitations.replaceChildren();
+  const pending = (teamState.invitations || []).filter((item) => !item.accepted_at && !item.revoked_at && new Date(item.expires_at).getTime() > Date.now());
+  for (const invite of pending) {
+    const row = document.createElement("div");
+    row.className = "order-row";
+    const label = document.createElement("span");
+    label.textContent = invite.email_normalized + " · " + invite.role + " · expires " + new Date(invite.expires_at).toLocaleDateString();
+    const revoke = document.createElement("button");
+    revoke.type = "button"; revoke.className = "text-action"; revoke.textContent = "Revoke";
+    revoke.addEventListener("click", async () => {
+      revoke.disabled = true;
+      try { await teamRequest("revoke-invitation", { invitationId: invite.id }); showNotice("Invitation revoked.", "success"); await loadDashboard(); }
+      catch (error) { showNotice(error.message, "error"); revoke.disabled = false; }
+    });
+    row.append(label, revoke);
+    invitations.append(row);
+  }
+  if (!pending.length) invitations.textContent = "No pending invitations.";
+}
+
+async function loadTeamState() {
+  try { return await teamRequest("list"); }
+  catch (error) {
+    if (/not a member/i.test(error.message)) return { team: null, members: [], invitations: [] };
+    throw error;
+  }
+}
+
+async function acceptPendingTeamInvitation() {
+  const token = new URLSearchParams(window.location.search).get("teamInvite");
+  if (!token || !currentUser) return;
+  try {
+    const result = await teamRequest("accept-invitation", { token });
+    const url = new URL(window.location.href);
+    url.searchParams.delete("teamInvite");
+    window.history.replaceState({}, "", url.pathname + url.search);
+    showNotice("You joined " + result.teamName + " as " + result.role + ".", "success");
+    await loadDashboard();
+  } catch (error) {
+    showNotice(error.message + " Sign in with the email address the invitation was sent to.", "error");
+  }
+}
+
+document.getElementById("createTeamForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    await teamRequest("create-team", { name: document.getElementById("teamName").value.trim() });
+    showNotice("Your church team has been created.", "success");
+    await loadDashboard();
+  } catch (error) { showNotice(error.message, "error"); }
+  finally { button.disabled = false; }
+});
+
+document.getElementById("teamInviteForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  const box = document.getElementById("teamInviteLink");
+  try {
+    const result = await teamRequest("invite", {
+      email: document.getElementById("teamInviteEmail").value.trim(),
+      role: document.getElementById("teamInviteRole").value
+    });
+    box.replaceChildren();
+    const message = document.createElement("p");
+    message.textContent = "Invitation link for " + result.email + " (expires " + new Date(result.expiresAt).toLocaleDateString() + "):";
+    const link = document.createElement("a");
+    link.href = result.inviteUrl; link.textContent = result.inviteUrl; link.target = "_blank"; link.rel = "noopener noreferrer";
+    const copy = document.createElement("button");
+    copy.type = "button"; copy.className = "button button-quiet"; copy.textContent = "Copy invitation link";
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(result.inviteUrl); showNotice("Invitation link copied. Send it only to the invited person.", "success"); }
+      catch { showNotice("Copy was unavailable. Select and copy the invitation link above.", "error"); }
+    });
+    box.append(message, link, copy); box.hidden = false;
+    document.getElementById("teamInviteEmail").value = "";
+    await loadDashboard();
+    box.hidden = false;
+  } catch (error) { showNotice(error.message, "error"); }
+  finally { button.disabled = false; }
+});
+
 async function showDashboard(user) {
   currentUser = user;
   authPanel.hidden = true;
   dashboardPanel.hidden = false;
   showNotice("");
   await loadDashboard();
+  await acceptPendingTeamInvitation();
 }
 
 signupForm.addEventListener("submit", async (event) => {
