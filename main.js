@@ -33,6 +33,8 @@ let ndiHasFrame = false;
 let ndiSettings = { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' };
 let updateState = { status: 'idle' };
 let updateDownloadPercent = 0;
+let updateDownloadTransferred = 0;
+let updateDownloadTotal = 0;
 let updateDownloadPromise = null;
 
 function publishUpdateState(status, details = {}) {
@@ -41,17 +43,26 @@ function publishUpdateState(status, details = {}) {
 }
 
 autoUpdater.autoDownload = false;
-// Use differential blockmap downloads so updates transfer only changed installer blocks.
+// Prefer a single full installer download over differential blockmap downloads.
+// This avoids per-block progress resets and intermittent differential-download failures.
+autoUpdater.disableDifferentialDownload = true;
 // Updates install only after the operator explicitly chooses Restart and install.
 autoUpdater.autoInstallOnAppQuit = false;
 autoUpdater.on('checking-for-update', () => publishUpdateState('checking'));
-autoUpdater.on('update-available', (info) => { updateDownloadPercent = 0; publishUpdateState('available', { version: info.version, releaseNotes: typeof info.releaseNotes === 'string' ? info.releaseNotes : '' }); });
+autoUpdater.on('update-available', (info) => {
+  updateDownloadPercent = 0;
+  updateDownloadTransferred = 0;
+  updateDownloadTotal = 0;
+  publishUpdateState('available', { version: info.version, releaseNotes: typeof info.releaseNotes === 'string' ? info.releaseNotes : '' });
+});
 autoUpdater.on('update-not-available', (info) => publishUpdateState('current', { version: info.version }));
 autoUpdater.on('download-progress', (progress) => {
   // Keep the displayed percentage monotonic: differential downloads can report
   // per-file progress and otherwise make the UI jump backwards between files.
   updateDownloadPercent = Math.max(updateDownloadPercent, Math.min(100, Math.max(0, Math.round(progress.percent || 0))));
-  publishUpdateState('downloading', { percent: updateDownloadPercent, bytesPerSecond: Number(progress.bytesPerSecond) || 0, transferred: Number(progress.transferred) || 0, total: Number(progress.total) || 0 });
+  updateDownloadTransferred = Math.max(updateDownloadTransferred, Number(progress.transferred) || 0);
+  updateDownloadTotal = Math.max(updateDownloadTotal, Number(progress.total) || 0);
+  publishUpdateState('downloading', { percent: updateDownloadPercent, bytesPerSecond: Number(progress.bytesPerSecond) || 0, transferred: updateDownloadTransferred, total: updateDownloadTotal });
 });
 autoUpdater.on('update-downloaded', (info) => publishUpdateState('downloaded', { version: info.version }));
 autoUpdater.on('error', (error) => publishUpdateState('error', { message: error?.message || 'Update check failed.' }));
@@ -654,6 +665,8 @@ ipcMain.handle('churchflow:download-update', async () => {
   if (!app.isPackaged) throw new Error('Install ChurchFlow to download updates.');
   if (updateDownloadPromise) return updateDownloadPromise;
   updateDownloadPercent = 0;
+  updateDownloadTransferred = 0;
+  updateDownloadTotal = 0;
   updateDownloadPromise = autoUpdater.downloadUpdate().then(() => updateState).catch((error) => {
     publishUpdateState('error', { message: error?.message || 'The update download failed.' });
     throw error;
