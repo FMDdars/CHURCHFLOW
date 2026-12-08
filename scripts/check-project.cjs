@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const requiredFiles = [
   'index.html', 'display.html', 'manifest.webmanifest', 'main.js', 'preload.js', 'NDI 6 Runtime.exe', 'build/ndi-runtime-installer.nsh',
-  'src/app.js', 'src/pro-media-sharing.js', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
+  'src/app.js', 'src/pro-media-sharing.js', 'src/service-automation.js', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
   'native/ndi/binding.gyp', 'native/ndi/ndi_sender.cpp', 'native/ndi/include/README.md',
   'native/ndi/include/Processing.NDI.Lib.h', 'native/ndi/include/Processing.NDI.compat.h',
   'native/ndi/include/Processing.NDI.structs.h', 'native/ndi/include/Processing.NDI.Find.h',
@@ -37,7 +37,7 @@ for (const relative of requiredFiles) {
   if (!fs.existsSync(path.join(root, relative))) problems.push(`Missing required file: ${relative}`);
 }
 
-for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js', 'src/pro-media-sharing.js']) {
+for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js', 'src/pro-media-sharing.js', 'src/service-automation.js']) {
   const file = path.join(root, relative);
   if (!fs.existsSync(file)) continue;
   try { new vm.Script(fs.readFileSync(file, 'utf8'), { filename: relative }); }
@@ -46,6 +46,7 @@ for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.j
 
 const html = fs.existsSync(path.join(root, 'index.html')) ? fs.readFileSync(path.join(root, 'index.html'), 'utf8') : '';
 const appJs = fs.existsSync(path.join(root, 'src/app.js')) ? fs.readFileSync(path.join(root, 'src/app.js'), 'utf8') : '';
+const serviceAutomationJs = fs.existsSync(path.join(root, 'src/service-automation.js')) ? fs.readFileSync(path.join(root, 'src/service-automation.js'), 'utf8') : '';
 const controllerJs = fs.existsSync(path.join(root, 'src/controller.js')) ? fs.readFileSync(path.join(root, 'src/controller.js'), 'utf8') : '';
 const controllerHtml = fs.existsSync(path.join(root, 'src/controller.html')) ? fs.readFileSync(path.join(root, 'src/controller.html'), 'utf8') : '';
 const accountHtml = fs.existsSync(path.join(root, 'website/account.html')) ? fs.readFileSync(path.join(root, 'website/account.html'), 'utf8') : '';
@@ -93,6 +94,10 @@ if (!preloadJs.includes('teamMediaShare') || !mainJs.includes("ipcMain.handle('c
 if (!html.includes('id="teamMediaShare"') || !html.includes('id="teamMediaList"') || !html.includes('src/pro-media-sharing.js')) problems.push('The ChurchFlow Pro team media interface is incomplete.');
 if (!html.includes('id="commandCentrePanel"') || !html.includes('id="commandCentreLiveState"') || !html.includes('id="commandCentreRefresh"')) problems.push('The Pro Command Centre monitoring panel is incomplete.');
 if (!appJs.includes("checkProFeatureAccess?.('command-centre')") || !appJs.includes('renderCommandCentre()') || !appJs.includes('commandCentreControllerRunning')) problems.push('The Pro Command Centre must be entitlement-gated and monitor live outputs.');
+if (!html.includes('id="serviceAutomationPanel"') || !html.includes('id="serviceAutomationClock"') || !html.includes('src/service-automation.js')) problems.push('The Pro service automation panel or script is missing.');
+if (!serviceAutomationJs.includes("checkProFeatureAccess?.('service-automation')") || !serviceAutomationJs.includes('setInterval(')) problems.push('Service automation must be Pro-gated and provide a working segment timer.');
+if (!serviceAutomationJs.includes('Live output was not changed') || !serviceAutomationJs.includes('items[currentIndex + 1].click()')) problems.push('Service automation must keep live output manual and make next-item selection non-live.');
+if (!serviceAutomationJs.includes('localStorage') || !serviceAutomationJs.includes('Cue notes')) problems.push('Service automation must persist per-item timing and operator cue notes.');
 
 
 for (const feature of ['cloud-backup', 'team-accounts', 'advanced-screen-layouts', 'service-automation', 'media-sharing', 'command-centre']) {
