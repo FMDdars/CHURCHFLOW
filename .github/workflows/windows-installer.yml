@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out ChurchFlow
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Verify the ChurchFlow logo for offline packaging
         shell: pwsh
@@ -42,7 +42,7 @@ jobs:
           Write-Host "The NDI 6 Runtime installer is bundled into ChurchFlow setup and also published as a portable-build fallback asset."
 
       - name: Set up Node.js 24 LTS
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
 
@@ -163,7 +163,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Keep a copy of Windows build files in Actions
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ChurchFlow-Windows-x64-v0.9.${{ github.run_number }}
           path: |
