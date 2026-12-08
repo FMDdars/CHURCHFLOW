@@ -40,6 +40,9 @@ create index if not exists church_team_memberships_user_idx
   on public.church_team_memberships(user_id, status);
 create index if not exists church_team_invitations_team_idx
   on public.church_team_invitations(team_id, created_at desc);
+create unique index if not exists church_team_one_pending_invitation_per_email
+  on public.church_team_invitations(team_id, email_normalized)
+  where accepted_at is null and revoked_at is null;
 
 alter table public.pro_device_activations
   add column if not exists team_id uuid references public.church_teams(id) on delete set null;
