@@ -683,7 +683,8 @@ function startBackgroundRefreshLoop(){
  const video=$('#backgroundVideo'),videoUrl=data.background?.type==='video'?data.background.url:'';
  const cameraOverlay=Boolean(cameraStream&&data.camera?.overlay);
  const shouldRun=Boolean(videoUrl||cameraOverlay);
- if(!shouldRun){if(backgroundRefreshTimer)clearInterval(backgroundRefreshTimer);backgroundRefreshTimer=null;backgroundRefreshUrl='';return;}
+ if(!shouldRun){if(backgroundRefreshTimer)clearInterval(backgroundRefreshTimer);backgroundRefreshTimer=null;backgroundRefreshUrl='';if(video?.src){video.pause();video.removeAttribute('src');video.load();}backgroundVideoReadyUrl=null;return;}
+ if(!videoUrl&&video?.src){video.pause();video.removeAttribute('src');video.load();backgroundVideoReadyUrl=null;}
  const key=[videoUrl,cameraOverlay?String(data.camera.deviceId||'camera'):'',data.camera?.position||'',data.camera?.size||''].join('|');
  if(backgroundRefreshTimer&&backgroundRefreshUrl===key)return;
  if(backgroundRefreshTimer)clearInterval(backgroundRefreshTimer);
