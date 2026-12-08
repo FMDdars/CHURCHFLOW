@@ -8,7 +8,6 @@ function safeEqual(a: string, b: string) {
 }
 
 const completedStatuses = new Set([
-  "completed",
   "completed-bank-transfer",
   "completed-momo",
   "completed-mpgs",
@@ -43,7 +42,6 @@ Deno.serve(async (req) => {
   const { data: existingEvent, error: eventReadError } = await admin
     .from("pro_payment_events").select("status").eq("event_key", eventKey).maybeSingle();
   if (eventReadError) return new Response("Could not check refund event", { status: 500 });
-  if (existingEvent?.status === "processed") return new Response("Already processed", { status: 200 });
 
   if (!existingEvent) {
     const { error } = await admin.from("pro_payment_events").insert({
@@ -78,7 +76,7 @@ Deno.serve(async (req) => {
     if (orderError || !order) throw new Error("The original ChurchFlow Pro payment was not found.");
 
     const amountMinor = Math.round(amount * 100);
-    const countedStatus = completedStatuses.has(status) ? "initiated" : status === "failed" ? "failed" : "processing";
+    const countedStatus = completedStatuses.has(status) ? "completed" : status === "completed" ? "initiated" : status === "failed" ? "failed" : "processing";
     const { error: refundUpsertError } = await admin.from("pro_refunds").upsert({
       provider_refund_id: refundId,
       order_id: order.id,
@@ -89,14 +87,14 @@ Deno.serve(async (req) => {
     if (refundUpsertError) throw refundUpsertError;
 
     const { data: refunds, error: refundsError } = await admin.from("pro_refunds")
-      .select("amount_minor").eq("order_id", order.id).in("status", ["initiated", "completed"]);
+      .select("amount_minor").eq("order_id", order.id).eq("status", "completed");
     if (refundsError) throw refundsError;
     const refundedMinor = (refunds || []).reduce((total, item) => total + Number(item.amount_minor || 0), 0);
     const fullyRefunded = refundedMinor >= Number(order.amount_minor);
 
     const { error: orderUpdateError } = await admin.from("pro_orders").update({
       refunded_minor: refundedMinor,
-      status: fullyRefunded ? "refunded" : order.status,
+      status: fullyRefunded ? "refunded" : order.status === "refunded" ? "paid" : order.status,
       updated_at: new Date().toISOString(),
     }).eq("id", order.id);
     if (orderUpdateError) throw orderUpdateError;
@@ -107,6 +105,13 @@ Deno.serve(async (req) => {
         .update({ status: "inactive", updated_at: new Date().toISOString() })
         .eq("user_id", order.user_id).eq("source_order_id", order.id);
       if (entitlementError) throw entitlementError;
+    } else if (order.status === "refunded") {
+      // A refund can later fail after initiation; restore only this order's still-valid entitlement.
+      const { error: restoreError } = await admin.from("pro_entitlements")
+        .update({ status: "active", updated_at: new Date().toISOString() })
+        .eq("user_id", order.user_id).eq("source_order_id", order.id).eq("status", "inactive")
+        .or("expires_at.is.null,expires_at.gt." + new Date().toISOString());
+      if (restoreError) throw restoreError;
     }
 
     await admin.from("pro_payment_events").update({
