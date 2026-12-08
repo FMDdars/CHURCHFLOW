@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_deployment:
-        description: "Type DEPLOY to apply database migrations and deploy the seven Edge Functions"
+        description: "Type DEPLOY to apply database migrations and deploy the eight Edge Functions"
         required: true
         type: string
 
@@ -54,7 +54,7 @@ jobs:
           functions=(
             get-pro-prices
             create-flutterwave-checkout
-            flutterwave-webhook
+            flutterwave-webhook\n            flutterwave-refund-webhook
             activate-device
             validate-device
             deactivate-device
@@ -66,4 +66,4 @@ jobs:
           done
 
       - name: Deployment summary
-        run: echo "Database migrations and all seven Edge Functions were deployed. Flutterwave secrets, approved prices, and the private Pro installer still require separate configuration."
+        run: echo "Database migrations and all eight Edge Functions were deployed. Flutterwave secrets, approved prices, and the private Pro installer still require separate configuration."
