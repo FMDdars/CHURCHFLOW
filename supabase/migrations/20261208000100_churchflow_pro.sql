@@ -46,6 +46,10 @@ alter table public.pro_orders enable row level security;
 alter table public.pro_entitlements enable row level security;
 alter table public.pro_payment_events enable row level security;
 
+-- The browser needs read-only access to the signed-in customer's own rows.
+grant select on public.pro_orders to authenticated;
+grant select on public.pro_entitlements to authenticated;
+
 drop policy if exists "Customers can read their own Pro orders" on public.pro_orders;
 create policy "Customers can read their own Pro orders"
   on public.pro_orders for select to authenticated
