@@ -1,35 +1,33 @@
 'use strict';
-
 (() => {
   const STORAGE_KEY = 'churchflow-service-automation-v1';
+  const HISTORY_KEY = 'churchflow-service-history-v1';
+  const RUNTIME_KEY = 'churchflow-service-timer-runtime-v1';
   const $ = (selector) => document.querySelector(selector);
-  let records = readRecords();
-  let selectedId = null;
-  let remainingSeconds = 0;
-  let interval = null;
-  let running = false;
-  let allowed = false;
+  let records = readObject(STORAGE_KEY);
+  let history = readArray(HISTORY_KEY);
+  let runtime = readObject(RUNTIME_KEY);
+  let selectedId = null, remainingSeconds = 0, interval = null;
+  let running = false, allowed = false, historyAllowed = false;
 
-  function readRecords() {
-    try {
-      const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-      return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-    } catch { return {}; }
+  function readObject(key) {
+    try { const value = JSON.parse(localStorage.getItem(key) || '{}'); return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; }
+    catch { return {}; }
   }
-
-  function saveRecords() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); }
-    catch (error) { console.warn('Could not save service automation settings:', error); }
+  function readArray(key) {
+    try { const value = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(value) ? value.filter((entry) => entry && typeof entry === 'object') : []; }
+    catch { return []; }
   }
-
-  function serviceItems() {
-    return [...document.querySelectorAll('#serviceList .service-item[data-service-id]')];
+  function persist(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); }
+    catch (error) { console.warn('Could not save ChurchFlow service data:', error); }
   }
-
-  function selectedItem() {
-    return serviceItems().find((item) => item.classList.contains('selected')) || null;
-  }
-
+  function saveRecords() { persist(STORAGE_KEY, records); }
+  function saveRuntime() { persist(RUNTIME_KEY, runtime); }
+  function saveHistory() { history = history.slice(-100); persist(HISTORY_KEY, history); renderHistory(); }
+  function serviceItems() { return [...document.querySelectorAll('#serviceList .service-item[data-service-id]')]; }
+  function selectedItem() { return serviceItems().find((item) => item.classList.contains('selected')) || null; }
+  function itemTitle(item) { return item && item.querySelector('.service-name') ? item.querySelector('.service-name').textContent.trim() || 'Service item' : 'Service item'; }
   function recordFor(id) {
     if (!records[id] || typeof records[id] !== 'object') records[id] = { duration: 5, notes: '' };
     const duration = Number(records[id].duration);
@@ -37,180 +35,172 @@
     records[id].notes = String(records[id].notes || '').slice(0, 500);
     return records[id];
   }
-
+  function addHistory(action, item, detail) {
+    if (!historyAllowed) return;
+    history.push({ id: (globalThis.crypto && globalThis.crypto.randomUUID ? globalThis.crypto.randomUUID() : String(Date.now()) + '-' + Math.random()), at: new Date().toISOString(), action: String(action).slice(0, 80), item: itemTitle(item).slice(0, 120), detail: String(detail || '').slice(0, 180) });
+    saveHistory();
+  }
   function formatTime(seconds) {
     const safe = Math.max(0, Math.ceil(seconds));
-    return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
+    return String(Math.floor(safe / 60)).padStart(2, '0') + ':' + String(safe % 60).padStart(2, '0');
   }
-
-  function setStatus(message, state = 'ready') {
+  function setStatus(message, state) {
     const status = $('#serviceAutomationStatus');
     if (!status) return;
     status.textContent = message;
-    status.dataset.state = state;
+    status.dataset.state = state || 'ready';
   }
-
-  function stopTimer() {
-    if (interval) clearInterval(interval);
-    interval = null;
-    running = false;
-    const toggle = $('#serviceAutomationToggle');
-    if (toggle) toggle.textContent = 'Start timer';
+  function renderHistory() {
+    const list = $('#serviceHistoryList'), clear = $('#serviceHistoryClear');
+    if (!list) return;
+    list.replaceChildren();
+    if (!historyAllowed) { list.textContent = 'Service history is available with ChurchFlow Pro.'; if (clear) clear.hidden = true; return; }
+    if (clear) clear.hidden = history.length === 0;
+    if (!history.length) {
+      const empty = document.createElement('p'); empty.className = 'muted';
+      empty.textContent = 'No service activity recorded on this computer yet.'; list.append(empty); return;
+    }
+    history.slice().reverse().slice(0, 12).forEach((entry) => {
+      const row = document.createElement('div'); row.className = 'service-history-entry';
+      const heading = document.createElement('strong'); heading.textContent = entry.item || 'Service activity';
+      const meta = document.createElement('span'); const date = new Date(entry.at);
+      meta.textContent = entry.action + ' · ' + (Number.isNaN(date.getTime()) ? 'Unknown time' : date.toLocaleString());
+      row.append(heading, meta);
+      if (entry.detail) { const detail = document.createElement('small'); detail.textContent = entry.detail; row.append(detail); }
+      list.append(row);
+    });
   }
-
-  function resetTimer() {
-    stopTimer();
-    const item = selectedItem();
-    selectedId = item?.dataset.serviceId || null;
-    const record = selectedId ? recordFor(selectedId) : null;
-    remainingSeconds = record ? record.duration * 60 : 0;
-    updatePanel();
+  function stopTicker() { if (interval) clearInterval(interval); interval = null; }
+  function stopTimer(clearRuntime) {
+    stopTicker(); running = false;
+    if (clearRuntime !== false) { runtime = {}; saveRuntime(); }
+    const toggle = $('#serviceAutomationToggle'); if (toggle) toggle.textContent = 'Start timer';
   }
-
   function updatePanel() {
-    const item = selectedItem();
-    const title = item?.querySelector('.service-name')?.textContent?.trim() || 'Select a service item';
-    const titleNode = $('#serviceAutomationItem');
-    const clock = $('#serviceAutomationClock');
-    const toggle = $('#serviceAutomationToggle');
-    const reset = $('#serviceAutomationReset');
-    const next = $('#serviceAutomationNext');
+    const item = selectedItem(), titleNode = $('#serviceAutomationItem'), clock = $('#serviceAutomationClock');
+    const toggle = $('#serviceAutomationToggle'), reset = $('#serviceAutomationReset'), next = $('#serviceAutomationNext');
     if (!titleNode || !clock || !toggle || !reset || !next) return;
-    titleNode.textContent = title;
-    clock.textContent = formatTime(remainingSeconds);
-    toggle.disabled = !item;
-    reset.disabled = !item;
-    next.disabled = !item || serviceItems().length < 2;
+    titleNode.textContent = itemTitle(item); clock.textContent = formatTime(remainingSeconds);
+    toggle.disabled = !item; reset.disabled = !item; next.disabled = !item || serviceItems().length < 2;
     toggle.textContent = running ? 'Pause timer' : 'Start timer';
-    const panel = $('#serviceAutomationPanel');
-    if (panel) panel.hidden = !allowed;
+    const panel = $('#serviceAutomationPanel'); if (panel) panel.hidden = !allowed;
   }
-
+  function tick() {
+    remainingSeconds = Math.max(0, Math.ceil((Number(runtime.deadline) - Date.now()) / 1000));
+    const clock = $('#serviceAutomationClock'); if (clock) clock.textContent = formatTime(remainingSeconds);
+    if (remainingSeconds <= 0) {
+      const item = selectedItem(); stopTimer();
+      addHistory('Timer completed', item, 'Time reached; audience output was not changed.');
+      setStatus('Time reached — move to the next service item when ready. Live output was not changed.', 'alert');
+      updatePanel();
+    }
+  }
   function startTimer() {
-    const item = selectedItem();
-    if (!item) return;
+    const item = selectedItem(); if (!item) return;
     const id = item.dataset.serviceId;
     if (selectedId !== id) resetTimer();
-    if (remainingSeconds <= 0) {
-      remainingSeconds = recordFor(id).duration * 60;
-    }
     if (running) {
-      stopTimer();
-      setStatus('Timer paused. Resume when ready.', 'paused');
-      updatePanel();
-      return;
+      remainingSeconds = Math.max(0, Math.ceil((Number(runtime.deadline) - Date.now()) / 1000));
+      stopTimer(false); runtime = { serviceId: id, remainingSeconds: remainingSeconds, pausedAt: Date.now() }; saveRuntime();
+      addHistory('Timer paused', item, formatTime(remainingSeconds) + ' remaining');
+      setStatus('Timer paused. Resume when ready.', 'paused'); updatePanel(); return;
     }
-    running = true;
-    $('#serviceAutomationToggle').textContent = 'Pause timer';
+    if (remainingSeconds <= 0) remainingSeconds = recordFor(id).duration * 60;
+    runtime = { serviceId: id, deadline: Date.now() + remainingSeconds * 1000 }; saveRuntime();
+    running = true; addHistory('Timer started', item, String(recordFor(id).duration) + ' minute segment');
     setStatus('Timer running. ChurchFlow will cue you when the segment time is reached.', 'running');
-    interval = setInterval(() => {
-      remainingSeconds = Math.max(0, remainingSeconds - 1);
-      $('#serviceAutomationClock').textContent = formatTime(remainingSeconds);
-      if (remainingSeconds === 0) {
-        stopTimer();
-        setStatus('Time reached — move to the next service item when ready. Live output was not changed.', 'alert');
-        updatePanel();
+    tick(); if (running) interval = setInterval(tick, 250); updatePanel();
+  }
+  function resetTimer() {
+    stopTimer();
+    const item = selectedItem(); selectedId = item ? item.dataset.serviceId : null;
+    remainingSeconds = selectedId ? recordFor(selectedId).duration * 60 : 0; updatePanel();
+  }
+  function restoreTimer() {
+    const item = selectedItem(); selectedId = item ? item.dataset.serviceId : null;
+    if (runtime.serviceId && runtime.serviceId === selectedId) {
+      if (Number.isFinite(Number(runtime.deadline))) {
+        running = true; tick(); if (running) interval = setInterval(tick, 250);
+        setStatus('Resumed the active segment timer after reopening ChurchFlow.', 'running'); return;
       }
-    }, 1000);
+      remainingSeconds = Math.max(0, Math.min(10800, Number(runtime.remainingSeconds) || 0));
+    } else {
+      runtime = {}; saveRuntime(); remainingSeconds = selectedId ? recordFor(selectedId).duration * 60 : 0;
+    }
     updatePanel();
   }
-
   function enhanceServiceItem(element) {
     if (element.dataset.automationEnhanced === 'true') return;
-    const id = element.dataset.serviceId;
-    if (!id) return;
+    const id = element.dataset.serviceId; if (!id) return;
     element.dataset.automationEnhanced = 'true';
-    const record = recordFor(id);
-    const controls = document.createElement('div');
-    controls.className = 'service-automation-item';
-    const durationLabel = document.createElement('label');
-    durationLabel.className = 'service-automation-duration';
-    durationLabel.textContent = 'Minutes';
-    const duration = document.createElement('input');
-    duration.type = 'number';
-    duration.min = '1';
-    duration.max = '180';
-    duration.step = '1';
-    duration.inputMode = 'numeric';
-    duration.value = String(record.duration);
-    duration.setAttribute('aria-label', `Duration in minutes for ${element.querySelector('.service-name')?.textContent || 'service item'}`);
+    const record = recordFor(id), controls = document.createElement('div'); controls.className = 'service-automation-item';
+    const durationLabel = document.createElement('label'); durationLabel.className = 'service-automation-duration'; durationLabel.textContent = 'Minutes';
+    const duration = document.createElement('input'); duration.type = 'number'; duration.min = '1'; duration.max = '180'; duration.step = '1'; duration.inputMode = 'numeric'; duration.value = String(record.duration);
+    duration.setAttribute('aria-label', 'Duration in minutes for ' + itemTitle(element));
     duration.addEventListener('click', (event) => event.stopPropagation());
     duration.addEventListener('change', (event) => {
-      event.stopPropagation();
-      const value = Number(duration.value);
-      if (!Number.isFinite(value) || value < 1 || value > 180) {
-        duration.value = String(recordFor(id).duration);
-        return;
-      }
-      recordFor(id).duration = Math.round(value);
-      saveRecords();
-      if (selectedItem()?.dataset.serviceId === id && !running) resetTimer();
+      event.stopPropagation(); const value = Number(duration.value);
+      if (!Number.isFinite(value) || value < 1 || value > 180) { duration.value = String(recordFor(id).duration); return; }
+      recordFor(id).duration = Math.round(value); saveRecords();
+      if (selectedItem() && selectedItem().dataset.serviceId === id && !running) resetTimer();
     });
     durationLabel.append(duration);
-    const notes = document.createElement('details');
-    notes.className = 'service-automation-notes';
-    const summary = document.createElement('summary');
-    summary.textContent = 'Cue notes';
-    const textarea = document.createElement('textarea');
-    textarea.rows = 2;
-    textarea.maxLength = 500;
-    textarea.placeholder = 'Add operator cues for this segment…';
-    textarea.value = record.notes;
+    const notes = document.createElement('details'); notes.className = 'service-automation-notes';
+    const summary = document.createElement('summary'); summary.textContent = 'Cue notes';
+    const textarea = document.createElement('textarea'); textarea.rows = 2; textarea.maxLength = 500; textarea.placeholder = 'Add operator cues for this segment…'; textarea.value = record.notes;
     textarea.setAttribute('aria-label', 'Operator cue notes');
     textarea.addEventListener('click', (event) => event.stopPropagation());
-    textarea.addEventListener('input', () => {
-      recordFor(id).notes = textarea.value.slice(0, 500);
-      saveRecords();
-    });
-    notes.append(summary, textarea);
-    controls.append(durationLabel, notes);
-    element.append(controls);
+    textarea.addEventListener('input', () => { recordFor(id).notes = textarea.value.slice(0, 500); saveRecords(); });
+    notes.append(summary, textarea); controls.append(durationLabel, notes); element.append(controls);
   }
-
   function enhanceAll() {
     serviceItems().forEach(enhanceServiceItem);
-    const item = selectedItem();
-    if ((item?.dataset.serviceId || null) !== selectedId) resetTimer();
-    else updatePanel();
+    const item = selectedItem(), id = item ? item.dataset.serviceId : null;
+    if (id !== selectedId) {
+      if (selectedId) stopTimer();
+      selectedId = id; remainingSeconds = id ? recordFor(id).duration * 60 : 0;
+      if (id) addHistory('Segment selected', item);
+      updatePanel();
+    } else updatePanel();
   }
-
   function goToNextServiceItem() {
-    const items = serviceItems();
-    const currentIndex = items.findIndex((item) => item.classList.contains('selected'));
-    if (currentIndex < 0 || currentIndex >= items.length - 1) return;
-    stopTimer();
-    items[currentIndex + 1].click();
+    const items = serviceItems(), index = items.findIndex((item) => item.classList.contains('selected'));
+    if (index < 0 || index >= items.length - 1) return;
+    const next = items[index + 1]; stopTimer(); next.click();
+    addHistory('Next segment selected', next, 'Selected for preparation; use Go live when ready.');
     setStatus('Next item selected for preparation. Use Go live when you are ready.', 'ready');
   }
-
   async function init() {
     try {
-      const access = await window.churchflowDesktop?.checkProFeatureAccess?.('service-automation');
-      allowed = access?.allowed === true;
-    } catch { allowed = false; }
-    const panel = $('#serviceAutomationPanel');
-    if (!panel) return;
+      const access = await Promise.all([
+        window.churchflowDesktop && window.churchflowDesktop.checkProFeatureAccess ? window.churchflowDesktop.checkProFeatureAccess('service-automation') : null,
+        window.churchflowDesktop && window.churchflowDesktop.checkProFeatureAccess ? window.churchflowDesktop.checkProFeatureAccess('service-history') : null
+      ]);
+      allowed = access[0] && access[0].allowed === true;
+      historyAllowed = access[1] && access[1].allowed === true;
+    } catch { allowed = false; historyAllowed = false; }
+    const panel = $('#serviceAutomationPanel'); if (!panel) return;
     panel.hidden = !allowed;
-    if (!allowed) return;
-    $('#serviceAutomationToggle')?.addEventListener('click', startTimer);
-    $('#serviceAutomationReset')?.addEventListener('click', () => {
-      resetTimer();
-      setStatus('Timer reset.', 'ready');
-    });
-    $('#serviceAutomationNext')?.addEventListener('click', goToNextServiceItem);
-    const list = $('#serviceList');
-    if (list) {
-      new MutationObserver(enhanceAll).observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-      enhanceAll();
+    const historyPanel = $('#serviceHistoryPanel'); if (historyPanel) historyPanel.hidden = !historyAllowed;
+    renderHistory();
+    if (!allowed && !historyAllowed) return;
+    if (allowed) {
+      $('#serviceAutomationToggle') && $('#serviceAutomationToggle').addEventListener('click', startTimer);
+      $('#serviceAutomationReset') && $('#serviceAutomationReset').addEventListener('click', () => { resetTimer(); addHistory('Timer reset', selectedItem()); setStatus('Timer reset.', 'ready'); });
+      $('#serviceAutomationNext') && $('#serviceAutomationNext').addEventListener('click', goToNextServiceItem);
     }
-    document.addEventListener('click', (event) => {
-      if (event.target.closest('#serviceList .service-item')) {
-        window.setTimeout(enhanceAll, 0);
-      }
+    $('#serviceHistoryClear') && $('#serviceHistoryClear').addEventListener('click', () => {
+      if (!historyAllowed || !window.confirm('Clear the service activity history stored on this computer?')) return;
+      history = []; saveHistory();
     });
+    const list = $('#serviceList');
+    if (list && allowed) {
+      new MutationObserver(enhanceAll).observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+      enhanceAll(); restoreTimer();
+      document.addEventListener('click', (event) => { if (event.target.closest('#serviceList .service-item')) window.setTimeout(enhanceAll, 0); });
+    }
     updatePanel();
   }
-
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 })();
