@@ -48,7 +48,8 @@ jobs:
         run: |
           deno check supabase/functions/get-pro-prices/index.ts
           deno check supabase/functions/create-flutterwave-checkout/index.ts
-          deno check supabase/functions/flutterwave-webhook/index.ts\n          deno check supabase/functions/flutterwave-refund-webhook/index.ts
+          deno check supabase/functions/flutterwave-webhook/index.ts
+          deno check supabase/functions/flutterwave-refund-webhook/index.ts
           deno check supabase/functions/activate-device/index.ts
           deno check supabase/functions/validate-device/index.ts
           deno check supabase/functions/deactivate-device/index.ts
