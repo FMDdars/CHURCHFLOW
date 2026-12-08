@@ -1613,6 +1613,80 @@ window.churchflowDesktop?.onControllerCommand?.((command) => {
 window.setInterval(publishWebControllerState, 700);
 window.addEventListener('load', publishWebControllerState, { once: true });
 
+async function refreshTeamServicePlans() {
+  const panel = $('#teamServicePlansPanel');
+  if (!panel) return;
+  const access = await window.churchflowDesktop?.checkProFeatureAccess?.('cloud-library').catch(() => ({ allowed:false }));
+  if (!access?.allowed) { panel.hidden = true; return; }
+  panel.hidden = false;
+  $('#teamServiceStatus').textContent = 'Loading shared team service plans…';
+  try {
+    const plans = await window.churchflowDesktop.teamServicesList();
+    renderTeamServicePlans(plans);
+    $('#teamServiceStatus').textContent = plans.length ? plans.length + ' shared service plan' + (plans.length === 1 ? '' : 's') + ' available to your team.' : 'No shared service plans yet. Save this service order to start your team library.';
+  } catch (error) {
+    $('#teamServiceStatus').textContent = error.message || 'Could not load the team service plans.';
+  }
+}
+function renderTeamServicePlans(plans) {
+  const list = $('#teamServicePlanList'); list.replaceChildren();
+  for (const plan of plans || []) {
+    const row = document.createElement('article'); row.className = 'team-service-plan';
+    const info = document.createElement('div');
+    const title = document.createElement('strong'); title.textContent = plan.title || 'Untitled service';
+    const meta = document.createElement('small');
+    const date = plan.scheduled_for ? new Date(plan.scheduled_for).toLocaleString() : 'Date not scheduled';
+    const count = Array.isArray(plan.service_order) ? plan.service_order.length : 0;
+    meta.textContent = date + ' · ' + count + ' service item' + (count === 1 ? '' : 's');
+    info.append(title, meta);
+    const actions = document.createElement('div'); actions.className = 'team-service-plan-actions';
+    const loadButton = document.createElement('button'); loadButton.className = 'btn btn-subtle'; loadButton.type = 'button'; loadButton.textContent = 'Load';
+    loadButton.addEventListener('click', () => {
+      const entries = Array.isArray(plan.service_order) ? plan.service_order : [];
+      const available = entries.filter((entry) => data.items.some((item) => item.id === entry.id));
+      const missing = entries.length - available.length;
+      data.service = available.map((entry) => entry.id);
+      selected = data.service[0] || null; slideIndex = 0;
+      save(); renderService(); render();
+      $('#teamServiceStatus').textContent = missing
+        ? 'Loaded ' + available.length + ' items. ' + missing + ' items are not in this computer’s local library yet.'
+        : 'Loaded "' + (plan.title || 'service') + '" into the service order. Audience output was not changed.';
+    });
+    actions.append(loadButton);
+    if (plan.created_by) {
+      const deleteButton = document.createElement('button'); deleteButton.className = 'btn btn-subtle'; deleteButton.type = 'button'; deleteButton.textContent = 'Delete';
+      deleteButton.addEventListener('click', async () => {
+        if (!window.confirm('Remove this shared service plan from the team cloud library?')) return;
+        deleteButton.disabled = true;
+        try { await window.churchflowDesktop.teamServicesDelete(plan.id); await refreshTeamServicePlans(); }
+        catch (error) { $('#teamServiceStatus').textContent = error.message || 'Could not delete this plan.'; deleteButton.disabled = false; }
+      });
+      actions.append(deleteButton);
+    }
+    row.append(info, actions); list.append(row);
+  }
+}
+$('#teamServiceSave')?.addEventListener('click', async () => {
+  const title = $('#teamServiceTitle').value.trim();
+  if (title.length < 2) { $('#teamServiceStatus').textContent = 'Enter a title for this service plan.'; return; }
+  const serviceOrder = data.service.map((id) => data.items.find((item) => item.id === id)).filter(Boolean).map((item) => ({ id:item.id, title:item.title || 'Untitled item', type:item.type || 'song' }));
+  if (!serviceOrder.length) { $('#teamServiceStatus').textContent = 'Add at least one item to the service order before saving.'; return; }
+  const button = $('#teamServiceSave'); button.disabled = true; $('#teamServiceStatus').textContent = 'Saving the shared service plan…';
+  try {
+    const dateValue = $('#teamServiceDate').value;
+    const result = await window.churchflowDesktop.teamServicesSave({
+      title, scheduledFor: dateValue ? new Date(dateValue).toISOString() : null,
+      notes: $('#teamServiceNotes').value, serviceOrder
+    });
+    $('#teamServiceTitle').value = ''; $('#teamServiceDate').value = ''; $('#teamServiceNotes').value = '';
+    $('#teamServiceStatus').textContent = 'Saved "' + result.plan.title + '" to your church team cloud library.';
+    await refreshTeamServicePlans();
+  } catch (error) { $('#teamServiceStatus').textContent = error.message || 'Could not save the shared service plan.'; }
+  finally { button.disabled = false; }
+});
+$('#teamServiceRefresh')?.addEventListener('click', refreshTeamServicePlans);
+refreshTeamServicePlans();
+
 async function refreshWebControllerSettings() {
   const state = await window.churchflowDesktop?.getWebControllerStatus?.().catch(() => ({ running: false }));
   const enabled = Boolean(state?.running);
