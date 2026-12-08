@@ -405,3 +405,30 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .command-centre-grid .muted{font-size:10px}
 .command-centre-grid strong{font-size:11px;overflow-wrap:anywhere}
 .command-centre-panel>button{margin-top:12px}
+
+
+/* ChurchFlow Pro service automation: per-segment timing and operator cues. */
+.service-automation-panel{display:grid;gap:11px;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:11px;background:var(--surface-raised,rgba(12,24,42,.68))}
+.service-automation-panel[hidden]{display:none!important}
+.service-automation-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.service-automation-heading h3{margin:0;font-size:13px}
+.service-automation-heading p{margin:4px 0 0;font-size:11px}
+.service-automation-pro{font-size:9px;font-weight:800;letter-spacing:.08em;color:var(--accent);border:1px solid var(--line);border-radius:5px;padding:3px 6px}
+.service-automation-current{display:grid;gap:4px;min-width:0}
+.service-automation-current .muted{font-size:10px}
+.service-automation-current strong{font-size:12px;overflow-wrap:anywhere}
+.service-automation-timer{display:grid;gap:9px}
+.service-automation-timer>strong{font-size:30px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.service-automation-actions{display:flex;flex-wrap:wrap;gap:6px}
+.service-automation-actions .btn{padding:7px 9px;font-size:10px}
+.service-automation-status{margin:0;font-size:11px;color:var(--muted)}
+.service-automation-status[data-state="running"]{color:var(--accent)}
+.service-automation-status[data-state="alert"]{color:var(--danger-text,var(--danger))}
+.service-automation-status[data-state="paused"]{color:var(--muted)}
+.service-automation-safety{margin:0;padding-top:8px;border-top:1px solid var(--line);font-size:10px;color:var(--muted)}
+.service-automation-item{display:grid;gap:6px;margin:8px 0 0 25px;padding-top:7px;border-top:1px solid var(--line)}
+.service-automation-duration{display:flex;align-items:center;gap:7px;font-size:10px;color:var(--muted)}
+.service-automation-duration input{width:58px;min-width:0;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-variant-numeric:tabular-nums}
+.service-automation-notes summary{font-size:10px;color:var(--muted);cursor:pointer}
+.service-automation-notes textarea{display:block;width:100%;margin-top:6px;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:11px;resize:vertical}
+.service-automation-item input:focus,.service-automation-notes textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
