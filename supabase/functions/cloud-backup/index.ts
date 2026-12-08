@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
   const expectedRevision = Number(body.expectedRevision);
   const ciphertext = String(body.ciphertext || "");
   if (formatVersion !== 1 || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0 ||
-      !/^(?:CFB1\\.)[A-Za-z0-9+/]+={0,2}$/.test(ciphertext) || ciphertext.length < 64) {
+      !/^(?:CFB1\.)[A-Za-z0-9+/]+={0,2}$/.test(ciphertext) || ciphertext.length < 64) {
     return reply({ error: "The encrypted backup format is invalid." }, 400);
   }
   const encodedPayload = ciphertext.slice(5);
