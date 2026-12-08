@@ -22,8 +22,10 @@ Deno.serve(async (req) => {
   if (!authHeader) return reply({ error: "Sign in to access your download." }, 401);
 
   const url = Deno.env.get("SUPABASE_URL")!;
-  const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!;
-  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY")!;
+  const publishableKeys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}");
+  const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || publishableKeys.default;
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY") || secretKeys.default;
   const bucket = Deno.env.get("CHURCHFLOW_PRO_DOWNLOAD_BUCKET") || "pro-downloads";
   const objectPath = Deno.env.get("CHURCHFLOW_PRO_DOWNLOAD_OBJECT");
   if (!url || !anon || !service || !objectPath) return reply({ error: "The Pro download is not published yet." }, 503);
