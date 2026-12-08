@@ -30,6 +30,7 @@ Deno.serve(async (req) => {
         if (entry && Number.isSafeInteger(Number(entry.amountMinor)) && Number(entry.amountMinor) > 0) {
           plans[currency][planId] = {
             amountMinor: Number(entry.amountMinor),
+            recurringEnabled: Boolean(entry.planCode),
             ...(typeof entry.displayPrice === "string" ? { displayPrice: entry.displayPrice } : {}),
           };
         }
