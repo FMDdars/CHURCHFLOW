@@ -60,7 +60,23 @@ Deno.serve(async (req) => {
     (!entitlement.expires_at || new Date(entitlement.expires_at).getTime() > Date.now());
   if (!active) return reply({ error: "An active ChurchFlow Pro or team subscription is required to download this edition." }, 403);
 
-  const { data: signed, error: signError } = await admin.storage.from(bucket).createSignedUrl(objectPath, 60);
-  if (signError || !signed?.signedUrl) return reply({ error: "The Pro installer is not available yet." }, 503);
-  return reply({ downloadUrl: signed.signedUrl, expiresIn: 60 });
+  // Publish the large installer as 32 MiB private parts to fit project object limits.
+  const manifestPath = `${objectPath}.manifest.json`;
+  const { data: manifestFile, error: manifestError } = await admin.storage.from(bucket).download(manifestPath);
+  if (manifestError || !manifestFile) return reply({ error: "The Pro installer is not available yet." }, 503);
+  let manifest: { fileName?: string; parts?: string[]; totalBytes?: number };
+  try { manifest = JSON.parse(await manifestFile.text()); }
+  catch { return reply({ error: "The Pro download manifest is invalid." }, 503); }
+  const prefix = `${objectPath}.parts/`;
+  if (!manifest.fileName || !Array.isArray(manifest.parts) || !manifest.parts.length ||
+      manifest.parts.length > 16 || manifest.parts.some((part) =>
+        typeof part !== "string" || !part.startsWith(prefix) || part.includes(".."))) {
+    return reply({ error: "The Pro download manifest is invalid." }, 503);
+  }
+  const signedParts = await Promise.all(manifest.parts.map(async (part) => {
+    const { data, error: partError } = await admin.storage.from(bucket).createSignedUrl(part, 600);
+    return partError || !data?.signedUrl ? null : { url: data.signedUrl };
+  }));
+  if (signedParts.some((part) => !part)) return reply({ error: "A Pro installer part is missing. Please try again later." }, 503);
+  return reply({ fileName: manifest.fileName, totalBytes: manifest.totalBytes, parts: signedParts, expiresIn: 600 });
 });
