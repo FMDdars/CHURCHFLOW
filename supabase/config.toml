@@ -1,8 +1,5 @@
 project_id = "churchflow"
 
-[functions.create-checkout]
-verify_jwt = true
-
 [functions.create-flutterwave-checkout]
 verify_jwt = true
 
@@ -11,9 +8,6 @@ verify_jwt = false
 
 [functions.request-download]
 verify_jwt = true
-
-[functions.paystack-webhook]
-verify_jwt = false
 
 [functions.flutterwave-webhook]
 verify_jwt = false
