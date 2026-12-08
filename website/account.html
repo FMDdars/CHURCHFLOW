@@ -78,6 +78,31 @@
         <div id="planGrid" class="plan-grid"><p class="muted">Loading available plans…</p></div>
         <div class="account-subsection"><h3>Payment history</h3><div id="orderHistory" class="order-history"><p class="muted">Your completed and pending payments will appear here.</p></div></div>
         <div class="account-subsection"><h3>Activated devices</h3><p class="muted">Manage the computers linked to your ChurchFlow Pro licence.</p><div id="deviceList" class="order-history"><p class="muted">Loading devices…</p></div></div>
+        <section class="account-subsection team-account-section" aria-labelledby="teamHeading">
+          <div class="plans-heading"><div><div class="eyebrow">CHURCHFLOW PRO</div><h2 id="teamHeading">Church team</h2></div></div>
+          <p class="muted">Let your church's operators use its Pro subscription with individual accounts and assigned permissions.</p>
+          <div id="teamStatus" class="muted" role="status">Checking team access…</div>
+          <form id="createTeamForm" class="account-form" hidden>
+            <label for="teamName">Church or organisation name</label>
+            <input id="teamName" name="teamName" maxlength="120" required placeholder="e.g. First Baptist Church">
+            <button class="button button-primary" type="submit">Create church team</button>
+          </form>
+          <div id="teamManage" hidden>
+            <div class="team-invite-form">
+              <h3>Invite a member</h3>
+              <form id="teamInviteForm" class="account-form">
+                <label for="teamInviteEmail">Member's email address</label>
+                <input id="teamInviteEmail" type="email" required autocomplete="off" placeholder="operator@example.com">
+                <label for="teamInviteRole">Permission level</label>
+                <select id="teamInviteRole"><option value="operator">Operator — use ChurchFlow Pro</option><option value="admin">Administrator — manage team members</option></select>
+                <button class="button button-primary" type="submit">Create invitation link</button>
+              </form>
+              <div id="teamInviteLink" class="team-invite-link" hidden></div>
+            </div>
+            <div class="account-subsection"><h3>Team members</h3><div id="teamMembers" class="order-history"></div></div>
+            <div class="account-subsection"><h3>Pending invitations</h3><div id="teamInvitations" class="order-history"></div></div>
+          </div>
+        </section>
       </section>
 
       <section class="account-security-note">
