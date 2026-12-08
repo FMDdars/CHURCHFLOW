@@ -22,9 +22,17 @@
       signInForm.hidden = false; signOut.hidden = true; activate.hidden = true;
       show(state.message || 'Sign in with the account used to purchase ChurchFlow Pro.'); return;
     }
-    status.textContent = state.entitlement?.active ? 'ChurchFlow Pro active' : 'Signed in · Free licence';
-    signInForm.hidden = true; signOut.hidden = false; activate.hidden = !state.entitlement?.active;
-    show(state.email + (state.entitlement?.active ? ' · ' + state.entitlement.planId + ' licence' : ' · No active Pro licence on this account.'));
+    const hasEntitlement = state.entitlement?.active === true;
+    const deviceActive = state.deviceActive === true;
+    status.textContent = hasEntitlement
+      ? (deviceActive ? 'Pro active on this computer' : 'Activation required')
+      : 'Signed in · Free licence';
+    signInForm.hidden = true; signOut.hidden = false; activate.hidden = !hasEntitlement || deviceActive;
+    show(state.email + (hasEntitlement
+      ? (deviceActive
+        ? ' · ' + state.entitlement.planId + ' licence verified on this computer.'
+        : ' · Pro licence found. Activate this computer before using Pro features.')
+      : ' · No active Pro licence on this account.'));
   };
   const refresh = async () => { try { render(await desktop.getProAccountStatus()); } catch (error) { show(error.message || 'Could not load account status.', true); } };
   signInForm.addEventListener('submit', async (event) => {
