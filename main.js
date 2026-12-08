@@ -380,11 +380,9 @@ async function checkProFeatureAccess(featureKey) {
   if (!PRO_FEATURE_KEYS.has(key)) return { allowed: false, reason: 'unknown-feature' };
   if (!proConfigured()) return { allowed: false, reason: 'not-configured' };
   try {
-    const entitlement = await proEntitlement();
-    if (!entitlement?.active) return { allowed: false, reason: 'no-active-licence' };
     const device = await proFunction('validate-device', { deviceId: getProDeviceId() });
     if (device.active !== true) return { allowed: false, reason: 'device-not-activated' };
-    return { allowed: true, feature: key, planId: entitlement.planId };
+    return { allowed: true, feature: key, planId: device.planId, teamId: device.teamId || null };
   } catch (error) {
     // Fail closed: an unavailable licensing service must never unlock a Pro feature.
     return { allowed: false, reason: 'verification-unavailable', message: error.message };
@@ -518,13 +516,25 @@ ipcMain.handle('churchflow:pro-status', async () => {
     });
     if (!userResponse.ok) { clearProSession(); return { configured: true, signedIn: false }; }
     const user = await userResponse.json();
-    const entitlement = await proEntitlement();
+    let entitlement = await proEntitlement();
+    if (!entitlement) {
+      try {
+        const teamState = await proFunction('team-accounts', { action: 'list' });
+        if (teamState.team?.subscriptionActive) entitlement = {
+          active: true, planId: teamState.team.planId, expiresAt: teamState.team.expiresAt,
+          teamId: teamState.team.id, teamName: teamState.team.name, role: teamState.team.role
+        };
+      } catch { /* no team membership; personal licence remains authoritative */ }
+    }
     let deviceActive = false;
+    let validated = null;
     if (entitlement) {
-      try { const checked = await proFunction('validate-device', { deviceId: getProDeviceId() }); deviceActive = checked.active === true; }
+      try { validated = await proFunction('validate-device', { deviceId: getProDeviceId() }); deviceActive = validated.active === true; }
       catch { deviceActive = false; }
     }
-    return { configured: true, signedIn: true, email: user.email || session.user?.email || '', entitlement, deviceActive, hasProAccess: entitlement?.active === true && deviceActive === true, deviceId: getProDeviceId() };
+    return { configured: true, signedIn: true, email: user.email || session.user?.email || '',
+      entitlement: entitlement ? { ...entitlement, ...(validated?.teamId ? { teamId: validated.teamId } : {}) } : null,
+      deviceActive, hasProAccess: entitlement?.active === true && deviceActive === true, deviceId: getProDeviceId() };
   } catch (error) {
     return { configured: true, signedIn: true, email: session.user?.email || '', entitlement: null, deviceActive: false, hasProAccess: false, message: error.message };
   }

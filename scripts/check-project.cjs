@@ -18,7 +18,9 @@ const requiredFiles = [
   'native/ndi/include/Processing.NDI.utilities.h', 'native/ndi/include/Processing.NDI.deprecated.h',
   'native/ndi/include/Processing.NDI.FrameSync.h', 'native/ndi/include/Processing.NDI.DynamicLoad.h',
   'native/ndi/include/Processing.NDI.Lib.cplusplus.h',
-  '.github/workflows/windows-installer.yml'
+  '.github/workflows/windows-installer.yml',
+  'website/account.html', 'website/account.js', 'website/account.css',
+  'supabase/functions/team-accounts/index.ts', 'supabase/migrations/20261208000700_pro_team_accounts.sql'
 ];
 const problems = [];
 const iconPath = path.join(root, 'assets/churchflow.ico');
@@ -45,6 +47,26 @@ const html = fs.existsSync(path.join(root, 'index.html')) ? fs.readFileSync(path
 const appJs = fs.existsSync(path.join(root, 'src/app.js')) ? fs.readFileSync(path.join(root, 'src/app.js'), 'utf8') : '';
 const controllerJs = fs.existsSync(path.join(root, 'src/controller.js')) ? fs.readFileSync(path.join(root, 'src/controller.js'), 'utf8') : '';
 const controllerHtml = fs.existsSync(path.join(root, 'src/controller.html')) ? fs.readFileSync(path.join(root, 'src/controller.html'), 'utf8') : '';
+const accountHtml = fs.existsSync(path.join(root, 'website/account.html')) ? fs.readFileSync(path.join(root, 'website/account.html'), 'utf8') : '';
+const accountJs = fs.existsSync(path.join(root, 'website/account.js')) ? fs.readFileSync(path.join(root, 'website/account.js'), 'utf8') : '';
+const teamFunction = fs.existsSync(path.join(root, 'supabase/functions/team-accounts/index.ts')) ? fs.readFileSync(path.join(root, 'supabase/functions/team-accounts/index.ts'), 'utf8') : '';
+const teamMigration = fs.existsSync(path.join(root, 'supabase/migrations/20261208000700_pro_team_accounts.sql')) ? fs.readFileSync(path.join(root, 'supabase/migrations/20261208000700_pro_team_accounts.sql'), 'utf8') : '';
+try {
+  const accountSyntax = accountJs.replace(/^import\s+\{\s*createClient\s*\}\s+from\s+[^;]+;\s*/m, 'const createClient = () => {};');
+  new vm.Script(accountSyntax, { filename: 'website/account.js' });
+} catch (error) { problems.push(`website/account.js syntax error: ${error.message}`); }
+for (const id of ['createTeamForm', 'teamInviteForm', 'teamMembers', 'teamInvitations']) {
+  if (!accountHtml.includes(`id="${id}"`)) problems.push(`ChurchFlow team account interface is missing #${id}.`);
+}
+for (const action of ['create-team', 'accept-invitation', 'invite', 'remove-member', 'change-role', 'revoke-invitation']) {
+  if (!teamFunction.includes(action)) problems.push(`ChurchFlow team account endpoint is missing action: ${action}`);
+}
+for (const required of ['church_teams', 'church_team_memberships', 'church_team_invitations', 'accept_church_team_invitation', 'is_church_team_member']) {
+  if (!teamMigration.includes(required)) problems.push(`ChurchFlow team migration is missing: ${required}`);
+}
+if (!teamFunction.includes('auth.getUser()') || !teamFunction.includes('if (authError || !user)')) problems.push('Team account mutations must verify the authenticated user server-side.');
+if (!teamFunction.includes('expires_at') || !teamFunction.includes('token_hash')) problems.push('Team invitations must be expiring and store only token hashes.');
+
 if (!html.includes('id="enableWebController"') || !html.includes('id="disableWebController"')) problems.push('Web Controller enable/disable controls are missing from Settings.');
 if (!controllerHtml.includes('id="pairCode"') || !controllerHtml.includes('id="libraryList"') || !controllerHtml.includes('id="serviceList"')) problems.push('Web Controller pairing, library or service interface is incomplete.');
 for (const endpoint of ['/api/state', '/api/library', '/api/select', '/api/service/add', '/api/service/reorder', '/api/settings', '/api/action']) if (!fs.readFileSync(path.join(root, 'main.js'), 'utf8').includes(endpoint)) problems.push(`Web Controller API endpoint is missing: ${endpoint}`);
