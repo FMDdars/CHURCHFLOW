@@ -385,6 +385,105 @@ async function checkProFeatureAccess(featureKey) {
     return { allowed: false, reason: 'verification-unavailable', message: error.message };
   }
 }
+
+const CLOUD_BACKUP_REVISION_PATH = () => path.join(app.getPath('userData'), 'churchflow-cloud-backup-revision.json');
+const CLOUD_BACKUP_MAX_BYTES = 8 * 1024 * 1024;
+function cloudBackupRevision() {
+  try { const value = JSON.parse(fs.readFileSync(CLOUD_BACKUP_REVISION_PATH(), 'utf8')); return Number.isSafeInteger(value.revision) && value.revision >= 0 ? value.revision : 0; }
+  catch { return 0; }
+}
+function deriveBackupKey(passphrase, salt) {
+  return crypto.scryptSync(passphrase, salt, 32, { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+}
+async function createCloudBackupArchive(data) {
+  if (!data || typeof data !== 'object' || !Array.isArray(data.items)) throw new Error('The local ChurchFlow library could not be read.');
+  const AdmZip = require('adm-zip');
+  const zip = new AdmZip();
+  const manifest = { formatVersion: 1, createdAt: new Date().toISOString(), data };
+  zip.addFile('manifest.json', Buffer.from(JSON.stringify(manifest), 'utf8'));
+  const imports = importRoot();
+  for (const item of data.items) {
+    if (item?.type !== 'presentation' || !/^[a-f0-9-]{36}$/i.test(String(item.id || ''))) continue;
+    const directory = path.join(imports, item.id);
+    if (fs.existsSync(directory)) zip.addLocalFolder(directory, path.posix.join('imports', item.id));
+  }
+  const backgrounds = backgroundRoot();
+  if (fs.existsSync(backgrounds)) zip.addLocalFolder(backgrounds, 'backgrounds');
+  const archive = zip.toBuffer();
+  if (archive.length > CLOUD_BACKUP_MAX_BYTES - 128) throw new Error('This backup is larger than the 8 MB cloud storage limit. Remove unused media or imported presentations and try again.');
+  return archive;
+}
+function encryptCloudBackup(archive, passphrase) {
+  const password = String(passphrase || '');
+  if (password.length < 12 || password.length > 256) throw new Error('Use a backup passphrase of at least 12 characters.');
+  const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12);
+  const key = deriveBackupKey(password, salt);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(archive), cipher.final()]);
+  const envelope = Buffer.concat([Buffer.from([1]), salt, iv, cipher.getAuthTag(), encrypted]);
+  return 'CFB1.' + envelope.toString('base64');
+}
+function decryptCloudBackup(value, passphrase) {
+  const password = String(passphrase || '');
+  if (password.length < 12 || password.length > 256) throw new Error('Enter the backup passphrase you used when creating the backup.');
+  if (typeof value !== 'string' || !value.startsWith('CFB1.')) throw new Error('This backup format is not supported.');
+  const envelope = Buffer.from(value.slice(5), 'base64');
+  if (envelope.length < 46 || envelope[0] !== 1 || envelope.length > CLOUD_BACKUP_MAX_BYTES) throw new Error('The encrypted backup is invalid or too large.');
+  const salt = envelope.subarray(1, 17), iv = envelope.subarray(17, 29), tag = envelope.subarray(29, 45);
+  const decipher = crypto.createDecipheriv('aes-256-gcm', deriveBackupKey(password, salt), iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(envelope.subarray(45)), decipher.final()]);
+}
+async function restoreCloudBackupFiles(archiveBuffer) {
+  const AdmZip = require('adm-zip');
+  const zip = new AdmZip(archiveBuffer);
+  const manifestEntry = zip.getEntry('manifest.json');
+  if (!manifestEntry) throw new Error('The backup does not contain a ChurchFlow library.');
+  const manifest = JSON.parse(manifestEntry.getData().toString('utf8'));
+  if (manifest.formatVersion !== 1 || !manifest.data || !Array.isArray(manifest.data.items)) throw new Error('The backup library format is invalid.');
+  const imports = importRoot(), backgrounds = backgroundRoot();
+  for (const entry of zip.getEntries()) {
+    if (entry.isDirectory || entry.entryName === 'manifest.json') continue;
+    const name = entry.entryName.replace(/\\/g, '/');
+    if (name.startsWith('/') || name.split('/').some((part) => part === '..') || !/^(imports|backgrounds)\/[a-zA-Z0-9._-]+(?:\/[a-zA-Z0-9._-]+)*$/.test(name)) throw new Error('The backup contains an unsafe file path.');
+    const root = name.startsWith('imports/') ? imports : backgrounds;
+    const destination = path.resolve(root, ...name.split('/').slice(1));
+    if (!destination.startsWith(path.resolve(root) + path.sep)) throw new Error('The backup contains an unsafe file path.');
+    await fsp.mkdir(path.dirname(destination), { recursive: true });
+    await fsp.writeFile(destination, entry.getData());
+  }
+  if (manifest.data.background?.url) {
+    try {
+      const original = new URL(manifest.data.background.url);
+      const filename = path.basename(decodeURIComponent(original.pathname));
+      const restored = path.join(backgrounds, filename);
+      if (fs.existsSync(restored)) manifest.data.background.url = pathToFileURL(restored).toString();
+    } catch { manifest.data.background = null; }
+  }
+  return manifest.data;
+}
+ipcMain.handle('churchflow:cloud-backup-save', async (_event, request) => {
+  const access = await checkProFeatureAccess('cloud-backup');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
+  const archive = await createCloudBackupArchive(request?.data);
+  const ciphertext = encryptCloudBackup(archive, request?.passphrase);
+  const result = await proFunction('cloud-backup', { action: 'save', deviceId: getProDeviceId(), formatVersion: 1, expectedRevision: cloudBackupRevision(), ciphertext });
+  fs.mkdirSync(path.dirname(CLOUD_BACKUP_REVISION_PATH()), { recursive: true });
+  fs.writeFileSync(CLOUD_BACKUP_REVISION_PATH(), JSON.stringify({ revision: result.revision, updatedAt: result.updatedAt }), { mode: 0o600 });
+  return { saved: true, revision: result.revision, updatedAt: result.updatedAt };
+});
+ipcMain.handle('churchflow:cloud-backup-restore', async (_event, passphrase) => {
+  const access = await checkProFeatureAccess('cloud-backup');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
+  const remote = await proFunction('cloud-backup', { action: 'restore', deviceId: getProDeviceId() });
+  if (!remote.exists) return { exists: false, revision: 0 };
+  const archive = decryptCloudBackup(remote.ciphertext, passphrase);
+  const data = await restoreCloudBackupFiles(archive);
+  fs.mkdirSync(path.dirname(CLOUD_BACKUP_REVISION_PATH()), { recursive: true });
+  fs.writeFileSync(CLOUD_BACKUP_REVISION_PATH(), JSON.stringify({ revision: remote.revision, updatedAt: remote.updatedAt }), { mode: 0o600 });
+  return { exists: true, revision: remote.revision, updatedAt: remote.updatedAt, data };
+});
+
 ipcMain.handle('churchflow:pro-feature-access', async (_event, featureKey) => checkProFeatureAccess(featureKey));
 ipcMain.handle('churchflow:pro-status', async () => {
   if (!proConfigured()) return { configured: false, signedIn: false };
