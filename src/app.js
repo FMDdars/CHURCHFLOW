@@ -1574,7 +1574,7 @@ function publishWebControllerState() {
     ndiActive
   }).catch(() => {});
 }
-window.churchflowDesktop?.onControllerCommand?.((command) => {
+const handleControllerCommand = (command) => {
   if (typeof command === 'object' && command) {
     if (command.type === 'settings') {
       data.outputMode = command.outputMode === 'lower-third' ? 'lower-third' : 'full';
@@ -1609,7 +1609,10 @@ window.churchflowDesktop?.onControllerCommand?.((command) => {
   const actions = { 'go-live': '#goLive', blackout: '#blackout', clear: '#blackout' };
   const selector = actions[command];
   if (selector) $(selector)?.click();
-});
+};
+window.churchflowDesktop?.onControllerCommand?.(handleControllerCommand);
+window.churchflowDesktop?.onRemoteControllerCommand?.(handleControllerCommand);
+
 window.setInterval(publishWebControllerState, 700);
 window.addEventListener('load', publishWebControllerState, { once: true });
 
