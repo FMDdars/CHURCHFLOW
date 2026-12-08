@@ -156,7 +156,7 @@ async function importBackground() {
   const videoTypes = ['.mp4', '.webm'];
   if (![...imageTypes, ...videoTypes].includes(extension)) throw new Error('Choose a PNG, JPG, WEBP, GIF, MP4 or WEBM file.');
   const stat = await fsp.stat(source);
-  if (stat.size > 300 * 1024 * 1024) throw new Error('The selected background is larger than 300 MB.');
+  if (stat.size > 50 * 1024 * 1024) throw new Error('The selected background is larger than 300 MB.');
   const directory = backgroundRoot();
   await fsp.mkdir(directory, { recursive: true });
   const target = path.join(directory, `${crypto.randomUUID()}${extension}`);
@@ -539,7 +539,7 @@ ipcMain.handle('churchflow:team-media-share', async () => {
   if (picked.canceled || !picked.filePaths.length) return { canceled: true };
   const sourcePath = picked.filePaths[0];
   const stat = await fsp.stat(sourcePath);
-  if (!stat.isFile() || stat.size < 1 || stat.size > TEAM_MEDIA_MAX_BYTES) throw new Error('Choose a supported file no larger than 300 MB.');
+  if (!stat.isFile() || stat.size < 1 || stat.size > TEAM_MEDIA_MAX_BYTES) throw new Error('Choose a supported file no larger than 50 MB.');
   const fileName = path.basename(sourcePath);
   const mimeType = TEAM_MEDIA_MIME[path.extname(fileName).toLowerCase()];
   if (!mimeType) throw new Error('This file type is not supported for team sharing.');
