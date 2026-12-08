@@ -123,6 +123,12 @@ if (!mainJs.includes("churchflow:remote-controller-start") || !mainJs.includes("
 if (!html.includes('id="enableProRemoteController"') || !html.includes('id="proRemotePairingCode"') || !html.includes('remote-controller.html')) problems.push('The desktop Pro remote-controller pairing controls are incomplete.');
 if (!fs.readFileSync(path.join(root, 'supabase/config.toml'), 'utf8').includes('[functions.remote-control]') || !fs.readFileSync(path.join(root, '.github/workflows/deploy-supabase.yml'), 'utf8').includes('remote-control')) problems.push('The authenticated remote-control function must be configured and included in backend deployment.');
 
+if (!controllerHtml.includes('id="selectedSlidesList"') || !controllerHtml.includes('id="livePreviewImage"') || !controllerHtml.includes('id="remoteOnlineSearchForm"') || !controllerHtml.includes('id="remoteSongBody"')) problems.push('The LAN Web Controller must show live output, selected song slides, song editing and online lyrics search.');
+if (!controllerJs.includes("'/api/slide/live'") || !controllerJs.includes("'/api/song/save'") || !controllerJs.includes("'/api/online/search'") || !controllerJs.includes('function renderSelectedSlides()')) problems.push('The LAN Web Controller slide, editor and online-search actions are incomplete.');
+if (!appJs.includes('async function moveLiveSlide(direction)') || !appJs.includes("command==='previous'||command==='next'")) problems.push('Web Controller navigation must advance slides directly without relying on focused keyboard events.');
+if (!appJs.includes('function getLyricsStyle(item)') || !appJs.includes('item.lyricsStyle = { ...(editingLyricsStyle')) problems.push('Song typography and position settings must be saved and rendered with the song.');
+if (!appJs.includes('startBackgroundRefreshLoop') || !appJs.includes('publishNdiFrame(frame)')) problems.push('Video backgrounds must refresh continuously for audience displays and NDI.');
+
 const proBuildConfigPath = path.join(root, 'build/electron-builder.pro.yml');
 if (!fs.existsSync(proBuildConfigPath)) problems.push('The separate private ChurchFlow Pro installer build configuration is missing.');
 else {
