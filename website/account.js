@@ -1,0 +1,293 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const config = window.CHURCHFLOW_CONFIG || {};
+const configured = Boolean(config.supabaseUrl && config.supabaseAnonKey);
+const notice = document.getElementById("accountNotice");
+const authPanel = document.getElementById("authPanel");
+const dashboardPanel = document.getElementById("dashboardPanel");
+const signupForm = document.getElementById("signupForm");
+const loginForm = document.getElementById("loginForm");
+const planGrid = document.getElementById("planGrid");
+const currencySelect = document.getElementById("currencySelect");
+let supabase = null;
+let currentUser = null;
+let prices = {};
+let entitlement = null;
+
+document.getElementById("accountYear").textContent = String(new Date().getFullYear());
+
+function showNotice(message, kind = "info") {
+  notice.textContent = message;
+  notice.dataset.kind = kind;
+  notice.hidden = !message;
+}
+
+function setBusy(form, busy) {
+  const button = form.querySelector('button[type="submit"]');
+  if (!button) return;
+  button.disabled = busy;
+  button.dataset.originalText ||= button.textContent;
+  button.textContent = busy ? "Please wait…" : button.dataset.originalText;
+}
+
+function setAuthTab(tab) {
+  const signup = tab === "signup";
+  signupForm.hidden = !signup;
+  loginForm.hidden = signup;
+  document.getElementById("showSignup").classList.toggle("active", signup);
+  document.getElementById("showLogin").classList.toggle("active", !signup);
+}
+
+document.getElementById("showSignup").addEventListener("click", () => setAuthTab("signup"));
+document.getElementById("showLogin").addEventListener("click", () => setAuthTab("login"));
+
+function formatPrice(currency, minor) {
+  return new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 2
+  }).format(Number(minor) / 100);
+}
+
+async function loadPrices() {
+  const { data, error } = await supabase.functions.invoke("get-pro-prices", { method: "GET" });
+  if (error) throw error;
+  prices = data?.plans || {};
+  renderPlans();
+}
+
+function renderPlans() {
+  const currency = currencySelect.value;
+  const currencyPlans = prices[currency] || {};
+  const definitions = [
+    { id: "monthly", title: "Monthly Pro", note: "30 days of ChurchFlow Pro access." },
+    { id: "annual", title: "Annual Pro", note: "365 days of ChurchFlow Pro access.", featured: true },
+    { id: "lifetime", title: "Lifetime Pro", note: "One payment for permanent Pro access." }
+  ];
+  planGrid.replaceChildren();
+
+  for (const plan of definitions) {
+    const price = currencyPlans[plan.id];
+    const card = document.createElement("article");
+    card.className = "plan-card" + (plan.featured ? " featured" : "");
+    const heading = document.createElement("h3");
+    heading.textContent = plan.title;
+    const amount = document.createElement("div");
+    amount.className = "plan-price";
+    amount.textContent = price ? (price.displayPrice || formatPrice(currency, price.amountMinor)) : "Not available";
+    const description = document.createElement("p");
+    description.className = "plan-note";
+    description.textContent = plan.note;
+    const action = document.createElement("button");
+    action.className = "button button-primary";
+    action.type = "button";
+    action.textContent = "Choose plan";
+    action.disabled = !price;
+    action.addEventListener("click", () => beginCheckout(plan.id, currency));
+    card.append(heading, amount, description);
+    if (price && plan.id !== "lifetime") {
+      const renewal = document.createElement("p");
+      renewal.className = "plan-note";
+      renewal.textContent = price.recurringEnabled ? "Automatic renewal is enabled for this plan." : "Renew manually when this access period ends.";
+      card.append(renewal);
+    }
+    card.append(action);
+    planGrid.append(card);
+  }
+
+  if (!Object.keys(currencyPlans).length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "ChurchFlow Pro prices are being configured. Checkout will become available once the official prices are published.";
+    planGrid.append(empty);
+  }
+}
+
+async function beginCheckout(planId, currency) {
+  showNotice("Preparing secure checkout…");
+  const { data, error } = await supabase.functions.invoke("create-checkout", {
+    body: { planId, currency }
+  });
+  if (error || !data?.authorizationUrl) {
+    showNotice(data?.error || error?.message || "Checkout could not be started. Please try again.", "error");
+    return;
+  }
+  window.location.assign(data.authorizationUrl);
+}
+
+function renderEntitlement() {
+  const status = document.getElementById("licenceStatus");
+  const details = document.getElementById("licenceDetails");
+  const download = document.getElementById("downloadPro");
+  const active = entitlement?.status === "active" &&
+    (!entitlement.expires_at || new Date(entitlement.expires_at).getTime() > Date.now());
+
+  status.textContent = active ? "ChurchFlow Pro is active" : "No active Pro licence";
+  if (active && entitlement.expires_at) {
+    details.textContent = "Your " + entitlement.plan_id + " licence is active until " +
+      new Date(entitlement.expires_at).toLocaleDateString() + ".";
+  } else if (active) {
+    details.textContent = "Your lifetime ChurchFlow Pro licence is active.";
+  } else if (entitlement?.status === "active") {
+    details.textContent = "Your previous licence has expired. Choose a plan to renew access.";
+  } else {
+    details.textContent = "Choose a plan below to unlock ChurchFlow Pro.";
+  }
+  download.disabled = !active;
+}
+
+async function loadDashboard() {
+  document.getElementById("welcomeName").textContent =
+    "Welcome, " + (currentUser.user_metadata?.full_name || currentUser.email.split("@")[0]);
+  document.getElementById("accountEmail").textContent = currentUser.email;
+
+  const [{ data: entitlementData, error: entitlementError }, { data: orders, error: ordersError }] = await Promise.all([
+    supabase.from("pro_entitlements").select("plan_id,status,starts_at,expires_at").maybeSingle(),
+    supabase.from("pro_orders").select("plan_id,currency,amount_minor,status,created_at").order("created_at", { ascending: false }).limit(10)
+  ]);
+
+  if (entitlementError) throw entitlementError;
+  if (ordersError) throw ordersError;
+  entitlement = entitlementData;
+  renderEntitlement();
+  renderOrders(orders || []);
+  await loadPrices();
+}
+
+function renderOrders(orders) {
+  const history = document.getElementById("orderHistory");
+  history.replaceChildren();
+  if (!orders.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "No payments yet.";
+    history.append(empty);
+    return;
+  }
+  for (const order of orders) {
+    const row = document.createElement("div");
+    row.className = "order-row";
+    const left = document.createElement("span");
+    left.textContent = order.plan_id + " · " + new Date(order.created_at).toLocaleDateString();
+    const right = document.createElement("span");
+    right.textContent = formatPrice(order.currency, order.amount_minor) + " · " + order.status;
+    row.append(left, right);
+    history.append(row);
+  }
+}
+
+async function showDashboard(user) {
+  currentUser = user;
+  authPanel.hidden = true;
+  dashboardPanel.hidden = false;
+  showNotice("");
+  await loadDashboard();
+}
+
+signupForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!supabase) return;
+  setBusy(signupForm, true);
+  const form = new FormData(signupForm);
+  const { data, error } = await supabase.auth.signUp({
+    email: String(form.get("email")).trim(),
+    password: String(form.get("password")),
+    options: {
+      data: { full_name: String(form.get("name")).trim() },
+      emailRedirectTo: window.location.href.split("?")[0]
+    }
+  });
+  setBusy(signupForm, false);
+  if (error) return showNotice(error.message, "error");
+  if (data.session && data.user) {
+    showNotice("Your account has been created.", "success");
+    await showDashboard(data.user);
+  } else {
+    showNotice("Account created. Check your email for the verification link, then return here to sign in.", "success");
+    setAuthTab("login");
+  }
+});
+
+loginForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!supabase) return;
+  setBusy(loginForm, true);
+  const form = new FormData(loginForm);
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: String(form.get("email")).trim(),
+    password: String(form.get("password"))
+  });
+  setBusy(loginForm, false);
+  if (error) return showNotice(error.message, "error");
+  await showDashboard(data.user);
+});
+
+document.getElementById("forgotPassword").addEventListener("click", async () => {
+  if (!supabase) return;
+  const email = document.getElementById("loginEmail").value.trim();
+  if (!email) return showNotice("Enter your email address first.", "error");
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.href.split("?")[0]
+  });
+  showNotice(error ? error.message : "If an account exists for that email, a password reset link has been sent.", error ? "error" : "success");
+});
+
+document.getElementById("signOut").addEventListener("click", async () => {
+  await supabase.auth.signOut();
+  currentUser = null;
+  entitlement = null;
+  dashboardPanel.hidden = true;
+  authPanel.hidden = false;
+  setAuthTab("login");
+  showNotice("You have signed out.");
+});
+
+currencySelect.addEventListener("change", renderPlans);
+
+document.getElementById("downloadPro").addEventListener("click", async () => {
+  const button = document.getElementById("downloadPro");
+  button.disabled = true;
+  button.textContent = "Preparing download…";
+  const { data, error } = await supabase.functions.invoke("request-download", { body: {} });
+  button.textContent = "Download Pro ↓";
+  renderEntitlement();
+  if (error || !data?.downloadUrl) {
+    showNotice(data?.error || error?.message || "Your download could not be prepared.", "error");
+    return;
+  }
+  window.location.assign(data.downloadUrl);
+});
+
+async function start() {
+  if (!configured) {
+    signupForm.querySelectorAll("input,button").forEach((element) => element.disabled = true);
+    loginForm.querySelectorAll("input,button").forEach((element) => element.disabled = true);
+    showNotice("The account page is ready, but it needs the public Supabase project URL and publishable key before registration can be enabled. No payment details or passwords are collected by this page until the backend is connected.", "warning");
+    planGrid.innerHTML = '<p class="muted">ChurchFlow Pro pricing and checkout will appear here after the secure backend is configured.</p>';
+    return;
+  }
+
+  try {
+    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+    supabase = createClient(config.supabaseUrl, config.supabaseAnonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+    const { data } = await supabase.auth.getSession();
+    if (data.session?.user) await showDashboard(data.session.user);
+    else showNotice("Create an account or sign in to manage your ChurchFlow Pro licence.");
+    supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user && dashboardPanel.hidden) showDashboard(session.user).catch((error) => showNotice(error.message, "error"));
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("reference")) {
+      showNotice("Payment received by the checkout page. Your licence will appear after Paystack's server confirmation.", "success");
+      window.history.replaceState({}, "", window.location.pathname);
+      if (data.session?.user) await loadDashboard();
+    }
+  } catch (error) {
+    showNotice("Could not connect to the account service: " + error.message, "error");
+  }
+}
+
+start();

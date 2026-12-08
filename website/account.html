@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071426">
+  <meta name="description" content="Create your ChurchFlow account, manage your Pro licence and access your downloads.">
+  <title>ChurchFlow Account — ChurchFlow Pro</title>
+  <link rel="icon" type="image/svg+xml" href="assets/CHURCHFLOW%20MONOGRAM.svg">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="account.css">
+  <script src="config.js"></script>
+  <script type="module" src="account.js"></script>
+</head>
+<body class="account-page">
+  <div class="account-shell">
+    <header class="account-topbar">
+      <a class="account-brand" href="./"><img src="assets/CHURCHFLOW%20MONOGRAM.svg" alt=""> <span>ChurchFlow</span></a>
+      <a class="account-back" href="./">Back to website</a>
+    </header>
+
+    <main class="account-main">
+      <section class="account-intro">
+        <div class="eyebrow">CHURCHFLOW ACCOUNT</div>
+        <h1>Your church presentation tools,<br><em>all in one place.</em></h1>
+        <p>Create an account to manage your ChurchFlow Pro plan, payments, licence and downloads.</p>
+      </section>
+
+      <div id="accountNotice" class="account-notice" role="status" aria-live="polite">
+        Account services are not connected yet. The secure account backend must be configured before registration and checkout can be enabled.
+      </div>
+
+      <section id="authPanel" class="account-panel">
+        <div class="auth-tabs" role="tablist" aria-label="Account access">
+          <button class="auth-tab active" id="showSignup" type="button">Create account</button>
+          <button class="auth-tab" id="showLogin" type="button">Sign in</button>
+        </div>
+
+        <form id="signupForm" class="account-form">
+          <h2>Create your ChurchFlow account</h2>
+          <label for="signupName">Full name</label>
+          <input id="signupName" name="name" autocomplete="name" required maxlength="100" placeholder="Your name">
+          <label for="signupEmail">Email address</label>
+          <input id="signupEmail" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
+          <label for="signupPassword">Password</label>
+          <input id="signupPassword" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
+          <button class="button button-primary account-submit" type="submit">Create account <span>→</span></button>
+          <p class="form-footnote">You may need to verify your email address before signing in.</p>
+        </form>
+
+        <form id="loginForm" class="account-form" hidden>
+          <h2>Welcome back</h2>
+          <label for="loginEmail">Email address</label>
+          <input id="loginEmail" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" required placeholder="Your password">
+          <button class="button button-primary account-submit" type="submit">Sign in <span>→</span></button>
+          <button class="text-action" id="forgotPassword" type="button">Forgot your password?</button>
+        </form>
+      </section>
+
+      <section id="dashboardPanel" class="account-panel" hidden>
+        <div class="dashboard-heading">
+          <div><div class="eyebrow">YOUR ACCOUNT</div><h2 id="welcomeName">Welcome</h2><p id="accountEmail"></p></div>
+          <button id="signOut" class="button button-quiet" type="button">Sign out</button>
+        </div>
+        <div class="licence-card">
+          <div><span class="licence-label">CHURCHFLOW PRO LICENCE</span><h3 id="licenceStatus">No active Pro licence</h3><p id="licenceDetails">Choose a plan below to unlock ChurchFlow Pro.</p></div>
+          <button id="downloadPro" class="button button-primary" type="button" disabled>Download Pro <span>↓</span></button>
+        </div>
+        <div class="plans-heading" id="plans"><div><div class="eyebrow">CHOOSE YOUR PLAN</div><h2>ChurchFlow Pro</h2></div>
+          <label class="currency-picker">Currency
+            <select id="currencySelect"><option value="NGN">Nigerian Naira (₦)</option><option value="USD">US Dollars ($)</option></select>
+          </label>
+        </div>
+        <div id="planGrid" class="plan-grid"><p class="muted">Loading available plans…</p></div>
+        <div class="account-subsection"><h3>Payment history</h3><div id="orderHistory" class="order-history"><p class="muted">Your completed and pending payments will appear here.</p></div></div>
+      </section>
+
+      <section class="account-security-note">
+        <span>SECURE BY DESIGN</span>
+        <p>Payments are verified by ChurchFlow's backend before a licence is activated. Your account password and payment card details are not stored by ChurchFlow.</p>
+      </section>
+    </main>
+    <footer class="account-footer">© <span id="accountYear"></span> ChurchFlow. All rights reserved.</footer>
+  </div>
+</body>
+</html>
