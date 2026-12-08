@@ -28,6 +28,7 @@ create table if not exists public.pro_entitlements (
   starts_at timestamptz not null default now(),
   expires_at timestamptz,
   provider_subscription_code text,
+  source_order_id uuid references public.pro_orders(id) on delete set null,
   updated_at timestamptz not null default now()
 );
 
