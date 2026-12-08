@@ -27,6 +27,8 @@ let controllerPreviewDataUrl = '';
 let controllerPreviewBusy = false;
 let animatedBackgroundBusy = false;
 let backgroundRefreshUrl = '';
+let cameraStream = null;
+let cameraInputAllowed = false;
 let pdfjsPromise = null;
 const presentationDocs = new Map();
 let ndiActive = false;
@@ -37,7 +39,7 @@ let backgroundVideoReadyUrl = null;
 let backgroundRefreshTimer = null;
 
 function defaultData() {
-  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 4, background: null, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', goLive: 'F5', blackout: 'b' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
+  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 4, background: null, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', goLive: 'F5', blackout: 'b' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
 }
 
 function load() {
@@ -532,6 +534,25 @@ function wrapCanvasText(ctx, text, maxWidth) {
   return lines;
 }
 
+function drawCameraOverlay(ctx) {
+  const video=$('#cameraInputVideo');
+  if(!cameraStream||!data.camera?.overlay||!video||video.readyState<2||!video.videoWidth||!video.videoHeight)return;
+  const sizeMap={small:360,medium:520,large:700};
+  const width=sizeMap[data.camera.size]||520;
+  const height=width*(video.videoHeight/video.videoWidth);
+  const margin=44;
+  const positions={
+    'top-left':[margin,margin],'top-right':[1920-width-margin,margin],
+    'bottom-left':[margin,1080-height-margin],'bottom-right':[1920-width-margin,1080-height-margin]
+  };
+  const [x,y]=positions[data.camera.position]||positions['bottom-right'];
+  ctx.save();
+  ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=22;ctx.shadowOffsetY=6;
+  ctx.drawImage(video,x,y,width,height);
+  ctx.shadowColor='transparent';ctx.lineWidth=5;ctx.strokeStyle='rgba(255,255,255,.88)';ctx.strokeRect(x,y,width,height);
+  ctx.restore();
+}
+
 async function createOutputCanvas(item, index, blank = false, outputMode = data.outputMode) {
   const canvas = document.createElement('canvas'); canvas.width = 1920; canvas.height = 1080;
   // Keep alpha enabled so the lower-third overlay can be composited by vMix / NDI.
@@ -548,6 +569,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
     const viewport = page.getViewport({ scale });
     const left = (1920 - viewport.width) / 2; const top = (1080 - viewport.height) / 2;
     await page.render({ canvasContext: ctx, viewport, transform: [1, 0, 0, 1, left, top] }).promise;
+    drawCameraOverlay(ctx);
     return canvas;
   }
 
@@ -575,6 +597,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
       }
     } catch (error) { console.warn('Custom background could not be rendered:', error); }
   }
+  drawCameraOverlay(ctx);
   if(outputMode==='lower-third'&&item?.type==='song'){
    const style=getLyricsStyle(item),lines=songLayout.pages[index]||[],lineHeight=style.fontSize*1.28;
    ctx.textAlign=style.textAlign;ctx.textBaseline='middle';ctx.fillStyle=style.fontColor;ctx.font=lyricsFont(style);
@@ -595,23 +618,83 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   return canvas;
 }
 
+async function refreshCameraInputs(requestPermission=false) {
+ const select=$('#cameraInputSelect');if(!select||!navigator.mediaDevices?.enumerateDevices)return;
+ try{
+  if(requestPermission&&!cameraStream){
+   const permissionStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+   permissionStream.getTracks().forEach(track=>track.stop());
+  }
+  const devices=(await navigator.mediaDevices.enumerateDevices()).filter(device=>device.kind==='videoinput');
+  const previous=data.camera?.deviceId||select.value;
+  select.replaceChildren(new Option('Choose a camera',''));
+  devices.forEach((device,index)=>select.add(new Option(device.label||('Camera '+(index+1)),device.deviceId)));
+  if(previous&&devices.some(device=>device.deviceId===previous))select.value=previous;
+  if(!devices.length)$('#cameraInputStatus').textContent='No camera input was detected. Connect a webcam or camera capture device and refresh.';
+  else if(!cameraStream)$('#cameraInputStatus').textContent=devices.length+' camera input'+(devices.length===1?'':'s')+' detected. Choose one and press Start camera.';
+ }catch(error){$('#cameraInputStatus').textContent=error.message||'Camera permission was not granted or no camera is available.';}
+}
+async function refreshCameraInputAccess(){
+ const panel=$('#cameraInputSection');if(!panel)return;
+ try{const access=await window.churchflowDesktop?.checkProFeatureAccess?.('livestream-outputs');cameraInputAllowed=access?.allowed===true;panel.hidden=!cameraInputAllowed;
+  if(cameraInputAllowed)await refreshCameraInputs(false);
+ }catch{cameraInputAllowed=false;panel.hidden=true;}
+}
+async function startCameraInput(){
+ if(!cameraInputAllowed)throw new Error('An active ChurchFlow Pro licence is required for camera production inputs.');
+ if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera capture is not available in this Windows environment.');
+ if(cameraStream)cameraStream.getTracks().forEach(track=>track.stop());
+ const deviceId=$('#cameraInputSelect').value;
+ const video=deviceId?{deviceId:{exact:deviceId},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}}:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}};
+ cameraStream=await navigator.mediaDevices.getUserMedia({video,audio:false});
+ const preview=$('#cameraInputVideo');preview.srcObject=cameraStream;await preview.play();
+ const track=cameraStream.getVideoTracks()[0],settings=track?.getSettings?.()||{};
+ data.camera={...(data.camera||{}),deviceId:settings.deviceId||deviceId,enabled:true};
+ $('#cameraInputPill').textContent='Running';$('#cameraInputPill').className='state-pill ready';
+ $('#stopCameraInput').disabled=false;$('#startCameraInput').disabled=true;
+ $('#cameraInputStatus').textContent='Camera connected'+(settings.width&&settings.height?' · '+settings.width+'×'+settings.height:'')+'. Enable the program overlay to include it in the audience / NDI feed.';
+ await refreshCameraInputs(false);save();render();startBackgroundRefreshLoop();
+}
+function stopCameraInput(){
+ if(cameraStream)cameraStream.getTracks().forEach(track=>track.stop());cameraStream=null;
+ const preview=$('#cameraInputVideo');if(preview)preview.srcObject=null;
+ data.camera={...(data.camera||{}),enabled:false};
+ $('#cameraInputPill').textContent='Stopped';$('#cameraInputPill').className='state-pill pending';
+ $('#stopCameraInput').disabled=true;$('#startCameraInput').disabled=false;
+ $('#cameraInputStatus').textContent='Camera stopped. No camera frames are being captured.';
+ save();startBackgroundRefreshLoop();render();
+}
+$('#refreshCameraInputs')?.addEventListener('click',()=>refreshCameraInputs(true));
+$('#startCameraInput')?.addEventListener('click',async()=>{const button=$('#startCameraInput');button.disabled=true;try{await startCameraInput();}catch(error){$('#cameraInputStatus').textContent=error.message||'Could not start camera input.';button.disabled=false;}});
+$('#stopCameraInput')?.addEventListener('click',stopCameraInput);
+$('#cameraInputSelect')?.addEventListener('change',()=>{if(data.camera)data.camera.deviceId=$('#cameraInputSelect').value;});
+$('#cameraProgramOverlay')?.addEventListener('change',()=>{data.camera={...(data.camera||{}),overlay:$('#cameraProgramOverlay').checked};save();render();startBackgroundRefreshLoop();});
+$('#cameraOverlayPosition')?.addEventListener('change',()=>{data.camera={...(data.camera||{}),position:$('#cameraOverlayPosition').value};save();render();startBackgroundRefreshLoop();});
+$('#cameraOverlaySize')?.addEventListener('change',()=>{data.camera={...(data.camera||{}),size:$('#cameraOverlaySize').value};save();render();startBackgroundRefreshLoop();});
+window.addEventListener('beforeunload',()=>{if(cameraStream)cameraStream.getTracks().forEach(track=>track.stop());});
+
 function startBackgroundRefreshLoop(){
- const video=$('#backgroundVideo'),url=data.background?.type==='video'?data.background.url:'';
- if(!url){if(backgroundRefreshTimer)clearInterval(backgroundRefreshTimer);backgroundRefreshTimer=null;backgroundRefreshUrl='';return;}
- if(backgroundRefreshTimer&&backgroundRefreshUrl===url)return;
+ const video=$('#backgroundVideo'),videoUrl=data.background?.type==='video'?data.background.url:'';
+ const cameraOverlay=Boolean(cameraStream&&data.camera?.overlay);
+ const shouldRun=Boolean(videoUrl||cameraOverlay);
+ if(!shouldRun){if(backgroundRefreshTimer)clearInterval(backgroundRefreshTimer);backgroundRefreshTimer=null;backgroundRefreshUrl='';return;}
+ const key=[videoUrl,cameraOverlay?String(data.camera.deviceId||'camera'):'',data.camera?.position||'',data.camera?.size||''].join('|');
+ if(backgroundRefreshTimer&&backgroundRefreshUrl===key)return;
  if(backgroundRefreshTimer)clearInterval(backgroundRefreshTimer);
- backgroundRefreshUrl=url;
- if(video&&video.src!==url){video.src=url;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.load();}
- if(video?.paused)video.play().catch(()=>{});
+ backgroundRefreshUrl=key;
+ if(videoUrl&&video&&video.src!==videoUrl){video.pause();video.src=videoUrl;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.load();}
+ if(videoUrl&&video?.paused)video.play().catch(()=>{});
  backgroundRefreshTimer=window.setInterval(async()=>{
-  if(!video||video.paused||video.readyState<2||!liveItem||liveBlank||liveItem.type==='presentation'||animatedBackgroundBusy)return;
+  if(!liveItem||liveBlank||animatedBackgroundBusy)return;
+  if(videoUrl&&data.outputMode!=='lower-third'&&liveItem.type!=='presentation'&&(!video||video.readyState<2||video.paused))return;
+  if(cameraOverlay&&$('#cameraInputVideo')?.readyState<2)return;
   animatedBackgroundBusy=true;
   try{
    const frame=await createOutputCanvas(liveItem,liveIndex,false);
    const dataUrl=frame.toDataURL('image/jpeg',0.82);
    for(const display of displayWindows){if(display.closed||display.__churchflowOutputRole==='confidence')continue;try{display.postMessage({type:'renderImage',dataUrl,blank:false},'*');}catch{}}
    await publishNdiFrame(frame);
-  }catch(error){console.warn('Animated background frame update failed:',error);}
+  }catch(error){console.warn('Production frame update failed:',error);}
   finally{animatedBackgroundBusy=false;}
  },40);
 }
@@ -1568,13 +1651,20 @@ render();
 
 // Keep the branded splash visible while the initial workspace is rendered.
 window.addEventListener('load', () => {
+  const splashMotion = document.getElementById('splashMotion');
+  const splashFallback = document.getElementById('splashFallbackLogo');
+  if (splashMotion) {
+    splashMotion.addEventListener('canplay', () => { splashMotion.classList.add('is-ready'); if (splashFallback) splashFallback.classList.add('is-video-ready'); }, { once:true });
+    splashMotion.addEventListener('error', () => { splashMotion.hidden=true; }, { once:true });
+    splashMotion.play().catch(() => { splashMotion.hidden=true; });
+  }
   window.setTimeout(() => {
     const splash = document.getElementById('splashScreen');
     if (splash) {
       splash.classList.add('is-hidden');
       window.setTimeout(() => splash.remove(), 500);
     }
-  }, 6000);
+  }, 7000);
 }, { once: true });
 
 
