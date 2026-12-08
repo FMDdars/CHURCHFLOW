@@ -487,7 +487,7 @@ function wrapCanvasText(ctx, text, maxWidth) {
   return lines;
 }
 
-async function createOutputCanvas(item, index, blank = false) {
+async function createOutputCanvas(item, index, blank = false, outputMode = data.outputMode) {
   const canvas = document.createElement('canvas'); canvas.width = 1920; canvas.height = 1080;
   // Keep alpha enabled so the lower-third overlay can be composited by vMix / NDI.
   const ctx = canvas.getContext('2d', { alpha: true });
@@ -509,7 +509,7 @@ async function createOutputCanvas(item, index, blank = false) {
   const isSong = item?.type === 'song';
   const songLayout = isSong ? songSlideLayout(item) : null;
   const body = isSong ? (songLayout.pages[index] || []).join('\n') : (slides(item)[index] || '');
-  if (item?.type !== 'presentation' && data.outputMode !== 'lower-third' && data.background?.url) {
+  if (item?.type !== 'presentation' && outputMode !== 'lower-third' && data.background?.url) {
     try {
       if (data.background.type === 'video') {
         const video = $('#backgroundVideo');
@@ -529,7 +529,7 @@ async function createOutputCanvas(item, index, blank = false) {
       }
     } catch (error) { console.warn('Custom background could not be rendered:', error); }
   }
-  if (data.outputMode === 'lower-third' && item?.type === 'song') {
+  if (outputMode === 'lower-third' && item?.type === 'song') {
     // The lower-thirds canvas stays transparent and displays lyrics only.
     const lines = isSong ? (songLayout.pages[index] || []) : wrapCanvasText(ctx, body, 1720).filter((line) => line.trim());
     const fontSize = isSong ? songLayout.fontSize : Math.max(28, Math.min(62, Math.floor(300 / Math.max(1, lines.length) / 1.28)));
@@ -587,29 +587,46 @@ async function publishNdiFrame(canvas) {
 
 async function syncDisplayWindow(display) {
   if (!display || display.closed) return;
-  const canvas = await createOutputCanvas(liveItem, liveIndex, liveBlank);
+  const mode = display.__churchflowOutputMode || data.outputMode;
+  const canvas = await createOutputCanvas(liveItem, liveIndex, liveBlank, mode);
   const payload = liveBlank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
   try { display.postMessage(payload, '*'); } catch (error) { console.warn('Display update failed:', error); }
-  if (ndiActive) await publishNdiFrame(canvas);
 }
 
-function openDisplay() {
-  const display = window.open('display.html', `churchflow-display-${Date.now()}`, 'popup,width=1280,height=720');
+async function openDisplay() {
+  const requestedMode = $('#displayOutputMode')?.value || 'inherit';
+  const independent = requestedMode !== 'inherit' && requestedMode !== data.outputMode;
+  const display = window.open('display.html', 'churchflow-display-' + Date.now(), 'popup,width=1280,height=720');
   if (!display) { alert('ChurchFlow could not open the display window. Check whether Windows security settings are blocking it.'); return; }
+  if (independent) {
+    let access = { allowed: false };
+    try { access = await window.churchflowDesktop?.checkProFeatureAccess?.('advanced-screen-layouts') || access; } catch (error) { access = { allowed: false, message: error.message }; }
+    if (!access.allowed) {
+      display.close();
+      $('#displayLayoutStatus').textContent = access.message || 'An active ChurchFlow Pro licence and activated computer are required for independent display layouts.';
+      $('#displayOutputMode').value = 'inherit';
+      return;
+    }
+  }
+  display.__churchflowOutputMode = requestedMode === 'inherit' ? data.outputMode : requestedMode;
   displayWindows.push(display);
+  $('#displayLayoutStatus').textContent = independent ? 'Pro layout active: ' + (display.__churchflowOutputMode === 'lower-third' ? 'transparent lower thirds' : 'full-screen') + ' on the new display.' : 'The new display will mirror the main output.';
   setTimeout(() => syncDisplayWindow(display).catch((error) => console.error(error)), 400);
 }
 
 async function sendDisplays() {
   displayWindows = displayWindows.filter((display) => !display.closed);
   if (!displayWindows.length && !ndiActive) return;
-  // Render one program frame and deliver the identical image to displays and NDI.
-  const canvas = await createOutputCanvas(liveItem, liveIndex, liveBlank);
-  const payload = liveBlank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
-  displayWindows.forEach((display) => { try { display.postMessage(payload, '*'); } catch (error) { /* display may be closing */ } });
-  if (ndiActive) await publishNdiFrame(canvas);
+  // NDI always follows the main output. Each additional display can render its own Pro layout.
+  const mainCanvas = await createOutputCanvas(liveItem, liveIndex, liveBlank, data.outputMode);
+  await Promise.all(displayWindows.map(async (display) => {
+    const mode = display.__churchflowOutputMode || data.outputMode;
+    const canvas = mode === data.outputMode ? mainCanvas : await createOutputCanvas(liveItem, liveIndex, liveBlank, mode);
+    const payload = liveBlank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
+    try { display.postMessage(payload, '*'); } catch (error) { /* display may be closing */ }
+  }));
+  if (ndiActive) await publishNdiFrame(mainCanvas);
 }
-
 function addItem(type) {
   editingId = null;
   $('#editorTitle').textContent = type === 'song' ? 'Add song' : 'Add announcement slide';
