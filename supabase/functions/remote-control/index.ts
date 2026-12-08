@@ -54,6 +54,15 @@ Deno.serve(async(req)=>{
    if(pairError)return reply({error:"Could not add this operator to the remote session."},409);
    return reply({paired:true,sessionId:s.id,role:m.role,permissions:m.role==="operator"?[...operatorCommands]:[...allCommands]});
   }
+  if(action==="status"){
+   const sessionId=String(body.sessionId||"");if(!uuid(sessionId))return reply({error:"Invalid remote session."},400);
+   const {data:s,error}=await admin.from("church_remote_sessions").select("id,team_id,expires_at,revoked_at,last_seen_at").eq("id",sessionId).maybeSingle();
+   if(error||!s||s.revoked_at||new Date(s.expires_at).getTime()<=Date.now())return reply({active:false,hostOnline:false},403);
+   const {data:controller}=await admin.from("church_remote_session_controllers").select("user_id").eq("session_id",s.id).eq("user_id",user.id).is("revoked_at",null).maybeSingle();
+   const m=await member(s.team_id);if(!controller||!m||!await subscription(m.ownerId))return reply({active:false,hostOnline:false},403);
+   const lastSeen=s.last_seen_at?new Date(s.last_seen_at).getTime():0;
+   return reply({active:true,hostOnline:lastSeen>0&&Date.now()-lastSeen<6000,expiresAt:s.expires_at,lastSeenAt:s.last_seen_at});
+  }
   if(action==="command"){
    const sessionId=String(body.sessionId||""),command=String(body.command||"");if(!uuid(sessionId)||!allCommands.has(command))return reply({error:"Unsupported command."},400);
    const {data:s,error}=await admin.from("church_remote_sessions").select("id,team_id,expires_at,revoked_at,controller_user_id").eq("id",sessionId).maybeSingle();
