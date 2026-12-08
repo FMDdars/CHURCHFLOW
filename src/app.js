@@ -881,6 +881,7 @@ $('#search').addEventListener('input', () => {
   clearTimeout(onlineSearchTimer);
   const query = $('#search').value.trim();
   if (tab === 'online') {
+    showMyLyricsLibrary = false;
     onlineSearchRequest += 1; // Ignore any older search while the user is still typing.
     if (query.length < 2) {
       onlineResults = [];
