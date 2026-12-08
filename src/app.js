@@ -1360,8 +1360,11 @@ $('#installUpdate').onclick = async () => {
 window.churchflowDesktop?.onUpdateStatus?.(showUpdateState);
 window.churchflowDesktop?.getUpdateState?.().then((state) => { if (state?.status && state.status !== 'idle') showUpdateState(state); }).catch(() => {});
 
-$('#newService').onclick = () => {
-  if (confirm('Start a new service order? Your library will remain unchanged.')) { data.service = []; save(); renderService(); }
+$('#newService').onclick = async () => {
+  if (!confirm('Start a new service order? Your library will remain unchanged.')) return;
+  try { await window.churchflowServiceHistory?.archiveCurrent?.(); }
+  catch (error) { console.warn('Service history could not be archived:', error); }
+  data.service = []; save(); renderService();
 };
 
 $('#closeOnlineHymn').onclick = () => $('#onlineHymnDialog').close();
@@ -1385,6 +1388,16 @@ $('#importOnlineHymn').onclick = () => saveOnlineSong(false);
 $('#addOnlineHymnToService').onclick = () => saveOnlineSong(true);
 
 window.addEventListener('storage', (event) => { if (event.key === 'churchflow-data') { data = load(); render(); } });
+window.addEventListener('churchflow:restore-service-history', (event) => {
+  const ids = Array.isArray(event.detail?.service) ? event.detail.service : [];
+  const available = ids.filter((id) => data.items.some((item) => item.id === id));
+  if (!available.length) return;
+  data.service = available;
+  selected = available[0];
+  slideIndex = 0;
+  save();
+  render();
+});
 window.addEventListener('beforeunload', () => { if (ndiActive) window.churchflowDesktop?.ndiStop(); });
 
 // Presentation shortcuts move the workspace preview and audience output together.
