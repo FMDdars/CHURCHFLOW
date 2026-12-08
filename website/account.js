@@ -9,6 +9,7 @@ const signupForm = document.getElementById("signupForm");
 const loginForm = document.getElementById("loginForm");
 const planGrid = document.getElementById("planGrid");
 const currencySelect = document.getElementById("currencySelect");
+const paymentProvider = document.getElementById("paymentProvider");
 let supabase = null;
 let currentUser = null;
 let prices = {};
@@ -53,12 +54,17 @@ async function loadPrices() {
   const { data, error } = await supabase.functions.invoke("get-pro-prices", { method: "GET" });
   if (error) throw error;
   prices = data?.plans || {};
+  const providers = data?.providers || {};
+  paymentProvider.querySelector('option[value="paystack"]').disabled = providers.paystack === false;
+  paymentProvider.querySelector('option[value="flutterwave"]').disabled = providers.flutterwave === false;
+  if (paymentProvider.selectedOptions[0]?.disabled) paymentProvider.value = providers.paystack ? "paystack" : "flutterwave";
   renderPlans();
 }
 
 function renderPlans() {
   const currency = currencySelect.value;
   const currencyPlans = prices[currency] || {};
+  const provider = paymentProvider.value;
   const definitions = [
     { id: "monthly", title: "Monthly Pro", note: "30 days of ChurchFlow Pro access." },
     { id: "annual", title: "Annual Pro", note: "365 days of ChurchFlow Pro access.", featured: true },
@@ -82,8 +88,9 @@ function renderPlans() {
     action.className = "button button-primary";
     action.type = "button";
     action.textContent = "Choose plan";
-    action.disabled = !price;
+    action.disabled = !price || (provider === "flutterwave" && !price.flutterwaveEnabled);
     action.addEventListener("click", () => beginCheckout(plan.id, currency));
+    if (price && provider === "flutterwave" && !price.flutterwaveEnabled) action.textContent = "Unavailable with Flutterwave";
     card.append(heading, amount, description);
     if (price && plan.id !== "lifetime") {
       const renewal = document.createElement("p");
@@ -104,8 +111,10 @@ function renderPlans() {
 }
 
 async function beginCheckout(planId, currency) {
-  showNotice("Preparing secure checkout…");
-  const { data, error } = await supabase.functions.invoke("create-checkout", {
+  const provider = document.getElementById("paymentProvider").value;
+  const functionName = provider === "flutterwave" ? "create-flutterwave-checkout" : "create-checkout";
+  showNotice("Preparing secure " + (provider === "flutterwave" ? "Flutterwave" : "Paystack") + " checkout…");
+  const { data, error } = await supabase.functions.invoke(functionName, {
     body: { planId, currency }
   });
   if (error || !data?.authorizationUrl) {
@@ -141,17 +150,60 @@ async function loadDashboard() {
     "Welcome, " + (currentUser.user_metadata?.full_name || currentUser.email.split("@")[0]);
   document.getElementById("accountEmail").textContent = currentUser.email;
 
-  const [{ data: entitlementData, error: entitlementError }, { data: orders, error: ordersError }] = await Promise.all([
+  const [{ data: entitlementData, error: entitlementError }, { data: orders, error: ordersError }, { data: devices, error: devicesError }] = await Promise.all([
     supabase.from("pro_entitlements").select("plan_id,status,starts_at,expires_at").maybeSingle(),
-    supabase.from("pro_orders").select("plan_id,currency,amount_minor,status,created_at").order("created_at", { ascending: false }).limit(10)
+    supabase.from("pro_orders").select("plan_id,currency,amount_minor,status,provider,created_at").order("created_at", { ascending: false }).limit(10),
+    supabase.from("pro_device_activations").select("device_id,device_name,status,activated_at,last_seen_at").order("activated_at", { ascending: false })
   ]);
 
   if (entitlementError) throw entitlementError;
   if (ordersError) throw ordersError;
+  if (devicesError) throw devicesError;
   entitlement = entitlementData;
   renderEntitlement();
   renderOrders(orders || []);
+  renderDevices(devices || []);
   await loadPrices();
+}
+
+function renderDevices(devices) {
+  const list = document.getElementById("deviceList");
+  list.replaceChildren();
+  if (!devices.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "No computers have been activated yet.";
+    list.append(empty);
+    return;
+  }
+  for (const device of devices) {
+    const row = document.createElement("div");
+    row.className = "order-row";
+    const left = document.createElement("span");
+    left.textContent = device.device_name + " · " + (device.status === "active" ? "Active" : "Deactivated");
+    const right = document.createElement("span");
+    right.textContent = "Last used " + new Date(device.last_seen_at).toLocaleDateString();
+    if (device.status === "active") {
+      const action = document.createElement("button");
+      action.type = "button";
+      action.className = "text-action";
+      action.textContent = "Deactivate";
+      action.addEventListener("click", async () => {
+        action.disabled = true;
+        const { data, error } = await supabase.functions.invoke("deactivate-device", { body: { deviceId: device.device_id } });
+        if (error || !data?.deactivated) {
+          action.disabled = false;
+          showNotice(data?.error || error?.message || "Could not deactivate this device.", "error");
+          return;
+        }
+        showNotice("Device deactivated.", "success");
+        await loadDashboard();
+      });
+      right.append(" · ", action);
+    }
+    row.append(left, right);
+    list.append(row);
+  }
 }
 
 function renderOrders(orders) {
@@ -170,7 +222,7 @@ function renderOrders(orders) {
     const left = document.createElement("span");
     left.textContent = order.plan_id + " · " + new Date(order.created_at).toLocaleDateString();
     const right = document.createElement("span");
-    right.textContent = formatPrice(order.currency, order.amount_minor) + " · " + order.status;
+    right.textContent = formatPrice(order.currency, order.amount_minor) + " · " + order.status + " · " + (order.provider || "paystack");
     row.append(left, right);
     history.append(row);
   }
@@ -243,6 +295,7 @@ document.getElementById("signOut").addEventListener("click", async () => {
 });
 
 currencySelect.addEventListener("change", renderPlans);
+paymentProvider.addEventListener("change", renderPlans);
 
 document.getElementById("downloadPro").addEventListener("click", async () => {
   const button = document.getElementById("downloadPro");
@@ -281,7 +334,7 @@ async function start() {
 
     const params = new URLSearchParams(window.location.search);
     if (params.has("reference")) {
-      showNotice("Payment received by the checkout page. Your licence will appear after Paystack's server confirmation.", "success");
+      showNotice("Payment return received. Your licence will appear after the payment provider confirms the transaction with ChurchFlow's server.", "success");
       window.history.replaceState({}, "", window.location.pathname);
       if (data.session?.user) await loadDashboard();
     }
