@@ -104,8 +104,10 @@ function renderPlans() {
 }
 
 async function beginCheckout(planId, currency) {
-  showNotice("Preparing secure checkout…");
-  const { data, error } = await supabase.functions.invoke("create-checkout", {
+  const provider = document.getElementById("paymentProvider").value;
+  const functionName = provider === "flutterwave" ? "create-flutterwave-checkout" : "create-checkout";
+  showNotice("Preparing secure " + (provider === "flutterwave" ? "Flutterwave" : "Paystack") + " checkout…");
+  const { data, error } = await supabase.functions.invoke(functionName, {
     body: { planId, currency }
   });
   if (error || !data?.authorizationUrl) {
@@ -281,7 +283,7 @@ async function start() {
 
     const params = new URLSearchParams(window.location.search);
     if (params.has("reference")) {
-      showNotice("Payment received by the checkout page. Your licence will appear after Paystack's server confirmation.", "success");
+      showNotice("Payment return received. Your licence will appear after the payment provider confirms the transaction with ChurchFlow's server.", "success");
       window.history.replaceState({}, "", window.location.pathname);
       if (data.session?.user) await loadDashboard();
     }
