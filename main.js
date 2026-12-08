@@ -47,7 +47,12 @@ autoUpdater.autoInstallOnAppQuit = false;
 autoUpdater.on('checking-for-update', () => publishUpdateState('checking'));
 autoUpdater.on('update-available', (info) => { updateDownloadPercent = 0; publishUpdateState('available', { version: info.version, releaseNotes: typeof info.releaseNotes === 'string' ? info.releaseNotes : '' }); });
 autoUpdater.on('update-not-available', (info) => publishUpdateState('current', { version: info.version }));
-autoUpdater.on('download-progress', (progress) => {\n  // Keep the displayed percentage monotonic: differential downloads can report\n  // per-file progress and otherwise make the UI jump backwards between files.\n  updateDownloadPercent = Math.max(updateDownloadPercent, Math.min(100, Math.max(0, Math.round(progress.percent || 0))));\n  publishUpdateState('downloading', { percent: updateDownloadPercent, bytesPerSecond: Number(progress.bytesPerSecond) || 0, transferred: Number(progress.transferred) || 0, total: Number(progress.total) || 0 });\n});
+autoUpdater.on('download-progress', (progress) => {
+  // Keep the displayed percentage monotonic: differential downloads can report
+  // per-file progress and otherwise make the UI jump backwards between files.
+  updateDownloadPercent = Math.max(updateDownloadPercent, Math.min(100, Math.max(0, Math.round(progress.percent || 0))));
+  publishUpdateState('downloading', { percent: updateDownloadPercent, bytesPerSecond: Number(progress.bytesPerSecond) || 0, transferred: Number(progress.transferred) || 0, total: Number(progress.total) || 0 });
+});
 autoUpdater.on('update-downloaded', (info) => publishUpdateState('downloaded', { version: info.version }));
 autoUpdater.on('error', (error) => publishUpdateState('error', { message: error?.message || 'Update check failed.' }));
 
@@ -220,7 +225,8 @@ function extractPptxNotes(pptxPath) {
         return [...paragraph[0].matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)]
           .map((part) => decodeXml(part[1])).join('');
       }).map((text) => text.trim()).filter((text) => text && !/^\d+$/.test(text));
-      if (paragraphs.length) notes[slideNumber - 1] = paragraphs.join('\n');
+      if (paragraphs.length) notes[slideNumber - 1] = paragraphs.join('
+');
     }
     return notes;
   } catch (error) {
@@ -613,8 +619,13 @@ ipcMain.handle('churchflow:get-gospel-hymn', async (_event, hymnNumber) => {
   if (payload?.success !== true || !payload.data) throw new Error('This hymn could not be loaded from the online catalogue.');
   const hymn = payload.data;
   const parts = Array.isArray(hymn.verses) ? hymn.verses.map((v) => String(v || '').trim()).filter(Boolean) : [];
-  let body = parts.join('\n---\n');
-  if (hymn.chorus && typeof hymn.chorus === 'string') body += `${body ? '\n---\n' : ''}CHORUS\n${hymn.chorus.trim()}`;
+  let body = parts.join('
+---
+');
+  if (hymn.chorus && typeof hymn.chorus === 'string') body += `${body ? '
+---
+' : ''}CHORUS
+${hymn.chorus.trim()}`;
   return { id: number, number, title: String(hymn.title || hymn.titleWithHymnNumber || `Hymn ${number}`), category: String(hymn.category || 'Hymn'), body, source: 'Gospel Hymns & Songs', provider: 'gospel-hymns', sourceUrl: `${GOSPEL_HYMNS_API}/hymn/${number}` };
 });
 
@@ -650,7 +661,9 @@ ipcMain.handle('churchflow:get-lrclib-lyrics', async (_event, trackId) => {
   const track = await response.json();
   const synced = String(track.syncedLyrics || '');
   const plain = String(track.plainLyrics || '');
-  const body = plain.trim() || synced.split('\n').map((line) => line.replace(/^\s*\[[0-9:.]+\]\s*/, '')).filter(Boolean).join('\n').trim();
+  const body = plain.trim() || synced.split('
+').map((line) => line.replace(/^\s*\[[0-9:.]+\]\s*/, '')).filter(Boolean).join('
+').trim();
   if (!body) throw new Error('No plain or synced lyrics are available for this track.');
   return {
     id, title: String(track.trackName || track.name || 'Untitled track'),
@@ -709,9 +722,11 @@ ipcMain.handle('churchflow:get-lrc-red-lyrics', async (_event, trackIsrc) => {
         const response = await fetch(url, { headers, signal: AbortSignal.timeout(18000) });
         if (response.ok) {
           const lrc = await response.text();
-          body = lrc.split(/\r?\n/).map((line) =>
+          body = lrc.split(/\r?
+/).map((line) =>
             line.replace(/^(?:\s*\[[0-9:.]+\])+\s*/, '').trim()
-          ).filter((line) => line && !/^\[[a-z]{2,}:/i.test(line)).join('\n').trim();
+          ).filter((line) => line && !/^\[[a-z]{2,}:/i.test(line)).join('
+').trim();
         }
       }
     } catch (error) {
@@ -732,10 +747,13 @@ ipcMain.handle('churchflow:get-lrc-red-lyrics', async (_event, trackIsrc) => {
         .replace(/&#(\d+);/g, (_m, n) => String.fromCodePoint(Number(n)))
         .replace(/&#x([0-9a-f]+);/gi, (_m, n) => String.fromCodePoint(parseInt(n, 16)));
       const paragraphs = [...xml.matchAll(/<p\b[^>]*>([\s\S]*?)<[/]p>/gi)].map((match) =>
-        decode(match[1].replace(/<br[^>]*>/gi, '\n').replace(/<[^>]*>/g, '')).trim()
+        decode(match[1].replace(/<br[^>]*>/gi, '
+').replace(/<[^>]*>/g, '')).trim()
       ).filter(Boolean);
-      body = paragraphs.join('\n');
-      if (!body) body = decode(xml.replace(/<br[^>]*>/gi, '\n').replace(/<[^>]*>/g, '')).trim();
+      body = paragraphs.join('
+');
+      if (!body) body = decode(xml.replace(/<br[^>]*>/gi, '
+').replace(/<[^>]*>/g, '')).trim();
     }
   }
 
@@ -750,14 +768,21 @@ ipcMain.handle('churchflow:get-lrc-red-lyrics', async (_event, trackIsrc) => {
 
 function cleanLyricsXml(value) {
   return String(value || '')
-    .replace(/<br\s*\/?\s*>/gi, '\n')
-    .replace(/<\/(?:lines|verse|p)>/gi, '\n')
+    .replace(/<br\s*\/?\s*>/gi, '
+')
+    .replace(/<\/(?:lines|verse|p)>/gi, '
+')
     .replace(/<[^>]*>/g, '')
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, (_m, n) => String.fromCodePoint(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_m, n) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    .replace(/[ \t]+
+/g, '
+').replace(/
+{3,}/g, '
+
+').trim();
 }
 
 function parseOpenLyricsXml(xml, originalName) {
@@ -770,10 +795,13 @@ function parseOpenLyricsXml(xml, originalName) {
   for (const match of source.matchAll(/<verse\b[^>]*>([\s\S]*?)<\/verse>/gi)) {
     const verseSource = match[1];
     const lineBlocks = [...verseSource.matchAll(/<lines\b[^>]*>([\s\S]*?)<\/lines>/gi)].map((line) => cleanLyricsXml(line[1]));
-    const text = (lineBlocks.length ? lineBlocks : [cleanLyricsXml(verseSource)]).filter(Boolean).join('\n');
+    const text = (lineBlocks.length ? lineBlocks : [cleanLyricsXml(verseSource)]).filter(Boolean).join('
+');
     if (text) verses.push(text);
   }
-  const body = verses.join('\n---\n').trim();
+  const body = verses.join('
+---
+').trim();
   if (!body) return null;
   const authorsBlock = source.match(/<authors?\b[^>]*>([\s\S]*?)<\/authors?>/i);
   const author = authorsBlock ? cleanLyricsXml(authorsBlock[1].replace(/<\/?author[^>]*>/gi, '')) : '';
@@ -847,7 +875,8 @@ function ttmlToText(ttml) {
   const paragraphs = [...xml.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((match) =>
     cleanLyricsXml(match[1].replace(/<span\b[^>]*>/gi, '').replace(/<\/span>/gi, ''))
   ).filter(Boolean);
-  return paragraphs.join('\n').trim();
+  return paragraphs.join('
+').trim();
 }
 
 async function fetchBetterLyrics(track) {
