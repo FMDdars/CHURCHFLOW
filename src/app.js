@@ -220,7 +220,7 @@ function renderOnlineResults() {
   }
   if (!onlineResults.length) {
     const hint = document.createElement('p'); hint.className = 'empty-library';
-    hint.textContent = 'Search online catalogues by song title, artist, or a lyric line. Search runs automatically when you type.';
+    hint.textContent = 'Search online catalogues by song title or artist. Lyric-line searches are available in the Songs tab.';
     library.append(hint); return;
   }
   onlineResults.forEach((result) => {
@@ -766,6 +766,22 @@ async function openOnlineHymn(summary) {
     : 'This search result contains song information, but no lyrics were returned. Try searching by the full song title and artist, or import the song from an OpenLyrics collection.';
   $('#onlineStatus').textContent = `No lyrics found for “${summary.title}”. ${errors.slice(0, 4).join(' · ')}`;
 }
+function onlineMetadataMatchesQuery(result, queryText) {
+  const query = normalize(queryText);
+  const metadata = normalize(`${result?.title || ''} ${result?.artist || ''}`);
+  if (!query || !metadata) return false;
+  if (metadata.includes(query)) return true;
+  // Require every meaningful query word to match the title or artist.
+  // This prevents a lyric sentence from matching merely because one common
+  // word happens to appear in a song title.
+  const words = query.split(' ').filter((word) => word.length > 1);
+  const metadataWords = metadata.split(' ');
+  return words.length > 0 && words.every((word) => metadataWords.some((candidate) =>
+    candidate.includes(word)
+    || (word.length >= 4 && editDistance(word, candidate) <= Math.max(1, Math.floor(word.length * 0.25)))
+  ));
+}
+
 async function searchOnline() {
   const query = $('#search').value.trim();
   const requestId = ++onlineSearchRequest;
@@ -784,15 +800,14 @@ async function searchOnline() {
     const sourceStatus = [];
     settled.forEach((entry, index) => {
       if (entry.status === 'fulfilled') {
-        results.push(...(Array.isArray(entry.value) ? entry.value : []));
-        sourceStatus.push(`${names[index]}: ${entry.value?.length || 0}`);
+        const titleArtistMatches = (Array.isArray(entry.value) ? entry.value : []).filter((item) => onlineMetadataMatchesQuery(item, query));
+        results.push(...titleArtistMatches);
+        sourceStatus.push(`${names[index]}: ${titleArtistMatches.length}`);
       } else sourceStatus.push(`${names[index]}: unavailable`);
     });
-    const localMatches = data.items.filter((item) => item.type === 'song')
-      .map((item) => ({ item, score: searchScore(item, query) }))
-      .filter((entry) => entry.score > 0)
-      .sort((a, b) => b.score - a.score).slice(0, 20)
-      .map(({ item }) => ({ id: item.id, title: item.title, artist: 'Saved on this computer', body: item.body, source: item.source || 'Local library', provider: 'local', sourceUrl: 'https://docs.openlyrics.org/' }));
+    const localMatches = data.items.filter((item) => item.type === 'song' && onlineMetadataMatchesQuery(item, query))
+      .slice(0, 20)
+      .map((item) => ({ id: item.id, title: item.title, artist: 'Saved on this computer', body: item.body, source: item.source || 'Local library', provider: 'local', sourceUrl: 'https://docs.openlyrics.org/' }));
     results.push(...localMatches);
     const betterCandidates = results.filter((item) => item.provider === 'lyrics-ovh' || item.provider === 'lrclib' || item.provider === 'lrc-red')
       .sort((a, b) => (b.provider === 'lyrics-ovh' ? 1 : 0) - (a.provider === 'lyrics-ovh' ? 1 : 0))
@@ -800,8 +815,9 @@ async function searchOnline() {
     if (betterCandidates.length) {
       try {
         const better = await window.churchflowDesktop.searchBetterLyrics(betterCandidates);
-        results.push(...better);
-        sourceStatus.push(`Better Lyrics cached: ${better.length}`);
+        const titleArtistMatches = better.filter((item) => onlineMetadataMatchesQuery(item, query));
+        results.push(...titleArtistMatches);
+        sourceStatus.push(`Better Lyrics cached: ${titleArtistMatches.length}`);
       } catch { sourceStatus.push('Better Lyrics: unavailable'); }
     }
     if (requestId !== onlineSearchRequest) return;
@@ -987,7 +1003,7 @@ document.querySelectorAll('.tab').forEach((button) => {
         searchOnline();
       } else {
         onlineResults = [];
-        $('#onlineStatus').textContent = 'Enter a song title, artist, or lyric line. ChurchFlow will search all connected online lyrics sources automatically.';
+        $('#onlineStatus').textContent = 'Enter a song title or artist. Online lyrics search does not search inside song lyrics.';
         renderOnlineResults();
         $('#search').focus();
       }
