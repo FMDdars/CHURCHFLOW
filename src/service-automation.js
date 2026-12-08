@@ -166,15 +166,16 @@
   function goToNextServiceItem() {
     const items = serviceItems(), index = items.findIndex((item) => item.classList.contains('selected'));
     if (index < 0 || index >= items.length - 1) return;
-    const next = items[index + 1]; stopTimer(); next.click();
+    const next = items[index + 1]; stopTimer();
+    items[index + 1].click();
     addHistory('Next segment selected', next, 'Selected for preparation; use Go live when ready.');
     setStatus('Next item selected for preparation. Use Go live when you are ready.', 'ready');
   }
   async function init() {
     try {
       const access = await Promise.all([
-        window.churchflowDesktop && window.churchflowDesktop.checkProFeatureAccess ? window.churchflowDesktop.checkProFeatureAccess('service-automation') : null,
-        window.churchflowDesktop && window.churchflowDesktop.checkProFeatureAccess ? window.churchflowDesktop.checkProFeatureAccess('service-history') : null
+        window.churchflowDesktop?.checkProFeatureAccess?.('service-automation'),
+        window.churchflowDesktop?.checkProFeatureAccess?.('service-history')
       ]);
       allowed = access[0] && access[0].allowed === true;
       historyAllowed = access[1] && access[1].allowed === true;
