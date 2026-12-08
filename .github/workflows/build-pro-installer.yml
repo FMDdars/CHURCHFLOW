@@ -24,6 +24,7 @@ jobs:
       SUPABASE_URL: https://owbmfwnkkcrkeaxetktc.supabase.co
       PRO_BUCKET: pro-downloads
       PRO_OBJECT: ChurchFlow-Pro-Setup-x64.exe
+      PRO_CHUNK_BYTES: 33554432
     steps:
       - name: Check out main
         uses: actions/checkout@v5
@@ -85,14 +86,47 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Upload Pro installer to the private Supabase bucket
+      - name: Upload installer in private storage-sized chunks
         shell: pwsh
         run: |
-          $installer = "dist-pro/ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe"
-          $uri = "$env:SUPABASE_URL/storage/v1/object/$env:PRO_BUCKET/$env:PRO_OBJECT"
-          $status = & curl.exe --silent --show-error --output upload-response.txt --write-out "%{http_code}" --request POST $uri --header "Authorization: Bearer $env:SUPABASE_SERVICE_ROLE_KEY" --header "apikey: $env:SUPABASE_SERVICE_ROLE_KEY" --header "x-upsert: true" --header "Content-Type: application/octet-stream" --data-binary "@$installer"
-          $responseBody = if (Test-Path upload-response.txt) { Get-Content upload-response.txt -Raw } else { "(empty response)" }
-          if ($LASTEXITCODE -ne 0 -or $status -notin @("200", "201")) {
-            throw "Private Supabase upload failed (HTTP $status): $responseBody"
+          $installer = (Resolve-Path "dist-pro/ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe").Path
+          $partPrefix = "$env:PRO_OBJECT.parts"
+          $chunkBytes = [int]$env:PRO_CHUNK_BYTES
+          $inputStream = [System.IO.File]::OpenRead($installer)
+          $buffer = New-Object byte[] $chunkBytes
+          $parts = [System.Collections.Generic.List[string]]::new()
+          $index = 0
+          try {
+            while (($read = $inputStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+              $partName = ("part-{0:D3}" -f $index)
+              $partPath = Join-Path $env:RUNNER_TEMP $partName
+              $outputStream = [System.IO.File]::Open($partPath, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write)
+              try { $outputStream.Write($buffer, 0, $read) } finally { $outputStream.Dispose() }
+              $objectPath = "$partPrefix/$partName"
+              $uri = "$env:SUPABASE_URL/storage/v1/object/$env:PRO_BUCKET/$objectPath"
+              $status = & curl.exe --silent --show-error --output upload-response.txt --write-out "%{http_code}" --request POST $uri --header "Authorization: Bearer $env:SUPABASE_SERVICE_ROLE_KEY" --header "apikey: $env:SUPABASE_SERVICE_ROLE_KEY" --header "x-upsert: true" --header "Content-Type: application/octet-stream" --data-binary "@$partPath"
+              $responseBody = if (Test-Path upload-response.txt) { Get-Content upload-response.txt -Raw } else { "(empty response)" }
+              if ($LASTEXITCODE -ne 0 -or $status -notin @("200", "201")) {
+                throw "Private Pro part $index upload failed (HTTP $status): $responseBody"
+              }
+              $parts.Add($objectPath)
+              Remove-Item $partPath -Force
+              Write-Host "Uploaded private installer part $index ($read bytes)."
+              $index++
+            }
+          } finally { $inputStream.Dispose() }
+          $manifest = @{
+            fileName = "ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe"
+            totalBytes = (Get-Item $installer).Length
+            parts = @($parts)
+          } | ConvertTo-Json -Depth 4
+          $manifestPath = "$env:PRO_OBJECT.manifest.json"
+          $manifestFile = Join-Path $env:RUNNER_TEMP "pro-download-manifest.json"
+          [System.IO.File]::WriteAllText($manifestFile, $manifest, [System.Text.UTF8Encoding]::new($false))
+          $manifestUri = "$env:SUPABASE_URL/storage/v1/object/$env:PRO_BUCKET/$manifestPath"
+          $manifestStatus = & curl.exe --silent --show-error --output upload-response.txt --write-out "%{http_code}" --request POST $manifestUri --header "Authorization: Bearer $env:SUPABASE_SERVICE_ROLE_KEY" --header "apikey: $env:SUPABASE_SERVICE_ROLE_KEY" --header "x-upsert: true" --header "Content-Type: application/json" --data-binary "@$manifestFile"
+          $manifestBody = if (Test-Path upload-response.txt) { Get-Content upload-response.txt -Raw } else { "(empty response)" }
+          if ($LASTEXITCODE -ne 0 -or $manifestStatus -notin @("200", "201")) {
+            throw "Private Pro download manifest upload failed (HTTP $manifestStatus): $manifestBody"
           }
-          Write-Host "Uploaded the Pro installer to the private bucket. It is not exposed as a public GitHub release asset."
+          Write-Host "Uploaded $($parts.Count) private chunks and the signed-download manifest."
