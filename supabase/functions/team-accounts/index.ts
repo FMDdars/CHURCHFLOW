@@ -45,6 +45,7 @@ Deno.serve(async (req) => {
     const token = String(body.token || "");
     const email = normalizeEmail(user.email);
     if (!/^[A-Za-z0-9_-]{32,160}$/.test(token) || !email) return reply({ error: "This invitation link is invalid." }, 400);
+    if (!user.email_confirmed_at) return reply({ error: "Verify your email address before accepting a team invitation." }, 403);
     const tokenHash = await digest(token);
     const { data, error } = await admin.rpc("accept_church_team_invitation", {
       p_token_hash: tokenHash,
