@@ -1467,6 +1467,7 @@ ipcMain.handle('churchflow:controller-state', (_event, state) => {
     selectedSongBody: String(state.selectedSongBody || '').slice(0, 100000),
     selectedSongStyle: state.selectedSongStyle && typeof state.selectedSongStyle === 'object' ? state.selectedSongStyle : {},
     onlineResults: Array.isArray(state.onlineResults) ? state.onlineResults.slice(0, 40).map((item) => ({ id: String(item.id || '').slice(0, 100), title: String(item.title || '').slice(0, 160), artist: String(item.artist || '').slice(0, 160), provider: String(item.provider || '').slice(0, 40), source: String(item.source || '').slice(0, 80), number: String(item.number || '').slice(0, 20), category: String(item.category || '').slice(0, 80) })) : [],
+    onlineStatus: String(state.onlineStatus || '').slice(0, 500),
     onlinePreview: state.onlinePreview && typeof state.onlinePreview === 'object' ? { title: String(state.onlinePreview.title || '').slice(0, 160), artist: String(state.onlinePreview.artist || '').slice(0, 160), body: String(state.onlinePreview.body || '').slice(0, 100000), source: String(state.onlinePreview.source || '').slice(0, 80) } : null,
     liveTitle: String(state.liveTitle || '').slice(0, 160),
     liveIndex: Math.max(0, Number(state.liveIndex) || 0),
