@@ -2,6 +2,11 @@ name: Build and publish private ChurchFlow Pro installer
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/build-pro-installer.yml
 
 permissions:
   contents: read
