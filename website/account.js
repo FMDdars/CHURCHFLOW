@@ -150,17 +150,60 @@ async function loadDashboard() {
     "Welcome, " + (currentUser.user_metadata?.full_name || currentUser.email.split("@")[0]);
   document.getElementById("accountEmail").textContent = currentUser.email;
 
-  const [{ data: entitlementData, error: entitlementError }, { data: orders, error: ordersError }] = await Promise.all([
+  const [{ data: entitlementData, error: entitlementError }, { data: orders, error: ordersError }, { data: devices, error: devicesError }] = await Promise.all([
     supabase.from("pro_entitlements").select("plan_id,status,starts_at,expires_at").maybeSingle(),
-    supabase.from("pro_orders").select("plan_id,currency,amount_minor,status,provider,created_at").order("created_at", { ascending: false }).limit(10)
+    supabase.from("pro_orders").select("plan_id,currency,amount_minor,status,provider,created_at").order("created_at", { ascending: false }).limit(10),
+    supabase.from("pro_device_activations").select("device_id,device_name,status,activated_at,last_seen_at").order("activated_at", { ascending: false })
   ]);
 
   if (entitlementError) throw entitlementError;
   if (ordersError) throw ordersError;
+  if (devicesError) throw devicesError;
   entitlement = entitlementData;
   renderEntitlement();
   renderOrders(orders || []);
+  renderDevices(devices || []);
   await loadPrices();
+}
+
+function renderDevices(devices) {
+  const list = document.getElementById("deviceList");
+  list.replaceChildren();
+  if (!devices.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "No computers have been activated yet.";
+    list.append(empty);
+    return;
+  }
+  for (const device of devices) {
+    const row = document.createElement("div");
+    row.className = "order-row";
+    const left = document.createElement("span");
+    left.textContent = device.device_name + " · " + (device.status === "active" ? "Active" : "Deactivated");
+    const right = document.createElement("span");
+    right.textContent = "Last used " + new Date(device.last_seen_at).toLocaleDateString();
+    if (device.status === "active") {
+      const action = document.createElement("button");
+      action.type = "button";
+      action.className = "text-action";
+      action.textContent = "Deactivate";
+      action.addEventListener("click", async () => {
+        action.disabled = true;
+        const { data, error } = await supabase.functions.invoke("deactivate-device", { body: { deviceId: device.device_id } });
+        if (error || !data?.deactivated) {
+          action.disabled = false;
+          showNotice(data?.error || error?.message || "Could not deactivate this device.", "error");
+          return;
+        }
+        showNotice("Device deactivated.", "success");
+        await loadDashboard();
+      });
+      right.append(" · ", action);
+    }
+    row.append(left, right);
+    list.append(row);
+  }
 }
 
 function renderOrders(orders) {
