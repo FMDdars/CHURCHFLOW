@@ -118,6 +118,7 @@ const remoteRelay = fs.existsSync(path.join(root, 'supabase/functions/remote-con
 if (!remoteRelay.includes('host-create') || !remoteRelay.includes('host-poll') || !remoteRelay.includes('controller_user_id') || !remoteRelay.includes('operatorCommands')) problems.push('The secure Pro remote relay must verify hosts, pair team members and enforce operator permissions.');
 if (!mainJs.includes("churchflow:remote-controller-start") || !mainJs.includes("churchflow:remote-controller-command") || !preloadJs.includes('onRemoteControllerCommand') || !appJs.includes('onRemoteControllerCommand?.(handleControllerCommand)')) problems.push('The desktop Pro remote-controller host and command bridge is incomplete.');
 if (!html.includes('id="enableProRemoteController"') || !html.includes('id="proRemotePairingCode"') || !html.includes('remote-controller.html')) problems.push('The desktop Pro remote-controller pairing controls are incomplete.');
+if (!fs.readFileSync(path.join(root, 'supabase/config.toml'), 'utf8').includes('[functions.remote-control]') || !fs.readFileSync(path.join(root, '.github/workflows/deploy-supabase.yml'), 'utf8').includes('remote-control')) problems.push('The authenticated remote-control function must be configured and included in backend deployment.');
 
 const proBuildConfigPath = path.join(root, 'build/electron-builder.pro.yml');
 if (!fs.existsSync(proBuildConfigPath)) problems.push('The separate private ChurchFlow Pro installer build configuration is missing.');
