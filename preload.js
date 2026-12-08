@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   proSignOut: () => ipcRenderer.invoke('churchflow:pro-sign-out'),
   proActivateDevice: () => ipcRenderer.invoke('churchflow:pro-activate-device'),
   proValidateDevice: () => ipcRenderer.invoke('churchflow:pro-validate-device'),
+  cloudBackupSave: (request) => ipcRenderer.invoke('churchflow:cloud-backup-save', request),
+  cloudBackupRestore: (passphrase) => ipcRenderer.invoke('churchflow:cloud-backup-restore', passphrase),
   searchGospelHymns: (query) => ipcRenderer.invoke('churchflow:search-gospel-hymns', query),
   getGospelHymn: (number) => ipcRenderer.invoke('churchflow:get-gospel-hymn', number),
   searchLrclib: (query) => ipcRenderer.invoke('churchflow:search-lrclib', query),

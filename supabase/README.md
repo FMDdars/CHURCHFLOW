@@ -141,3 +141,10 @@ Flutterwave webhook confirmation is required because a browser callback can fail
 - Device activation endpoints require a valid signed-in user session and an active, unexpired entitlement. The default device cap is two and can be changed with `CHURCHFLOW_PRO_MAX_DEVICES`.
 - The payment webhook records the verified Flutterwave transaction ID against its order. Configure a separate Flutterwave V3 refund webhook URL ending in `/functions/v1/flutterwave-refund-webhook` and enable refund notifications in the Flutterwave dashboard. The refund function retrieves each refund from Flutterwave before recording it. Partial refunds are tracked; a fully refunded order is marked refunded and only the entitlement sourced from that order is deactivated. Refund webhook behavior must be exercised in test mode before live launch.
 - Do not use a public GitHub Release URL for a paid installer if download access is meant to be restricted. The private bucket and short-lived signed URL are used for that reason.
+
+
+## ChurchFlow Pro desktop cloud backup
+
+The desktop settings panel provides manual encrypted backup and restore for the local ChurchFlow library. It includes saved library data, imported PowerPoint/PDF source files and generated PDFs, plus imported background media. The desktop encrypts the archive locally with AES-256-GCM and a passphrase-derived key before sending it to the authenticated `cloud-backup` Edge Function. The passphrase is not stored or sent to the server. Users must keep it safe to restore on another computer.
+
+Cloud backup is limited to the API's 8 MB encrypted payload limit. Saves use revision checks; a conflict is reported rather than silently replacing a newer cloud backup. Restore requires explicit confirmation before replacing the current local library. The cloud-backup migration and Edge Function must be deployed to the Supabase project before this feature can be used.

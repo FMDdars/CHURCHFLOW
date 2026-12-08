@@ -36,7 +36,7 @@
           : ' · Pro licence found. Activate this computer before using Pro features.')
         : ' · No active Pro licence on this account.'));
   };
-  const refresh = async () => { try { render(await desktop.getProAccountStatus()); } catch (error) { show(error.message || 'Could not load account status.', true); } };
+  const refresh = async () => { try { const account = await desktop.getProAccountStatus(); render(account); window.dispatchEvent(new CustomEvent('churchflow:pro-status-updated', { detail: account })); } catch (error) { show(error.message || 'Could not load account status.', true); window.dispatchEvent(new CustomEvent('churchflow:pro-status-updated', { detail: null })); } };
   signInForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const button = signInForm.querySelector('button[type="submit"]'); button.disabled = true;
