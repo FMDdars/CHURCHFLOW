@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_deployment:
-        description: "Type DEPLOY to apply database migrations and deploy all twelve Edge Functions"
+        description: "Type DEPLOY to apply database migrations and deploy all thirteen Edge Functions"
         required: true
         type: string
 
@@ -62,6 +62,7 @@ jobs:
             cloud-backup
             team-accounts
             team-media
+            team-services
             remote-control
           )
           for function_name in "${functions[@]}"; do
@@ -70,4 +71,4 @@ jobs:
           done
 
       - name: Deployment summary
-        run: echo "Database migrations and all twelve ChurchFlow Pro Edge Functions were deployed. Flutterwave secrets, approved prices, and the private Pro installer still require separate configuration."
+        run: echo "Database migrations and all thirteen ChurchFlow Pro Edge Functions were deployed. Flutterwave secrets, approved prices, and the private Pro installer still require separate configuration."
