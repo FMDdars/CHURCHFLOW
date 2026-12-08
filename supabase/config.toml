@@ -11,3 +11,6 @@ verify_jwt = true
 
 [functions.flutterwave-webhook]
 verify_jwt = false
+
+[functions.remote-control]
+verify_jwt = true
