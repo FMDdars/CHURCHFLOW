@@ -29,18 +29,20 @@ Deno.serve(async(req)=>{
  if(action==="list"){
   const {data,error}=await admin.from("church_team_services").select("id,title,scheduled_for,notes,service_order,created_by,created_at,updated_at").eq("team_id",device.team_id).is("archived_at",null).order("scheduled_for",{ascending:true,nullsFirst:false}).order("updated_at",{ascending:false}).limit(100);
   if(error)return reply({error:"Could not load the shared service plans."},500);
-  return reply({plans:data||[]});
+  return reply({plans:(data||[]).map((plan:any)=>({...plan,canDelete:plan.created_by===user.id||["owner","admin"].includes(membership.role)}))});
  }
  if(action==="save"){
   const title=String(body.title||"").trim().slice(0,120),notes=String(body.notes||"").slice(0,2000),id=body.id?String(body.id):"";
-  const scheduledFor=body.scheduledFor?new Date(String(body.scheduledFor)).toISOString():null;
+  const scheduledDate=body.scheduledFor?new Date(String(body.scheduledFor)):null;
+  if(scheduledDate&&!Number.isFinite(scheduledDate.getTime()))return reply({error:"Choose a valid service date and time."},400);
+  const scheduledFor=scheduledDate?scheduledDate.toISOString():null;
   const order=Array.isArray(body.serviceOrder)?body.serviceOrder.slice(0,200):null;
   if(title.length<2||!order||order.length>200)return reply({error:"Enter a plan title and a valid service order."},400);
   const safeOrder=[];
   for(const entry of order){
    if(!entry||typeof entry!=="object")return reply({error:"The service order contains an invalid item."},400);
    const itemId=String(entry.id||"").slice(0,100),itemTitle=String(entry.title||"").trim().slice(0,160),type=String(entry.type||"song");
-   if(!itemId||!itemTitle||!["song","presentation","text"].includes(type))return reply({error:"The service order contains an invalid item."},400);
+   if(!itemId||!itemTitle||!/^[a-z][a-z0-9-]{0,29}$/i.test(type))return reply({error:"The service order contains an invalid item."},400);
    safeOrder.push({id:itemId,title:itemTitle,type});
   }
   if(JSON.stringify(safeOrder).length>24000)return reply({error:"This service plan is too large to sync."},413);
