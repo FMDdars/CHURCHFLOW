@@ -21,7 +21,7 @@ const requiredFiles = [
   '.github/workflows/windows-installer.yml',
   'website/account.html', 'website/account.js', 'website/account.css', 'website/remote-controller.html', 'website/remote-controller.js', 'website/remote-controller.css',
   'supabase/functions/team-accounts/index.ts', 'supabase/migrations/20261208000700_pro_team_accounts.sql',
-  'supabase/functions/team-media/index.ts', 'supabase/migrations/20261208000800_pro_team_media.sql', 'supabase/functions/remote-control/index.ts', 'supabase/migrations/20261208001000_pro_remote_control.sql'
+  'supabase/functions/team-media/index.ts', 'supabase/migrations/20261208000800_pro_team_media.sql', 'supabase/functions/remote-control/index.ts', 'supabase/migrations/20261208001000_pro_remote_control.sql', 'supabase/migrations/20261208001100_pro_pastor_role.sql'
 ];
 const problems = [];
 const iconPath = path.join(root, 'assets/churchflow.ico');
@@ -115,7 +115,7 @@ const remoteControllerJs = fs.existsSync(path.join(root, 'website/remote-control
 try { new vm.Script(remoteControllerJs.replace(/^import\\s+\\{\\s*createClient\\s*\\}\\s+from\\s+[^;]+;\\s*/m, ''), { filename: 'website/remote-controller.js' }); }
 catch (error) { problems.push('website/remote-controller.js syntax error: ' + error.message); }
 const remoteRelay = fs.existsSync(path.join(root, 'supabase/functions/remote-control/index.ts')) ? fs.readFileSync(path.join(root, 'supabase/functions/remote-control/index.ts'), 'utf8') : '';
-if (!remoteRelay.includes('host-create') || !remoteRelay.includes('host-poll') || !remoteRelay.includes('controller_user_id') || !remoteRelay.includes('operatorCommands')) problems.push('The secure Pro remote relay must verify hosts, pair team members and enforce operator permissions.');
+if (!remoteRelay.includes('host-create') || !remoteRelay.includes('host-poll') || !remoteRelay.includes('controller_user_id') || !remoteRelay.includes('operatorCommands') || !remoteRelay.includes('pastorCommands')) problems.push('The secure Pro remote relay must verify hosts, pair team members and enforce operator permissions.');
 if (!mainJs.includes("churchflow:remote-controller-start") || !mainJs.includes("churchflow:remote-controller-command") || !preloadJs.includes('onRemoteControllerCommand') || !appJs.includes('onRemoteControllerCommand?.(handleControllerCommand)')) problems.push('The desktop Pro remote-controller host and command bridge is incomplete.');
 if (!html.includes('id="enableProRemoteController"') || !html.includes('id="proRemotePairingCode"') || !html.includes('remote-controller.html')) problems.push('The desktop Pro remote-controller pairing controls are incomplete.');
 if (!fs.readFileSync(path.join(root, 'supabase/config.toml'), 'utf8').includes('[functions.remote-control]') || !fs.readFileSync(path.join(root, '.github/workflows/deploy-supabase.yml'), 'utf8').includes('remote-control')) problems.push('The authenticated remote-control function must be configured and included in backend deployment.');
