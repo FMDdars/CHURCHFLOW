@@ -661,7 +661,7 @@ ipcMain.handle('churchflow:pro-sign-in', async (_event, credentials) => {
   writeProSession({ ...session, expires_at: Date.now() + Number(session.expires_in || 3600) * 1000 });
   return { signedIn: true, email: session.user?.email || email };
 });
-ipcMain.handle('churchflow:pro-sign-out', () => { clearProSession(); return { signedOut: true }; });
+ipcMain.handle('churchflow:pro-sign-out', async () => { await stopProRemoteController(true); clearProSession(); return { signedOut: true }; });
 ipcMain.handle('churchflow:pro-activate-device', async () => {
   const result = await proFunction('activate-device', { deviceId: getProDeviceId(), deviceName: os.hostname() || 'ChurchFlow computer' });
   return { ...result, message: 'This computer is activated for ChurchFlow Pro.' };
@@ -1354,6 +1354,49 @@ function stopControllerServer() {
   controllerServer = null; controllerToken = null; controllerPairCode = null; controllerQrDataUrl = null; controllerPairAttempts.clear();
   return { running: false };
 }
+
+let proRemoteSession = null, proRemotePollTimer = null, proRemotePollBusy = false;
+async function pollProRemoteController() {
+  if (!proRemoteSession || proRemotePollBusy) return;
+  proRemotePollBusy = true;
+  try {
+    const result = await proFunction('remote-control', { action:'host-poll', sessionId:proRemoteSession.sessionId, hostToken:proRemoteSession.hostToken, deviceId:getProDeviceId() });
+    if (result.active !== true) { stopProRemoteController(false); return; }
+    for (const entry of result.commands || []) {
+      if (!mainWindow || mainWindow.isDestroyed()) continue;
+      const payload = entry.payload && typeof entry.payload === 'object' ? entry.payload : {};
+      const command = ['settings','select','service-add','service-reorder'].includes(entry.command) ? { ...payload, type:entry.command } : entry.command;
+      mainWindow.webContents.send('churchflow:remote-controller-command', command);
+    }
+  } catch (error) { console.warn('Pro remote controller poll failed:', error.message); }
+  finally { proRemotePollBusy = false; }
+}
+async function startProRemoteController() {
+  if (proRemoteSession) return getProRemoteControllerStatus();
+  const access = await checkProFeatureAccess('internet-controller');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
+  const result = await proFunction('remote-control', { action:'host-create', deviceId:getProDeviceId() });
+  if (!result.started || !result.sessionId || !result.hostToken || !result.pairingCode) throw new Error('The secure remote session could not be started.');
+  proRemoteSession = { sessionId:result.sessionId, hostToken:result.hostToken, pairingCode:result.pairingCode, expiresAt:result.expiresAt };
+  proRemotePollTimer = setInterval(pollProRemoteController, 1500);
+  if (proRemotePollTimer.unref) proRemotePollTimer.unref();
+  pollProRemoteController().catch(() => {});
+  return getProRemoteControllerStatus();
+}
+function getProRemoteControllerStatus() {
+  return proRemoteSession ? { running:true, sessionId:proRemoteSession.sessionId, pairingCode:proRemoteSession.pairingCode, expiresAt:proRemoteSession.expiresAt } : { running:false };
+}
+async function stopProRemoteController(revoke = true) {
+  if (proRemotePollTimer) clearInterval(proRemotePollTimer);
+  proRemotePollTimer = null;
+  const current = proRemoteSession; proRemoteSession = null;
+  if (revoke && current) { try { await proFunction('remote-control', { action:'revoke', sessionId:current.sessionId }); } catch (error) { console.warn('Remote session revocation pending:', error.message); } }
+  return { running:false };
+}
+ipcMain.handle('churchflow:remote-controller-start', startProRemoteController);
+ipcMain.handle('churchflow:remote-controller-stop', () => stopProRemoteController(true));
+ipcMain.handle('churchflow:remote-controller-status', getProRemoteControllerStatus);
+
 ipcMain.handle('churchflow:controller-start', startControllerServer);
 ipcMain.handle('churchflow:controller-stop', stopControllerServer);
 ipcMain.handle('churchflow:controller-status', () => ({ running: Boolean(controllerServer), port: CONTROLLER_PORT, addresses: controllerServer ? controllerAddresses() : [], pairingCode: controllerServer ? controllerPairCode : null, qrDataUrl: controllerServer ? controllerQrDataUrl : null }));
@@ -1396,7 +1439,18 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
-app.on('before-quit', () => {
+let remoteCleanupAllowsQuit = false;
+app.on('before-quit', (event) => {
+  if (proRemoteSession && !remoteCleanupAllowsQuit) {
+    event.preventDefault();
+    const cleanup = stopProRemoteController(true).catch(() => {});
+    const timeout = new Promise((resolve) => setTimeout(resolve, 3000));
+    Promise.race([cleanup, timeout]).finally(() => {
+      remoteCleanupAllowsQuit = true;
+      app.quit();
+    });
+    return;
+  }
   stopControllerServer();
   if (ndiTimer) clearInterval(ndiTimer);
   if (ndiNative) { try { ndiNative.close(); } catch { /* exiting */ } }
