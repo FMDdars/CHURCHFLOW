@@ -1,0 +1,50 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const siteOrigin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || "https://fmddars.github.io";
+const corsHeaders = {
+  "Access-Control-Allow-Origin": siteOrigin,
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function reply(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader) return reply({ error: "Sign in to access your download." }, 401);
+
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!;
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY")!;
+  const bucket = Deno.env.get("CHURCHFLOW_PRO_DOWNLOAD_BUCKET") || "pro-downloads";
+  const objectPath = Deno.env.get("CHURCHFLOW_PRO_DOWNLOAD_OBJECT");
+  if (!url || !anon || !service || !objectPath) return reply({ error: "The Pro download is not published yet." }, 503);
+
+  const userClient = createClient(url, anon, {
+    global: { headers: { Authorization: authHeader } },
+    auth: { persistSession: false },
+  });
+  const { data: userData, error: userError } = await userClient.auth.getUser();
+  if (userError || !userData.user) return reply({ error: "Your session could not be verified." }, 401);
+
+  const admin = createClient(url, service, { auth: { persistSession: false } });
+  const { data: entitlement, error } = await admin.from("pro_entitlements")
+    .select("status,expires_at").eq("user_id", userData.user.id).maybeSingle();
+  if (error) return reply({ error: "Could not check your licence." }, 500);
+  if (!entitlement || entitlement.status !== "active" ||
+      (entitlement.expires_at && new Date(entitlement.expires_at).getTime() <= Date.now())) {
+    return reply({ error: "An active ChurchFlow Pro licence is required to download this edition." }, 403);
+  }
+
+  const { data: signed, error: signError } = await admin.storage.from(bucket).createSignedUrl(objectPath, 60);
+  if (signError || !signed?.signedUrl) return reply({ error: "The Pro installer is not available yet." }, 503);
+  return reply({ downloadUrl: signed.signedUrl, expiresIn: 60 });
+});
