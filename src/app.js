@@ -22,6 +22,11 @@ let showMyLyricsLibrary = false;
 let onlineSearchTimer = null;
 let onlineSearchRequest = 0;
 let loadedOnlineHymn = null;
+let editingLyricsStyle = null;
+let controllerPreviewDataUrl = '';
+let controllerPreviewBusy = false;
+let animatedBackgroundBusy = false;
+let backgroundRefreshUrl = '';
 let pdfjsPromise = null;
 const presentationDocs = new Map();
 let ndiActive = false;
@@ -48,33 +53,23 @@ function save() {
   $('#saveStatus').textContent = 'Saved locally';
 }
 
+function getLyricsStyle(item) {
+ const style=item?.lyricsStyle&&typeof item.lyricsStyle==='object'?item.lyricsStyle:{};
+ return {fontFamily:['Arial','Inter','Georgia','Verdana','Tahoma','Trebuchet MS'].includes(style.fontFamily)?style.fontFamily:'Arial',
+ fontSize:Math.max(28,Math.min(100,Number(style.fontSize)||62)),fontColor:/^#[0-9a-f]{6}$/i.test(String(style.fontColor||''))?style.fontColor:'#ffffff',
+ textAlign:['left','center','right'].includes(style.textAlign)?style.textAlign:'center',
+ verticalPosition:Math.max(10,Math.min(90,Number(style.verticalPosition)||(data.outputMode==='lower-third'?82:50))),
+ horizontalPosition:Math.max(10,Math.min(90,Number(style.horizontalPosition)||50)),bold:Boolean(style.bold),italic:Boolean(style.italic)};
+}
+function lyricsFont(style){return `${style.italic?'italic ':''}${style.bold?'700':'400'} ${style.fontSize}px "${style.fontFamily}"`;}
+
 function songSlideLayout(item) {
-  const maxLines = Math.max(1, Math.min(8, Number(data.lyricsLinesPerSlide) || 4));
-  const lowerThird = data.outputMode === 'lower-third';
-  const fontSize = lowerThird
-    ? Math.max(28, Math.min(62, Math.floor(300 / (maxLines * 1.28))))
-    : 62;
-  const measure = document.createElement('canvas').getContext('2d');
-  measure.font = `${lowerThird ? '600' : '400'} ${fontSize}px Arial`;
-  const maxWidth = lowerThird ? 1720 : 1560;
-  // Normalize line endings from local edits and online lyric providers before
-  // pagination. Treat separator-only lines as stanza breaks even when the
-  // source includes surrounding spaces or uses a different newline style.
-  const normalizedBody = String(item?.body || '')
-    .replace(/\r\n?/g, '\n')
-    .replace(/[\u2028\u2029]/g, '\n');
-  const sourceLines = normalizedBody.split('\n');
-  const lyricLines = sourceLines
-    .filter((line) => !/^\s*(?:-{3,}|={3,}|\*{3,})\s*$/.test(line))
-    .flatMap((line) => wrapCanvasText(measure, line.trim(), maxWidth))
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const pages = [];
-  for (let index = 0; index < lyricLines.length; index += maxLines) {
-    const page = lyricLines.slice(index, index + maxLines);
-    if (page.length) pages.push(page);
-  }
-  return { pages: pages.length ? pages : [[]], fontSize, maxWidth, lowerThird };
+ const maxLines=Math.max(1,Math.min(8,Number(data.lyricsLinesPerSlide)||4)),lowerThird=data.outputMode==='lower-third',style=getLyricsStyle(item);
+ const measure=document.createElement('canvas').getContext('2d');measure.font=lyricsFont(style);const maxWidth=lowerThird?1720:1560;
+ const normalizedBody=String(item?.body||'').replace(/\r\n?/g,'\n').replace(/[\u2028\u2029]/g,'\n');
+ const lyricLines=normalizedBody.split('\n').filter(line=>!/^\s*(?:-{3,}|={3,}|\*{3,})\s*$/.test(line)).flatMap(line=>wrapCanvasText(measure,line.trim(),maxWidth)).map(line=>line.trim()).filter(Boolean);
+ const pages=[];for(let index=0;index<lyricLines.length;index+=maxLines){const page=lyricLines.slice(index,index+maxLines);if(page.length)pages.push(page);}
+ return {pages:pages.length?pages:[[]],fontSize:style.fontSize,maxWidth,lowerThird};
 }
 
 function slides(item) {
@@ -362,37 +357,15 @@ function paint(element, item, index, blank = false) {
   wrap.append(heading, paragraph); element.append(wrap);
 }
 
-function drawSongThumbnail(canvas, item, content) {
-  const context = canvas.getContext('2d', { alpha: true });
-  if (!context) return;
-  const width = canvas.width;
-  const height = canvas.height;
-  const lowerThird = data.outputMode === 'lower-third';
-  context.clearRect(0, 0, width, height);
-
-  if (!lowerThird) {
-    const gradient = context.createRadialGradient(width * .68, height * .22, 4, width * .52, height * .5, width);
-    gradient.addColorStop(0, '#263a65');
-    gradient.addColorStop(1, '#050914');
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, width, height);
-  }
-
-  const lines = String(content || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  if (!lines.length) return;
-  const fontSize = lowerThird
-    ? Math.max(8, Math.min(13, Math.floor(76 / Math.max(1, lines.length))))
-    : Math.max(11, Math.min(18, Math.floor(94 / Math.max(1, lines.length))));
-  const lineHeight = fontSize * 1.28;
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  context.fillStyle = '#ffffff';
-  context.font = `${lowerThird ? '600' : '400'} ${fontSize}px Arial`;
-  const wrapped = lines.flatMap((line) => wrapCanvasText(context, line, width * .82));
-  const yStart = lowerThird
-    ? height * .82 - (wrapped.length * lineHeight) / 2 + lineHeight / 2
-    : height / 2 - (wrapped.length * lineHeight) / 2 + lineHeight / 2;
-  wrapped.forEach((line, index) => context.fillText(line, width / 2, yStart + index * lineHeight));
+function drawSongThumbnail(canvas,item,content){
+ const context=canvas.getContext('2d',{alpha:true});if(!context)return;
+ const width=canvas.width,height=canvas.height,lowerThird=data.outputMode==='lower-third';context.clearRect(0,0,width,height);
+ if(!lowerThird){const gradient=context.createRadialGradient(width*.68,height*.22,4,width*.52,height*.5,width);gradient.addColorStop(0,'#263a65');gradient.addColorStop(1,'#050914');context.fillStyle=gradient;context.fillRect(0,0,width,height);}
+ const lines=String(content||'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);if(!lines.length)return;
+ const style=getLyricsStyle(item),fontSize=Math.max(8,Math.min(18,Math.round(style.fontSize*width/1920))),lineHeight=fontSize*1.28;
+ context.textAlign=style.textAlign;context.textBaseline='middle';context.fillStyle=style.fontColor;context.font=`${style.italic?'italic ':''}${style.bold?'700':'400'} ${fontSize}px "${style.fontFamily}"`;
+ const wrapped=lines.flatMap(line=>wrapCanvasText(context,line,width*.82)),x=width*style.horizontalPosition/100,yStart=height*style.verticalPosition/100-(wrapped.length*lineHeight)/2+lineHeight/2;
+ wrapped.forEach((line,index)=>context.fillText(line,x,yStart+index*lineHeight));
 }
 
 function renderSongSlideStrip(item) {
@@ -539,6 +512,7 @@ function render() {
   renderSongSlideStrip(item);
   $('#workspaceEmptyState').hidden = Boolean(item);
   paint($('#livePreview'), liveItem, liveIndex, liveBlank);
+  startBackgroundRefreshLoop();
   renderCommandCentre();
   if ($('#presenterDialog').open) updatePresenterView().catch(console.error);
 }
@@ -585,11 +559,12 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
       if (data.background.type === 'video') {
         const video = $('#backgroundVideo');
         if (video && video.src !== data.background.url) {
-          video.src = data.background.url; video.loop = true; video.muted = true; video.playsInline = true;
-          backgroundVideoReadyUrl = data.background.url;
-          await video.play().catch(() => {});
+          video.pause();video.src=data.background.url;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.load();
+          backgroundVideoReadyUrl=data.background.url;
+          await video.play().catch(()=>{});
         }
-        if (video?.readyState >= 2) ctx.drawImage(video, 0, 0, 1920, 1080);
+        if(video?.paused)video.play().catch(()=>{});
+        if(video?.readyState>=2)ctx.drawImage(video,0,0,1920,1080);
       } else {
         if (!backgroundImageCache || backgroundImageCache.src !== data.background.url) {
           const image = new Image(); image.src = data.background.url;
@@ -600,19 +575,11 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
       }
     } catch (error) { console.warn('Custom background could not be rendered:', error); }
   }
-  if (outputMode === 'lower-third' && item?.type === 'song') {
-    // The lower-thirds canvas stays transparent and displays lyrics only.
-    const lines = isSong ? (songLayout.pages[index] || []) : wrapCanvasText(ctx, body, 1720).filter((line) => line.trim());
-    const fontSize = isSong ? songLayout.fontSize : Math.max(28, Math.min(62, Math.floor(300 / Math.max(1, lines.length) / 1.28)));
-    const lineHeight = fontSize * 1.28;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `600 ${fontSize}px Arial`;
-    const blockHeight = lines.length * lineHeight;
-    let y = 900 - blockHeight / 2 + lineHeight / 2;
-    lines.forEach((line) => { ctx.fillText(line, 960, y); y += lineHeight; });
-    return canvas;
+  if(outputMode==='lower-third'&&item?.type==='song'){
+   const style=getLyricsStyle(item),lines=songLayout.pages[index]||[],lineHeight=style.fontSize*1.28;
+   ctx.textAlign=style.textAlign;ctx.textBaseline='middle';ctx.fillStyle=style.fontColor;ctx.font=lyricsFont(style);
+   let y=1080*style.verticalPosition/100-(lines.length*lineHeight)/2+lineHeight/2;const x=1920*style.horizontalPosition/100;
+   lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});return canvas;
   }
 
   if (!isSong) {
@@ -620,15 +587,33 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
     gradient.addColorStop(0, '#263a65'); gradient.addColorStop(1, '#050914');
     ctx.fillStyle = gradient; ctx.fillRect(0, 0, 1920, 1080);
   }
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '400 62px Arial';
-  const lines = isSong ? (songLayout.pages[index] || []) : wrapCanvasText(ctx, body, 1560).filter((line) => line.trim()).slice(0, Number(data.lyricsLinesPerSlide) || 4);
-  const lineHeight = Math.min(88, 760 / Math.max(1, lines.length));
-  let y = 540 - (lines.length * lineHeight) / 2 + lineHeight / 2;
-  lines.forEach((line) => { ctx.fillText(line, 960, y); y += lineHeight; });
+  const style=isSong?getLyricsStyle(item):{fontFamily:'Arial',fontSize:62,fontColor:'#ffffff',textAlign:'center',verticalPosition:50,horizontalPosition:50,bold:false,italic:false};
+  ctx.textAlign=style.textAlign;ctx.textBaseline='middle';ctx.fillStyle=style.fontColor;ctx.font=lyricsFont(style);
+  const lines=isSong?(songLayout.pages[index]||[]):wrapCanvasText(ctx,body,1560).filter(line=>line.trim()).slice(0,Number(data.lyricsLinesPerSlide)||4);
+  const lineHeight=Math.min(style.fontSize*1.28,760/Math.max(1,lines.length));let y=1080*style.verticalPosition/100-(lines.length*lineHeight)/2+lineHeight/2;const x=1920*style.horizontalPosition/100;
+  lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});
   return canvas;
+}
+
+function startBackgroundRefreshLoop(){
+ const video=$('#backgroundVideo'),url=data.background?.type==='video'?data.background.url:'';
+ if(!url){if(backgroundRefreshTimer)clearInterval(backgroundRefreshTimer);backgroundRefreshTimer=null;backgroundRefreshUrl='';return;}
+ if(backgroundRefreshTimer&&backgroundRefreshUrl===url)return;
+ if(backgroundRefreshTimer)clearInterval(backgroundRefreshTimer);
+ backgroundRefreshUrl=url;
+ if(video&&video.src!==url){video.src=url;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.load();}
+ if(video?.paused)video.play().catch(()=>{});
+ backgroundRefreshTimer=window.setInterval(async()=>{
+  if(!video||video.paused||video.readyState<2||!liveItem||liveBlank||liveItem.type==='presentation'||animatedBackgroundBusy)return;
+  animatedBackgroundBusy=true;
+  try{
+   const frame=await createOutputCanvas(liveItem,liveIndex,false);
+   const dataUrl=frame.toDataURL('image/jpeg',0.82);
+   for(const display of displayWindows){if(display.closed||display.__churchflowOutputRole==='confidence')continue;try{display.postMessage({type:'renderImage',dataUrl,blank:false},'*');}catch{}}
+   await publishNdiFrame(frame);
+  }catch(error){console.warn('Animated background frame update failed:',error);}
+  finally{animatedBackgroundBusy=false;}
+ },40);
 }
 
 async function renderDisplayPayload() {
@@ -845,6 +830,7 @@ async function openOnlineHymn(summary) {
       sourceLink.href = loadedOnlineHymn.sourceUrl;
       sourceLink.textContent = `Lyrics source: ${actualInfo.label}`;
       $('#onlineHymnLyrics').textContent = hymn.body.trim();
+      publishWebControllerState();
       $('#importOnlineHymn').disabled = false;
       $('#addOnlineHymnToService').disabled = false;
       if (candidate !== summary) {
@@ -860,6 +846,7 @@ async function openOnlineHymn(summary) {
     ? 'Lyrics were not available from the matching catalogue records. Try another search term or import the song from an OpenLyrics collection.'
     : 'This search result contains song information, but no lyrics were returned. Try searching by the full song title and artist, or import the song from an OpenLyrics collection.';
   $('#onlineStatus').textContent = `No lyrics found for “${summary.title}”. ${errors.slice(0, 4).join(' · ')}`;
+  publishWebControllerState();
 }
 function onlineMetadataMatchesQuery(result, queryText) {
   const query = normalize(queryText);
@@ -877,8 +864,8 @@ function onlineMetadataMatchesQuery(result, queryText) {
   ));
 }
 
-async function searchOnline() {
-  const query = $('#search').value.trim();
+async function searchOnline(queryOverride = '') {
+  const query = String(queryOverride || $('#search').value).trim();
   const requestId = ++onlineSearchRequest;
   if (query.length < 2) { $('#onlineStatus').textContent = 'Enter at least two characters to search.'; return; }
   $('#onlineSearchButton').disabled = true;
@@ -898,7 +885,7 @@ async function searchOnline() {
         const titleArtistMatches = (Array.isArray(entry.value) ? entry.value : []).filter((item) => onlineMetadataMatchesQuery(item, query));
         results.push(...titleArtistMatches);
         sourceStatus.push(`${names[index]}: ${titleArtistMatches.length}`);
-      } else sourceStatus.push(`${names[index]}: unavailable`);
+      } else sourceStatus.push(`${names[index]}: ${String(entry.reason?.message || 'connection failed').slice(0, 100)}`);
     });
     const localMatches = data.items.filter((item) => item.type === 'song' && onlineMetadataMatchesQuery(item, query))
       .slice(0, 20)
@@ -917,7 +904,8 @@ async function searchOnline() {
     }
     if (requestId !== onlineSearchRequest) return;
     onlineResults = results;
-    $('#onlineStatus').textContent = `${results.length} matches across sources · ${sourceStatus.join(' · ')}. Choose a result to preview its lyrics.`;
+    $('#onlineStatus').textContent = results.length ? `${results.length} matches across sources · ${sourceStatus.join(' · ')}. Choose a result to preview its lyrics.` : `No title/artist matches were found. Provider status: ${sourceStatus.join(' · ') || 'No sources responded.'}`;
+    publishWebControllerState();
     renderOnlineResults();
   } catch (error) {
     if (requestId !== onlineSearchRequest) return;
@@ -1113,6 +1101,12 @@ $('#editSelectedSong').onclick = () => {
   editingId = item.id;
   $('#inlineSongTitle').value = item.title || '';
   $('#inlineSongBody').value = item.body || '';
+  editingLyricsStyle=getLyricsStyle(item);
+  $('#lyricsFontFamily').value=editingLyricsStyle.fontFamily;$('#lyricsFontSize').value=String(editingLyricsStyle.fontSize);$('#lyricsFontSizeValue').textContent=editingLyricsStyle.fontSize+' px';
+  $('#lyricsFontColor').value=editingLyricsStyle.fontColor;$('#lyricsTextAlign').value=editingLyricsStyle.textAlign;
+  $('#lyricsVerticalPosition').value=String(editingLyricsStyle.verticalPosition);$('#lyricsVerticalValue').textContent=editingLyricsStyle.verticalPosition+'%';
+  $('#lyricsHorizontalPosition').value=String(editingLyricsStyle.horizontalPosition);$('#lyricsHorizontalValue').textContent=editingLyricsStyle.horizontalPosition+'%';
+  $('#lyricsBold').checked=editingLyricsStyle.bold;$('#lyricsItalic').checked=editingLyricsStyle.italic;
   $('#inlineSongEditor').hidden = false;
   $('#inlineSongEditor').classList.add('is-open');
   $('#inlineSongTitle').focus();
@@ -1122,10 +1116,14 @@ function closeInlineSongEditor() {
   $('#inlineSongEditor').hidden = true;
   $('#inlineSongEditor').classList.remove('is-open');
   editingId = null;
+  editingLyricsStyle = null;
   render();
 }
 $('#closeInlineSongEditor').onclick = closeInlineSongEditor;
 $('#cancelInlineSongEdit').onclick = closeInlineSongEditor;
+function readInlineLyricsStyle(){return {fontFamily:$('#lyricsFontFamily').value,fontSize:Number($('#lyricsFontSize').value),fontColor:$('#lyricsFontColor').value,textAlign:$('#lyricsTextAlign').value,verticalPosition:Number($('#lyricsVerticalPosition').value),horizontalPosition:Number($('#lyricsHorizontalPosition').value),bold:$('#lyricsBold').checked,italic:$('#lyricsItalic').checked};}
+function updateInlineLyricsStyle(){if(!editingId)return;editingLyricsStyle=readInlineLyricsStyle();$('#lyricsFontSizeValue').textContent=editingLyricsStyle.fontSize+' px';$('#lyricsVerticalValue').textContent=editingLyricsStyle.verticalPosition+'%';$('#lyricsHorizontalValue').textContent=editingLyricsStyle.horizontalPosition+'%';}
+['lyricsFontFamily','lyricsFontSize','lyricsFontColor','lyricsTextAlign','lyricsVerticalPosition','lyricsHorizontalPosition','lyricsBold','lyricsItalic'].forEach(id=>{const control=$('#'+id);control?.addEventListener('input',updateInlineLyricsStyle);control?.addEventListener('change',updateInlineLyricsStyle);});
 $('#saveInlineSongEdit').onclick = async () => {
   const item = data.items.find((entry) => entry.id === editingId);
   const title = $('#inlineSongTitle').value.trim();
@@ -1135,6 +1133,7 @@ $('#saveInlineSongEdit').onclick = async () => {
   }
   item.title = title;
   item.body = $('#inlineSongBody').value;
+  item.lyricsStyle = { ...(editingLyricsStyle || readInlineLyricsStyle()) };
   let updateLiveOutput = false;
   if (liveItem?.id === item.id) {
     liveItem = JSON.parse(JSON.stringify(item));
@@ -1146,6 +1145,7 @@ $('#saveInlineSongEdit').onclick = async () => {
   $('#inlineSongEditor').hidden = true;
   $('#inlineSongEditor').classList.remove('is-open');
   editingId = null;
+  editingLyricsStyle = null;
   render();
   if (updateLiveOutput) await sendDisplays();
 };
@@ -1534,23 +1534,10 @@ window.addEventListener('keydown', async (event) => {
   const selectedItem = current();
   const activeLiveItem = liveItem || selectedItem;
   const liveCount = activeLiveItem ? slides(activeLiveItem).length : 0;
-  const moveLive = async (direction) => {
-    if (!activeLiveItem || liveCount < 1) return;
-    // If nothing has been sent live yet, start from the selected item and
-    // immediately establish it as the program item before moving.
-    if (!liveItem) {
-      liveItem = JSON.parse(JSON.stringify(activeLiveItem));
-      liveIndex = Math.max(0, Math.min(liveCount - 1, slideIndex));
-    }
-    liveIndex = Math.max(0, Math.min(liveCount - 1, liveIndex + direction));
-    liveBlank = false;
-    render();
-    await sendDisplays();
-  };
   if (shortcutMatches(event, data.shortcuts?.next) || event.code === 'Space') {
-    event.preventDefault(); await moveLive(1);
+    event.preventDefault(); await moveLiveSlide(1);
   } else if (shortcutMatches(event, data.shortcuts?.previous)) {
-    event.preventDefault(); await moveLive(-1);
+    event.preventDefault(); await moveLiveSlide(-1);
   } else if (shortcutMatches(event, data.shortcuts?.blackout)) {
     event.preventDefault(); liveBlank = true; render(); await sendDisplays();
   } else if (event.key === 'Home') {
@@ -1593,62 +1580,85 @@ window.addEventListener('load', () => {
 
 // Web Controller bridge: the desktop remains the single source of presentation state.
 function publishWebControllerState() {
-  const preview = current();
-  window.churchflowDesktop?.publishControllerState?.({
-    selectedTitle: preview?.title || '',
-    slideIndex,
-    slideCount: preview ? slides(preview).length : 0,
-    liveTitle: liveItem?.title || '',
-    liveIndex,
-    liveBlank,
-    items: data.items.map((item) => ({ id: item.id, title: item.title, type: item.type, slideCount: slides(item).length })),
-    service: data.service,
-    outputMode: data.outputMode,
-    lines: data.lyricsLinesPerSlide,
-    ndiActive
-  }).catch(() => {});
+ const preview=current();
+ window.churchflowDesktop?.publishControllerState?.({
+  selectedId:preview?.id||'',selectedTitle:preview?.title||'',slideIndex,slideCount:preview?slides(preview).length:0,
+  selectedSlides:preview?slides(preview).slice(0,200).map((text)=>({text})):[],
+  selectedSongBody:preview?.type==='song'?preview.body||'':'',selectedSongStyle:preview?.type==='song'?getLyricsStyle(preview):{},
+  onlineResults:onlineResults.slice(0,40),onlinePreview:loadedOnlineHymn?{title:loadedOnlineHymn.title,artist:loadedOnlineHymn.artist,body:loadedOnlineHymn.body,source:loadedOnlineHymn.source}:null,
+  liveTitle:liveItem?.title||'',liveIndex,liveBlank,livePreview:controllerPreviewDataUrl,
+  items:data.items.map(item=>({id:item.id,title:item.title,type:item.type,slideCount:slides(item).length})),
+  service:data.service,outputMode:data.outputMode,lines:data.lyricsLinesPerSlide,ndiActive
+ }).catch(()=>{});
 }
-const handleControllerCommand = (command) => {
-  if (typeof command === 'object' && command) {
-    if (command.type === 'settings') {
-      data.outputMode = command.outputMode === 'lower-third' ? 'lower-third' : 'full';
-      data.lyricsLinesPerSlide = Math.max(1, Math.min(8, Number(command.lines) || 4));
-      $('#outputMode').value = data.outputMode;
-      $('#lyricsLinesPerSlide').value = String(data.lyricsLinesPerSlide);
-      if (current()) slideIndex = Math.min(slideIndex, slides(current()).length - 1);
-      if (liveItem) liveIndex = Math.min(liveIndex, slides(liveItem).length - 1);
-      save(); render(); sendDisplays().catch(console.error);
-    } else if (command.type === 'click' && ['openDisplay', 'startNdi', 'stopNdi', 'chooseBackground', 'importPowerPoint'].includes(command.id)) {
-      const selectors = { openDisplay: '#openDisplay', startNdi: '#startNdi', stopNdi: '#stopNdi', chooseBackground: '#chooseBackground', importPowerPoint: '#importPowerPoint' };
-      $(selectors[command.id])?.click();
-    } else if (command.type === 'select') {
-      const item = data.items.find((entry) => entry.id === command.id);
-      if (item) { selected = item.id; slideIndex = 0; render(); }
-    } else if (command.type === 'service-add') {
-      if (data.items.some((entry) => entry.id === command.id) && !data.service.includes(command.id)) {
-        data.service.push(command.id); save(); renderService();
-      }
-    } else if (command.type === 'service-reorder' && Array.isArray(command.ids)) {
-      const valid = command.ids.length === data.service.length && new Set(command.ids).size === data.service.length && command.ids.every((id) => data.service.includes(id));
-      if (valid) { data.service = command.ids.slice(); save(); renderService(); }
-    }
-    publishWebControllerState();
-    return;
+async function refreshControllerPreview(){
+ if(controllerPreviewBusy)return;controllerPreviewBusy=true;
+ try{
+  if(!liveItem||liveBlank){controllerPreviewDataUrl='';}
+  else{
+   const frame=await createOutputCanvas(liveItem,liveIndex,false);
+   const small=document.createElement('canvas');small.width=480;small.height=270;
+   const ctx=small.getContext('2d');ctx.fillStyle='#050914';ctx.fillRect(0,0,480,270);ctx.drawImage(frame,0,0,480,270);
+   controllerPreviewDataUrl=small.toDataURL('image/jpeg',0.72);
   }
-  if (command === 'previous' || command === 'next') {
-    const key = command === 'previous' ? 'ArrowLeft' : 'ArrowRight';
-    window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-    return;
+  publishWebControllerState();
+ }catch(error){console.warn('Web Controller preview refresh failed:',error);}
+ finally{controllerPreviewBusy=false;}
+}
+async function moveLiveSlide(direction){
+ const active=liveItem||current();if(!active)return;
+ const count=Math.max(1,slides(active).length);
+ if(!liveItem){liveItem=JSON.parse(JSON.stringify(active));liveIndex=Math.max(0,Math.min(count-1,slideIndex));}
+ liveIndex=Math.max(0,Math.min(count-1,liveIndex+direction));liveBlank=false;
+ render();await sendDisplays();publishWebControllerState();
+}
+const handleControllerCommand = async (command) => {
+ try{
+  if(typeof command==='object'&&command){
+   if(command.type==='settings'){
+    data.outputMode=command.outputMode==='lower-third'?'lower-third':'full';data.lyricsLinesPerSlide=Math.max(1,Math.min(8,Number(command.lines)||4));
+    $('#outputMode').value=data.outputMode;$('#lyricsLinesPerSlide').value=String(data.lyricsLinesPerSlide);
+    if(current())slideIndex=Math.min(slideIndex,slides(current()).length-1);if(liveItem)liveIndex=Math.min(liveIndex,slides(liveItem).length-1);
+    save();render();await sendDisplays();
+   }else if(command.type==='click'&&['openDisplay','startNdi','stopNdi','chooseBackground','importPowerPoint'].includes(command.id)){
+    const selectors={openDisplay:'#openDisplay',startNdi:'#startNdi',stopNdi:'#stopNdi',chooseBackground:'#chooseBackground',importPowerPoint:'#importPowerPoint'};$(selectors[command.id])?.click();
+   }else if(command.type==='select'){
+    const item=data.items.find(entry=>entry.id===command.id);if(item){selected=item.id;slideIndex=0;render();}
+   }else if(command.type==='select-slide'){
+    const item=current();if(item)slideIndex=Math.max(0,Math.min(slides(item).length-1,Number(command.index)||0));render();
+   }else if(command.type==='go-live-slide'){
+    const item=current();if(item){liveItem=JSON.parse(JSON.stringify(item));liveIndex=Math.max(0,Math.min(slides(liveItem).length-1,Number(command.index)||0));liveBlank=false;render();await sendDisplays();}
+   }else if(command.type==='song-save'){
+    const item=data.items.find(entry=>entry.id===command.id&&entry.type==='song');
+    if(item){item.title=String(command.title||item.title).trim().slice(0,120)||item.title;item.body=String(command.body||'').slice(0,100000);item.lyricsStyle=getLyricsStyle({...item,lyricsStyle:command.lyricsStyle});
+     let updateLive=false;if(liveItem?.id===item.id){liveItem=JSON.parse(JSON.stringify(item));liveIndex=Math.min(liveIndex,slides(liveItem).length-1);updateLive=true;}
+     if(selected===item.id)slideIndex=Math.min(slideIndex,slides(item).length-1);save();render();if(updateLive)await sendDisplays();}
+   }else if(command.type==='online-search'){
+    tab='online';document.querySelectorAll('.tab').forEach(button=>button.classList.toggle('active',button.dataset.tab==='online'));$('#search').value=String(command.query||'');showMyLyricsLibrary=false;render();await searchOnline(command.query);
+   }else if(command.type==='online-select'){
+    const candidate=onlineResults.find(item=>item.id===command.id&&item.provider===command.provider);if(candidate)await openOnlineHymn(candidate);
+   }else if(command.type==='online-add'){
+    if(loadedOnlineHymn&&!$('#addOnlineHymnToService').disabled)$('#addOnlineHymnToService').click();
+   }else if(command.type==='service-add'){
+    if(data.items.some(entry=>entry.id===command.id)&&!data.service.includes(command.id)){data.service.push(command.id);save();renderService();}
+   }else if(command.type==='service-reorder'&&Array.isArray(command.ids)){
+    const valid=command.ids.length===data.service.length&&new Set(command.ids).size===data.service.length&&command.ids.every(id=>data.service.includes(id));
+    if(valid){data.service=command.ids.slice();save();renderService();}
+   }
+   publishWebControllerState();return;
   }
-  const actions = { 'go-live': '#goLive', blackout: '#blackout', clear: '#blackout' };
-  const selector = actions[command];
-  if (selector) $(selector)?.click();
+  if(command==='previous'||command==='next'){await moveLiveSlide(command==='previous'?-1:1);return;}
+  const actions={'go-live':'#goLive',blackout:'#blackout',clear:'#blackout'};const selector=actions[command];if(selector)$(selector)?.click();
+  publishWebControllerState();
+ }catch(error){console.error('Web Controller command failed:',error);}
 };
+
 window.churchflowDesktop?.onControllerCommand?.(handleControllerCommand);
 window.churchflowDesktop?.onRemoteControllerCommand?.(handleControllerCommand);
 
 
 window.setInterval(publishWebControllerState, 700);
+window.setInterval(refreshControllerPreview, 1500);
 window.addEventListener('load', publishWebControllerState, { once: true });
 
 async function refreshWebControllerSettings() {
