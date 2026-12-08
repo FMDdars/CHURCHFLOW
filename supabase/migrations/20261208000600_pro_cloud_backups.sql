@@ -9,7 +9,7 @@ create table if not exists public.pro_cloud_backups (
   updated_by_device uuid not null,
   updated_at timestamptz not null default now(),
   constraint pro_cloud_backups_ciphertext_size
-    check (octet_length(ciphertext) <= 11184812)
+    check (octet_length(ciphertext) <= 11184817)
 );
 
 alter table public.pro_cloud_backups enable row level security;
