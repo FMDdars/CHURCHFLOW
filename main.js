@@ -554,6 +554,23 @@ function teamMediaSignedUrl(value) {
   }
   return resolved.toString();
 }
+ipcMain.handle('churchflow:team-services-list', async () => {
+  const access = await checkProFeatureAccess('cloud-library');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro team subscription is required.');
+  const result = await proFunction('team-services', { action: 'list', deviceId: getProDeviceId() });
+  return result.plans || [];
+});
+ipcMain.handle('churchflow:team-services-save', async (_event, plan) => {
+  const access = await checkProFeatureAccess('cloud-library');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro team subscription is required.');
+  if (!plan || typeof plan !== 'object') throw new Error('Invalid service plan.');
+  return proFunction('team-services', { action: 'save', deviceId: getProDeviceId(), title: plan.title, scheduledFor: plan.scheduledFor || null, notes: plan.notes || '', serviceOrder: plan.serviceOrder });
+});
+ipcMain.handle('churchflow:team-services-delete', async (_event, id) => {
+  const access = await checkProFeatureAccess('cloud-library');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro team subscription is required.');
+  return proFunction('team-services', { action: 'delete', deviceId: getProDeviceId(), id: String(id || '') });
+});
 ipcMain.handle('churchflow:team-media-list', async () => {
   const access = await checkProFeatureAccess('media-sharing');
   if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro team subscription is required.');
