@@ -87,6 +87,8 @@ Deno.serve(async(req)=>{
    if(!uuid(sessionId)||!uuid(deviceId)||!/^[a-f0-9]{64}$/.test(hostToken))return reply({error:"Invalid host session."},400);
    const {data:s,error}=await admin.from("church_remote_sessions").select("id,team_id,host_device_id,host_token_hash,expires_at,revoked_at").eq("id",sessionId).eq("host_user_id",user.id).maybeSingle();
    if(error||!s||s.host_device_id!==deviceId||s.revoked_at||new Date(s.expires_at).getTime()<=Date.now()||s.host_token_hash!==await hash(hostToken))return reply({active:false,commands:[]},403);
+   const {data:activation,error:activationError}=await admin.from("pro_device_activations").select("status,team_id").eq("user_id",user.id).eq("device_id",deviceId).maybeSingle();
+   if(activationError||activation?.status!=="active"||activation.team_id!==s.team_id){await admin.from("church_remote_sessions").update({revoked_at:new Date().toISOString()}).eq("id",s.id);return reply({active:false,commands:[]},403);}
    const m=await member(s.team_id);if(!m||!await subscription(m.ownerId)){await admin.from("church_remote_sessions").update({revoked_at:new Date().toISOString()}).eq("id",s.id);return reply({active:false,commands:[]},403)}
    await admin.from("church_remote_sessions").update({last_seen_at:new Date().toISOString()}).eq("id",s.id);
    const {data:commands,error:cmdError}=await admin.from("church_remote_commands").select("id,command,payload,issued_at").eq("session_id",s.id).is("consumed_at",null).gt("expires_at",new Date().toISOString()).order("issued_at").limit(20);
