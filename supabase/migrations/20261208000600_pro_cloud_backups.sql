@@ -42,6 +42,8 @@ begin
     raise exception 'invalid backup payload' using errcode = '22023';
   end if;
 
+  perform pg_advisory_xact_lock(hashtextextended(p_user_id::text, 0));
+
   select revision into current_revision
     from public.pro_cloud_backups
     where user_id = p_user_id
