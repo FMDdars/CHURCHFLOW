@@ -12,6 +12,11 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
     return () => ipcRenderer.removeListener('churchflow:update-status', listener);
   },
   runDiagnostics: () => ipcRenderer.invoke('churchflow:diagnostics'),
+  getProAccountStatus: () => ipcRenderer.invoke('churchflow:pro-status'),
+  proSignIn: (credentials) => ipcRenderer.invoke('churchflow:pro-sign-in', credentials),
+  proSignOut: () => ipcRenderer.invoke('churchflow:pro-sign-out'),
+  proActivateDevice: () => ipcRenderer.invoke('churchflow:pro-activate-device'),
+  proValidateDevice: () => ipcRenderer.invoke('churchflow:pro-validate-device'),
   searchGospelHymns: (query) => ipcRenderer.invoke('churchflow:search-gospel-hymns', query),
   getGospelHymn: (number) => ipcRenderer.invoke('churchflow:get-gospel-hymn', number),
   searchLrclib: (query) => ipcRenderer.invoke('churchflow:search-lrclib', query),
