@@ -76,6 +76,14 @@
         </form>
         <div class="pro-account-actions"><button id="proActivateDevice" class="btn btn-primary" type="button" hidden>Activate this computer</button><button id="proSignOut" class="btn btn-subtle" type="button" hidden>Sign out</button></div>
         <p class="muted">Your session is stored using Windows secure credential storage. Device activation requires an active Pro purchase.</p>
+        <div class="cloud-backup-tools">
+          <h4>Encrypted cloud backup</h4>
+          <p class="muted">Back up your songs, service plan, imported PowerPoint/PDF files and selected backgrounds. Your backup passphrase is never stored by ChurchFlow. You will need it to restore on another computer.</p>
+          <label for="cloudBackupPassphrase">Backup passphrase</label>
+          <input id="cloudBackupPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters">
+          <div class="pro-account-actions"><button id="cloudBackupSave" class="btn btn-primary" type="button" disabled>Back up now</button><button id="cloudBackupRestore" class="btn btn-subtle" type="button" disabled>Restore backup</button></div>
+          <p id="cloudBackupStatus" class="pro-account-notice" aria-live="polite">Sign in and activate ChurchFlow Pro to use cloud backup.</p>
+        </div>
       </div></div>
     </details>
 
@@ -196,5 +204,6 @@
   <video id="backgroundVideo" muted loop playsinline hidden></video>
   <script src="src/app.js"></script>
   <script src="src/pro-account.js"></script>
+  <script src="src/pro-cloud-backup.js"></script>
 </body>
 </html>
