@@ -65,8 +65,11 @@ Deno.serve(async (req) => {
       (!entitlement.expires_at || new Date(entitlement.expires_at).getTime() > Date.now());
     if (entitlementError) return reply({ error: "Could not verify the ChurchFlow Pro subscription." }, 500);
     if (!active) return reply({ error: "An active ChurchFlow Pro subscription is required to create a team." }, 403);
-    const { data: existing } = await admin.from("church_teams").select("id").eq("owner_user_id", user.id).maybeSingle();
-    if (existing) return reply({ error: "Your account already owns a ChurchFlow team." }, 409);
+    const [{ data: existing }, { data: activeMembership }] = await Promise.all([
+      admin.from("church_teams").select("id").eq("owner_user_id", user.id).maybeSingle(),
+      admin.from("church_team_memberships").select("id").eq("user_id", user.id).eq("status", "active").maybeSingle(),
+    ]);
+    if (existing || activeMembership) return reply({ error: "Your account already owns or belongs to a ChurchFlow team." }, 409);
     const { data: team, error } = await admin.from("church_teams").insert({ name, owner_user_id: user.id }).select("id,name").single();
     if (error || !team) return reply({ error: "Could not create your ChurchFlow team." }, 500);
     const { error: memberError } = await admin.from("church_team_memberships").insert({
@@ -117,13 +120,6 @@ Deno.serve(async (req) => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !validRole(role)) return reply({ error: "Enter a valid email address and team role." }, 400);
     if (email === normalizeEmail(user.email)) return reply({ error: "You are already a member of this team." }, 409);
     if (role === "admin" && !isOwner) return reply({ error: "Only the team owner can invite another administrator." }, 403);
-    const { data: existingUser } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    const matchedUser = existingUser?.users?.find((candidate) => normalizeEmail(candidate.email) === email);
-    if (matchedUser) {
-      const { data: existingMembership } = await admin.from("church_team_memberships").select("id")
-        .eq("user_id", matchedUser.id).eq("status", "active").maybeSingle();
-      if (existingMembership) return reply({ error: "That account already belongs to a ChurchFlow team." }, 409);
-    }
     const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
     const token = [...tokenBytes].map((part) => part.toString(16).padStart(2, "0")).join("");
     const tokenHash = await digest(token);
