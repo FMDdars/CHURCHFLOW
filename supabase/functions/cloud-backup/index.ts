@@ -59,11 +59,12 @@ Deno.serve(async (req) => {
   const expectedRevision = Number(body.expectedRevision);
   const ciphertext = String(body.ciphertext || "");
   if (formatVersion !== 1 || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0 ||
-      !/^[A-Za-z0-9+/]+={0,2}$/.test(ciphertext) || ciphertext.length < 32) {
+      !/^(?:CFB1\\.)[A-Za-z0-9+/]+={0,2}$/.test(ciphertext) || ciphertext.length < 64) {
     return reply({ error: "The encrypted backup format is invalid." }, 400);
   }
-  const decodedBytes = Math.floor(ciphertext.length * 3 / 4) -
-    (ciphertext.endsWith("==") ? 2 : ciphertext.endsWith("=") ? 1 : 0);
+  const encodedPayload = ciphertext.slice(5);
+  const decodedBytes = Math.floor(encodedPayload.length * 3 / 4) -
+    (encodedPayload.endsWith("==") ? 2 : encodedPayload.endsWith("=") ? 1 : 0);
   if (decodedBytes > MAX_BYTES) return reply({ error: "Backups are limited to 8 MB." }, 413);
 
   const { data, error } = await admin.rpc("save_pro_cloud_backup", {
