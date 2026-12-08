@@ -69,9 +69,14 @@
           <button id="downloadPro" class="button button-primary" type="button" disabled>Download Pro <span>↓</span></button>
         </div>
         <div class="plans-heading" id="plans"><div><div class="eyebrow">CHOOSE YOUR PLAN</div><h2>ChurchFlow Pro</h2></div>
-          <label class="currency-picker">Currency
-            <select id="currencySelect"><option value="NGN">Nigerian Naira (₦)</option><option value="USD">US Dollars ($)</option></select>
-          </label>
+          <div class="checkout-pickers">
+            <label class="currency-picker">Currency
+              <select id="currencySelect"><option value="NGN">Nigerian Naira (₦)</option><option value="USD">US Dollars ($)</option></select>
+            </label>
+            <label class="currency-picker">Payment provider
+              <select id="paymentProvider"><option value="paystack">Paystack</option><option value="flutterwave">Flutterwave</option></select>
+            </label>
+          </div>
         </div>
         <div id="planGrid" class="plan-grid"><p class="muted">Loading available plans…</p></div>
         <div class="account-subsection"><h3>Payment history</h3><div id="orderHistory" class="order-history"><p class="muted">Your completed and pending payments will appear here.</p></div></div>
