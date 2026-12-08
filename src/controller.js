@@ -12,7 +12,7 @@ async function refresh(){
   $('#selectedSlide').textContent=s.slideCount?'Preview slide '+(s.slideIndex+1)+' of '+s.slideCount:'—';
   if(s.livePreview&&!s.liveBlank){$('#livePreviewImage').src=s.livePreview;$('#livePreviewImage').hidden=false;$('#livePreviewStatus').hidden=true;}
   else{$('#livePreviewImage').hidden=true;$('#livePreviewStatus').hidden=false;$('#livePreviewStatus').textContent=s.liveBlank?'Audience output is black.':'Live preview will appear when an output is active.';}
-  onlineResults=s.onlineResults||[];onlinePreview=s.onlinePreview||null;renderOnlineResults();renderOnlinePreview();
+  onlineResults=s.onlineResults||[];onlinePreview=s.onlinePreview||null;if(!onlinePreview?.body)$('#remoteOnlineStatus').textContent=s.onlineStatus||'Search online databases by title or artist.';renderOnlineResults();renderOnlinePreview();
  }catch(e){setConnected(false);clearInterval(poll);clearInterval(libraryPoll);$('#pairError').textContent=e.message;}
 }
 async function refreshLibrary(){
