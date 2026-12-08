@@ -55,33 +55,54 @@ grant select on public.church_teams to authenticated;
 grant select on public.church_team_memberships to authenticated;
 grant select on public.church_team_invitations to authenticated;
 
+-- SECURITY DEFINER membership predicates avoid recursive RLS policies while
+-- exposing only rows belonging to the authenticated user's own team.
+create or replace function public.is_church_team_member(p_team_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $predicate$
+  select exists (
+    select 1 from public.church_team_memberships m
+    where m.team_id = p_team_id and m.user_id = auth.uid() and m.status = 'active'
+  );
+$predicate$;
+
+create or replace function public.is_church_team_admin(p_team_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $predicate$
+  select exists (
+    select 1 from public.church_team_memberships m
+    where m.team_id = p_team_id and m.user_id = auth.uid()
+      and m.status = 'active' and m.role in ('owner', 'admin')
+  );
+$predicate$;
+
+revoke all on function public.is_church_team_member(uuid) from public, anon;
+revoke all on function public.is_church_team_admin(uuid) from public, anon;
+grant execute on function public.is_church_team_member(uuid) to authenticated;
+grant execute on function public.is_church_team_admin(uuid) to authenticated;
+
 drop policy if exists "Team members can view their team" on public.church_teams;
 create policy "Team members can view their team"
   on public.church_teams for select to authenticated
-  using (exists (
-    select 1 from public.church_team_memberships m
-    where m.team_id = church_teams.id and m.user_id = auth.uid() and m.status = 'active'
-  ));
+  using (public.is_church_team_member(id));
 
 drop policy if exists "Members can view their own membership and teammates" on public.church_team_memberships;
 create policy "Members can view their own membership and teammates"
   on public.church_team_memberships for select to authenticated
-  using (exists (
-    select 1 from public.church_team_memberships mine
-    where mine.team_id = church_team_memberships.team_id
-      and mine.user_id = auth.uid() and mine.status = 'active'
-  ));
+  using (public.is_church_team_member(team_id));
 
 drop policy if exists "Team administrators can view invitations" on public.church_team_invitations;
 create policy "Team administrators can view invitations"
   on public.church_team_invitations for select to authenticated
-  using (exists (
-    select 1 from public.church_team_memberships m
-    where m.team_id = church_team_invitations.team_id
-      and m.user_id = auth.uid() and m.status = 'active'
-      and m.role in ('owner', 'admin')
-  ));
-
+  using (public.is_church_team_admin(team_id));
 
 -- Atomically consume a one-time invitation and create its membership.
 create or replace function public.accept_church_team_invitation(
