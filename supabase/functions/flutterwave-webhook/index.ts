@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
         source_order_id: keepLifetime ? previous.source_order_id : order.id, updated_at: now.toISOString(),
       }, { onConflict: "user_id" });
       if (entitlementError) throw entitlementError;
-      const { error: updateError } = await admin.from("pro_orders").update({ status: "paid", paid_at: now.toISOString(), updated_at: now.toISOString() }).eq("id", order.id);
+      const { error: updateError } = await admin.from("pro_orders").update({ status: "paid", provider_transaction_id: String(transaction.id), paid_at: now.toISOString(), updated_at: now.toISOString() }).eq("id", order.id);
       if (updateError) throw updateError;
     }
     await admin.from("pro_payment_events").update({ status: "processed", processed_at: new Date().toISOString(), error_message: null }).eq("event_key", eventKey);
