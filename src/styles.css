@@ -434,3 +434,8 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .service-automation-notes summary{font-size:10px;color:var(--muted);cursor:pointer}
 .service-automation-notes textarea{display:block;width:100%;margin-top:6px;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:11px;resize:vertical}
 .service-automation-item input:focus,.service-automation-notes textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+
+.pro-remote-controller{display:grid;gap:9px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.pro-remote-controller>a{font-size:11px;color:var(--accent);text-decoration:none}
+.pro-remote-controller .controller-pairing{justify-content:flex-start}
+.pro-remote-controller .controller-pair-details{align-items:flex-start}
