@@ -22,8 +22,10 @@ Deno.serve(async (req) => {
   if (!authHeader) return reply({ error: "Sign in before purchasing ChurchFlow Pro." }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY")!;
+  const publishableKeys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}");
+  const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || publishableKeys.default;
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY") || secretKeys.default;
   const paystackSecret = Deno.env.get("PAYSTACK_SECRET_KEY");
   const catalogRaw = Deno.env.get("CHURCHFLOW_PRO_PRICE_CATALOG");
   const siteUrl = Deno.env.get("CHURCHFLOW_SITE_URL");
