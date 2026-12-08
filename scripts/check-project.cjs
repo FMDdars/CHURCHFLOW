@@ -109,6 +109,14 @@ if (!preloadJs.includes('checkProFeatureAccess')) problems.push('The secure Pro 
 if (!html.includes('id="displayOutputMode"') || !html.includes('id="displayLayoutStatus"')) problems.push('Independent display layout controls are missing from Settings.');
 if (!appJs.includes("checkProFeatureAccess?.('advanced-screen-layouts')") || !appJs.includes('display.__churchflowOutputMode')) problems.push('Independent display layouts must be Pro-gated and stored per output window.');
 if (!appJs.includes('createOutputCanvas(liveItem, liveIndex, liveBlank, mode)')) problems.push('Audience displays must render their assigned output layout independently.');
+const proBuildConfigPath = path.join(root, 'build/electron-builder.pro.yml');
+if (!fs.existsSync(proBuildConfigPath)) problems.push('The separate private ChurchFlow Pro installer build configuration is missing.');
+else {
+  const proBuildConfig = fs.readFileSync(proBuildConfigPath, 'utf8');
+  if (!proBuildConfig.includes('ChurchFlow-Pro-Setup-') || !proBuildConfig.includes('dist-pro')) problems.push('The Pro installer must have a distinct output filename and isolated build directory.');
+  if (!proBuildConfig.includes('org.churchflow.presentation')) problems.push('The Pro installer must retain the ChurchFlow application identity and updater compatibility.');
+}
+
 if (!appJs.includes('function onlineMetadataMatchesQuery(result, queryText)')) problems.push('Online lyrics search must match song title or artist metadata only.');
 if (!appJs.includes('filter((item) => onlineMetadataMatchesQuery(item, query))')) problems.push('Online lyrics provider results must exclude lyric-line-only matches.');
 if (!appJs.includes('Search online catalogues by song title or artist. Lyric-line searches are available in the Songs tab.')) problems.push('Online lyrics search guidance must distinguish title/artist search from local lyric-line search.');

@@ -1,0 +1,84 @@
+name: Build and publish private ChurchFlow Pro installer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: churchflow-pro-private-installer
+  cancel-in-progress: false
+
+jobs:
+  build-and-upload:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      SUPABASE_URL: https://owbmfwnkkcrkeaxetktc.supabase.co
+      PRO_BUCKET: pro-downloads
+      PRO_OBJECT: ChurchFlow-Pro-Setup-x64.exe
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Verify private upload credential is configured
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SUPABASE_SERVICE_ROLE_KEY)) {
+            throw "Missing SUPABASE_SERVICE_ROLE_KEY repository secret. An authorised project administrator must configure it before publishing the private Pro installer."
+          }
+
+      - name: Set up Node.js 24 LTS
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build Electron-compatible NDI native addon
+        run: node_modules/.bin/node-gyp.cmd rebuild --directory native/ndi --arch=x64 --target=45.2.3 --dist-url=https://electronjs.org/headers
+
+      - name: Validate ChurchFlow project
+        run: npm run check
+
+      - name: Match the latest published ChurchFlow version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = gh release view --repo "$env:GITHUB_REPOSITORY" --json tagName --jq .tagName
+          if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^v(0\.9\.\d+)$') {
+            throw "Could not determine the latest stable ChurchFlow 0.9.x release version."
+          }
+          $version = $Matches[1]
+          npm version $version --no-git-tag-version
+          "CHURCHFLOW_PRO_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Building the private Pro installer for ChurchFlow $version."
+
+      - name: Build the separate Pro installer
+        run: npx electron-builder --win nsis --x64 --publish never --config build/electron-builder.pro.yml
+
+      - name: Verify installer output
+        shell: pwsh
+        run: |
+          $installer = Get-Item "dist-pro/ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe" -ErrorAction Stop
+          if ($installer.Length -lt 50000000) {
+            throw "The Pro installer is unexpectedly small; refusing to publish it."
+          }
+          Write-Host "Verified $($installer.Name) ($($installer.Length) bytes)."
+
+      - name: Upload Pro installer to the private Supabase bucket
+        shell: pwsh
+        run: |
+          $installer = "dist-pro/ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe"
+          $uri = "$env:SUPABASE_URL/storage/v1/object/$env:PRO_BUCKET/$env:PRO_OBJECT"
+          & curl.exe --fail --silent --show-error --request POST $uri --header "Authorization: Bearer $env:SUPABASE_SERVICE_ROLE_KEY" --header "apikey: $env:SUPABASE_SERVICE_ROLE_KEY" --header "x-upsert: true" --header "Content-Type: application/octet-stream" --data-binary "@$installer"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Private Supabase upload failed. Confirm the pro-downloads bucket and service-role permissions."
+          }
+          Write-Host "Uploaded the Pro installer to the private bucket. It is not exposed as a public GitHub release asset."
