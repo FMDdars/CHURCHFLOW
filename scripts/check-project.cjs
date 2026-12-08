@@ -100,13 +100,14 @@ if (!serviceAutomationJs.includes('Live output was not changed') || !serviceAuto
 if (!serviceAutomationJs.includes('localStorage') || !serviceAutomationJs.includes('Cue notes')) problems.push('Service automation must persist per-item timing and operator cue notes.');
 
 
-for (const feature of ['cloud-backup', 'team-accounts', 'advanced-screen-layouts', 'service-automation', 'media-sharing', 'command-centre']) {
+for (const feature of ['cloud-backup', 'team-accounts', 'advanced-screen-layouts', 'service-automation', 'media-sharing', 'command-centre', 'confidence-monitor', 'internet-controller', 'advanced-automation', 'motion-backgrounds', 'ai-live-captions', 'ai-slide-designer', 'scripture-assistant', 'song-assistant', 'livestream-outputs', 'lower-thirds-designer', 'cloud-library', 'service-history', 'church-branding', 'output-health', 'remote-operator-management']) {
   if (!mainJs.includes(`'${feature}'`)) problems.push(`Pro feature access registry is missing: ${feature}`);
 }
 if (!mainJs.includes("ipcMain.handle('churchflow:pro-feature-access'") || !mainJs.includes("device.active !== true")) problems.push('Pro feature access must verify an active entitlement and activated device, and fail closed.');
 if (!mainJs.includes('hasProAccess: entitlement?.active === true && deviceActive === true')) problems.push('Pro status must require both an active entitlement and an activated device.');
 if (!preloadJs.includes('checkProFeatureAccess')) problems.push('The secure Pro feature-access bridge is missing from preload.js.');
 if (!html.includes('id="displayOutputMode"') || !html.includes('id="displayLayoutStatus"')) problems.push('Independent display layout controls are missing from Settings.');
+if (!html.includes('value="confidence"') || !appJs.includes("checkProFeatureAccess?.(feature)") || !appJs.includes("display.__churchflowOutputRole === 'confidence'") || !appJs.includes('function confidenceDisplayPayload()') || !fs.readFileSync(path.join(root, 'display.html'), 'utf8').includes("data.type === 'renderConfidence'")) problems.push('The Pro confidence monitor must be independently gated and receive private current/next slide and speaker-note data.');
 if (!appJs.includes("checkProFeatureAccess?.('advanced-screen-layouts')") || !appJs.includes('display.__churchflowOutputMode')) problems.push('Independent display layouts must be Pro-gated and stored per output window.');
 if (!appJs.includes('createOutputCanvas(liveItem, liveIndex, liveBlank, mode)')) problems.push('Audience displays must render their assigned output layout independently.');
 const proBuildConfigPath = path.join(root, 'build/electron-builder.pro.yml');
