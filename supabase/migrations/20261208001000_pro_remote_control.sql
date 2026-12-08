@@ -35,7 +35,7 @@ grant all on public.church_remote_commands to service_role;
 create table if not exists public.church_remote_session_controllers (
  session_id uuid not null references public.church_remote_sessions(id) on delete cascade,
  user_id uuid not null references auth.users(id) on delete cascade,
- role text not null check(role in ('owner','admin','operator')),
+ role text not null check(role in ('owner','admin','operator','pastor')),
  joined_at timestamptz not null default now(),
  revoked_at timestamptz,
  primary key(session_id,user_id)
