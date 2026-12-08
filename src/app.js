@@ -495,6 +495,15 @@ function renderCommandCentre() {
 }
 async function refreshCommandCentre() {
   displayWindows = displayWindows.filter((display) => !display.closed);
+
+  if (!commandCentreAllowed) {
+    try {
+      const access = await window.churchflowDesktop?.checkProFeatureAccess?.('command-centre');
+      commandCentreAllowed = access?.allowed === true;
+    } catch { commandCentreAllowed = false; }
+    $('#commandCentrePanel').hidden = !commandCentreAllowed;
+  }
+  if (!commandCentreAllowed) return;
   for (const display of displayWindows) {
     const now = Date.now();
     display.__healthFirstPingAt ||= now;
@@ -511,14 +520,6 @@ async function refreshCommandCentre() {
     display.__healthPingAt = now;
     try { display.postMessage({ type: 'health-ping', nonce }, '*'); } catch { /* missing acknowledgement marks it unhealthy */ }
   }
-  if (!commandCentreAllowed) {
-    try {
-      const access = await window.churchflowDesktop?.checkProFeatureAccess?.('command-centre');
-      commandCentreAllowed = access?.allowed === true;
-    } catch { commandCentreAllowed = false; }
-    $('#commandCentrePanel').hidden = !commandCentreAllowed;
-  }
-  if (!commandCentreAllowed) return;
   try {
     const status = await window.churchflowDesktop?.getWebControllerStatus?.();
     commandCentreControllerRunning = status?.running === true;
