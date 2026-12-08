@@ -42,6 +42,7 @@ jobs:
       - name: Check account website JavaScript syntax
         run: |
           node --input-type=module --check < website/account.js
+          node --input-type=module --check < website/remote-controller.js
           node --check website/config.js
 
       - name: Type-check Supabase Edge Functions
@@ -57,3 +58,5 @@ jobs:
           deno check supabase/functions/cloud-backup/index.ts
           deno check supabase/functions/team-accounts/index.ts
           deno check supabase/functions/team-media/index.ts
+          deno check supabase/functions/remote-control/index.ts
+          deno check supabase/functions/team-services/index.ts
