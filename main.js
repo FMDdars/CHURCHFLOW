@@ -388,6 +388,7 @@ async function checkProFeatureAccess(featureKey) {
 
 const CLOUD_BACKUP_REVISION_PATH = () => path.join(app.getPath('userData'), 'churchflow-cloud-backup-revision.json');
 const CLOUD_BACKUP_MAX_BYTES = 8 * 1024 * 1024;
+const CLOUD_BACKUP_MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024;
 function cloudBackupRevision() {
   try { const value = JSON.parse(fs.readFileSync(CLOUD_BACKUP_REVISION_PATH(), 'utf8')); return Number.isSafeInteger(value.revision) && value.revision >= 0 ? value.revision : 0; }
   catch { return 0; }
@@ -401,14 +402,26 @@ async function createCloudBackupArchive(data) {
   const zip = new AdmZip();
   const manifest = { formatVersion: 1, createdAt: new Date().toISOString(), data };
   zip.addFile('manifest.json', Buffer.from(JSON.stringify(manifest), 'utf8'));
+  let totalSourceBytes = Buffer.byteLength(JSON.stringify(manifest), 'utf8');
   const imports = importRoot();
   for (const item of data.items) {
     if (item?.type !== 'presentation' || !/^[a-f0-9-]{36}$/i.test(String(item.id || ''))) continue;
     const directory = path.join(imports, item.id);
-    if (fs.existsSync(directory)) zip.addLocalFolder(directory, path.posix.join('imports', item.id));
+    if (fs.existsSync(directory)) {
+      for (const file of fs.readdirSync(directory, { withFileTypes: true })) {
+        if (file.isFile()) totalSourceBytes += fs.statSync(path.join(directory, file.name)).size;
+      }
+      zip.addLocalFolder(directory, path.posix.join('imports', item.id));
+    }
   }
   const backgrounds = backgroundRoot();
-  if (fs.existsSync(backgrounds)) zip.addLocalFolder(backgrounds, 'backgrounds');
+  if (fs.existsSync(backgrounds)) {
+    for (const file of fs.readdirSync(backgrounds, { withFileTypes: true })) {
+      if (file.isFile()) totalSourceBytes += fs.statSync(path.join(backgrounds, file.name)).size;
+    }
+    zip.addLocalFolder(backgrounds, 'backgrounds');
+  }
+  if (totalSourceBytes > CLOUD_BACKUP_MAX_UNCOMPRESSED_BYTES) throw new Error('The selected library and media exceed the 64 MB backup content limit. Remove unused media and try again.');
   const archive = zip.toBuffer();
   if (archive.length > CLOUD_BACKUP_MAX_BYTES - 128) throw new Error('This backup is larger than the 8 MB cloud storage limit. Remove unused media or imported presentations and try again.');
   return archive;
@@ -442,10 +455,13 @@ async function restoreCloudBackupFiles(archiveBuffer) {
   const manifest = JSON.parse(manifestEntry.getData().toString('utf8'));
   if (manifest.formatVersion !== 1 || !manifest.data || !Array.isArray(manifest.data.items)) throw new Error('The backup library format is invalid.');
   const imports = importRoot(), backgrounds = backgroundRoot();
+  let extractedBytes = 0;
   for (const entry of zip.getEntries()) {
     if (entry.isDirectory || entry.entryName === 'manifest.json') continue;
     const name = entry.entryName.replace(/\\/g, '/');
     if (name.startsWith('/') || name.split('/').some((part) => part === '..') || !/^(imports|backgrounds)\/[a-zA-Z0-9._-]+(?:\/[a-zA-Z0-9._-]+)*$/.test(name)) throw new Error('The backup contains an unsafe file path.');
+    extractedBytes += Number(entry.header?.size || 0);
+    if (extractedBytes > CLOUD_BACKUP_MAX_UNCOMPRESSED_BYTES) throw new Error('The backup contains more than 64 MB of uncompressed content.');
     const root = name.startsWith('imports/') ? imports : backgrounds;
     const destination = path.resolve(root, ...name.split('/').slice(1));
     if (!destination.startsWith(path.resolve(root) + path.sep)) throw new Error('The backup contains an unsafe file path.');
