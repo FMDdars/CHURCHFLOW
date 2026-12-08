@@ -514,7 +514,7 @@ const TEAM_MEDIA_MIME = Object.freeze({
   '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4', '.webm': 'video/webm'
 });
 function safeTeamMediaName(value) {
-  const name = path.basename(String(value || 'shared-media')).replace(/[<>:"/\\|?*\\x00-\\x1f]/g, '_').trim().slice(0, 160);
+  const name = path.basename(String(value || 'shared-media')).replace(/[<>:"/\\|?*\\u0000-\\u001f]/g, '_').trim().slice(0, 160);
   return name || 'shared-media';
 }
 function teamMediaSignedUrl(value) {
