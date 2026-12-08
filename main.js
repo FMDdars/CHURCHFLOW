@@ -31,14 +31,13 @@ function publishUpdateState(status, details = {}) {
 }
 
 autoUpdater.autoDownload = false;
-// Avoid differential blockmap retries that can restart progress partway through a download.
-autoUpdater.disableDifferentialDownload = true;
+// Use differential blockmap downloads so updates transfer only changed installer blocks.
 // Updates install only after the operator explicitly chooses Restart and install.
 autoUpdater.autoInstallOnAppQuit = false;
 autoUpdater.on('checking-for-update', () => publishUpdateState('checking'));
 autoUpdater.on('update-available', (info) => { updateDownloadPercent = 0; updateDownloadPromise = null; publishUpdateState('available', { version: info.version, releaseNotes: typeof info.releaseNotes === 'string' ? info.releaseNotes : '' }); });
 autoUpdater.on('update-not-available', (info) => publishUpdateState('current', { version: info.version }));
-autoUpdater.on('download-progress', (progress) => { updateDownloadPercent = Math.max(updateDownloadPercent, Math.min(100, Math.round(progress.percent || 0))); publishUpdateState('downloading', { percent: updateDownloadPercent }); });
+autoUpdater.on('download-progress', (progress) => { updateDownloadPercent = Math.min(100, Math.max(0, Math.round(progress.percent || 0))); publishUpdateState('downloading', { percent: updateDownloadPercent }); });
 autoUpdater.on('update-downloaded', (info) => publishUpdateState('downloaded', { version: info.version }));
 autoUpdater.on('error', (error) => publishUpdateState('error', { message: error?.message || 'Update check failed.' }));
 
