@@ -10,15 +10,16 @@ Deno.serve(async(req)=>{
  const auth=req.headers.get("Authorization"),url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY")||Deno.env.get("SUPABASE_PUBLISHABLE_KEY"),secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||Deno.env.get("SUPABASE_SECRET_KEY");
  if(!auth||!url||!anon||!secret)return reply({error:"Sign in to ChurchFlow Pro first."},401);
  const userClient=createClient(url,anon,{global:{headers:{Authorization:auth}},auth:{persistSession:false}});
- const {data:authData,error:authError}=await userClient.auth.getUser(),user=authData?.user;
- if(authError||!user)return reply({error:"Your account session could not be verified."},401);
+ const {data:authData,error:authError}=await userClient.auth.getUser();
+ const authenticatedUserId: string = authData?.user?.id || "";
+ if(authError||!authenticatedUserId)return reply({error:"Your account session could not be verified."},401);
  let body:any;try{body=await req.json()}catch{return reply({error:"Invalid request."},400)}
  const deviceId=String(body.deviceId||"");if(!uuid(deviceId))return reply({error:"Invalid activated computer."},400);
  const admin=createClient(url,secret,{auth:{persistSession:false}});
- const {data:device,error:deviceError}=await admin.from("pro_device_activations").select("status,team_id").eq("user_id",user.id).eq("device_id",deviceId).maybeSingle();
+ const {data:device,error:deviceError}=await admin.from("pro_device_activations").select("status,team_id").eq("user_id",authenticatedUserId).eq("device_id",deviceId).maybeSingle();
  if(deviceError)return reply({error:"Could not verify this computer's activation."},500);
  if(device?.status!=="active"||!device.team_id)return reply({error:"An activated ChurchFlow Pro team computer is required."},403);
- const {data:membership,error:membershipError}=await admin.from("church_team_memberships").select("team_id,role,church_teams(owner_user_id)").eq("team_id",device.team_id).eq("user_id",user.id).eq("status","active").maybeSingle();
+ const {data:membership,error:membershipError}=await admin.from("church_team_memberships").select("team_id,role,church_teams(owner_user_id)").eq("team_id",device.team_id).eq("user_id",authenticatedUserId).eq("status","active").maybeSingle();
  if(membershipError)return reply({error:"Could not verify your team membership."},500);
  const team=Array.isArray(membership?.church_teams)?membership.church_teams[0]:membership?.church_teams;
  if(!membership||!team?.owner_user_id)return reply({error:"You are not an active member of this ChurchFlow team."},403);
@@ -29,7 +30,7 @@ Deno.serve(async(req)=>{
  if(action==="list"){
   const {data,error}=await admin.from("church_team_services").select("id,title,scheduled_for,notes,service_order,created_by,created_at,updated_at").eq("team_id",device.team_id).is("archived_at",null).order("scheduled_for",{ascending:true,nullsFirst:false}).order("updated_at",{ascending:false}).limit(100);
   if(error)return reply({error:"Could not load the shared service plans."},500);
-  return reply({plans:(data||[]).map((plan:any)=>({...plan,canDelete:plan.created_by===user.id||["owner","admin"].includes(membership.role)}))});
+  return reply({plans:(data||[]).map((plan:any)=>({...plan,canDelete:plan.created_by===authenticatedUserId||["owner","admin"].includes(membership.role)}))});
  }
  if(action==="save"){
   const title=String(body.title||"").trim().slice(0,120),notes=String(body.notes||"").slice(0,2000),id=body.id?String(body.id):"";
@@ -50,19 +51,19 @@ Deno.serve(async(req)=>{
    if(!uuid(id))return reply({error:"Invalid service plan."},400);
    const {data:existing,error}=await admin.from("church_team_services").select("id,created_by").eq("id",id).eq("team_id",device.team_id).maybeSingle();
    if(error||!existing)return reply({error:"Service plan not found."},404);
-   if(existing.created_by!==user.id&&!["owner","admin"].includes(membership.role))return reply({error:"Only the plan creator or a team administrator can update this plan."},403);
+   if(existing.created_by!==authenticatedUserId&&!["owner","admin"].includes(membership.role))return reply({error:"Only the plan creator or a team administrator can update this plan."},403);
    const {data,error:updateError}=await admin.from("church_team_services").update({title,scheduled_for:scheduledFor,notes,service_order:safeOrder,updated_at:new Date().toISOString()}).eq("id",id).select("id,title,scheduled_for,notes,service_order,created_by,created_at,updated_at").single();
    if(updateError||!data)return reply({error:"Could not update the shared service plan."},500);
    return reply({saved:true,plan:data});
   }
-  const {data,error:insertError}=await admin.from("church_team_services").insert({team_id:device.team_id,created_by:user.id,title,scheduled_for:scheduledFor,notes,service_order:safeOrder}).select("id,title,scheduled_for,notes,service_order,created_by,created_at,updated_at").single();
+  const {data,error:insertError}=await admin.from("church_team_services").insert({team_id:device.team_id,created_by:authenticatedUserId,title,scheduled_for:scheduledFor,notes,service_order:safeOrder}).select("id,title,scheduled_for,notes,service_order,created_by,created_at,updated_at").single();
   if(insertError||!data)return reply({error:"Could not save the shared service plan."},500);
   return reply({saved:true,plan:data});
  }
  if(action==="delete"){
   const id=String(body.id||"");if(!uuid(id))return reply({error:"Invalid service plan."},400);
   let query=admin.from("church_team_services").update({archived_at:new Date().toISOString()}).eq("id",id).eq("team_id",device.team_id).is("archived_at",null);
-  if(!["owner","admin"].includes(membership.role))query=query.eq("created_by",user.id);
+  if(!["owner","admin"].includes(membership.role))query=query.eq("created_by",authenticatedUserId);
   const {data,error}=await query.select("id").maybeSingle();
   if(error||!data)return reply({error:"You cannot delete this plan, or it no longer exists."},403);
   return reply({deleted:true});
