@@ -185,7 +185,8 @@
 
   async function init() {
     try {
-      allowed = Boolean(await window.churchflowDesktop?.checkProFeatureAccess?.('service-automation'));
+      const access = await window.churchflowDesktop?.checkProFeatureAccess?.('service-automation');
+      allowed = access?.allowed === true;
     } catch { allowed = false; }
     const panel = $('#serviceAutomationPanel');
     if (!panel) return;
