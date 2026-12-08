@@ -18,6 +18,7 @@ let liveItem = null;
 let displayWindows = [];
 let editingId = null;
 let onlineResults = [];
+let showMyLyricsLibrary = false;
 let onlineSearchTimer = null;
 let onlineSearchRequest = 0;
 let loadedOnlineHymn = null;
@@ -187,9 +188,37 @@ function renderLibrary() {
 
 function renderOnlineResults() {
   const library = $('#libraryList'); library.innerHTML = '';
+  if (showMyLyricsLibrary) {
+    const savedSongs = data.items.filter((item) => item.type === 'song')
+      .sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+    if (!savedSongs.length) {
+      const hint = document.createElement('p'); hint.className = 'empty-library';
+      hint.textContent = 'Your library does not contain any saved songs yet. Search online or import an OpenLyrics collection to add lyrics.';
+      library.append(hint); return;
+    }
+    savedSongs.forEach((item) => {
+      const element = document.createElement('button'); element.type = 'button';
+      element.className = 'library-item online-result';
+      const title = document.createElement('div'); title.className = 'item-title'; title.textContent = item.title;
+      const meta = document.createElement('div'); meta.className = 'item-sub';
+      meta.textContent = `SAVED IN MY LIBRARY · ${slides(item).length} slides`;
+      element.append(title, meta);
+      element.onclick = () => {
+        showMyLyricsLibrary = false;
+        searchOpen = false;
+        selected = item.id;
+        slideIndex = 0;
+        tab = 'songs';
+        document.querySelectorAll('.tab').forEach((other) => other.classList.toggle('active', other.dataset.tab === tab));
+        render();
+      };
+      library.append(element);
+    });
+    return;
+  }
   if (!onlineResults.length) {
     const hint = document.createElement('p'); hint.className = 'empty-library';
-    hint.textContent = 'Search online catalogues by song title, artist, or a lyric line. Online search runs only when you choose this tab.';
+    hint.textContent = 'Search online catalogues by song title, artist, or a lyric line. Search runs automatically when you type.';
     library.append(hint); return;
   }
   onlineResults.forEach((result) => {
@@ -852,6 +881,7 @@ $('#search').addEventListener('input', () => {
   clearTimeout(onlineSearchTimer);
   const query = $('#search').value.trim();
   if (tab === 'online') {
+    showMyLyricsLibrary = false;
     onlineSearchRequest += 1; // Ignore any older search while the user is still typing.
     if (query.length < 2) {
       onlineResults = [];
@@ -878,14 +908,36 @@ $('#search').addEventListener('keydown', (event) => {
 });
 $('#onlineSearchButton').onclick = searchOnline;
 $('#importOpenLyrics').onclick = importOpenLyrics;
+$('#viewMyLyrics').onclick = () => {
+  clearTimeout(onlineSearchTimer);
+  onlineSearchRequest += 1;
+  showMyLyricsLibrary = true;
+  onlineResults = [];
+  $('#onlineStatus').textContent = 'Showing all songs saved in your ChurchFlow library.';
+  renderOnlineResults();
+};
 
 document.querySelectorAll('.tab').forEach((button) => {
   button.onclick = () => {
-    searchOpen = false;
-    $('#libraryList').hidden = true;
     tab = button.dataset.tab;
+    // The Online lyrics tab is a search view: reveal its results immediately
+    // and run every configured provider against the text already in the search box.
+    searchOpen = tab === 'online';
+    clearTimeout(onlineSearchTimer);
+    onlineSearchRequest += 1;
     document.querySelectorAll('.tab').forEach((other) => other.classList.toggle('active', other === button));
     renderLibrary();
+    if (tab === 'online') {
+      const query = $('#search').value.trim();
+      if (query.length >= 2) {
+        searchOnline();
+      } else {
+        onlineResults = [];
+        $('#onlineStatus').textContent = 'Enter a song title, artist, or lyric line. ChurchFlow will search all connected online lyrics sources automatically.';
+        renderOnlineResults();
+        $('#search').focus();
+      }
+    }
   };
 });
 
