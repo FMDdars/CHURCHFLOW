@@ -1266,11 +1266,21 @@ $('#presenterGoLive').onclick = sendSelectedPresentationLive;
 // installed without an explicit click.
 const updateDialog = $('#updateDialog');
 let updateReadyToInstall = false;
+let lastUpdatePercent = 0;
+const installedVersionLabel = $('#currentAppVersion');
+function showInstalledVersion(version) {
+  if (installedVersionLabel && version) installedVersionLabel.textContent = `Installed version: v${version}`;
+}
+window.churchflowDesktop?.getVersion?.().then(showInstalledVersion).catch(() => {
+  if (installedVersionLabel) installedVersionLabel.textContent = 'Installed version: unavailable';
+});
 function showUpdateState(state) {
   if (!state) return;
+  showInstalledVersion(state.currentVersion);
   const title = $('#updateTitle'); const message = $('#updateMessage'); const progress = $('#updateProgress'); const install = $('#installUpdate');
   const progressBar = $('#updateProgressBar'); const progressFill = $('#updateProgressFill');
   if (state.status === 'available') {
+    lastUpdatePercent = 0;
     title.textContent = `ChurchFlow ${state.version} is available`;
     progressBar.hidden = true; progressFill.style.width = '0%';
     message.textContent = 'A new version is ready. Download it here, then restart ChurchFlow to finish the update—no setup wizard or manual reinstall.';
@@ -1281,8 +1291,9 @@ function showUpdateState(state) {
   } else if (state.status === 'checking') {
     title.textContent = 'Checking for updates'; message.textContent = 'Connecting to ChurchFlow Releases on GitHub…'; progressBar.hidden = true; install.hidden = true;
   } else if (state.status === 'downloading') {
-    title.textContent = 'Downloading ChurchFlow update'; message.textContent = 'Please keep ChurchFlow open while the update downloads.'; const percent = Math.min(100, Math.max(0, Number(state.percent) || 0)); const transferred = Number(state.transferred) || 0; const total = Number(state.total) || 0; const sizeText = total > 0 ? ` · ${(transferred / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MB` : ''; progress.textContent = `${percent}%${sizeText}`; progressBar.hidden = false; progressFill.style.width = `${percent}%`; progressBar.setAttribute('aria-valuenow', String(percent)); install.hidden = true;
+    title.textContent = 'Downloading ChurchFlow update'; message.textContent = 'Please keep ChurchFlow open while the update downloads.'; const percent = Math.max(lastUpdatePercent, Math.min(100, Math.max(0, Number(state.percent) || 0))); lastUpdatePercent = percent; const transferred = Number(state.transferred) || 0; const total = Number(state.total) || 0; const sizeText = total > 0 ? ` · ${(transferred / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MB` : ''; progress.textContent = `${percent}%${sizeText}`; progressBar.hidden = false; progressFill.style.width = `${percent}%`; progressBar.setAttribute('aria-valuenow', String(percent)); install.hidden = true;
   } else if (state.status === 'downloaded') {
+    lastUpdatePercent = 100;
     title.textContent = 'Update ready'; message.textContent = `ChurchFlow ${state.version} has downloaded. Restart the app to apply it automatically; you will not need to run the installer.`; progress.textContent = 'ChurchFlow will close briefly, update its files, and reopen.'; progressBar.hidden = false; progressFill.style.width = '100%'; progressBar.setAttribute('aria-valuenow', '100'); install.hidden = false; install.textContent = 'Restart and update'; updateReadyToInstall = true;
     if (!updateDialog.open) updateDialog.showModal();
   } else if (state.status === 'error') {
