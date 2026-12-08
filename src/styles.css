@@ -393,3 +393,15 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .team-media-actions .btn{padding:7px 11px;font-size:11px}
 .team-media-tools button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:620px){.team-media-row{align-items:flex-start;flex-direction:column}.team-media-actions{width:100%;justify-content:flex-start}}
+
+/* Pro Command Centre output monitoring */
+.command-centre-panel{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-raised,rgba(12,24,42,.72))}
+.command-centre-panel[hidden]{display:none!important}
+.command-centre-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.command-centre-heading h3{margin:0;font-size:13px}
+.command-centre-heading p{margin:4px 0 0;font-size:11px}
+.command-centre-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.command-centre-grid>div{display:grid;gap:4px;min-width:0;padding:9px;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.12)}
+.command-centre-grid .muted{font-size:10px}
+.command-centre-grid strong{font-size:11px;overflow-wrap:anywhere}
+.command-centre-panel>button{margin-top:12px}
