@@ -47,9 +47,7 @@ jobs:
       - name: Type-check Supabase Edge Functions
         run: |
           deno check supabase/functions/get-pro-prices/index.ts
-          deno check supabase/functions/create-checkout/index.ts
           deno check supabase/functions/create-flutterwave-checkout/index.ts
-          deno check supabase/functions/paystack-webhook/index.ts
           deno check supabase/functions/flutterwave-webhook/index.ts
           deno check supabase/functions/activate-device/index.ts
           deno check supabase/functions/validate-device/index.ts

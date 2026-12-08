@@ -5,9 +5,7 @@ $ErrorActionPreference = "Stop"
 $ProjectRef = "owbmfwnkkcrkeaxetktc"
 $Functions = @(
   "get-pro-prices",
-  "create-checkout",
   "create-flutterwave-checkout",
-  "paystack-webhook",
   "flutterwave-webhook",
   "activate-device",
   "validate-device",
