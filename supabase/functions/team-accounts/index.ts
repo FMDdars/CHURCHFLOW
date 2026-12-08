@@ -123,6 +123,13 @@ Deno.serve(async (req) => {
 
   if (action === "invite") {
     if (!isAdmin) return reply({ error: "Only team owners and administrators can invite members." }, 403);
+    const { data: currentSubscription, error: subscriptionError } = await admin.from("pro_entitlements")
+      .select("status,expires_at").eq("user_id", team.owner_user_id).maybeSingle();
+    if (subscriptionError) return reply({ error: "Could not verify the team's Pro subscription." }, 500);
+    if (!currentSubscription || currentSubscription.status !== "active" ||
+        (currentSubscription.expires_at && new Date(currentSubscription.expires_at).getTime() <= Date.now())) {
+      return reply({ error: "An active team Pro subscription is required to invite members." }, 403);
+    }
     const email = normalizeEmail(body.email);
     const role = body.role;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !validRole(role)) return reply({ error: "Enter a valid email address and team role." }, 400);
