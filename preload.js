@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   },
   runDiagnostics: () => ipcRenderer.invoke('churchflow:diagnostics'),
   getProAccountStatus: () => ipcRenderer.invoke('churchflow:pro-status'),
+  checkProFeatureAccess: (featureKey) => ipcRenderer.invoke('churchflow:pro-feature-access', featureKey),
   proSignIn: (credentials) => ipcRenderer.invoke('churchflow:pro-sign-in', credentials),
   proSignOut: () => ipcRenderer.invoke('churchflow:pro-sign-out'),
   proActivateDevice: () => ipcRenderer.invoke('churchflow:pro-activate-device'),
