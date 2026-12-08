@@ -233,6 +233,9 @@ async function teamRequest(action, extra = {}) {
 }
 
 function renderTeam(teamState) {
+  const section = document.querySelector(".team-account-section");
+  if (section) section.hidden = Boolean(teamState?.unavailable);
+  if (teamState?.unavailable) return;
   const status = document.getElementById("teamStatus");
   const createForm = document.getElementById("createTeamForm");
   const manage = document.getElementById("teamManage");
@@ -319,7 +322,9 @@ async function loadTeamState() {
   try { return await teamRequest("list"); }
   catch (error) {
     if (/not a member/i.test(error.message)) return { team: null, members: [], invitations: [] };
-    throw error;
+    // Keep the account dashboard usable until the team migration and Edge Function
+    // have been deployed to the connected Supabase project.
+    return { team: null, members: [], invitations: [], unavailable: true };
   }
 }
 
