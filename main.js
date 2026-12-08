@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, screen, safeStorage } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -11,6 +11,7 @@ const http = require('node:http');
 const QRCode = require('qrcode');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
+const proConfig = require('./src/pro-config.js');
 
 const APP_TITLE = 'ChurchFlow';
 const NDI_RUNTIME_DOWNLOAD_URL = 'https://github.com/FMDdars/CHURCHFLOW/releases/latest/download/NDI%206%20Runtime.exe';
@@ -290,6 +291,114 @@ async function commandExists(command, args = ['--version']) {
     return false;
   }
 }
+
+
+const PRO_SESSION_PATH = () => path.join(app.getPath('userData'), 'churchflow-pro-session.bin');
+const PRO_DEVICE_PATH = () => path.join(app.getPath('userData'), 'churchflow-pro-device-id');
+function getProDeviceId() {
+  try {
+    const existing = fs.readFileSync(PRO_DEVICE_PATH(), 'utf8').trim();
+    if (/^[a-f0-9-]{36}$/i.test(existing)) return existing;
+  } catch { /* first run */ }
+  const id = crypto.randomUUID();
+  fs.mkdirSync(path.dirname(PRO_DEVICE_PATH()), { recursive: true });
+  fs.writeFileSync(PRO_DEVICE_PATH(), id, { mode: 0o600 });
+  return id;
+}
+function proConfigured() {
+  return Boolean(proConfig.supabaseUrl && proConfig.supabaseAnonKey && /^https:\/\//i.test(proConfig.supabaseUrl));
+}
+function readProSession() {
+  if (!safeStorage.isEncryptionAvailable()) return null;
+  try { return JSON.parse(safeStorage.decryptString(fs.readFileSync(PRO_SESSION_PATH()))); }
+  catch { return null; }
+}
+function writeProSession(session) {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Secure credential storage is unavailable on this computer.');
+  fs.mkdirSync(path.dirname(PRO_SESSION_PATH()), { recursive: true });
+  fs.writeFileSync(PRO_SESSION_PATH(), safeStorage.encryptString(JSON.stringify(session)), { mode: 0o600 });
+}
+function clearProSession() {
+  try { fs.rmSync(PRO_SESSION_PATH(), { force: true }); } catch { /* already signed out */ }
+}
+async function proAuthRequest(pathname, body, accessToken) {
+  const response = await fetch(proConfig.supabaseUrl.replace(/\/$/, '') + pathname, {
+    method: 'POST', headers: { apikey: proConfig.supabaseAnonKey, 'Content-Type': 'application/json', ...(accessToken ? { Authorization: 'Bearer ' + accessToken } : {}) },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(18000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.msg || data.message || data.error_description || data.error || 'ChurchFlow account request failed.');
+  return data;
+}
+async function getProAccessToken() {
+  const session = readProSession();
+  if (!session?.access_token || !session?.refresh_token) return null;
+  if (Number(session.expires_at || 0) > Date.now() + 60000) return session.access_token;
+  const refreshed = await proAuthRequest('/auth/v1/token?grant_type=refresh_token', { refresh_token: session.refresh_token });
+  writeProSession({ ...refreshed, expires_at: Date.now() + Number(refreshed.expires_in || 3600) * 1000 });
+  return refreshed.access_token;
+}
+async function proFunction(name, body) {
+  const token = await getProAccessToken();
+  if (!token) throw new Error('Sign in to your ChurchFlow account first.');
+  const response = await fetch(proConfig.supabaseUrl.replace(/\/$/, '') + '/functions/v1/' + name, {
+    method: 'POST', headers: { apikey: proConfig.supabaseAnonKey, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(20000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || data.message || 'ChurchFlow Pro service request failed.');
+  return data;
+}
+async function proEntitlement() {
+  const token = await getProAccessToken();
+  if (!token) return null;
+  const response = await fetch(proConfig.supabaseUrl.replace(/\/$/, '') + '/rest/v1/pro_entitlements?select=plan_id,status,expires_at', {
+    headers: { apikey: proConfig.supabaseAnonKey, Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(15000)
+  });
+  if (!response.ok) throw new Error('Could not check your ChurchFlow Pro entitlement.');
+  const rows = await response.json();
+  const item = Array.isArray(rows) ? rows[0] : null;
+  if (!item || item.status !== 'active' || (item.expires_at && new Date(item.expires_at).getTime() <= Date.now())) return null;
+  return { active: true, planId: item.plan_id, expiresAt: item.expires_at };
+}
+ipcMain.handle('churchflow:pro-status', async () => {
+  if (!proConfigured()) return { configured: false, signedIn: false };
+  const session = readProSession();
+  if (!session?.access_token) return { configured: true, signedIn: false };
+  try {
+    const token = await getProAccessToken();
+    const userResponse = await fetch(proConfig.supabaseUrl.replace(/\/$/, '') + '/auth/v1/user', {
+      headers: { apikey: proConfig.supabaseAnonKey, Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(15000)
+    });
+    if (!userResponse.ok) { clearProSession(); return { configured: true, signedIn: false }; }
+    const user = await userResponse.json();
+    const entitlement = await proEntitlement();
+    let deviceActive = false;
+    if (entitlement) {
+      try { const checked = await proFunction('validate-device', { deviceId: getProDeviceId() }); deviceActive = checked.active === true; }
+      catch { deviceActive = false; }
+    }
+    return { configured: true, signedIn: true, email: user.email || session.user?.email || '', entitlement, deviceActive, deviceId: getProDeviceId() };
+  } catch (error) {
+    return { configured: true, signedIn: true, email: session.user?.email || '', entitlement: null, deviceActive: false, message: error.message };
+  }
+});
+ipcMain.handle('churchflow:pro-sign-in', async (_event, credentials) => {
+  if (!proConfigured()) throw new Error('ChurchFlow Pro account service is not configured yet.');
+  const email = String(credentials?.email || '').trim().slice(0, 254);
+  const password = String(credentials?.password || '');
+  if (!email || !password || password.length > 256) throw new Error('Enter your email address and password.');
+  const session = await proAuthRequest('/auth/v1/token?grant_type=password', { email, password });
+  if (!session.access_token || !session.refresh_token) throw new Error('Sign-in succeeded but no session was returned. Check whether your email needs verification.');
+  writeProSession({ ...session, expires_at: Date.now() + Number(session.expires_in || 3600) * 1000 });
+  return { signedIn: true, email: session.user?.email || email };
+});
+ipcMain.handle('churchflow:pro-sign-out', () => { clearProSession(); return { signedOut: true }; });
+ipcMain.handle('churchflow:pro-activate-device', async () => {
+  const result = await proFunction('activate-device', { deviceId: getProDeviceId(), deviceName: os.hostname() || 'ChurchFlow computer' });
+  return { ...result, message: 'This computer is activated for ChurchFlow Pro.' };
+});
+ipcMain.handle('churchflow:pro-validate-device', async () => proFunction('validate-device', { deviceId: getProDeviceId() }));
 
 ipcMain.handle('churchflow:app-version', () => app.getVersion());
 ipcMain.handle('churchflow:update-state', () => updateState);
