@@ -4,9 +4,10 @@ This folder contains the first implementation of the ChurchFlow Pro customer sys
 
 - Supabase Auth for account registration, email verification, sign-in and password reset.
 - A private Postgres schema for pending/paid orders and Pro entitlements.
-- Paystack checkout initialization and server-side transaction verification.
+- Paystack and Flutterwave checkout initialization with server-side transaction verification.
 - Signed, short-lived download links from a private Supabase Storage bucket.
-- Paystack webhook signature validation, including the current timestamped Paystack-Signature format and the legacy X-Paystack-Signature format.
+- Paystack webhook signature validation, including timestamped and legacy formats; Flutterwave webhook hash validation and transaction verification.
+- Account-bound device activation, validation and deactivation endpoints with a configurable device limit.
 
 The public website remains on GitHub Pages. GitHub Pages is static hosting; it does not store passwords, verify payments or activate licences. Those operations run in Supabase Edge Functions.
 
@@ -27,7 +28,12 @@ A Nigerian business may be able to accept NGN and USD, but USD acceptance must b
 6. Deploy the Edge Functions:
    - `get-pro-prices`
    - `create-checkout`
+   - `create-flutterwave-checkout`
    - `paystack-webhook`
+   - `flutterwave-webhook`
+   - `activate-device`
+   - `validate-device`
+   - `deactivate-device`
    - `request-download`
 
 Example CLI commands from the repository root:
@@ -37,7 +43,12 @@ supabase link --project-ref YOUR_PROJECT_REF
 supabase db push
 supabase functions deploy get-pro-prices
 supabase functions deploy create-checkout
+supabase functions deploy create-flutterwave-checkout
 supabase functions deploy paystack-webhook
+supabase functions deploy flutterwave-webhook
+supabase functions deploy activate-device
+supabase functions deploy validate-device
+supabase functions deploy deactivate-device
 supabase functions deploy request-download
 ```
 
@@ -47,6 +58,9 @@ Set these secrets in the Supabase project (never in website JavaScript or GitHub
 
 - `PAYSTACK_SECRET_KEY`: Paystack **test** secret key while testing.
 - `PAYSTACK_WEBHOOK_SECRET`: Paystack test webhook signing secret beginning with `whsec_`.
+- `FLUTTERWAVE_SECRET_KEY`: Flutterwave test secret key.
+- `FLUTTERWAVE_WEBHOOK_SECRET_HASH`: secret hash configured in the Flutterwave dashboard; it is checked against the `verif-hash` webhook header.
+- `CHURCHFLOW_PRO_MAX_DEVICES`: optional device activation limit (defaults to 2; allowed range 1–10).
 - `CHURCHFLOW_SITE_ORIGIN`: `https://fmddars.github.io`
 - `CHURCHFLOW_SITE_URL`: `https://fmddars.github.io/CHURCHFLOW`
 - `CHURCHFLOW_PRO_DOWNLOAD_BUCKET`: `pro-downloads`
@@ -62,14 +76,14 @@ Prices are stored in the smallest currency unit: kobo for NGN and cents for USD.
 ```json
 {
   "NGN": {
-    "monthly": { "amountMinor": 0, "displayPrice": "Set approved NGN monthly price" },
-    "annual": { "amountMinor": 0, "displayPrice": "Set approved NGN annual price" },
-    "lifetime": { "amountMinor": 0, "displayPrice": "Set approved NGN lifetime price" }
+    "monthly": { "amountMinor": 0, "displayPrice": "Set approved NGN monthly price", "flutterwaveEnabled": false },
+    "annual": { "amountMinor": 0, "displayPrice": "Set approved NGN annual price", "flutterwaveEnabled": false },
+    "lifetime": { "amountMinor": 0, "displayPrice": "Set approved NGN lifetime price", "flutterwaveEnabled": false }
   },
   "USD": {
-    "monthly": { "amountMinor": 0, "displayPrice": "Set approved USD monthly price" },
-    "annual": { "amountMinor": 0, "displayPrice": "Set approved USD annual price" },
-    "lifetime": { "amountMinor": 0, "displayPrice": "Set approved USD lifetime price" }
+    "monthly": { "amountMinor": 0, "displayPrice": "Set approved USD monthly price", "flutterwaveEnabled": false },
+    "annual": { "amountMinor": 0, "displayPrice": "Set approved USD annual price", "flutterwaveEnabled": false },
+    "lifetime": { "amountMinor": 0, "displayPrice": "Set approved USD lifetime price", "flutterwaveEnabled": false }
   }
 }
 ```
@@ -89,14 +103,16 @@ These are browser-visible values. Row Level Security is enabled on customer tabl
 
 The account page is `website/account.html`. It is deployed with the existing GitHub Pages website workflow.
 
-## 4. Configure Paystack test mode
+## 4. Configure Paystack and Flutterwave test mode
 
 1. The authorised business owner creates/configures the Paystack merchant account and enables the required currencies.
 2. Use the test secret key and test webhook signing secret in Supabase.
 3. Set the webhook URL in the Paystack test dashboard to:
    `https://YOUR_PROJECT_REF.supabase.co/functions/v1/paystack-webhook`
 4. Subscribe to at least `charge.success`, `invoice.update` and `refund.processed`.
-5. Make test purchases for every plan/currency combination and confirm:
+5. In the Flutterwave test dashboard, set the webhook URL to `https://YOUR_PROJECT_REF.supabase.co/functions/v1/flutterwave-webhook` and configure the exact secret hash in `FLUTTERWAVE_WEBHOOK_SECRET_HASH`.
+6. Set `flutterwaveEnabled: true` only for currency/plan combinations that the verified merchant account can accept. Provider approval and supported settlement currencies must be checked before enabling them.
+7. Make test purchases for every enabled provider/plan/currency combination and confirm:
    - the transaction is verified by the server;
    - the order amount and currency match the server-side catalogue;
    - only the matching account receives the entitlement;
@@ -106,12 +122,14 @@ The account page is `website/account.html`. It is deployed with the existing Git
 
 Paystack recommends webhook confirmation because a browser callback can fail if a customer's connection drops. The webhook handler verifies the raw request body and timestamped signature before processing the event.
 
-## 5. Important current boundaries
+## 5. Device licensing and important current boundaries
 
 - This is the account/payment foundation, not the finished commercial launch.
-- The desktop ChurchFlow app does not yet enforce Pro entitlements or device activation. That is the next licensing milestone.
+- The desktop app now has a ChurchFlow account sign-in panel, encrypted session storage using Electron safeStorage, entitlement lookup, and device activation/validation calls. The desktop build must be configured with `CHURCHFLOW_SUPABASE_URL` and `CHURCHFLOW_SUPABASE_ANON_KEY` at build/launch time or the public values must be entered in `src/pro-config.js` before packaging.
+- The desktop account panel does not yet lock individual premium product features. Keep existing offline presentation features available; add explicit feature gates only when the exact Pro-only features and their UI entry points are finalized. The server-side device validation endpoint is the authority for those gates.
 - A separate Pro installer with the premium feature set must be built and uploaded to the private bucket before downloads can be enabled.
 - The account page remains in setup mode until Supabase is configured.
-- Monthly and annual access periods are 30 and 365 days. Automatic renewal is only used when a matching Paystack plan code is configured and confirmed to work for that currency. Otherwise, customers renew manually.
+- Monthly and annual access periods are 30 and 365 days. Automatic renewal is only used when a matching Paystack plan code is configured and confirmed to work for that currency. Flutterwave checkout currently creates one-time payments; do not describe it as recurring until subscription billing is implemented and tested.
+- Device activation endpoints require a valid signed-in user session and an active, unexpired entitlement. The default device cap is two and can be changed with `CHURCHFLOW_PRO_MAX_DEVICES`.
 - The webhook updates a customer's entitlement after a successful first payment and handles configured recurring invoice events. Refund and subscription lifecycle handling should be fully exercised in test mode before live launch.
 - Do not use a public GitHub Release URL for a paid installer if download access is meant to be restricted. The private bucket and short-lived signed URL are used for that reason.
