@@ -20,7 +20,22 @@ const PRO_FEATURE_KEYS = new Set([
   'advanced-screen-layouts',
   'service-automation',
   'media-sharing',
-  'command-centre'
+  'command-centre',
+  'confidence-monitor',
+  'internet-controller',
+  'advanced-automation',
+  'motion-backgrounds',
+  'ai-live-captions',
+  'ai-slide-designer',
+  'scripture-assistant',
+  'song-assistant',
+  'livestream-outputs',
+  'lower-thirds-designer',
+  'cloud-library',
+  'service-history',
+  'church-branding',
+  'output-health',
+  'remote-operator-management'
 ]);
 
 const APP_TITLE = 'ChurchFlow';
