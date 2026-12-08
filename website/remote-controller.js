@@ -51,6 +51,14 @@ $("remoteEndSession").addEventListener("click",async()=>{
 async function signOut(){if(supabase)await supabase.auth.signOut();supabase=null;sessionId=null;role=null;sessionStorage.removeItem("churchflow-remote-session");render();show("You have signed out.");}
 $("remoteSignOut").addEventListener("click",signOut);
 $("remoteSignOutPaired").addEventListener("click",signOut);
+async function refreshRemoteStatus(){
+ if(!sessionId||!supabase)return;
+ try{
+  const state=await invoke({action:"status",sessionId});
+  if(!state.active){show("This remote session has ended or your team access was revoked.",true);sessionId=null;role=null;sessionStorage.removeItem("churchflow-remote-session");sessionStorage.removeItem("churchflow-remote-role");render();return;}
+  show(state.hostOnline?"Connected to the ChurchFlow host computer.":"Paired · waiting for the ChurchFlow host computer to reconnect.");
+ }catch(error){show(error.message||"Could not verify the remote session.",true);}
+}
 async function start(){
  if(!config.supabaseUrl||!config.supabaseAnonKey){show("ChurchFlow account services are not configured.",true);return;}
  supabase=createClient(config.supabaseUrl,config.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true}});
@@ -58,6 +66,6 @@ async function start(){
  if(!data.session){supabase=null;sessionId=null;role=null;sessionStorage.removeItem("churchflow-remote-session");sessionStorage.removeItem("churchflow-remote-role");}
  else if(sessionId){role=sessionStorage.getItem("churchflow-remote-role")||"team member";}
  render();
- if(sessionId)show("This device is paired. Send commands to the host computer.");
+ if(sessionId){show("This device is paired. Checking host connection…");refreshRemoteStatus();window.setInterval(refreshRemoteStatus,3000);}
 }
 start().catch(error=>show(error.message||"Could not initialise the remote controller.",true));
