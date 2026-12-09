@@ -36,6 +36,7 @@ const checks = [
   ['SHA-256 snapshot hashes support safe revision comparison', ui.includes("subtle.digest('SHA-256'") && ui.includes('rememberSyncedSnapshot(snapshot.raw)')],
   ['Cloud backup CAS and authentication remain enforced by the backend', backend.includes('auth.getUser()') && backend.includes('save_pro_cloud_backup') && backend.includes('p_expected_revision')],
   ['A different signed-in account cannot reuse remembered backup credentials', main.includes('accountMismatch') && main.includes('different ChurchFlow account') && ui.includes('settings?.accountMismatch === true')],
+  ['Snapshot hashes are scoped to the verified account returned by the main process', ui.includes('LAST_SYNC_HASH_PREFIX + accountId') && ui.includes('result.accountId || currentAccountId') && main.includes('accountId: access.accountId || null')],
   ['Unreadable saved credentials are reported without exposing the secret', main.includes('credentialUnavailable') && ui.includes('settings?.credentialUnavailable === true')],
   ['Automatic cloud backup checks run in the project validation suite', pkg.includes('check-pro-cloud-backup.cjs')]
 ];
