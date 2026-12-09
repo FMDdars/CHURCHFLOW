@@ -38,6 +38,7 @@ A Nigerian business's ability to accept and settle NGN and USD depends on mercha
    - `20261208001100_pro_pastor_role.sql`
    - `20261208001200_pro_team_services.sql`
    - `20261209000100_team_service_schedule_timezone.sql`
+   - `20261209000200_atomic_pro_device_activation.sql`
 
 4. The private-download migrations create and configure the private `pro-downloads` Storage bucket. Do not make it public.
 5. The separate ChurchFlow Pro installer is built by GitHub Actions and uploaded in private chunks when the authorised storage secret is configured. The current private manifest contract includes per-chunk SHA-256 and byte-size metadata. The account page verifies each chunk before assembling the installer. After merging download-integrity changes, build and upload a fresh Pro installer so the stored manifest matches that contract.
@@ -130,7 +131,9 @@ The repository now contains more than the original entitlement registry. Current
 - Command Centre monitoring for service progress, displays, NDI/controller state, connected operators and screen assignments.
 - Encrypted cloud backup/restore with revision conflict handling.
 
-These are source/automated-validation claims, not a statement that every production service or physical device has passed acceptance. The separate Pro installer has passed packaging/private-upload runs, but must be refreshed from the latest merged `main` and tested on a clean Windows machine, including upgrade and updater recovery. The repository now commits `package-lock.json`; Windows and Pro workflows use `npm ci` and fail on high/critical npm advisories. The current dependency audit has zero production advisories and zero high/critical findings overall; eleven moderate advisories remain in the Electron build-tool dependency tree and should be revisited when a stable upstream fix is available.
+These are source/automated-validation claims, not a statement that every production service or physical device has passed acceptance. The separate Pro installer has passed packaging/private-upload runs, but must be refreshed from the latest merged `main` and tested on a clean Windows machine, including upgrade and updater recovery. Device activation limits are enforced by a service-role-only Postgres function using transaction-scoped advisory locks. This prevents simultaneous activation requests from exceeding personal or team device limits. The Edge Function still verifies the authenticated user and active entitlement before calling the database function.
+
+The repository now commits `package-lock.json`; Windows and Pro workflows use `npm ci` and fail on high/critical npm advisories. The current dependency audit has zero production advisories and zero high/critical findings overall; eleven moderate advisories remain in the Electron build-tool dependency tree and should be revisited when a stable upstream fix is available.
 
 Desktop Pro features must continue to require an active server entitlement and activated device in the main process/backend. Free's normal local presentation workflow must remain useful offline.
 

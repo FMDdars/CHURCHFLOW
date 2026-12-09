@@ -45,23 +45,19 @@ Deno.serve(async (req) => {
   const maxDevices = teamId
     ? Math.max(1, Math.min(50, Number(Deno.env.get("CHURCHFLOW_TEAM_MAX_DEVICES") || 10)))
     : Math.max(1, Math.min(10, Number(Deno.env.get("CHURCHFLOW_PRO_MAX_DEVICES") || 2)));
-  const { data: existing, error: existingError } = await admin.from("pro_device_activations")
-    .select("id,status,team_id").eq("user_id", authData.user.id).eq("device_id", deviceId).maybeSingle();
-  if (existingError) return reply({ error: "Could not check device activation." }, 500);
-  if (!existing || existing.status !== "active" || (existing.team_id || null) !== teamId) {
-    let countQuery = admin.from("pro_device_activations").select("id", { count: "exact", head: true }).eq("status", "active");
-    countQuery = teamId ? countQuery.eq("team_id", teamId) : countQuery.eq("user_id", authData.user.id).is("team_id", null);
-    const { count, error: countError } = await countQuery;
-    if (countError) return reply({ error: "Could not check your active devices." }, 500);
-    if ((count || 0) >= maxDevices) return reply({ error: "The device limit for this licence has been reached. Deactivate another computer first.", code: "DEVICE_LIMIT" }, 409);
-  }
-  const values = { device_name: deviceName, status: "active", last_seen_at: new Date().toISOString(), team_id: teamId };
-  if (!existing) {
-    const { error } = await admin.from("pro_device_activations").insert({ user_id: authData.user.id, device_id: deviceId, ...values });
-    if (error) return reply({ error: "Could not activate this device." }, 500);
-  } else {
-    const { error } = await admin.from("pro_device_activations").update(values).eq("id", existing.id);
-    if (error) return reply({ error: "Could not refresh this activation." }, 500);
+  const { data: activation, error: activationError } = await admin.rpc("activate_pro_device", {
+    p_user_id: authData.user.id,
+    p_device_id: deviceId,
+    p_device_name: deviceName,
+    p_team_id: teamId,
+    p_max_devices: maxDevices,
+  });
+  if (activationError) return reply({ error: "Could not activate this device securely." }, 500);
+  if (activation?.ok !== true) {
+    if (activation?.code === "DEVICE_LIMIT") {
+      return reply({ error: "The device limit for this licence has been reached. Deactivate another computer first.", code: "DEVICE_LIMIT" }, 409);
+    }
+    return reply({ error: "The device activation could not be completed." }, 500);
   }
   return reply({ active: true, planId: entitlement.plan_id, expiresAt: entitlement.expires_at, deviceId, teamId, maxDevices });
 });
