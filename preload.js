@@ -65,6 +65,7 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   deletePresentation: (presentationId) => ipcRenderer.invoke('churchflow:delete-presentation', presentationId),
   startWebController: () => ipcRenderer.invoke('churchflow:controller-start'),
   stopWebController: () => ipcRenderer.invoke('churchflow:controller-stop'),
+  revokeWebControllerSession: (sessionId) => ipcRenderer.invoke('churchflow:controller-revoke-session', sessionId),
   getWebControllerStatus: () => ipcRenderer.invoke('churchflow:controller-status'),
   publishControllerState: (state) => ipcRenderer.invoke('churchflow:controller-state', state),
   onControllerCommand: (callback) => {
