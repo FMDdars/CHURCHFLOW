@@ -5,6 +5,7 @@
   const $ = (id) => document.getElementById(id);
   let records = readRecords();
   let allowed = false;
+  let accessReady = Promise.resolve();
 
   function readRecords() {
     try {
@@ -18,7 +19,8 @@
     catch (error) { console.warn('Could not save local service history:', error); }
     render();
   }
-  function archive(reason = 'Service replaced') {
+  async function archive(reason = 'Service replaced') {
+    await accessReady;
     if (!allowed || !Array.isArray(data.service) || !data.service.length) return null;
     const items = data.service.map((id) => data.items.find((item) => item.id === id)).filter(Boolean)
       .map((item) => ({ id: String(item.id), title: String(item.title || 'Untitled item').slice(0, 120), type: String(item.type || 'song').slice(0, 32) }));
@@ -119,6 +121,7 @@
     });
   }
   window.churchflowServiceHistory = Object.freeze({ archive, refresh: render });
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
-  else init();
+  const begin = () => { accessReady = init(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', begin, { once: true });
+  else begin();
 })();
