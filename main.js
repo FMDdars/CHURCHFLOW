@@ -169,25 +169,51 @@ async function fetchLyricsResponse(url, options = {}) {
   const { timeoutMs = 18000, ...requestOptions } = options;
   const headers = { Accept: 'application/json', ...requestOptions.headers };
   const hostname = new URL(url).hostname;
+  const failures = [];
+  const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  // Electron's Chromium network stack honours Windows proxy and certificate
+  // settings. Do not pass Node's AbortSignal.timeout() into net.fetch(): on
+  // some Electron/Windows combinations that signal is rejected by Chromium
+  // before a request is sent. Bound the request separately instead.
   const transports = [
-    ['Windows system network', () => net.fetch(url, { ...requestOptions, headers, signal: AbortSignal.timeout(timeoutMs) })],
+    ['Windows system network', async () => {
+      let timer;
+      try {
+        return await Promise.race([
+          net.fetch(url, { ...requestOptions, headers }),
+          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`request timed out after ${timeoutMs} ms`)), timeoutMs); })
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }],
     ['direct network', () => globalThis.fetch(url, { ...requestOptions, headers, signal: AbortSignal.timeout(timeoutMs) })]
   ];
-  const failures = [];
-  for (let index = 0; index < transports.length; index += 1) {
-    const [label, request] = transports[index];
-    try {
-      const response = await request();
-      if (index === 0 && (response.status === 403 || response.status >= 500)) {
-        failures.push(`${label}: HTTP ${response.status}`);
-        continue;
+
+  for (const [label, request] of transports) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const response = await request();
+        if (response.status === 403 || response.status >= 500) {
+          failures.push(`${label}: HTTP ${response.status}`);
+          if (attempt === 0) { await delay(300); continue; }
+          break;
+        }
+        return response;
+      } catch (error) {
+        const detail = String(error?.message || error).slice(0, 180);
+        const code = error?.code || error?.cause?.code;
+        failures.push(`${label}${code ? ` (${code})` : ''}: ${detail}`);
+        if (attempt === 0) await delay(300);
       }
-      return response;
-    } catch (error) {
-      failures.push(`${label}: ${String(error?.message || error).slice(0, 180)}`);
     }
   }
-  throw new Error(`Could not connect to ${hostname}. ${failures.join(' · ')}`);
+
+  const networkState = typeof net.isOnline === 'function' && !net.isOnline()
+    ? ' Windows reports that this computer is offline.'
+    : '';
+  throw new Error(`Could not connect to ${hostname}.${networkState} ${failures.join(' · ')}`);
 }
 
 async function fetchJson(url, options = {}) {
