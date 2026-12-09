@@ -113,7 +113,7 @@
     if (selectedId !== id) resetTimer();
     if (running) {
       remainingSeconds = Math.max(0, Math.ceil((Number(runtime.deadline) - Date.now()) / 1000));
-      stopTimer(false); runtime = { serviceId: id, remainingSeconds: remainingSeconds, pausedAt: Date.now() }; saveRuntime();
+      const firedCueIds = Array.isArray(runtime.firedCueIds) ? runtime.firedCueIds : []; stopTimer(false); runtime = { serviceId: id, remainingSeconds: remainingSeconds, pausedAt: Date.now(), firedCueIds }; saveRuntime();
       addHistory('Timer paused', item, formatTime(remainingSeconds) + ' remaining');
       setStatus('Timer paused. Resume when ready.', 'paused'); updatePanel(); return;
     }
@@ -154,7 +154,7 @@
     duration.addEventListener('change', (event) => {
       event.stopPropagation(); const value = Number(duration.value);
       if (!Number.isFinite(value) || value < 1 || value > 180) { duration.value = String(recordFor(id).duration); return; }
-      recordFor(id).duration = Math.round(value); saveRecords();
+      recordFor(id).duration = Math.round(value); recordFor(id).cues = recordFor(id).cues.filter((cue) => cue.remainingSeconds <= recordFor(id).duration * 60); cueMinutes.max = String(recordFor(id).duration); saveRecords(); renderCues();
       if (selectedItem() && selectedItem().dataset.serviceId === id && !running) resetTimer();
     });
     durationLabel.append(duration);
