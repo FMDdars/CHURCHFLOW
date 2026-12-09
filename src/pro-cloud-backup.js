@@ -47,7 +47,7 @@
     autoTimer = null;
   };
   const runAutoBackup = async () => {
-    if (!autoEnabled || autoPaused || !proReady || autoBusy || document.hidden) return;
+    if (!autoEnabled || autoPaused || !proReady || autoBusy) return;
     let snapshot;
     try { snapshot = readSnapshot(); }
     catch (error) { show(error.message || 'The local library could not be read for automatic backup.', true); return; }
