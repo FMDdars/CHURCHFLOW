@@ -1879,6 +1879,10 @@ function clearCloudRemoteHost() {
   try { fs.rmSync(CLOUD_REMOTE_SESSION_PATH(), { force: true }); } catch { /* already removed */ }
 }
 function cloudRemoteSnapshot() {
+  const library = controllerState.items || [];
+  const selected = library.find((item) => item.id === controllerState.selectedId);
+  const compactItems = [...(selected ? [selected] : []), ...library.filter((item) => item.id !== controllerState.selectedId)].slice(0, 8);
+  const songBody = String(controllerState.selectedSongBody || '');
   return {
     liveTitle: controllerState.liveTitle || '',
     liveIndex: controllerState.liveIndex || 0,
@@ -1887,12 +1891,13 @@ function cloudRemoteSnapshot() {
     selectedTitle: controllerState.selectedTitle || '',
     selectedId: controllerState.selectedId || '',
     slideIndex: controllerState.slideIndex || 0,
-    items: (controllerState.items || []).slice(0, 10),
-    service: (controllerState.service || []).slice(0, 25),
-    selectedSlides: (controllerState.selectedSlides || []).slice(0, 6).map((slide) => ({ text: String(slide.text || '').slice(0, 160) })),
-    selectedSongBody: String(controllerState.selectedSongBody || '').slice(0, 1500),
+    items: compactItems,
+    service: (controllerState.service || []).slice(0, 20),
+    selectedSlides: (controllerState.selectedSlides || []).slice(0, 4).map((slide) => ({ text: String(slide.text || '').slice(0, 160) })),
+    selectedSongBody: songBody.slice(0, 6000),
+    selectedSongBodyTruncated: songBody.length > 6000,
     selectedSongStyle: controllerState.selectedSongStyle || {},
-    onlineResults: (controllerState.onlineResults || []).slice(0, 6),
+    onlineResults: (controllerState.onlineResults || []).slice(0, 4),
     onlineStatus: String(controllerState.onlineStatus || '').slice(0, 240),
     onlinePreview: controllerState.onlinePreview ? { title: String(controllerState.onlinePreview.title || '').slice(0, 160), artist: String(controllerState.onlinePreview.artist || '').slice(0, 120), source: String(controllerState.onlinePreview.source || '').slice(0, 80) } : null,
     outputMode: controllerState.outputMode || 'full',
