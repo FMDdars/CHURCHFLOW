@@ -30,14 +30,25 @@
   "build": {
     "appId": "org.churchflow.presentation",
     "productName": "ChurchFlow",
-    "asar": {
-      "unpack": [
-        "native/ndi/build/Release/**/*.node"
-      ]
-    },
+    "asar": true,
+    "asarUnpack": [
+      "native/ndi/build/Release/**/*.node"
+    ],
     "directories": {
       "output": "dist"
     },
+    "files": [
+      "index.html",
+      "manifest.webmanifest",
+      "display.html",
+      "src/**/*",
+      "assets/**/*",
+      "native/ndi/**/*",
+      "main.js",
+      "preload.js",
+      "package.json",
+      "README.md"
+    ],
     "win": {
       "target": [
         "nsis",
@@ -67,26 +78,12 @@
         "releaseType": "release"
       }
     ],
-    "fileOptions": {
-      "files": [
-        "index.html",
-        "manifest.webmanifest",
-        "display.html",
-        "src/**/*",
-        "assets/**/*",
-        "native/ndi/**/*",
-        "main.js",
-        "preload.js",
-        "package.json",
-        "README.md"
-      ],
-      "extraResources": [
-        {
-          "from": "NDI 6 Runtime.exe",
-          "to": "NDI 6 Runtime.exe"
-        }
-      ]
-    }
+    "extraResources": [
+      {
+        "from": "NDI 6 Runtime.exe",
+        "to": "NDI 6 Runtime.exe"
+      }
+    ]
   },
   "engines": {
     "node": ">=24.0.0 <27"
