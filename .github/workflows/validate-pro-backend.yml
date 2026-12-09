@@ -42,7 +42,6 @@ jobs:
       - name: Check account website JavaScript syntax
         run: |
           node --input-type=module --check < website/account.js
-          node --input-type=module --check < website/remote-controller.js
           node --check website/config.js
 
       - name: Type-check Supabase Edge Functions

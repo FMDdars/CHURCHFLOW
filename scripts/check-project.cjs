@@ -19,7 +19,7 @@ const requiredFiles = [
   'native/ndi/include/Processing.NDI.FrameSync.h', 'native/ndi/include/Processing.NDI.DynamicLoad.h',
   'native/ndi/include/Processing.NDI.Lib.cplusplus.h',
   '.github/workflows/windows-installer.yml',
-  'website/account.html', 'website/account.js', 'website/account.css', 'website/remote-controller.html', 'website/remote-controller.js', 'website/remote-controller.css',
+  'website/account.html', 'website/account.js', 'website/account.css', 'website/remote-controller.html',
   'supabase/functions/team-accounts/index.ts', 'supabase/migrations/20261208000700_pro_team_accounts.sql',
   'supabase/functions/team-media/index.ts', 'supabase/migrations/20261208000800_pro_team_media.sql', 'supabase/functions/team-services/index.ts', 'supabase/migrations/20261208001200_pro_team_services.sql'
 ];
@@ -126,6 +126,9 @@ if (!appJs.includes("checkProFeatureAccess?.(feature)") || !appJs.includes("cons
 if (!appJs.includes('createOutputCanvas(liveItem, liveIndex, liveBlank, mode)')) problems.push('Audience displays must render their assigned output layout independently.');
 
 if (html.includes('internet remote session') || html.includes('enableProRemoteController') || preloadJs.includes('startProRemoteController') || mainJs.includes('churchflow:remote-controller-start') || appJs.includes('refreshProRemoteController') || appJs.includes('onRemoteControllerCommand')) problems.push('ChurchFlow Web Controller must remain LAN-only; internet remote-control UI and IPC must not be exposed.');
+const remoteControlFunction = fs.readFileSync(path.join(root, 'supabase/functions/remote-control/index.ts'), 'utf8');
+if (!remoteControlFunction.includes('Internet remote control is disabled') || !remoteControlFunction.includes('status: 410')) problems.push('The retired internet remote-control endpoint must return HTTP 410 and direct users to LAN-only control.');
+if (!fs.readFileSync(path.join(root, 'website/remote-controller.html'), 'utf8').includes('Local network access only')) problems.push('The old internet remote-controller URL must explain the LAN-only replacement.');
 if (mainJs.includes("'0.0.0.0'") || !mainJs.includes('controllerServer.listen(CONTROLLER_PORT, bindAddress, resolve)') || !mainJs.includes('requires an active private IPv4 LAN connection')) problems.push('The Web Controller must bind only to a detected private LAN interface.');
 
 if (!controllerHtml.includes('id="selectedSlidesList"') || !controllerHtml.includes('id="livePreviewImage"') || !controllerHtml.includes('id="remoteOnlineSearchForm"') || !controllerHtml.includes('id="remoteSongBody"')) problems.push('The LAN Web Controller must show live output, selected song slides, song editing and online lyrics search.');
