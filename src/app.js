@@ -36,6 +36,8 @@ const presentationDocs = new Map();
 let ndiActive = false;
 let ndiReceiverMonitorTimer = null;
 let commandCentreAllowed = false;
+let commandCentreAccessCheckAt = 0;
+let commandCentreAccessCheckInFlight = false;
 let commandCentreControllerRunning = false;
 let commandCentreControllerSessions = [];
 let backgroundImageCache = null;
@@ -542,11 +544,19 @@ function renderCommandCentre() {
 async function refreshCommandCentre() {
   displayWindows = displayWindows.filter((display) => !display.closed);
 
-  if (!commandCentreAllowed) {
+  // Revalidate periodically so a revoked/expired licence or deactivated device
+  // cannot leave the Command Centre unlocked for the rest of the app session.
+  const accessCheckDue = !commandCentreAccessCheckAt || Date.now() - commandCentreAccessCheckAt >= 30000;
+  if (accessCheckDue && !commandCentreAccessCheckInFlight) {
+    commandCentreAccessCheckInFlight = true;
     try {
       const access = await window.churchflowDesktop?.checkProFeatureAccess?.('command-centre');
       commandCentreAllowed = access?.allowed === true;
     } catch { commandCentreAllowed = false; }
+    finally {
+      commandCentreAccessCheckAt = Date.now();
+      commandCentreAccessCheckInFlight = false;
+    }
     $('#commandCentrePanel').hidden = !commandCentreAllowed;
   }
   if (!commandCentreAllowed) return;
