@@ -30,6 +30,11 @@ Write-Host "ChurchFlow Pro deployment for project $ProjectRef" -ForegroundColor 
 Write-Host "This will apply pending database migrations and deploy thirteen Edge Functions."
 Write-Host "It does NOT configure payment secrets or enable paid plans."
 Write-Host ""
+$Confirmation = Read-Host "Type DEPLOY to confirm production database and Edge Function changes"
+if ($Confirmation -cne "DEPLOY") {
+  Write-Host "Deployment cancelled. No production changes were made." -ForegroundColor Yellow
+  exit 0
+}
 
 Invoke-Supabase projects list
 Invoke-Supabase link --project-ref $ProjectRef
