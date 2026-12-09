@@ -1988,6 +1988,7 @@ window.addEventListener('load', publishWebControllerState, { once: true });
 const TEAM_SERVICE_CACHE_KEY = 'churchflow-team-service-plans-cache-v1';
 let editingTeamServiceId = null;
 let editingTeamServiceUpdatedAt = null;
+let editingTeamServiceOrder = null;
 let teamServicePlansOffline = false;
 function currentScheduleTimezone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -2050,7 +2051,8 @@ function cacheTeamServicePlans(plans) {
   catch (error) { console.warn('Could not cache shared service plans locally:', error); }
 }
 function resetTeamServiceEditor() {
-  editingTeamServiceId = null; editingTeamServiceUpdatedAt = null;
+  editingTeamServiceId = null; editingTeamServiceUpdatedAt = null; editingTeamServiceOrder = null;
+  $('#teamServiceUseCurrentOrder').checked = false;
   $('#teamServiceTitle').value = ''; $('#teamServiceDate').value = ''; $('#teamServiceNotes').value = '';
   $('#teamServiceTimezone').value = currentScheduleTimezone();
   $('#teamServiceSave').textContent = 'Save service plan to cloud';
@@ -2086,6 +2088,8 @@ async function refreshTeamServicePlans() {
 function beginTeamServiceEdit(plan) {
   editingTeamServiceId = plan.id;
   editingTeamServiceUpdatedAt = plan.updated_at || null;
+  editingTeamServiceOrder = Array.isArray(plan.service_order) ? plan.service_order.map((entry) => ({ id:String(entry.id), title:String(entry.title || 'Untitled item'), type:String(entry.type || 'song') })) : [];
+  $('#teamServiceUseCurrentOrder').checked = false;
   const zone = plan.schedule_timezone || 'UTC';
   $('#teamServiceTitle').value = plan.title || '';
   $('#teamServiceTimezone').value = zone;
@@ -2144,7 +2148,9 @@ function renderTeamServicePlans(plans) {
 $('#teamServiceSave')?.addEventListener('click', async () => {
   const title = $('#teamServiceTitle').value.trim();
   if (title.length < 2) { $('#teamServiceStatus').textContent = 'Enter a title for this service plan.'; return; }
-  const serviceOrder = data.service.map((id) => data.items.find((item) => item.id === id)).filter(Boolean).map((item) => ({ id:item.id, title:item.title || 'Untitled item', type:item.type || 'song' }));
+  const currentServiceOrder = data.service.map((id) => data.items.find((item) => item.id === id)).filter(Boolean).map((item) => ({ id:item.id, title:item.title || 'Untitled item', type:item.type || 'song' }));
+  const serviceOrder = editingTeamServiceId && !$('#teamServiceUseCurrentOrder').checked
+    ? (editingTeamServiceOrder || []) : currentServiceOrder;
   if (!serviceOrder.length) { $('#teamServiceStatus').textContent = 'Add at least one item to the service order before saving.'; return; }
   let scheduleTimezone, scheduledFor;
   try {
