@@ -59,6 +59,16 @@ const teamFunction = fs.existsSync(path.join(root, 'supabase/functions/team-acco
 const teamMigration = fs.existsSync(path.join(root, 'supabase/migrations/20261208000700_pro_team_accounts.sql')) ? fs.readFileSync(path.join(root, 'supabase/migrations/20261208000700_pro_team_accounts.sql'), 'utf8') : '';
 const proDownloadFunction = fs.readFileSync(path.join(root, 'supabase/functions/request-download/index.ts'), 'utf8');
 const proDownloadWorkflow = fs.readFileSync(path.join(root, '.github/workflows/build-pro-installer.yml'), 'utf8');
+
+const packageLock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
+const expectedLockedVersions = { 'adm-zip': '0.6.1', 'pdfjs-dist': '6.5.438', 'electron-builder': '26.18.1', 'node-gyp': '13.2.0', 'node-addon-api': '8.9.2', 'tar': '8.1.5' };
+for (const [name, version] of Object.entries(expectedLockedVersions)) {
+  if (packageLock.packages?.[`node_modules/${name}`]?.version !== version) problems.push(`The npm lockfile must pin ${name} to ${version}.`);
+}
+for (const workflowPath of ['.github/workflows/validate-windows-pr.yml', '.github/workflows/windows-installer.yml', '.github/workflows/build-pro-installer.yml']) {
+  const workflow = fs.readFileSync(path.join(root, workflowPath), 'utf8');
+  if (!workflow.includes('run: npm ci')) problems.push(`The ${workflowPath} workflow must use npm ci and the committed lockfile.`);
+}
 const supabaseDeployHelper = fs.readFileSync(path.join(root, 'scripts/deploy-supabase.ps1'), 'utf8');
 const supabaseDeployWorkflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-supabase.yml'), 'utf8');
 const supabaseReadme = fs.readFileSync(path.join(root, 'supabase/README.md'), 'utf8');
