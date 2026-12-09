@@ -1,5 +1,3 @@
-  ['A different signed-in account cannot reuse remembered backup credentials', main.includes('accountMismatch') && main.includes('different ChurchFlow account') && ui.includes('settings?.accountMismatch === true')],
-  ['Unreadable saved credentials are reported without exposing the secret', main.includes('credentialUnavailable') && ui.includes('settings?.credentialUnavailable === true')],
 'use strict';
 
 const fs = require('node:fs');
@@ -21,8 +19,8 @@ const checks = [
   ['Remembered passphrase file is written with owner-only permissions', main.includes('fs.writeFileSync(CLOUD_BACKUP_PASSPHRASE_PATH(), encrypted, { mode: 0o600 })')],
   ['Passphrase validation and safe-storage availability are required', main.includes('password.length < 12 || password.length > 256') && main.includes('safeStorage.isEncryptionAvailable()')],
   ['Auto-backup enable and save remain Pro-gated in the main process', main.includes("ipcMain.handle('churchflow:cloud-backup-auto-configure'") && main.includes("checkProFeatureAccess('cloud-backup')") && main.includes("ipcMain.handle('churchflow:cloud-backup-save'")],
-  ['Auto-backup status never returns the remembered passphrase', autoStatusBlock.includes('secureStorageAvailable: safeStorage.isEncryptionAvailable()') && !/return\s*\{[^}]*passphrase/i.test(autoStatusBlock)],
-  ['Users can always disable remembered credentials after licence expiry', main.includes("ipcMain.handle('churchflow:cloud-backup-auto-disable'") && main.includes('Disabling is always allowed, even after a Pro licence expires or is revoked.') && !main.slice(main.indexOf("ipcMain.handle('churchflow:cloud-backup-auto-disable'"), main.indexOf("const TEAM_MEDIA_MAX_BYTES")).includes('checkProFeatureAccess')],
+  ['Auto-backup status never returns the remembered passphrase', autoStatusBlock.includes('secureStorageAvailable: safeStorage.isEncryptionAvailable()') && !/return\\s*\\{[^}]*passphrase/i.test(autoStatusBlock)],
+  ['Users can always disable remembered credentials after licence expiry', main.includes("ipcMain.handle('churchflow:cloud-backup-auto-disable'") && main.includes('Disabling is always allowed, even after a Pro licence expires or is revoked.') && !main.slice(main.indexOf("ipcMain.handle('churchflow:cloud-backup-auto-disable'"), main.indexOf('const TEAM_MEDIA_MAX_BYTES')).includes('checkProFeatureAccess')],
   ['Manual save and restore can use the locally encrypted passphrase', main.includes('storedCloudBackupPassphrase()') && main.includes('encryptCloudBackup(archive, backupPassphrase)') && main.includes('decryptCloudBackup(remote.ciphertext, backupPassphrase)')],
   ['Preload exposes only explicit auto-backup controls', preload.includes('cloudBackupAutoStatus') && preload.includes('cloudBackupAutoConfigure') && preload.includes('cloudBackupAutoDisable')],
   ['Local saves emit a change event for the opt-in backup scheduler', app.includes("window.dispatchEvent(new CustomEvent('churchflow:data-saved'))")],
@@ -32,8 +30,10 @@ const checks = [
   ['Automatic backups skip unchanged snapshots and require Pro access', ui.includes('snapshot.raw === lastBackupSnapshot') && ui.includes('!autoEnabled || autoPaused || !proReady')],
   ['Revision conflicts pause automatic writes instead of overwriting newer data', ui.includes('newer cloud revision exists') && ui.includes('autoPaused = true') && backend.includes('conflict: true') && backend.includes('409')],
   ['Restore remains an explicit, confirmed operation', ui.includes("window.confirm('Restore the cloud backup and replace the ChurchFlow library") && ui.includes('cloudBackupRestore')],
-  ['The renderer never stores the backup passphrase in localStorage', !/localStorage\.setItem\([^\n]*passphrase/i.test(ui)),
+  ['The renderer never stores the backup passphrase in localStorage', !/localStorage\\.setItem\\([^\\n]*passphrase/i.test(ui)],
   ['Cloud backup CAS and authentication remain enforced by the backend', backend.includes('auth.getUser()') && backend.includes('save_pro_cloud_backup') && backend.includes('p_expected_revision')],
+  ['A different signed-in account cannot reuse remembered backup credentials', main.includes('accountMismatch') && main.includes('different ChurchFlow account') && ui.includes('settings?.accountMismatch === true')],
+  ['Unreadable saved credentials are reported without exposing the secret', main.includes('credentialUnavailable') && ui.includes('settings?.credentialUnavailable === true')],
   ['Automatic cloud backup checks run in the project validation suite', pkg.includes('check-pro-cloud-backup.cjs')]
 ];
 
