@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
       const commandId = String(body.commandId || "");
       if (!uuid(commandId)) return reply({ error: "Invalid command reference." }, 400);
       const { data, error: ackError } = await admin.from("church_remote_commands")
-        .update({ consumed_at: now, result: body.result && typeof body.result === "object" ? body.result : {} })
+        .update({ consumed_at: now, acknowledged_by: session.host_user_id, result: body.result && typeof body.result === "object" ? body.result : {} })
         .eq("id", commandId).eq("session_id", session.id).is("consumed_at", null)
         .gt("expires_at", now).select("id").maybeSingle();
       if (ackError || !data) return reply({ error: "Command is expired, already acknowledged, or unavailable." }, 409);
