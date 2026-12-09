@@ -218,6 +218,20 @@
         <p class="muted">NDI® is a registered trademark of Vizrt NDI AB.</p>
         <button id="runDiagnostics" class="btn btn-subtle full" type="button">Run system checks</button>
         <pre id="diagnosticsOutput" class="diagnostics-output" aria-live="polite">System checks have not been run yet.</pre>
+      </div>
+        <section id="obsControlPanel" class="obs-control-panel" aria-label="Pro OBS integration" hidden>
+          <div class="output-title"><strong>OBS Studio · WebSocket control</strong><span id="obsStatePill" class="state-pill pending">Disconnected</span></div>
+          <p class="muted">Connect to OBS Studio on this computer or a private church LAN. In OBS, enable WebSocket Server under Tools → WebSocket Server Settings. ChurchFlow supports local/private IPv4 hosts only.</p>
+          <label class="compact-label">OBS host<input id="obsHost" type="text" maxlength="64" value="127.0.0.1" placeholder="127.0.0.1"></label>
+          <label class="compact-label">WebSocket port<input id="obsPort" type="number" min="1" max="65535" value="4455"></label>
+          <label class="compact-label">WebSocket password<input id="obsPassword" type="password" maxlength="256" autocomplete="new-password" placeholder="Optional if OBS authentication is disabled"></label>
+          <div class="obs-control-actions"><button id="obsSave" class="btn btn-subtle" type="button">Save settings</button><button id="obsConnect" class="btn btn-primary" type="button">Connect</button><button id="obsDisconnect" class="btn btn-subtle" type="button" disabled>Disconnect</button></div>
+          <label class="compact-label">OBS program scene<select id="obsSceneSelect" disabled><option value="">Connect to OBS to load scenes</option></select></label>
+          <button id="obsSetScene" class="btn btn-subtle full" type="button" disabled>Set program scene</button>
+          <div class="obs-control-actions"><button id="obsStartStream" class="btn btn-primary" type="button" disabled>Start OBS stream</button><button id="obsStopStream" class="btn btn-subtle" type="button" disabled>Stop OBS stream</button></div>
+          <p id="obsStatus" class="muted" role="status">Requires an active ChurchFlow Pro licence and an OBS WebSocket connection.</p>
+          <p class="muted">The OBS password is encrypted in this computer's secure storage and is never returned to the interface. Stream controls require explicit operator action.</p>
+        </section>
       </div></div>
     </details>
 
@@ -325,5 +339,6 @@
   <script src="src/pro-live-captions.js"></script>
   <script src="src/service-history.js"></script>
   <script src="src/service-automation.js"></script>
+  <script src="src/obs-control.js"></script>
 </body>
 </html>
