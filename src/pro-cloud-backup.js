@@ -90,7 +90,7 @@
       autoEnabled = proReady && settings?.allowed === true && autoStored;
       if (!settings?.secureStorageAvailable) {
         showAuto('Windows secure storage is unavailable. Automatic backup cannot safely remember a passphrase on this computer.', true);
-      } else if (autoStored && !proReady) {
+      } else if (autoStored && !autoEnabled) {
         showAuto('Automatic backup credentials are stored securely on this computer, but backups are paused until Pro access is active. You can disable them here.');
       } else if (autoEnabled) {
         showAuto('Automatic encrypted backup is enabled on this computer. It runs after local changes and periodically while ChurchFlow is open.');
