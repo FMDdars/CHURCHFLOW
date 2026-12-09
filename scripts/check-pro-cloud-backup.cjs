@@ -24,6 +24,7 @@ const checks = [
   ['Preload exposes only explicit auto-backup controls', preload.includes('cloudBackupAutoStatus') && preload.includes('cloudBackupAutoConfigure') && preload.includes('cloudBackupAutoDisable')],
   ['Local saves emit a change event for the opt-in backup scheduler', app.includes("window.dispatchEvent(new CustomEvent('churchflow:data-saved'))")],
   ['Automatic backup is opt-in and clearly disclosed in the UI', html.includes('cloudBackupAutoEnable') && html.includes('cloudBackupAutoDisable') && html.includes('encrypted by Windows secure storage on this computer only')],
+  ['README accurately documents opt-in backup and excludes live two-way sync claims', read('README.md').includes('Automatic backup is opt-in') && read('README.md').includes('not live two-way multi-device sync')],
   ['Automatic backups debounce local changes and run periodically', ui.includes("addEventListener('churchflow:data-saved', scheduleAutoBackup)") && ui.includes('}, 30000);') && ui.includes('30 * 60 * 1000')],
   ['Automatic backups skip unchanged snapshots and require Pro access', ui.includes('snapshot.raw === lastBackupSnapshot') && ui.includes('!autoEnabled || autoPaused || !proReady')],
   ['Revision conflicts pause automatic writes instead of overwriting newer data', ui.includes('newer cloud revision exists') && ui.includes('autoPaused = true') && backend.includes('conflict: true') && backend.includes('409')],
