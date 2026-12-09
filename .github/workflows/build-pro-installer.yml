@@ -39,6 +39,9 @@ jobs:
           node-version: 24
       - name: Install dependencies
         run: npm install
+
+      - name: Reject high or critical production dependency advisories
+        run: npm audit --omit=dev --audit-level=high
       - name: Build Electron-compatible NDI native addon
         run: node_modules/.bin/node-gyp.cmd rebuild --directory native/ndi --arch=x64 --target=45.2.3 --dist-url=https://electronjs.org/headers
       - name: Validate ChurchFlow project
