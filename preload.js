@@ -32,7 +32,7 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   obsRtmpConfigSave: (request) => ipcRenderer.invoke('churchflow:obs-rtmp-config-save', request),
   obsRtmpApply: () => ipcRenderer.invoke('churchflow:obs-rtmp-apply'),
   obsRtmpStart: () => ipcRenderer.invoke('churchflow:obs-rtmp-start'),
-  obsRtmpStop: () => ipcRenderer.invoke('churchflow:obs-rtmp-stop'),,
+  obsRtmpStop: () => ipcRenderer.invoke('churchflow:obs-rtmp-stop'),
   proSignIn: (credentials) => ipcRenderer.invoke('churchflow:pro-sign-in', credentials),
   proSignOut: () => ipcRenderer.invoke('churchflow:pro-sign-out'),
   proActivateDevice: () => ipcRenderer.invoke('churchflow:pro-activate-device'),
