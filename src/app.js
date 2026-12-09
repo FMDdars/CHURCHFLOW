@@ -2246,7 +2246,7 @@ async function refreshWebControllerSettings() {
       copy.addEventListener('click', async () => { await navigator.clipboard.writeText(String(code)); copy.textContent = 'Copied'; });
       row.append(label, value, copy); codeList.append(row);
     });
-    rolePanel.hidden = !Object.keys(state.pairingCodes || {}).length;
+    rolePanel.hidden = !Object.keys(state.pairingCodes || {}).some((role) => role !== 'operator');
 
     const sessionRows = $('#controllerSessionRows');
     sessionRows.replaceChildren();
