@@ -1,0 +1,39 @@
+name: Temporary npm dependency audit report
+
+on:
+  push:
+    branches:
+      - audit/dependency-report
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install and report exact npm advisories
+        shell: bash
+        run: |
+          npm install
+          npm audit --json > npm-audit-report.json || true
+          node - <<'NODE'
+          const report = require('./npm-audit-report.json');
+          const entries = Object.entries(report.vulnerabilities || {}).map(([name, item]) => ({
+            name,
+            severity: item.severity,
+            direct: item.isDirect,
+            range: item.range,
+            fixAvailable: item.fixAvailable,
+            via: (item.via || []).map((entry) => typeof entry === 'string' ? entry : {
+              title: entry.title,
+              url: entry.url,
+              range: entry.range
+            })
+          }));
+          console.log(JSON.stringify({ metadata: report.metadata?.vulnerabilities, vulnerabilities: entries }, null, 2));
+          NODE
