@@ -9,15 +9,18 @@
   const autoDisableButton = $('cloudBackupAutoDisable');
   const status = $('cloudBackupStatus');
   const autoStatus = $('cloudBackupAutoStatus');
-  if (!desktop?.cloudBackupSave || !desktop?.cloudBackupRestore || !desktop?.cloudBackupAutoStatus ||
-      !desktop?.cloudBackupAutoConfigure || !desktop?.cloudBackupAutoDisable ||
+  if (!desktop?.cloudBackupSave || !desktop?.cloudBackupRestore || !desktop?.cloudBackupStatus ||
+      !desktop?.cloudBackupAutoStatus || !desktop?.cloudBackupAutoConfigure || !desktop?.cloudBackupAutoDisable ||
       !passphrase || !saveButton || !restoreButton || !autoEnableButton || !autoDisableButton || !status || !autoStatus) return;
 
+  const LAST_SYNC_HASH_KEY = 'churchflow-cloud-backup-last-synced-hash';
   let proReady = false;
   let autoEnabled = false;
   let autoStored = false;
   let autoPaused = false;
   let autoBusy = false;
+  let syncCheckBusy = false;
+  let remoteSyncCheckedAt = 0;
   let autoTimer = null;
   let lastBackupSnapshot = '';
 
@@ -34,7 +37,7 @@
     const usablePassphrase = passphraseValid() || autoEnabled;
     saveButton.disabled = !proReady || !usablePassphrase || saveButton.dataset.busy === 'true' || autoBusy;
     restoreButton.disabled = !proReady || !usablePassphrase || restoreButton.dataset.busy === 'true' || autoBusy;
-    autoEnableButton.disabled = !proReady || !passphraseValid() || autoEnableButton.dataset.busy === 'true';
+    autoEnableButton.disabled = !proReady || !passphraseValid() || autoEnableButton.dataset.busy === 'true' || autoBusy;
     autoDisableButton.disabled = !autoStored || autoDisableButton.dataset.busy === 'true';
   };
   const readSnapshot = () => {
@@ -42,12 +45,69 @@
     if (!raw) throw new Error('No saved ChurchFlow library was found on this computer.');
     return { raw, data: JSON.parse(raw) };
   };
+  const hashSnapshot = async (raw) => {
+    if (!window.crypto?.subtle || typeof TextEncoder === 'undefined') return null;
+    const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  };
+  const rememberSyncedSnapshot = async (raw) => {
+    const hash = await hashSnapshot(raw);
+    if (hash) localStorage.setItem(LAST_SYNC_HASH_KEY, hash);
+    else localStorage.removeItem(LAST_SYNC_HASH_KEY);
+  };
   const clearAutoTimer = () => {
     if (autoTimer !== null) window.clearTimeout(autoTimer);
     autoTimer = null;
   };
+
+  // Restore automatically only when the local library still matches the last
+  // snapshot this device successfully backed up. Otherwise stop and ask the
+  // operator to resolve the conflict explicitly; never overwrite local edits.
+  const maybeSyncRemote = async () => {
+    if (!autoEnabled || autoPaused || !proReady || syncCheckBusy || Date.now() - remoteSyncCheckedAt < 60000) return false;
+    syncCheckBusy = true;
+    remoteSyncCheckedAt = Date.now();
+    try {
+      const remote = await desktop.cloudBackupStatus();
+      if (!remote.exists || Number(remote.revision) <= Number(remote.localRevision || 0)) return false;
+
+      const snapshot = readSnapshot();
+      const currentHash = await hashSnapshot(snapshot.raw);
+      const lastSyncedHash = localStorage.getItem(LAST_SYNC_HASH_KEY);
+      if (!currentHash || !lastSyncedHash || currentHash !== lastSyncedHash) {
+        autoPaused = true;
+        showAuto('A newer cloud revision exists and this computer has local changes not included in the last backup. Restore explicitly or keep the local copy; automatic writes are paused to prevent overwriting either copy.', true);
+        return false;
+      }
+
+      const result = await desktop.cloudBackupRestore();
+      if (!result.exists) return false;
+      if (!result.data || !Array.isArray(result.data.items)) throw new Error('The newer cloud backup did not contain a valid ChurchFlow library.');
+      const restoredRaw = JSON.stringify(result.data);
+      localStorage.setItem('churchflow-data', restoredRaw);
+      lastBackupSnapshot = restoredRaw;
+      await rememberSyncedSnapshot(restoredRaw);
+      autoPaused = false;
+      show('A newer cloud backup from another device was restored. ChurchFlow is reloading your library…');
+      window.location.reload();
+      return true;
+    } catch (error) {
+      const message = error.message || 'Could not check the cloud backup revision.';
+      if (/newer backup|conflict/i.test(message)) {
+        autoPaused = true;
+        showAuto('A newer cloud revision exists. Restore it explicitly or disable automatic backup before continuing.', true);
+      } else {
+        showAuto('Could not check for a newer cloud backup. The next scheduled check will retry; revision protection remains active.', true);
+      }
+      return false;
+    } finally {
+      syncCheckBusy = false;
+    }
+  };
+
   const runAutoBackup = async () => {
     if (!autoEnabled || autoPaused || !proReady || autoBusy) return;
+    if (await maybeSyncRemote() || autoPaused) return;
     let snapshot;
     try { snapshot = readSnapshot(); }
     catch (error) { show(error.message || 'The local library could not be read for automatic backup.', true); return; }
@@ -59,8 +119,9 @@
     try {
       const result = await desktop.cloudBackupSave({ data: snapshot.data });
       lastBackupSnapshot = snapshot.raw;
+      await rememberSyncedSnapshot(snapshot.raw);
       show('Automatic encrypted backup saved. Cloud revision ' + result.revision + '.');
-      showAuto('Automatic backup is enabled on this computer. It runs after local changes and periodically while ChurchFlow is open.');
+      showAuto('Automatic backup is enabled on this computer. It checks for safe remote updates and backs up local changes while ChurchFlow is open.');
     } catch (error) {
       const message = error.message || 'Automatic backup could not be completed.';
       if (/newer backup|conflict/i.test(message)) {
@@ -87,7 +148,7 @@
       proReady = account?.hasProAccess === true;
       const settings = await desktop.cloudBackupAutoStatus();
       autoStored = settings?.stored === true || settings?.enabled === true;
-      autoEnabled = proReady && settings?.allowed === true && autoStored;
+      autoEnabled = proReady && settings?.allowed === true && settings?.enabled === true;
       if (!settings?.secureStorageAvailable) {
         showAuto('Windows secure storage is unavailable. Automatic backup cannot safely remember a passphrase on this computer.', true);
       } else if (settings?.accountMismatch === true) {
@@ -95,14 +156,17 @@
       } else if (settings?.credentialUnavailable === true) {
         showAuto('The saved backup passphrase cannot be unlocked on this computer. Enter a new passphrase to replace it, or disable automatic backup.', true);
       } else if (autoStored && !autoEnabled) {
-        showAuto('Automatic backup credentials are stored securely on this computer, but backups are paused until Pro access is active. You can disable them here.');
+        showAuto('Automatic backup credentials are stored securely on this computer, but backups are paused until this account has verified Pro access. You can disable them here.');
       } else if (autoEnabled) {
-        showAuto('Automatic encrypted backup is enabled on this computer. It runs after local changes and periodically while ChurchFlow is open.');
+        showAuto('Automatic encrypted backup is enabled. Safe remote updates are restored only when the local library has not changed since its last backup.');
       } else {
         showAuto('Automatic backup is off. Manual encrypted backup and restore remain available.');
       }
       updateButtons();
-      if (autoEnabled) scheduleAutoBackup();
+      if (autoEnabled) {
+        await maybeSyncRemote();
+        scheduleAutoBackup();
+      }
     } catch (error) {
       proReady = false;
       autoEnabled = false;
@@ -122,9 +186,16 @@
       const snapshot = readSnapshot();
       const result = await desktop.cloudBackupSave({ passphrase: passphraseValid() ? passphrase.value : undefined, data: snapshot.data });
       lastBackupSnapshot = snapshot.raw;
+      await rememberSyncedSnapshot(snapshot.raw);
+      autoPaused = false;
       show('Backup saved securely. Cloud revision ' + result.revision + '. Keep your passphrase safe; ChurchFlow cannot recover it.');
     } catch (error) {
-      show(error.message || 'The backup could not be saved.', true);
+      const message = error.message || 'The backup could not be saved.';
+      if (/newer backup|conflict/i.test(message)) {
+        autoPaused = true;
+        showAuto('A newer cloud revision exists. Restore it explicitly before saving again.', true);
+      }
+      show(message, true);
     } finally {
       saveButton.dataset.busy = 'false'; updateButtons();
     }
@@ -141,9 +212,12 @@
         return;
       }
       if (!result.data || !Array.isArray(result.data.items)) throw new Error('The backup did not contain a valid ChurchFlow library.');
-      localStorage.setItem('churchflow-data', JSON.stringify(result.data));
-      lastBackupSnapshot = JSON.stringify(result.data);
+      const restoredRaw = JSON.stringify(result.data);
+      localStorage.setItem('churchflow-data', restoredRaw);
+      lastBackupSnapshot = restoredRaw;
+      await rememberSyncedSnapshot(restoredRaw);
       autoPaused = false;
+      remoteSyncCheckedAt = Date.now();
       show('Backup restored. ChurchFlow is reloading your restored library…');
       window.location.reload();
     } catch (error) {
@@ -162,10 +236,12 @@
       passphrase.value = '';
       autoEnabled = true;
       autoPaused = false;
+      remoteSyncCheckedAt = 0;
       lastBackupSnapshot = '';
       showAuto('Automatic backup enabled. Your passphrase is encrypted by Windows secure storage on this computer only; it is never uploaded.');
-      show('Automatic encrypted backup is ready. Your first backup will begin after a short idle period.');
+      show('Automatic encrypted backup is ready. It will check for safe remote updates and back up local changes.');
       updateButtons();
+      if (await maybeSyncRemote()) return;
       scheduleAutoBackup();
     } catch (error) {
       showAuto(error.message || 'Automatic backup could not be enabled.', true);
@@ -193,8 +269,11 @@
     }
   });
 
-  window.setInterval(() => {
-    if (autoEnabled && !autoPaused) runAutoBackup();
+  window.setInterval(async () => {
+    if (autoEnabled && !autoPaused) {
+      await maybeSyncRemote();
+      if (!autoPaused) await runAutoBackup();
+    }
   }, 30 * 60 * 1000);
 
   refreshAccess();
