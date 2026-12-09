@@ -1,14 +1,219 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
 const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || "https://fmddars.github.io";
-const headers = {
+const cors = {
   "Access-Control-Allow-Origin": origin,
-  "Access-Control-Allow-Headers": "authorization,x-client-info,apikey,content-type",
+  "Access-Control-Allow-Headers": "authorization,x-client-info,apikey,content-type,x-churchflow-host-token",
   "Access-Control-Allow-Methods": "POST,OPTIONS",
-  "Content-Type": "application/json",
-  "Cache-Control": "no-store"
+  "Vary": "Origin",
 };
-Deno.serve((request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers });
-  return new Response(JSON.stringify({
-    error: "Internet remote control is disabled. Use ChurchFlow Web Controller on the same trusted local network as the presentation computer."
-  }), { status: 410, headers });
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+});
+const digest = async (value: string) => {
+  const bytes = new TextEncoder().encode(value);
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(hash)].map((part) => part.toString(16).padStart(2, "0")).join("");
+};
+const randomToken = (bytes = 32) => {
+  const value = crypto.getRandomValues(new Uint8Array(bytes));
+  return [...value].map((part) => part.toString(16).padStart(2, "0")).join("");
+};
+const uuid = (value: unknown) => /^[a-f0-9-]{36}$/i.test(String(value || ""));
+const active = (row: any) => row?.status === "active" &&
+  (!row.expires_at || new Date(row.expires_at).getTime() > Date.now());
+const allowedCommands: Record<string, Set<string>> = {
+  owner: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings"]),
+  admin: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings"]),
+  operator: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder"]),
+  pastor: new Set(["previous","next","go-live","blackout","clear","select"]),
+  viewer: new Set(),
+};
+const validCommand = (value: unknown): value is string =>
+  ["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings"].includes(String(value));
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
+  if (!url || !anon || !service) return reply({ error: "Remote control service is not configured." }, 503);
+
+  const admin = createClient(url, service, { auth: { persistSession: false } });
+  let body: Record<string, any>;
+  try {
+    const raw = await req.text();
+    if (raw.length > 16_384) return reply({ error: "Request is too large." }, 413);
+    body = JSON.parse(raw);
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid object");
+  } catch { return reply({ error: "Invalid request body." }, 400); }
+  const action = String(body.action || "");
+
+  // The desktop host authenticates with a random, high-entropy token stored only
+  // in Electron safeStorage. The database stores only its SHA-256 digest.
+  if (["host-heartbeat","host-poll","host-ack","host-unregister"].includes(action)) {
+    const token = req.headers.get("x-churchflow-host-token") || "";
+    if (!/^[a-f0-9]{64}$/i.test(token)) return reply({ error: "Host authentication required." }, 401);
+    const { data: session, error } = await admin.from("church_remote_sessions")
+      .select("id,team_id,host_user_id,expires_at,revoked_at")
+      .eq("host_token_hash", await digest(token)).maybeSingle();
+    if (error) return reply({ error: "Could not verify the presentation host." }, 500);
+    if (!session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now()) {
+      return reply({ error: "This remote-control host session has expired or been revoked." }, 401);
+    }
+    const now = new Date().toISOString();
+    if (action === "host-heartbeat") {
+      const { error: updateError } = await admin.from("church_remote_sessions")
+        .update({ host_last_seen_at: now, last_seen_at: now }).eq("id", session.id);
+      if (updateError) return reply({ error: "Could not update host status." }, 500);
+      return reply({ ok: true, serverTime: now });
+    }
+    if (action === "host-poll") {
+      const { data, error: pollError } = await admin.from("church_remote_commands")
+        .select("id,command,payload,issued_at,expires_at")
+        .eq("session_id", session.id).is("consumed_at", null)
+        .gt("expires_at", now).order("issued_at", { ascending: true }).limit(20);
+      if (pollError) return reply({ error: "Could not retrieve remote commands." }, 500);
+      await admin.from("church_remote_sessions").update({ host_last_seen_at: now, last_seen_at: now }).eq("id", session.id);
+      return reply({ commands: data || [], serverTime: now });
+    }
+    if (action === "host-ack") {
+      const commandId = String(body.commandId || "");
+      if (!uuid(commandId)) return reply({ error: "Invalid command reference." }, 400);
+      const { data, error: ackError } = await admin.from("church_remote_commands")
+        .update({ consumed_at: now, result: body.result && typeof body.result === "object" ? body.result : {} })
+        .eq("id", commandId).eq("session_id", session.id).is("consumed_at", null)
+        .gt("expires_at", now).select("id").maybeSingle();
+      if (ackError || !data) return reply({ error: "Command is expired, already acknowledged, or unavailable." }, 409);
+      return reply({ acknowledged: true });
+    }
+    await admin.from("church_remote_sessions").update({ revoked_at: now }).eq("id", session.id);
+    return reply({ revoked: true });
+  }
+
+  // All browser and desktop account operations require a verified Supabase user.
+  const authorization = req.headers.get("Authorization");
+  if (!authorization) return reply({ error: "Sign in to ChurchFlow Pro first." }, 401);
+  const userClient = createClient(url, anon, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false },
+  });
+  const { data: authData, error: authError } = await userClient.auth.getUser();
+  const user = authData?.user;
+  if (authError || !user) return reply({ error: "Your account session could not be verified." }, 401);
+
+  if (action === "host-register") {
+    const deviceId = String(body.deviceId || "");
+    if (!uuid(deviceId)) return reply({ error: "Invalid activated computer." }, 400);
+    const { data: device, error: deviceError } = await admin.from("pro_device_activations")
+      .select("status,team_id").eq("user_id", user.id).eq("device_id", deviceId).maybeSingle();
+    if (deviceError) return reply({ error: "Could not verify this computer's activation." }, 500);
+    if (device?.status !== "active" || !device.team_id) return reply({ error: "An active ChurchFlow Pro team device is required." }, 403);
+    const { data: membership, error: memberError } = await admin.from("church_team_memberships")
+      .select("team_id,role,church_teams(owner_user_id)")
+      .eq("team_id", device.team_id).eq("user_id", user.id).eq("status", "active").maybeSingle();
+    if (memberError) return reply({ error: "Could not verify team membership." }, 500);
+    const team = Array.isArray(membership?.church_teams) ? membership.church_teams[0] : membership?.church_teams;
+    if (!membership || !team?.owner_user_id || !["owner","admin"].includes(membership.role)) {
+      return reply({ error: "Only a team owner or administrator can register a remote presentation host." }, 403);
+    }
+    const { data: entitlement, error: entitlementError } = await admin.from("pro_entitlements")
+      .select("status,expires_at").eq("user_id", team.owner_user_id).maybeSingle();
+    if (entitlementError) return reply({ error: "Could not verify the team's Pro entitlement." }, 500);
+    if (!active(entitlement)) return reply({ error: "The team's ChurchFlow Pro entitlement is not active." }, 403);
+
+    const hostToken = randomToken();
+    const pairingCode = randomToken(4).slice(0, 8);
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const pairingExpiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const { data: created, error: createError } = await admin.from("church_remote_sessions").insert({
+      team_id: device.team_id, host_user_id: user.id, host_device_id: deviceId,
+      host_token_hash: await digest(hostToken), pairing_code_hash: await digest(pairingCode),
+      pairing_expires_at: pairingExpiresAt, expires_at: expiresAt,
+    }).select("id,expires_at").single();
+    if (createError || !created) return reply({ error: "Could not register this presentation host." }, 500);
+    return reply({ sessionId: created.id, hostToken, pairingCode, expiresAt, pairingExpiresAt });
+  }
+
+  if (action === "pair") {
+    const code = String(body.pairingCode || "");
+    const requestedRole = String(body.role || "operator");
+    const name = String(body.name || "").trim().slice(0, 48);
+    if (!/^[a-f0-9]{8}$/i.test(code) || !["admin","operator","pastor","viewer"].includes(requestedRole) || name.length < 1) {
+      return reply({ error: "Enter a valid pairing code, role and display name." }, 400);
+    }
+    const { data: memberships, error: memberError } = await admin.from("church_team_memberships")
+      .select("team_id,role,church_teams(owner_user_id)").eq("user_id", user.id).eq("status", "active").limit(2);
+    if (memberError) return reply({ error: "Could not verify team membership." }, 500);
+    if (!memberships?.length) return reply({ error: "You are not an active member of a ChurchFlow team." }, 403);
+    const matching = memberships.length === 1 ? memberships[0] : null;
+    if (!matching) return reply({ error: "Your account belongs to multiple teams. Select the team in ChurchFlow before pairing." }, 409);
+    const { data: teamSession, error: sessionError } = await admin.from("church_remote_sessions")
+      .select("id,team_id,expires_at,revoked_at,pairing_expires_at")
+      .eq("pairing_code_hash", await digest(code)).eq("team_id", matching.team_id)
+      .is("revoked_at", null).gt("expires_at", new Date().toISOString())
+      .gt("pairing_expires_at", new Date().toISOString()).maybeSingle();
+    if (sessionError) return reply({ error: "Could not verify the pairing code." }, 500);
+    if (!teamSession) return reply({ error: "Pairing code expired or does not belong to your team." }, 404);
+    const membershipRole = String(matching.role);
+    const roleAllowed = requestedRole === "viewer" ||
+      (requestedRole === "pastor" && ["owner","admin","operator","pastor"].includes(membershipRole)) ||
+      (requestedRole === "operator" && ["owner","admin","operator"].includes(membershipRole)) ||
+      (requestedRole === "admin" && ["owner","admin"].includes(membershipRole));
+    if (!roleAllowed) return reply({ error: "Your team role does not permit the requested controller role." }, 403);
+    const now = new Date().toISOString();
+    const { data: claimed, error: claimError } = await admin.from("church_remote_sessions")
+      .update({ pairing_code_hash: null, pairing_expires_at: null, controller_user_id: user.id, controller_role: requestedRole, last_seen_at: now })
+      .eq("id", teamSession.id).eq("pairing_code_hash", await digest(code)).is("revoked_at", null)
+      .gt("pairing_expires_at", now).select("id").maybeSingle();
+    if (claimError || !claimed) return reply({ error: "This pairing code has already been used. Generate a new code on the host." }, 409);
+    const { error: controllerError } = await admin.from("church_remote_session_controllers").upsert({
+      session_id: teamSession.id, user_id: user.id, role: requestedRole, revoked_at: null,
+    });
+    if (controllerError) {
+      await admin.from("church_remote_sessions").update({ controller_user_id: null, controller_role: null, pairing_code_hash: null }).eq("id", teamSession.id);
+      return reply({ error: "Could not finish pairing this controller." }, 500);
+    }
+    return reply({ paired: true, sessionId: teamSession.id, role: requestedRole, name, expiresAt: teamSession.expires_at });
+  }
+
+  const sessionId = String(body.sessionId || "");
+  if (!uuid(sessionId)) return reply({ error: "Invalid remote session." }, 400);
+  const { data: controller, error: controllerError } = await admin.from("church_remote_session_controllers")
+    .select("role,revoked_at,church_remote_sessions(id,team_id,expires_at,revoked_at,host_last_seen_at)")
+    .eq("session_id", sessionId).eq("user_id", user.id).maybeSingle();
+  if (controllerError) return reply({ error: "Could not verify controller access." }, 500);
+  const session = Array.isArray(controller?.church_remote_sessions) ? controller.church_remote_sessions[0] : controller?.church_remote_sessions;
+  if (!controller || controller.revoked_at || !session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now()) {
+    return reply({ error: "This controller session has expired or been revoked." }, 401);
+  }
+
+  if (action === "command") {
+    const command = body.command;
+    const payload = body.payload && typeof body.payload === "object" && !Array.isArray(body.payload) ? body.payload : {};
+    if (!validCommand(command) || !allowedCommands[controller.role]?.has(command)) return reply({ error: "Your assigned role cannot send this command." }, 403);
+    if (JSON.stringify(payload).length > 8_000) return reply({ error: "Command payload is too large." }, 413);
+    const now = new Date().toISOString();
+    const { data: inserted, error: insertError } = await admin.from("church_remote_commands").insert({
+      session_id: sessionId, issued_by: user.id, command, payload,
+      expires_at: new Date(Date.now() + 30_000).toISOString(),
+    }).select("id,issued_at,expires_at").single();
+    if (insertError || !inserted) return reply({ error: "Could not queue the remote command." }, 500);
+    return reply({ queued: true, commandId: inserted.id, issuedAt: inserted.issued_at, expiresAt: inserted.expires_at });
+  }
+
+  if (action === "status") return reply({ connected: Boolean(session.host_last_seen_at && Date.now() - new Date(session.host_last_seen_at).getTime() < 15_000), role: controller.role, expiresAt: session.expires_at });
+
+  if (action === "revoke") {
+    const { data: membership } = await admin.from("church_team_memberships")
+      .select("role").eq("team_id", session.team_id).eq("user_id", user.id).eq("status", "active").maybeSingle();
+    if (!["owner","admin"].includes(String(membership?.role))) return reply({ error: "Only team administrators can revoke a remote host." }, 403);
+    await admin.from("church_remote_sessions").update({ revoked_at: new Date().toISOString(), revoked_by: user.id }).eq("id", sessionId);
+    await admin.from("church_remote_session_controllers").update({ revoked_at: new Date().toISOString() }).eq("session_id", sessionId).is("revoked_at", null);
+    return reply({ revoked: true });
+  }
+
+  return reply({ error: "Unsupported remote-control action." }, 400);
 });
