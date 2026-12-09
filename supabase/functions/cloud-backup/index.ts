@@ -57,6 +57,14 @@ Deno.serve(async (req) => {
     (!entitlement.expires_at || new Date(entitlement.expires_at).getTime() > Date.now());
   if (!entitled || activation?.status !== "active") return reply({ error: "An active Pro or team subscription and activated device are required." }, 403);
 
+  if (action === "status") {
+    const { data, error } = await admin.from("pro_cloud_backups")
+      .select("revision,updated_at").eq("user_id", authData.user.id).maybeSingle();
+    if (error) return reply({ error: "Could not check the cloud backup revision." }, 500);
+    if (!data) return reply({ exists: false, revision: 0 });
+    return reply({ exists: true, revision: data.revision, updatedAt: data.updated_at });
+  }
+
   if (action === "restore") {
     const { data, error } = await admin.from("pro_cloud_backups")
       .select("revision,format_version,ciphertext,ciphertext_bytes,updated_at")
