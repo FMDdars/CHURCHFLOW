@@ -1,8 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { createHash, webcrypto } = require('node:crypto');
-globalThis.crypto = webcrypto;
+const { createHash } = require('node:crypto');
 
 async function main() {
   const { verifyDownloadPart } = await import('../website/download-integrity.mjs');
