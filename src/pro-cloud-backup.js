@@ -13,8 +13,9 @@
       !desktop?.cloudBackupAutoStatus || !desktop?.cloudBackupAutoConfigure || !desktop?.cloudBackupAutoDisable ||
       !passphrase || !saveButton || !restoreButton || !autoEnableButton || !autoDisableButton || !status || !autoStatus) return;
 
-  const LAST_SYNC_HASH_KEY = 'churchflow-cloud-backup-last-synced-hash';
+  const LAST_SYNC_HASH_PREFIX = 'churchflow-cloud-backup-last-synced-hash:';
   let proReady = false;
+  let currentAccountId = null;
   let autoEnabled = false;
   let autoStored = false;
   let autoPaused = false;
@@ -50,10 +51,12 @@
     const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
     return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
   };
-  const rememberSyncedSnapshot = async (raw) => {
+  const rememberSyncedSnapshot = async (raw, accountId = currentAccountId) => {
+    if (!accountId) return;
+    const key = LAST_SYNC_HASH_PREFIX + accountId;
     const hash = await hashSnapshot(raw);
-    if (hash) localStorage.setItem(LAST_SYNC_HASH_KEY, hash);
-    else localStorage.removeItem(LAST_SYNC_HASH_KEY);
+    if (hash) localStorage.setItem(key, hash);
+    else localStorage.removeItem(key);
   };
   const clearAutoTimer = () => {
     if (autoTimer !== null) window.clearTimeout(autoTimer);
@@ -72,8 +75,14 @@
       if (!remote.exists || Number(remote.revision) <= Number(remote.localRevision || 0)) return false;
 
       const snapshot = readSnapshot();
+      const accountId = remote.accountId || currentAccountId;
+      if (!accountId) {
+        autoPaused = true;
+        showAuto('ChurchFlow could not verify which account owns this backup. Automatic writes are paused; sign in again or restore manually.', true);
+        return false;
+      }
       const currentHash = await hashSnapshot(snapshot.raw);
-      const lastSyncedHash = localStorage.getItem(LAST_SYNC_HASH_KEY);
+      const lastSyncedHash = localStorage.getItem(LAST_SYNC_HASH_PREFIX + accountId);
       if (!currentHash || !lastSyncedHash || currentHash !== lastSyncedHash) {
         autoPaused = true;
         showAuto('A newer cloud revision exists and this computer has local changes not included in the last backup. Restore explicitly or keep the local copy; automatic writes are paused to prevent overwriting either copy.', true);
@@ -147,6 +156,7 @@
       const account = await desktop.getProAccountStatus().catch(() => null);
       proReady = account?.hasProAccess === true;
       const settings = await desktop.cloudBackupAutoStatus();
+      currentAccountId = settings?.accountId || null;
       autoStored = settings?.stored === true || settings?.enabled === true;
       autoEnabled = proReady && settings?.allowed === true && settings?.enabled === true;
       if (!settings?.secureStorageAvailable) {
