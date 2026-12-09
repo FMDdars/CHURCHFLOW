@@ -22,6 +22,7 @@ files:
 win:
   target:
     - nsis
+    - portable
   icon: assets/churchflow.ico
 nsis:
   oneClick: false
@@ -33,6 +34,8 @@ nsis:
   artifactName: ChurchFlow-Pro-Setup-${version}-${arch}.${ext}
   allowElevation: true
   include: build/ndi-runtime-installer.nsh
+portable:
+  artifactName: ChurchFlow-Pro-Portable-${version}-${arch}.${ext}
 extraResources:
   - from: NDI 6 Runtime.exe
     to: NDI 6 Runtime.exe
