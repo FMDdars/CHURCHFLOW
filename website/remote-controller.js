@@ -17,6 +17,10 @@ function renderLibrary(state){
  const song=document.getElementById("remoteSongBody");if(document.activeElement!==song)song.value=state.selectedSongBody||"";
  const style=state.selectedSongStyle||{};document.getElementById("remoteFont").value=style.fontFamily||"Arial";document.getElementById("remoteFontSize").value=style.fontSize||62;document.getElementById("remoteFontColor").value=style.fontColor||"#ffffff";document.getElementById("remoteAlign").value=style.textAlign||"center";document.getElementById("remoteVertical").value=style.verticalPosition||50;document.getElementById("remoteHorizontal").value=style.horizontalPosition||50;document.getElementById("remoteBold").checked=Boolean(style.bold);document.getElementById("remoteItalic").checked=Boolean(style.italic);
  const results=document.getElementById("remoteOnlineResults");results.replaceChildren();for(const item of state.onlineResults||[]){const row=document.createElement("div");row.className="remote-item";const label=document.createElement("span");label.textContent=item.title+(item.artist?" · "+item.artist:"")+" ("+item.provider+")";const actions=document.createElement("div");const choose=document.createElement("button");choose.textContent="Preview";choose.onclick=()=>send("online-select",{id:item.id,provider:item.provider});actions.append(choose);row.append(label,actions);results.append(row);}
+ const preview=document.getElementById("remoteOnlinePreview");preview.hidden=!state.onlinePreview;preview.textContent=state.onlinePreview?(state.onlinePreview.title||"Online song")+" · "+(state.onlinePreview.artist||""):"";
+ document.getElementById("remoteAddOnline").hidden=!state.onlinePreview;
+ const selected=(state.items||[]).find(item=>item.id===window.remoteSelectedId);
+ document.querySelector('#remoteSongForm button[type="submit"]').disabled=selected?.type!=="song";
  if(!list.children.length)list.textContent="No library items received yet.";
 }
 async function send(command,payload={}){try{await invoke({action:"command",sessionId,command,payload});say("Command queued: "+command);setTimeout(refreshStatus,800);}catch(e){say(e.message,true);}}
