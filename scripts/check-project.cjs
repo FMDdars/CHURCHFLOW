@@ -59,6 +59,17 @@ const teamFunction = fs.existsSync(path.join(root, 'supabase/functions/team-acco
 const teamMigration = fs.existsSync(path.join(root, 'supabase/migrations/20261208000700_pro_team_accounts.sql')) ? fs.readFileSync(path.join(root, 'supabase/migrations/20261208000700_pro_team_accounts.sql'), 'utf8') : '';
 const proDownloadFunction = fs.readFileSync(path.join(root, 'supabase/functions/request-download/index.ts'), 'utf8');
 const proDownloadWorkflow = fs.readFileSync(path.join(root, '.github/workflows/build-pro-installer.yml'), 'utf8');
+const supabaseDeployHelper = fs.readFileSync(path.join(root, 'scripts/deploy-supabase.ps1'), 'utf8');
+const supabaseDeployWorkflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-supabase.yml'), 'utf8');
+const supabaseReadme = fs.readFileSync(path.join(root, 'supabase/README.md'), 'utf8');
+const requiredEdgeFunctions = ['get-pro-prices', 'create-flutterwave-checkout', 'flutterwave-webhook', 'flutterwave-refund-webhook', 'activate-device', 'validate-device', 'deactivate-device', 'request-download', 'cloud-backup', 'team-accounts', 'team-media', 'team-services', 'remote-control'];
+for (const name of requiredEdgeFunctions) {
+  if (!supabaseDeployHelper.includes(`"${name}"`) || !supabaseDeployWorkflow.includes(name) || !supabaseReadme.includes(`\`${name}\``)) problems.push(`Supabase deployment documentation and helpers must include ${name}.`);
+}
+const requiredMigrations = ['20261208000700_pro_team_accounts.sql', '20261208000800_pro_team_media.sql', '20261208000900_pro_download_bucket_size.sql', '20261208001000_pro_remote_control.sql', '20261208001100_pro_pastor_role.sql', '20261208001200_pro_team_services.sql', '20261209000100_team_service_schedule_timezone.sql'];
+for (const name of requiredMigrations) if (!supabaseReadme.includes(name)) problems.push(`Supabase production documentation is missing migration ${name}.`);
+if (!supabaseDeployHelper.includes('Read-Host') || !supabaseDeployHelper.includes('DEPLOY') || !supabaseDeployWorkflow.includes("inputs.confirm_deployment == 'DEPLOY'")) problems.push('Production Supabase deployment must require explicit DEPLOY confirmation.');
+
 if (!proDownloadWorkflow.includes('Get-FileHash -LiteralPath $partPath -Algorithm SHA256') || !proDownloadWorkflow.includes('sha256 = $partHash') || !proDownloadWorkflow.includes('size = $read')) problems.push('Private Pro installer builds must publish a SHA-256 digest and byte size for every uploaded chunk.');
 if (!proDownloadFunction.includes('part.sha256') || !proDownloadFunction.includes('manifestBytes !== manifest.totalBytes') || !proDownloadFunction.includes('part.size') || !proDownloadFunction.includes('part.path')) problems.push('The private Pro download API must validate chunk hashes, sizes, safe object paths and total manifest size.');
 const downloadIntegrityHelper = fs.readFileSync(path.join(root, 'website/download-integrity.mjs'), 'utf8');
