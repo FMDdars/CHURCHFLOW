@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const requiredFiles = [
   'index.html', 'display.html', 'manifest.webmanifest', 'main.js', 'preload.js', 'NDI 6 Runtime.exe', 'build/ndi-runtime-installer.nsh',
-  'src/app.js', 'src/pro-media-sharing.js', 'src/service-automation.js', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
+  'src/app.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/service-automation.js', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
   'native/ndi/binding.gyp', 'native/ndi/ndi_sender.cpp', 'native/ndi/include/README.md',
   'native/ndi/include/Processing.NDI.Lib.h', 'native/ndi/include/Processing.NDI.compat.h',
   'native/ndi/include/Processing.NDI.structs.h', 'native/ndi/include/Processing.NDI.Find.h',
@@ -37,7 +37,7 @@ for (const relative of requiredFiles) {
   if (!fs.existsSync(path.join(root, relative))) problems.push(`Missing required file: ${relative}`);
 }
 
-for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js', 'src/pro-media-sharing.js', 'src/service-automation.js']) {
+for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/service-automation.js']) {
   const file = path.join(root, relative);
   if (!fs.existsSync(file)) continue;
   try { new vm.Script(fs.readFileSync(file, 'utf8'), { filename: relative }); }
@@ -107,6 +107,13 @@ for (const feature of ['cloud-backup', 'team-accounts', 'advanced-screen-layouts
   if (!mainJs.includes(`'${feature}'`)) problems.push(`Pro feature access registry is missing: ${feature}`);
 }
 if (!mainJs.includes("ipcMain.handle('churchflow:pro-feature-access'") || !mainJs.includes("device.active !== true")) problems.push('Pro feature access must verify an active entitlement and activated device, and fail closed.');
+const proAiJs = fs.existsSync(path.join(root, 'src/pro-ai-assistant.js')) ? fs.readFileSync(path.join(root, 'src/pro-ai-assistant.js'), 'utf8') : '';
+if (!html.includes('id="proAiApiKey"') || !html.includes('id="proAiAction"') || !html.includes('id="proAiRun"') || !html.includes('src/pro-ai-assistant.js')) problems.push('The ChurchFlow Pro AI assistant settings and actions are incomplete.');
+if (!mainJs.includes("ipcMain.handle('churchflow:pro-ai-save-config'") || !mainJs.includes('safeStorage.encryptString(JSON.stringify({apiKey,model')) || !mainJs.includes("Authorization:'Bearer '+config.apiKey")) problems.push('ChurchFlow AI credentials must be encrypted in the Electron main process and used only by the main-process provider request.');
+if (!preloadJs.includes('proAiSaveConfig') || !preloadJs.includes('proAiRun')) problems.push('The secure ChurchFlow Pro AI bridge is missing.');
+for (const action of ['slides', 'scripture', 'song']) if (!mainJs.includes(action+':') || !proAiJs.includes('value="'+action+'"')) problems.push('The ChurchFlow Pro '+action+' assistant is not wired.');
+if (!mainJs.includes('Do not provide, complete, or reproduce copyrighted song lyrics') || !mainJs.includes('Do not invent verse wording')) problems.push('ChurchFlow AI assistants must preserve scripture-source accuracy and avoid reproducing copyrighted song lyrics.');
+
 if (!mainJs.includes('hasProAccess: entitlement?.active === true && deviceActive === true')) problems.push('Pro status must require both an active entitlement and an activated device.');
 if (!preloadJs.includes('checkProFeatureAccess')) problems.push('The secure Pro feature-access bridge is missing from preload.js.');
 if (!html.includes('id="displayOutputMode"') || !html.includes('id="displayLayoutStatus"')) problems.push('Independent display layout controls are missing from Settings.');
