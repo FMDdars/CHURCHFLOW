@@ -459,15 +459,22 @@ document.getElementById("downloadPro").addEventListener("click", async () => {
   button.textContent = "Preparing download…";
   try {
     const { data, error } = await supabase.functions.invoke("request-download", { body: {} });
-    if (error || !Array.isArray(data?.parts) || !data.parts.length || !data.fileName) {
+    if (error || !Array.isArray(data?.parts) || !data.parts.length || !data.fileName ||
+        !data.parts.every((part) => part && typeof part.url === "string" && /^[a-f0-9]{64}$/.test(part.sha256) && Number.isSafeInteger(part.size) && part.size > 0)) {
       throw new Error(data?.error || error?.message || "Your download could not be prepared.");
     }
     const chunks = [];
     for (let index = 0; index < data.parts.length; index += 1) {
-      button.textContent = `Downloading part ${index + 1} of ${data.parts.length}…`;
-      const response = await fetch(data.parts[index].url);
+      const part = data.parts[index];
+      button.textContent = `Downloading and verifying part ${index + 1} of ${data.parts.length}…`;
+      const response = await fetch(part.url);
       if (!response.ok) throw new Error(`Download part ${index + 1} failed (HTTP ${response.status}). Please try again.`);
-      chunks.push(await response.blob());
+      const bytes = await response.arrayBuffer();
+      if (bytes.byteLength !== part.size) throw new Error(`Download part ${index + 1} has an unexpected size. Please retry the download.`);
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const actualHash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+      if (actualHash !== part.sha256) throw new Error(`Download part ${index + 1} failed its SHA-256 integrity check. Please retry the download.`);
+      chunks.push(new Uint8Array(bytes));
     }
     button.textContent = "Preparing installer…";
     const installer = new Blob(chunks, { type: "application/octet-stream" });
