@@ -1667,7 +1667,7 @@ function controllerSessionSummaries() {
   for (const [token, session] of controllerSessions) if (now - session.lastSeenAt > CONTROLLER_SESSION_TTL_MS) controllerSessions.delete(token);
   return [...controllerSessions.values()].map((session) => ({ id: session.id, role: session.role, name: session.name, connectedAt: session.connectedAt, lastSeenAt: session.lastSeenAt }));
 }
-function controllerStatusPayload(running = Boolean(controllerServer)) {
+function controllerStatusPayload(running = controllerServers.length > 0) {
   const codes = controllerPairCodes ? { ...controllerPairCodes } : null;
   return { running, port: CONTROLLER_PORT, addresses: running ? controllerAddresses() : [], pairingCode: codes?.operator || null, pairingCodes: codes, qrDataUrl: running ? controllerQrDataUrl : null, sessions: running ? controllerSessionSummaries() : [] };
 }
