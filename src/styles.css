@@ -468,3 +468,18 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .camera-overlay-toggle input{accent-color:var(--accent)}
 
 .splash-logo.is-video-ready{opacity:0;transition:opacity .25s ease}
+
+.team-service-plans{display:grid;gap:10px;margin:12px 0;padding:12px;border:1px solid var(--border-soft);border-radius:10px;background:var(--surface)}
+.team-service-plans[hidden]{display:none!important}
+.team-service-plans-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.team-service-plans-heading h3{margin:0;font-size:12px}
+.team-service-plans-heading p{margin:3px 0 0;font-size:10px}
+.team-service-plan-form{display:grid;gap:8px}
+.team-service-plan-form label{display:grid;gap:4px;color:var(--text-subtle);font-size:10px}
+.team-service-plan-form input,.team-service-plan-form textarea{width:100%;min-width:0;padding:8px;border:1px solid var(--border-soft);border-radius:7px;background:var(--panel);color:var(--text-primary);font:inherit;font-size:11px}
+.team-service-plan-list{display:grid;gap:7px}
+.team-service-plan{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px;border:1px solid var(--border-soft);border-radius:8px}
+.team-service-plan strong{font-size:11px;overflow-wrap:anywhere}
+.team-service-plan small{display:block;margin-top:3px;color:var(--text-subtle);font-size:9px}
+.team-service-plan-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.team-service-plan-actions button{font-size:10px;padding:6px 8px}
