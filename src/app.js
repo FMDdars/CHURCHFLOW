@@ -850,6 +850,61 @@ async function confidenceDisplayPayload() {
   };
 }
 
+let displayRoutingAllowed = false;
+async function refreshDisplayRoutingControls() {
+  if (!displayRoutingAllowed) {
+    try {
+      const access = await window.churchflowDesktop?.checkProFeatureAccess?.('advanced-screen-layouts');
+      displayRoutingAllowed = access?.allowed === true;
+    } catch { displayRoutingAllowed = false; }
+  }
+  renderDisplayRoutingControls();
+}
+function renderDisplayRoutingControls() {
+  const panel = $('#displayRoutingPanel');
+  const list = $('#displayRoutingList');
+  if (!panel || !list) return;
+  displayWindows = displayWindows.filter((display) => !display.closed);
+  const routable = displayWindows.filter((display) => display.__churchflowOutputRole !== 'confidence');
+  panel.hidden = !displayRoutingAllowed || !routable.length;
+  list.replaceChildren();
+  if (!displayRoutingAllowed) return;
+  displayWindows.forEach((display, index) => {
+    const row = document.createElement('div'); row.className = 'display-routing-row';
+    const heading = document.createElement('strong'); heading.textContent = display.__churchflowOutputRole === 'confidence' ? 'Confidence monitor' : 'Display ' + (index + 1);
+    row.append(heading);
+    if (display.__churchflowOutputRole === 'confidence') {
+      const note = document.createElement('small'); note.textContent = 'Operator-only current/next slide and notes.'; row.append(note); list.append(row); return;
+    }
+    const itemSelect = document.createElement('select'); itemSelect.setAttribute('aria-label', 'Content assigned to display ' + (index + 1));
+    const follow = document.createElement('option'); follow.value = ''; follow.textContent = 'Follow main live output'; itemSelect.append(follow);
+    data.items.forEach((item) => { const option = document.createElement('option'); option.value = item.id; option.textContent = item.title || item.originalName || 'Untitled item'; itemSelect.append(option); });
+    itemSelect.value = display.__churchflowRoutedItemId || '';
+    itemSelect.addEventListener('change', () => {
+      display.__churchflowRoutedItemId = itemSelect.value || null;
+      display.__churchflowRoutedIndex = 0;
+      syncDisplayWindow(display).catch((error) => console.warn('Display route update failed:', error));
+      renderDisplayRoutingControls();
+    });
+    const modeSelect = document.createElement('select'); modeSelect.setAttribute('aria-label', 'Layout for display ' + (index + 1));
+    [['inherit','Follow main layout'],['full','Full-screen'],['lower-third','Transparent lower thirds']].forEach(([value,label]) => { const option = document.createElement('option'); option.value = value; option.textContent = label; modeSelect.append(option); });
+    modeSelect.value = display.__churchflowOutputMode || 'inherit';
+    modeSelect.addEventListener('change', () => {
+      display.__churchflowOutputMode = modeSelect.value === 'inherit' ? null : modeSelect.value;
+      syncDisplayWindow(display).catch((error) => console.warn('Display layout update failed:', error));
+    });
+    const assigned = display.__churchflowRoutedItemId ? data.items.find((item) => item.id === display.__churchflowRoutedItemId) : null;
+    const slideCount = assigned ? slides(assigned).length : 0;
+    const position = document.createElement('small'); position.textContent = assigned ? 'Assigned item · Slide ' + (Math.min(display.__churchflowRoutedIndex || 0, slideCount - 1) + 1) + ' of ' + slideCount : 'Mirroring main audience content';
+    const controls = document.createElement('div'); controls.className = 'display-routing-actions';
+    const previous = document.createElement('button'); previous.type = 'button'; previous.className = 'btn btn-subtle'; previous.textContent = '← Previous'; previous.disabled = !assigned || display.__churchflowRoutedIndex <= 0;
+    previous.addEventListener('click', () => { display.__churchflowRoutedIndex = Math.max(0, (display.__churchflowRoutedIndex || 0) - 1); syncDisplayWindow(display).catch(() => {}); renderDisplayRoutingControls(); });
+    const next = document.createElement('button'); next.type = 'button'; next.className = 'btn btn-subtle'; next.textContent = 'Next →'; next.disabled = !assigned || display.__churchflowRoutedIndex >= slideCount - 1;
+    next.addEventListener('click', () => { display.__churchflowRoutedIndex = Math.min(slideCount - 1, (display.__churchflowRoutedIndex || 0) + 1); syncDisplayWindow(display).catch(() => {}); renderDisplayRoutingControls(); });
+    controls.append(previous, next);
+    row.append(itemSelect, modeSelect, position, controls); list.append(row);
+  });
+}
 async function syncDisplayWindow(display) {
   if (!display || display.closed) return;
   if (display.__churchflowOutputRole === 'confidence') {
@@ -859,9 +914,9 @@ async function syncDisplayWindow(display) {
     } catch (error) { console.warn('Confidence monitor update failed:', error); }
     return;
   }
-  const mode = display.__churchflowOutputMode || data.outputMode;
-  const canvas = await createOutputCanvas(liveItem, liveIndex, liveBlank, mode);
-  const payload = liveBlank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
+  const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank, data.outputMode, (item) => slides(item).length);
+  const canvas = await createOutputCanvas(route.item, route.index, route.blank, route.mode);
+  const payload = route.blank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
   try { display.postMessage(payload, '*'); } catch (error) { console.warn('Display update failed:', error); }
 }
 
@@ -883,8 +938,12 @@ async function openDisplay() {
     }
   }
   display.__churchflowOutputRole = confidence ? 'confidence' : 'audience';
+  display.__churchflowDisplayId = (globalThis.crypto?.randomUUID?.() || String(Date.now()) + '-' + Math.random());
+  display.__churchflowRoutedItemId = null;
+  display.__churchflowRoutedIndex = 0;
   display.__churchflowOutputMode = requestedMode === 'inherit' || confidence ? null : requestedMode;
   displayWindows.push(display);
+  refreshDisplayRoutingControls().catch((error) => console.warn('Display routing controls unavailable:', error));
   $('#displayLayoutStatus').textContent = confidence
     ? 'Pro confidence monitor active: current slide, next slide, service position and notes.'
     : independent ? 'Pro layout active: ' + (display.__churchflowOutputMode === 'lower-third' ? 'transparent lower thirds' : 'full-screen') + ' on the new display.'
@@ -893,19 +952,21 @@ async function openDisplay() {
 }
 
 async function sendDisplays() {
+  const previousCount = displayWindows.length;
   displayWindows = displayWindows.filter((display) => !display.closed);
+  if (displayWindows.length !== previousCount) renderDisplayRoutingControls();
   if (!displayWindows.length && !ndiActive) return;
-  // NDI always follows the main audience output. Pro confidence monitors receive
-  // their own operator-only payload and never leak speaker notes to audience displays.
+  // NDI always follows the main audience output. Individual audience windows can
+  // render a separate selected item and slide without changing the main program.
   const mainCanvas = await createOutputCanvas(liveItem, liveIndex, liveBlank, data.outputMode);
   await Promise.all(displayWindows.map(async (display) => {
     if (display.__churchflowOutputRole === 'confidence') {
       try { display.postMessage(confidenceDisplayPayload(), '*'); } catch (error) { /* display may be closing */ }
       return;
     }
-    const mode = display.__churchflowOutputMode || data.outputMode;
-    const canvas = mode === data.outputMode ? mainCanvas : await createOutputCanvas(liveItem, liveIndex, liveBlank, mode);
-    const payload = liveBlank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
+    const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank, data.outputMode, (item) => slides(item).length);
+    const canvas = route.mode === data.outputMode && !route.independent ? mainCanvas : await createOutputCanvas(route.item, route.index, route.blank, route.mode);
+    const payload = route.blank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
     try { display.postMessage(payload, '*'); } catch (error) { /* display may be closing */ }
   }));
   if (ndiActive) await publishNdiFrame(mainCanvas);
