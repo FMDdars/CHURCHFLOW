@@ -1,0 +1,22 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { ROLE_NAMES, canAccessRoute, canRunCommand, isKnownRole } = require('../src/controller-access');
+
+assert.equal(isKnownRole('admin'), true);
+assert.equal(isKnownRole('operator'), true);
+assert.equal(isKnownRole('pastor'), true);
+assert.equal(isKnownRole('viewer'), true);
+assert.equal(isKnownRole('root'), false);
+assert.equal(canAccessRoute('viewer', '/api/state'), true);
+assert.equal(canAccessRoute('viewer', '/api/library'), false);
+assert.equal(canAccessRoute('pastor', '/api/library'), true);
+assert.equal(canAccessRoute('pastor', '/api/song/save'), false);
+assert.equal(canAccessRoute('operator', '/api/song/save'), true);
+assert.equal(canAccessRoute('operator', '/api/settings'), false);
+assert.equal(canAccessRoute('admin', '/api/settings'), true);
+assert.equal(canRunCommand('pastor', 'next'), true);
+assert.equal(canRunCommand('pastor', 'blackout'), true);
+assert.equal(canRunCommand('pastor', 'clear'), false);
+assert.equal(canRunCommand('viewer', 'next'), false);
+assert.equal(canRunCommand('operator', 'clear'), true);
+console.log('LAN controller role/permission checks passed.');
