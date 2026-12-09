@@ -1,0 +1,50 @@
+{
+  "appId": "org.churchflow.presentation",
+  "productName": "ChurchFlow",
+  "asar": {
+    "unpack": [
+      "native/ndi/build/Release/**/*.node"
+    ]
+  },
+  "directories": {
+    "output": "dist-pro"
+  },
+  "fileOptions": {
+    "files": [
+      "index.html",
+      "manifest.webmanifest",
+      "display.html",
+      "src/**/*",
+      "assets/**/*",
+      "native/ndi/**/*",
+      "main.js",
+      "preload.js",
+      "package.json",
+      "README.md"
+    ],
+    "extraResources": [
+      {
+        "from": "NDI 6 Runtime.exe",
+        "to": "NDI 6 Runtime.exe"
+      }
+    ]
+  },
+  "win": {
+    "target": [
+      "nsis"
+    ],
+    "icon": "assets/churchflow.ico"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": true,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "ChurchFlow Pro",
+    "artifactName": "ChurchFlow-Pro-Setup-${version}-${arch}.${ext}",
+    "allowElevation": true,
+    "include": "build/ndi-runtime-installer.nsh"
+  },
+  "electronUpdaterCompatibility": ">=6"
+}
