@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const requiredFiles = [
   'index.html', 'display.html', 'manifest.webmanifest', 'main.js', 'preload.js', 'NDI 6 Runtime.exe', 'build/ndi-runtime-installer.nsh',
-  'src/app.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js', 'src/obs-websocket-client.js', 'src/obs-control.js', 'scripts/check-obs-websocket.cjs', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/controller-access.js', 'scripts/check-controller-access.cjs', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
+  'src/app.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js', 'src/obs-websocket-client.js', 'src/obs-control.js', 'scripts/check-obs-websocket.cjs', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/controller-access.js', 'scripts/check-controller-access.cjs', 'src/output-routing.js', 'scripts/check-output-routing.cjs', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
   'native/ndi/binding.gyp', 'native/ndi/ndi_sender.cpp', 'native/ndi/include/README.md',
   'native/ndi/include/Processing.NDI.Lib.h', 'native/ndi/include/Processing.NDI.compat.h',
   'native/ndi/include/Processing.NDI.structs.h', 'native/ndi/include/Processing.NDI.Find.h',
@@ -37,7 +37,7 @@ for (const relative of requiredFiles) {
   if (!fs.existsSync(path.join(root, relative))) problems.push(`Missing required file: ${relative}`);
 }
 
-for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js', 'src/obs-websocket-client.js', 'src/obs-control.js', 'src/controller-access.js']) {
+for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js', 'src/obs-websocket-client.js', 'src/obs-control.js', 'src/controller-access.js', 'src/output-routing.js']) {
   const file = path.join(root, relative);
   if (!fs.existsSync(file)) continue;
   try { new vm.Script(fs.readFileSync(file, 'utf8'), { filename: relative }); }
@@ -155,6 +155,7 @@ if (!controllerHtml.includes('id="selectedSlidesList"') || !controllerHtml.inclu
 if (!controllerJs.includes("'/api/slide/live'") || !controllerJs.includes("'/api/song/save'") || !controllerJs.includes("'/api/online/search'") || !controllerJs.includes('function renderSelectedSlides()')) problems.push('The LAN Web Controller slide, editor and online-search actions are incomplete.');
 if (!appJs.includes('async function moveLiveSlide(direction)') || !appJs.includes("command==='previous'||command==='next'")) problems.push('Web Controller navigation must advance slides directly without relying on focused keyboard events.');
 if (!mainJs.includes('controllerSessions = new Map()') || !mainJs.includes('controllerAccess.canAccessRoute') || !mainJs.includes('controllerAccess.canRunCommand') || !preloadJs.includes('revokeWebControllerSession')) problems.push('LAN Web Controller must use individual sessions, role-based server permissions and session revocation.');
+if (!html.includes('id="displayRoutingPanel"') || !html.includes('id="displayRoutingList"') || !html.includes('src/output-routing.js') || !appJs.includes('churchflowOutputRouting.resolveDisplayRoute')) problems.push('Independent display content routing must be present and wired into each display output.');
 if (!controllerHtml.includes('id="operatorRole"') || !controllerHtml.includes('id="operatorName"')) problems.push('LAN Web Controller pairing must support named role-based sessions and pastor/viewer modes.');
 if (!html.includes('id="controllerRoleCodes"') || !html.includes('id="controllerSessionsList"') || !appJs.includes('controllerSessionsList') || !appJs.includes('controllerRoleCodes')) problems.push('Desktop Web Controller settings must show role pairing codes and allow session management.');
 if (!appJs.includes('function getLyricsStyle(item)') || !appJs.includes('item.lyricsStyle = { ...(editingLyricsStyle')) problems.push('Song typography and position settings must be saved and rendered with the song.');
