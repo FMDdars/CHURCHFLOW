@@ -61,25 +61,163 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if ($env:GITHUB_EVENT_NAME -eq "workflow_run") {
-            # The Standard release tag is derived from that workflow's own run number,
-            # not the mutable latest-release pointer (which can move while this job queues).
+            # Tie both version and source to the exact successful Standard workflow run.
             $sourceRunNumber = [int]("${{ github.event.workflow_run.run_number }}".Trim())
             $expectedSource = "${{ github.event.workflow_run.head_sha }}"
             $tag = "v0.9.$sourceRunNumber"
-            $release = gh release view $tag --repo "$env:GITHUB_REPOSITORY" --json tagName | ConvertFrom-Json
-            if ($LASTEXITCODE -ne 0 -or $release.tagName -ne $tag) {
-              throw "The exact Standard release $tag for workflow run $sourceRunNumber is not published."
-            }
+            $releaseJson = gh release view $tag --repo "$env:GITHUB_REPOSITORY" --json tagName
+            if ($LASTEXITCODE -ne 0) { throw "The exact Standard release $tag is not published." }
+            $release = $releaseJson | ConvertFrom-Json
+            if ($release.tagName -ne $tag) { throw "Expected Standard release $tag, resolved $($release.tagName)." }
             $releaseCommit = gh api "repos/$env:GITHUB_REPOSITORY/commits/$tag" --jq .sha
             if ($LASTEXITCODE -ne 0 -or $releaseCommit.Trim() -ne $expectedSource) {
               throw "Standard release $tag does not point to triggering source $expectedSource (resolved $releaseCommit)."
             }
             $version = "0.9.$sourceRunNumber"
           } else {
-            # Manual dispatch is permitted only from the exact commit of the latest
-            # published Standard release; never package newer or unrelated source.
+            # Manual dispatch is allowed only from the exact latest published Standard release source.
             $tag = gh release view --repo "$env:GITHUB_REPOSITORY" --json tagName --jq .tagName
             if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^v(0\.9\.\d+)      - name: Build the separate Pro installer
+        run: npx electron-builder --win nsis --x64 --publish never --config build/electron-builder.pro.yml
+      - name: Verify installer output
+        shell: pwsh
+        run: |
+          $installer = Get-Item "dist-pro/ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe" -ErrorAction Stop
+          if ($installer.Length -lt 50000000) { throw "The Pro installer is unexpectedly small; refusing to publish it." }
+          Write-Host "Verified $($installer.Name) ($($installer.Length) bytes)."
+      - name: Publish a temporary private test artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: ChurchFlow-Pro-Installer-Test-${{ env.CHURCHFLOW_PRO_VERSION }}
+          path: dist-pro/ChurchFlow-Pro-Setup-${{ env.CHURCHFLOW_PRO_VERSION }}-x64.exe
+          if-no-files-found: error
+          retention-days: 30
+      - name: Keep the Pro installer available as a build artifact when private storage is not configured
+        if: ${{ env.SUPABASE_SERVICE_ROLE_KEY == '' }}
+        shell: pwsh
+        run: |
+          "The ChurchFlow Pro installer was built and attached to this workflow run. Private website downloads remain disabled until an authorised administrator configures SUPABASE_SERVICE_ROLE_KEY." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+      - name: Upload installer in private storage-sized chunks
+        if: ${{ env.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        shell: pwsh
+        run: |
+          $installer = (Resolve-Path "dist-pro/ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe").Path
+          $partPrefix = "$env:PRO_OBJECT.parts"
+          $chunkBytes = [int]$env:PRO_CHUNK_BYTES
+          $inputStream = [System.IO.File]::OpenRead($installer)
+          $buffer = New-Object byte[] $chunkBytes
+          $parts = [System.Collections.Generic.List[object]]::new()
+          $index = 0
+          try {
+            while (($read = $inputStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+              $partName = ("part-{0:D3}" -f $index)
+              $partPath = Join-Path $env:RUNNER_TEMP $partName
+              $outputStream = [System.IO.File]::Open($partPath, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write)
+              try { $outputStream.Write($buffer, 0, $read) } finally { $outputStream.Dispose() }
+              $objectPath = "$partPrefix/$partName"
+              $uri = "$env:SUPABASE_URL/storage/v1/object/$env:PRO_BUCKET/$objectPath"
+              $status = & curl.exe --silent --show-error --output upload-response.txt --write-out "%{http_code}" --request POST $uri --header "Authorization: Bearer $env:SUPABASE_SERVICE_ROLE_KEY" --header "apikey: $env:SUPABASE_SERVICE_ROLE_KEY" --header "x-upsert: true" --header "Content-Type: application/octet-stream" --data-binary "@$partPath"
+              $responseBody = if (Test-Path upload-response.txt) { Get-Content upload-response.txt -Raw } else { "(empty response)" }
+              if ($LASTEXITCODE -ne 0 -or $status -notin @("200", "201")) { throw "Private Pro part $index upload failed (HTTP $status): $responseBody" }
+              $partHash = (Get-FileHash -LiteralPath $partPath -Algorithm SHA256).Hash.ToLowerInvariant()
+              $parts.Add(@{ path = $objectPath; sha256 = $partHash; size = $read })
+              Remove-Item $partPath -Force
+              Write-Host "Uploaded private installer part $index ($read bytes)."
+              $index++
+            }
+          } finally { $inputStream.Dispose() }
+          $manifest = @{ fileName = "ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe"; totalBytes = (Get-Item $installer).Length; parts = @($parts) } | ConvertTo-Json -Depth 4
+          $manifestPath = "$env:PRO_OBJECT.manifest.json"
+          $manifestFile = Join-Path $env:RUNNER_TEMP "pro-download-manifest.json"
+          [System.IO.File]::WriteAllText($manifestFile, $manifest, [System.Text.UTF8Encoding]::new($false))
+          $manifestUri = "$env:SUPABASE_URL/storage/v1/object/$env:PRO_BUCKET/$manifestPath"
+          $manifestStatus = & curl.exe --silent --show-error --output upload-response.txt --write-out "%{http_code}" --request POST $manifestUri --header "Authorization: Bearer $env:SUPABASE_SERVICE_ROLE_KEY" --header "apikey: $env:SUPABASE_SERVICE_ROLE_KEY" --header "x-upsert: true" --header "Content-Type: application/json" --data-binary "@$manifestFile"
+          $manifestBody = if (Test-Path upload-response.txt) { Get-Content upload-response.txt -Raw } else { "(empty response)" }
+          if ($LASTEXITCODE -ne 0 -or $manifestStatus -notin @("200", "201")) { throw "Private Pro download manifest upload failed (HTTP $manifestStatus): $manifestBody" }
+          Write-Host "Uploaded $($parts.Count) private chunks and the signed-download manifest."
+) {
+              throw "Could not determine the latest stable ChurchFlow 0.9.x release version."
+            }
+            $version = $Matches[1]
+            $releaseCommit = gh api "repos/$env:GITHUB_REPOSITORY/commits/$tag" --jq .sha
+            if ($LASTEXITCODE -ne 0 -or $releaseCommit.Trim() -ne "${{ github.sha }}") {
+              throw "Manual Pro builds must be dispatched from the exact published Standard release commit ($releaseCommit)."
+            }
+          }
+          npm version $version --no-git-tag-version
+          "CHURCHFLOW_PRO_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Building the private Pro installer for ChurchFlow $version from the verified Standard release source."
+      - name: Build the separate Pro installer
+        run: npx electron-builder --win nsis --x64 --publish never --config build/electron-builder.pro.yml
+      - name: Verify installer output
+        shell: pwsh
+        run: |
+          $installer = Get-Item "dist-pro/ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe" -ErrorAction Stop
+          if ($installer.Length -lt 50000000) { throw "The Pro installer is unexpectedly small; refusing to publish it." }
+          Write-Host "Verified $($installer.Name) ($($installer.Length) bytes)."
+      - name: Publish a temporary private test artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: ChurchFlow-Pro-Installer-Test-${{ env.CHURCHFLOW_PRO_VERSION }}
+          path: dist-pro/ChurchFlow-Pro-Setup-${{ env.CHURCHFLOW_PRO_VERSION }}-x64.exe
+          if-no-files-found: error
+          retention-days: 30
+      - name: Keep the Pro installer available as a build artifact when private storage is not configured
+        if: ${{ env.SUPABASE_SERVICE_ROLE_KEY == '' }}
+        shell: pwsh
+        run: |
+          "The ChurchFlow Pro installer was built and attached to this workflow run. Private website downloads remain disabled until an authorised administrator configures SUPABASE_SERVICE_ROLE_KEY." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+      - name: Upload installer in private storage-sized chunks
+        if: ${{ env.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        shell: pwsh
+        run: |
+          $installer = (Resolve-Path "dist-pro/ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe").Path
+          $partPrefix = "$env:PRO_OBJECT.parts"
+          $chunkBytes = [int]$env:PRO_CHUNK_BYTES
+          $inputStream = [System.IO.File]::OpenRead($installer)
+          $buffer = New-Object byte[] $chunkBytes
+          $parts = [System.Collections.Generic.List[object]]::new()
+          $index = 0
+          try {
+            while (($read = $inputStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+              $partName = ("part-{0:D3}" -f $index)
+              $partPath = Join-Path $env:RUNNER_TEMP $partName
+              $outputStream = [System.IO.File]::Open($partPath, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write)
+              try { $outputStream.Write($buffer, 0, $read) } finally { $outputStream.Dispose() }
+              $objectPath = "$partPrefix/$partName"
+              $uri = "$env:SUPABASE_URL/storage/v1/object/$env:PRO_BUCKET/$objectPath"
+              $status = & curl.exe --silent --show-error --output upload-response.txt --write-out "%{http_code}" --request POST $uri --header "Authorization: Bearer $env:SUPABASE_SERVICE_ROLE_KEY" --header "apikey: $env:SUPABASE_SERVICE_ROLE_KEY" --header "x-upsert: true" --header "Content-Type: application/octet-stream" --data-binary "@$partPath"
+              $responseBody = if (Test-Path upload-response.txt) { Get-Content upload-response.txt -Raw } else { "(empty response)" }
+              if ($LASTEXITCODE -ne 0 -or $status -notin @("200", "201")) { throw "Private Pro part $index upload failed (HTTP $status): $responseBody" }
+              $partHash = (Get-FileHash -LiteralPath $partPath -Algorithm SHA256).Hash.ToLowerInvariant()
+              $parts.Add(@{ path = $objectPath; sha256 = $partHash; size = $read })
+              Remove-Item $partPath -Force
+              Write-Host "Uploaded private installer part $index ($read bytes)."
+              $index++
+            }
+          } finally { $inputStream.Dispose() }
+          $manifest = @{ fileName = "ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe"; totalBytes = (Get-Item $installer).Length; parts = @($parts) } | ConvertTo-Json -Depth 4
+          $manifestPath = "$env:PRO_OBJECT.manifest.json"
+          $manifestFile = Join-Path $env:RUNNER_TEMP "pro-download-manifest.json"
+          [System.IO.File]::WriteAllText($manifestFile, $manifest, [System.Text.UTF8Encoding]::new($false))
+          $manifestUri = "$env:SUPABASE_URL/storage/v1/object/$env:PRO_BUCKET/$manifestPath"
+          $manifestStatus = & curl.exe --silent --show-error --output upload-response.txt --write-out "%{http_code}" --request POST $manifestUri --header "Authorization: Bearer $env:SUPABASE_SERVICE_ROLE_KEY" --header "apikey: $env:SUPABASE_SERVICE_ROLE_KEY" --header "x-upsert: true" --header "Content-Type: application/json" --data-binary "@$manifestFile"
+          $manifestBody = if (Test-Path upload-response.txt) { Get-Content upload-response.txt -Raw } else { "(empty response)" }
+          if ($LASTEXITCODE -ne 0 -or $manifestStatus -notin @("200", "201")) { throw "Private Pro download manifest upload failed (HTTP $manifestStatus): $manifestBody" }
+          Write-Host "Uploaded $($parts.Count) private chunks and the signed-download manifest."
+) {
+              throw "Could not determine the latest stable ChurchFlow 0.9.x release version."
+            }
+            $version = $Matches[1]
+            $releaseCommit = gh api "repos/$env:GITHUB_REPOSITORY/commits/$tag" --jq .sha
+            if ($LASTEXITCODE -ne 0 -or $releaseCommit.Trim() -ne "${{ github.sha }}") {
+              throw "Manual Pro builds must run from the exact published Standard release commit ($releaseCommit)."
+            }
+          }
+          npm version $version --no-git-tag-version
+          "CHURCHFLOW_PRO_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Building the private Pro installer for ChurchFlow $version from verified source."
+      - name: Build the separate Pro installer
         run: npx electron-builder --win nsis --x64 --publish never --config build/electron-builder.pro.yml
       - name: Verify installer output
         shell: pwsh
