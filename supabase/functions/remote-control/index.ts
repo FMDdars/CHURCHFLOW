@@ -265,7 +265,16 @@ Deno.serve(async (req) => {
     return reply({ queued: true, commandId: inserted.id, issuedAt: inserted.issued_at, expiresAt: inserted.expires_at });
   }
 
-  if (action === "status") {\n    const { data: latest } = await admin.from("church_remote_sessions").select("host_last_seen_at,host_state").eq("id", sessionId).maybeSingle();\n    return reply({ connected: Boolean(latest?.host_last_seen_at && Date.now() - new Date(latest.host_last_seen_at).getTime() < 15_000), role: controller.role, expiresAt: session.expires_at, hostState: latest?.host_state || {} });\n  }
+  if (action === "status") {
+    const { data: latest } = await admin.from("church_remote_sessions")
+      .select("host_last_seen_at,host_state").eq("id", sessionId).maybeSingle();
+    return reply({
+      connected: Boolean(latest?.host_last_seen_at && Date.now() - new Date(latest.host_last_seen_at).getTime() < 15_000),
+      role: controller.role,
+      expiresAt: session.expires_at,
+      hostState: latest?.host_state || {}
+    });
+  }
 
   if (action === "unpair") {
     const { error: unpairError } = await admin.from("church_remote_session_controllers")
