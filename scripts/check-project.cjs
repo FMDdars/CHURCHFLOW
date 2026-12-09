@@ -21,7 +21,7 @@ const requiredFiles = [
   '.github/workflows/windows-installer.yml',
   'website/account.html', 'website/account.js', 'website/account.css', 'website/remote-controller.html',
   'supabase/functions/team-accounts/index.ts', 'supabase/migrations/20261208000700_pro_team_accounts.sql',
-  'supabase/functions/team-media/index.ts', 'supabase/migrations/20261208000800_pro_team_media.sql', 'supabase/functions/team-services/index.ts', 'supabase/migrations/20261208001200_pro_team_services.sql'
+  'supabase/functions/team-media/index.ts', 'supabase/migrations/20261208000800_pro_team_media.sql', 'supabase/functions/team-services/index.ts', 'supabase/migrations/20261208001200_pro_team_services.sql', 'supabase/migrations/20261209000100_team_service_schedule_timezone.sql'
 ];
 const problems = [];
 const iconPath = path.join(root, 'assets/churchflow.ico');
@@ -71,6 +71,15 @@ for (const required of ['church_teams', 'church_team_memberships', 'church_team_
 }
 if (!teamFunction.includes('auth.getUser()') || !teamFunction.includes('if (authError || !user)')) problems.push('Team account mutations must verify the authenticated user server-side.');
 if (!teamFunction.includes('expires_at') || !teamFunction.includes('token_hash')) problems.push('Team invitations must be expiring and store only token hashes.');
+const teamServicesFunction = fs.readFileSync(path.join(root, 'supabase/functions/team-services/index.ts'), 'utf8');
+const teamServicesMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261209000100_team_service_schedule_timezone.sql'), 'utf8');
+if (!teamServicesFunction.includes('schedule_timezone') || !teamServicesFunction.includes('expectedUpdatedAt') || !teamServicesFunction.includes('changed by another team member')) problems.push('Shared service plans must preserve their IANA time zone and reject stale concurrent edits.');
+if (!teamServicesMigration.includes('schedule_timezone') || !teamServicesMigration.includes("default 'UTC'")) problems.push('Shared service schedule time-zone migration is incomplete.');
+if (!appJs.includes('TEAM_SERVICE_CACHE_KEY') || !appJs.includes('readCachedTeamServicePlans') || !appJs.includes('Offline: showing saved plans')) problems.push('Shared service plans must show a clearly labelled offline cached read-only view.');
+if (!appJs.includes('zonedDateTimeToIso') || !appJs.includes('formatTeamSchedule') || !appJs.includes('expectedUpdatedAt')) problems.push('Shared service plan scheduling must use explicit time zones and optimistic concurrency.');
+if (!html.includes('id="teamServiceTimezone"') || !html.includes('id="teamServiceCancelEdit"')) problems.push('Shared service plan editing and time-zone controls are missing.');
+if (!appJs.includes('editingTeamServiceOrder') || !appJs.includes('teamServiceUseCurrentOrder')) problems.push('Editing a scheduled plan must preserve its saved service order unless the operator explicitly replaces it.');
+
 const mediaFunction = fs.existsSync(path.join(root, 'supabase/functions/team-media/index.ts')) ? fs.readFileSync(path.join(root, 'supabase/functions/team-media/index.ts'), 'utf8') : '';
 const mediaMigration = fs.existsSync(path.join(root, 'supabase/migrations/20261208000800_pro_team_media.sql')) ? fs.readFileSync(path.join(root, 'supabase/migrations/20261208000800_pro_team_media.sql'), 'utf8') : '';
 for (const action of ['prepare-upload', 'complete-upload', 'download', 'delete']) if (!mediaFunction.includes(action)) problems.push(`Team media API is missing action: ${action}`);

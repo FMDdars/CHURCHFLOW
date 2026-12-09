@@ -602,7 +602,7 @@ ipcMain.handle('churchflow:team-services-save', async (_event, plan) => {
   const access = await checkProFeatureAccess('cloud-library');
   if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro team subscription is required.');
   if (!plan || typeof plan !== 'object') throw new Error('Invalid service plan.');
-  return proFunction('team-services', { action: 'save', deviceId: getProDeviceId(), title: plan.title, scheduledFor: plan.scheduledFor || null, notes: plan.notes || '', serviceOrder: plan.serviceOrder });
+  return proFunction('team-services', { action: 'save', deviceId: getProDeviceId(), id: plan.id || null, expectedUpdatedAt: plan.expectedUpdatedAt || null, title: plan.title, scheduledFor: plan.scheduledFor || null, scheduleTimezone: plan.scheduleTimezone || 'UTC', notes: plan.notes || '', serviceOrder: plan.serviceOrder });
 });
 ipcMain.handle('churchflow:team-services-delete', async (_event, id) => {
   const access = await checkProFeatureAccess('cloud-library');
