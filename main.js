@@ -1916,7 +1916,11 @@ async function cloudRemoteHostRequest(action, body = {}) {
     signal: AbortSignal.timeout(12000)
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || 'Internet controller relay request failed.');
+  if (!response.ok) {
+    const error = new Error(data.error || 'Internet controller relay request failed.');
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 async function executeCloudRemoteCommand(command) {
@@ -1968,7 +1972,7 @@ async function pollCloudRemoteHost() {
     }
     cloudRemoteHost.lastSeenAt = Date.now();
   } catch (error) {
-    if (/expired or been revoked|Host authentication required|presentation host/i.test(error.message || '')) {
+    if ([401, 403].includes(error.status) || /expired or been revoked|Host authentication required|presentation host|Pro entitlement/i.test(error.message || '')) {
       cloudRemoteHost = null; clearCloudRemoteHost();
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('churchflow:cloud-controller-status', { running: false, error: 'The cloud host session expired or was revoked. Enable internet control again.' });
     } else console.warn('Cloud Web Controller polling failed:', error.message);
