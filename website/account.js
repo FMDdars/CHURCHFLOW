@@ -385,12 +385,60 @@ document.getElementById("teamInviteForm").addEventListener("submit", async (even
   finally { button.disabled = false; }
 });
 
+async function reconcileFlutterwaveReturn() {
+  const params = new URLSearchParams(window.location.search);
+  const reference = params.get("tx_ref") || params.get("reference");
+  if (!reference) return;
+
+  // Remove provider callback parameters, but preserve unrelated state such as a team invitation.
+  const returnUrl = new URL(window.location.href);
+  for (const key of ["tx_ref", "reference", "transaction_id", "status"]) returnUrl.searchParams.delete(key);
+  window.history.replaceState({}, "", returnUrl.pathname + returnUrl.search + returnUrl.hash);
+
+  // Never trust the provider's browser redirect status as proof of payment.
+  if (!/^CFPRO_FW_[a-f0-9]{32}$/i.test(reference)) {
+    showNotice("The payment reference returned by Flutterwave is invalid. No licence was activated.", "error");
+    return;
+  }
+
+  showNotice("Flutterwave returned to ChurchFlow. Checking the server-verified payment status…");
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const { data: order, error } = await supabase.from("pro_orders")
+      .select("status,plan_id,currency,amount_minor")
+      .eq("reference", reference)
+      .maybeSingle();
+    if (error) {
+      showNotice("ChurchFlow could not check this payment yet. Your licence will activate only after server-side verification. Please refresh later.", "error");
+      return;
+    }
+    if (!order) {
+      showNotice("ChurchFlow could not find the returned payment order. No licence was activated.", "error");
+      return;
+    }
+    if (order.status === "paid") {
+      await loadDashboard();
+      showNotice("Flutterwave payment confirmed by ChurchFlow. Your Pro licence is active.", "success");
+      return;
+    }
+    if (order.status === "failed" || order.status === "refunded") {
+      await loadDashboard();
+      showNotice("This payment was not completed or was reversed. No active Pro licence was issued.", "error");
+      return;
+    }
+    if (attempt < 9) await new Promise((resolve) => window.setTimeout(resolve, 2000));
+  }
+
+  await loadDashboard();
+  showNotice("Payment return received, but server-side confirmation is still pending. ChurchFlow will activate your licence only after Flutterwave verification. Refresh this page later to check again.");
+}
+
 async function showDashboard(user) {
   currentUser = user;
   authPanel.hidden = true;
   dashboardPanel.hidden = false;
   showNotice("");
   await loadDashboard();
+  await reconcileFlutterwaveReturn();
   await acceptPendingTeamInvitation();
 }
 
@@ -521,12 +569,6 @@ async function start() {
       if (session?.user && dashboardPanel.hidden) showDashboard(session.user).catch((error) => showNotice(error.message, "error"));
     });
 
-    const params = new URLSearchParams(window.location.search);
-    if (params.has("reference")) {
-      showNotice("Payment return received. Your licence will appear after the payment provider confirms the transaction with ChurchFlow's server.", "success");
-      window.history.replaceState({}, "", window.location.pathname);
-      if (data.session?.user) await loadDashboard();
-    }
   } catch (error) {
     showNotice("Could not connect to the account service: " + error.message, "error");
   }
