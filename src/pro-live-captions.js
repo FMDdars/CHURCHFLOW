@@ -18,10 +18,10 @@
     statusNode.dataset.state = error ? 'error' : 'info';
   }
   function controls() {
-    startButton.disabled = !allowed || !configured || !consent.checked || Boolean(recorder);
+    startButton.disabled = !allowed || !configured || !consent.checked || Boolean(recorder) || busy;
     stopButton.disabled = !recorder;
     consent.disabled = Boolean(recorder);
-    sessionLimit.disabled = Boolean(recorder);
+    sessionLimit.disabled = Boolean(recorder) || busy;
   }
   async function refresh() {
     try {
@@ -83,7 +83,8 @@
       status('Microphone recording is not available in this ChurchFlow runtime.', true);
       return;
     }
-    startButton.disabled = true;
+    busy = true;
+    controls();
     const requestedMinutes = Number(sessionLimit.value);
     const safeMinutes = [5, 10, 15, 30].includes(requestedMinutes) ? requestedMinutes : 10;
     maxSessionChunks = safeMinutes * 12;
@@ -108,11 +109,13 @@
         controls();
       });
       recorder.start(5000);
+      busy = false;
       status('Microphone active. ChurchFlow sends short audio chunks to OpenAI for transcription.');
       controls();
     } catch (error) {
       if (stream) stream.getTracks().forEach((track) => track.stop());
       stream = null; recorder = null;
+      busy = false;
       status(error.message || 'Microphone permission was not granted.', true);
       controls();
     }
