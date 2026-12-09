@@ -23,7 +23,6 @@ const PRO_FEATURE_KEYS = new Set([
   'media-sharing',
   'command-centre',
   'confidence-monitor',
-  'internet-controller',
   'advanced-automation',
   'motion-backgrounds',
   'ai-live-captions',
