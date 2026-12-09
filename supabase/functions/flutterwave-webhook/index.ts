@@ -58,6 +58,13 @@ Deno.serve(async (req) => {
       return new Response("Payment not successful", { status: 200 });
     }
     if (transaction.status !== "successful") throw new Error("Flutterwave transaction is not in a final successful or failed state.");
+    // A delayed duplicate charge event must never reactivate an order that a verified refund has closed.
+    if (order.status === "refunded") {
+      await admin.from("pro_payment_events").update({
+        status: "processed", processed_at: new Date().toISOString(), error_message: null,
+      }).eq("event_key", eventKey);
+      return new Response("Order already refunded", { status: 200 });
+    }
     if (order.status !== "paid") {
       const now = new Date();
       const { data: previous } = await admin.from("pro_entitlements").select("plan_id,status,expires_at,source_order_id").eq("user_id", order.user_id).maybeSingle();
