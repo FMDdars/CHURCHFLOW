@@ -509,9 +509,12 @@ function configureCloudBackupPassphrase(passphrase, accountId) {
 function clearCloudBackupPassphrase() {
   try { fs.unlinkSync(CLOUD_BACKUP_PASSPHRASE_PATH()); } catch (error) { if (error?.code !== 'ENOENT') throw error; }
 }
-function cloudBackupRevision() {
-  try { const value = JSON.parse(fs.readFileSync(CLOUD_BACKUP_REVISION_PATH(), 'utf8')); return Number.isSafeInteger(value.revision) && value.revision >= 0 ? value.revision : 0; }
-  catch { return 0; }
+function cloudBackupRevision(accountId) {
+  if (!accountId) return 0;
+  try {
+    const value = JSON.parse(fs.readFileSync(CLOUD_BACKUP_REVISION_PATH(), 'utf8'));
+    return value.accountId === accountId && Number.isSafeInteger(value.revision) && value.revision >= 0 ? value.revision : 0;
+  } catch { return 0; }
 }
 function deriveBackupKey(passphrase, salt) {
   return crypto.scryptSync(passphrase, salt, 32, { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
@@ -606,9 +609,9 @@ ipcMain.handle('churchflow:cloud-backup-save', async (_event, request) => {
   const backupPassphrase = typeof request?.passphrase === 'string' && request.passphrase.length ? request.passphrase : storedCloudBackupPassphrase(access.accountId);
   if (!backupPassphrase) throw new Error('Enter your backup passphrase or enable automatic backup on this computer.');
   const ciphertext = encryptCloudBackup(archive, backupPassphrase);
-  const result = await proFunction('cloud-backup', { action: 'save', deviceId: getProDeviceId(), formatVersion: 1, expectedRevision: cloudBackupRevision(), ciphertext });
+  const result = await proFunction('cloud-backup', { action: 'save', deviceId: getProDeviceId(), formatVersion: 1, expectedRevision: cloudBackupRevision(access.accountId), ciphertext });
   fs.mkdirSync(path.dirname(CLOUD_BACKUP_REVISION_PATH()), { recursive: true });
-  fs.writeFileSync(CLOUD_BACKUP_REVISION_PATH(), JSON.stringify({ revision: result.revision, updatedAt: result.updatedAt }), { mode: 0o600 });
+  fs.writeFileSync(CLOUD_BACKUP_REVISION_PATH(), JSON.stringify({ accountId: access.accountId, revision: result.revision, updatedAt: result.updatedAt }), { mode: 0o600 });
   return { saved: true, revision: result.revision, updatedAt: result.updatedAt, accountId: access.accountId || null };
 });
 ipcMain.handle('churchflow:cloud-backup-restore', async (_event, passphrase) => {
@@ -621,7 +624,7 @@ ipcMain.handle('churchflow:cloud-backup-restore', async (_event, passphrase) => 
   const archive = decryptCloudBackup(remote.ciphertext, backupPassphrase);
   const data = await restoreCloudBackupFiles(archive);
   fs.mkdirSync(path.dirname(CLOUD_BACKUP_REVISION_PATH()), { recursive: true });
-  fs.writeFileSync(CLOUD_BACKUP_REVISION_PATH(), JSON.stringify({ revision: remote.revision, updatedAt: remote.updatedAt }), { mode: 0o600 });
+  fs.writeFileSync(CLOUD_BACKUP_REVISION_PATH(), JSON.stringify({ accountId: access.accountId, revision: remote.revision, updatedAt: remote.updatedAt }), { mode: 0o600 });
   return { exists: true, revision: remote.revision, updatedAt: remote.updatedAt, accountId: access.accountId || null, data };
 });
 
@@ -636,13 +639,13 @@ ipcMain.handle('churchflow:cloud-backup-auto-status', async () => {
     try { storedCloudBackupPassphrase(access.accountId); enabled = true; }
     catch (error) { accountMismatch = /different ChurchFlow account/i.test(error.message || ''); credentialUnavailable = !accountMismatch; }
   }
-  return { allowed: access.allowed === true, accountId: access.accountId || null, enabled, stored, accountMismatch, credentialUnavailable, localRevision: cloudBackupRevision(), secureStorageAvailable: safeStorage.isEncryptionAvailable() };
+  return { allowed: access.allowed === true, accountId: access.accountId || null, enabled, stored, accountMismatch, credentialUnavailable, localRevision: cloudBackupRevision(access.accountId), secureStorageAvailable: safeStorage.isEncryptionAvailable() };
 });
 ipcMain.handle('churchflow:cloud-backup-status', async () => {
   const access = await checkProFeatureAccess('cloud-backup');
   if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
   const remote = await proFunction('cloud-backup', { action: 'status', deviceId: getProDeviceId() });
-  return { ...remote, accountId: access.accountId || null, localRevision: cloudBackupRevision() };
+  return { ...remote, accountId: access.accountId || null, localRevision: cloudBackupRevision(access.accountId) };
 });
 ipcMain.handle('churchflow:cloud-backup-auto-configure', async (_event, passphrase) => {
   const access = await checkProFeatureAccess('cloud-backup');
