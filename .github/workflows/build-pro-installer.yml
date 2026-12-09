@@ -29,10 +29,19 @@ jobs:
       PRO_OBJECT: ChurchFlow-Pro-Setup-x64.exe
       PRO_CHUNK_BYTES: 33554432
     steps:
-      - name: Check out main
+      - name: Check out the exact successful Standard release commit
         uses: actions/checkout@v5
         with:
-          ref: main
+          # workflow_run must package the exact source that produced the public release.
+          # Manual runs use the current workflow commit.
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+      - name: Verify the packaged source commit
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          $expected = if ($env:GITHUB_EVENT_NAME -eq "workflow_run") { "${{ github.event.workflow_run.head_sha }}" } else { "${{ github.sha }}" }
+          if ($actual -ne $expected) { throw "Pro installer source mismatch: expected $expected, checked out $actual." }
+          "ChurchFlow Pro source commit: $actual" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
       - name: Set up Node.js 24 LTS
         uses: actions/setup-node@v5
         with:
