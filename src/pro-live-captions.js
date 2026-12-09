@@ -102,6 +102,10 @@
       });
       if (activeSession !== sessionId) {
         acquiredStream.getTracks().forEach((track) => track.stop());
+        // A cancelled permission prompt must release the UI lock when it eventually resolves.
+        busy = false;
+        consent.checked = false;
+        controls();
         return;
       }
       stream = acquiredStream;
@@ -130,13 +134,17 @@
     } catch (error) {
       if (stream) stream.getTracks().forEach((track) => track.stop());
       stream = null; recorder = null;
+      if (sessionStopTimer) window.clearTimeout(sessionStopTimer);
+      sessionStopTimer = null;
+      busy = false;
       if (activeSession === sessionId) {
-        if (sessionStopTimer) window.clearTimeout(sessionStopTimer);
-        sessionStopTimer = null;
-        busy = false;
         status(error.message || 'Microphone permission was not granted.', true);
-        controls();
+      } else {
+        // Permission may be denied after the operator has already cancelled the request.
+        consent.checked = false;
+        status('Microphone permission request cancelled.');
       }
+      controls();
     }
   }
   function stop(reason = '') {
@@ -151,6 +159,7 @@
       stream.getTracks().forEach((track) => track.stop());
       stream = null;
     }
+    if (!recorder) consent.checked = false;
     controls();
   }
   consent.addEventListener('change', controls);
