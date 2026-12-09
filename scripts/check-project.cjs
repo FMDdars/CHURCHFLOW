@@ -279,13 +279,15 @@ try {
 
   if (pkg.devDependencies?.electron !== '45.2.3') problems.push('Electron must remain pinned to the v0.7 tested release.');
   if (pkg.engines?.node !== '>=24.0.0 <27') problems.push('Node.js engine range must allow supported major versions 24 through 26.');
-  if (!pkg.build?.files?.includes('manifest.webmanifest')) problems.push('manifest.webmanifest is not included in the packaged application.');
-  const ndiUnpack = pkg.build?.asarUnpack || [];
+  const buildFiles = pkg.build?.fileOptions?.files || pkg.build?.files || [];
+  if (!buildFiles.includes('manifest.webmanifest')) problems.push('manifest.webmanifest is not included in the packaged application.');
+  const ndiUnpack = pkg.build?.asar?.unpack || pkg.build?.asarUnpack || [];
   for (const pattern of ['native/ndi/build/Release/**/*.node']) {
-    if (!ndiUnpack.includes(pattern)) problems.push(`NDI release packaging is missing asarUnpack pattern: ${pattern}`);
+    if (!ndiUnpack.includes(pattern)) problems.push(`NDI release packaging is missing the asar unpack pattern: ${pattern}`);
   }
   if (!pkg.build?.win?.target?.includes('nsis') || !pkg.build?.win?.target?.includes('portable')) problems.push('Windows NSIS and portable targets must both be configured.');
-  if (!pkg.build?.extraResources?.some((resource) => String(resource.from || '').toLowerCase() === 'ndi 6 runtime.exe')) problems.push('The official NDI Runtime installer must be bundled for automatic setup and portable-build installation.');
+  const extraResources = pkg.build?.fileOptions?.extraResources || pkg.build?.extraResources || [];
+  if (!extraResources.some((resource) => String(resource.from || '').toLowerCase() === 'ndi 6 runtime.exe')) problems.push('The official NDI Runtime installer must be bundled for automatic setup and portable-build installation.');
   if (pkg.build?.nsis?.include !== 'build/ndi-runtime-installer.nsh') problems.push('The NSIS installer must automatically install the NDI Runtime when it is missing.');
   const nsisScript = path.join(root, 'build/ndi-runtime-installer.nsh');
   if (fs.existsSync(nsisScript)) {
