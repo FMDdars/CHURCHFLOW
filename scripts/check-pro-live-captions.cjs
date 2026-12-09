@@ -20,6 +20,10 @@ const checks = [
   ['caption session limit uses a wall-clock auto-stop', /window\.setTimeout\(\(\) => stop\('The selected '[\s\S]*?safeMinutes \* 60 \* 1000/],
   ['manual stop clears the caption session timer', /window\.clearTimeout\(sessionStopTimer\)/],
   ['caption duration selector is locked during capture and permission prompt', /sessionLimit\.disabled = Boolean\(recorder\) \|\| busy/],
+  ['stopping invalidates the session and discards queued audio', /sessionId \+= 1;[\s\S]*?queue\.length = 0;/],
+  ['audio chunks are tagged with their originating session', /queue\.push\(\{ blob, sessionId: ownerSession \}\)/],
+  ['late transcription responses from stopped sessions are ignored', /await desktop\.proAiTranscribeAudio[\s\S]*?if \(entry\.sessionId !== sessionId\) continue;/],
+  ['stale transcription errors do not overwrite the current session status', /if \(entry\.sessionId === sessionId\) status\(error\.message/],
   ['AI assistant requires explicit per-request cost confirmation', /window\.confirm[\s\S]*OpenAI API usage may incur charges/],
   ['cancelling AI cost confirmation prevents the provider request', /if \(!approved\)[\s\S]*?return;[\s\S]*?desktop\.proAiRun/]
 ];
