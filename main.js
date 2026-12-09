@@ -1642,6 +1642,11 @@ ipcMain.handle('churchflow:ndi-stop', () => {
   if (ndiNative) { try { ndiNative.close(); } catch (error) { console.error(error); } }
   return true;
 });
+ipcMain.handle('churchflow:ndi-connections', () => {
+  if (!ndiTimer || !ndiNative || typeof ndiNative.getConnections !== 'function') return { active: false, receivers: 0 };
+  const receivers = Number(ndiNative.getConnections());
+  return { active: true, receivers: Number.isFinite(receivers) ? Math.max(0, Math.floor(receivers)) : 0 };
+});
 
 
 

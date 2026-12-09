@@ -34,6 +34,7 @@ let liveCaptionVisible = false;
 let pdfjsPromise = null;
 const presentationDocs = new Map();
 let ndiActive = false;
+let ndiReceiverMonitorTimer = null;
 let commandCentreAllowed = false;
 let commandCentreControllerRunning = false;
 let commandCentreControllerSessions = [];
@@ -1269,6 +1270,25 @@ async function updatePresenterView() {
   $('#presenterNotes').textContent = item.notes?.[String(presenterIndex)] || 'No speaker notes were found for this slide.';
 }
 
+async function updateNdiReceiverStatus() {
+  if (!ndiActive) return;
+  const status = $('#ndiReceiverStatus');
+  if (!status) return;
+  try {
+    const result = await window.churchflowDesktop.ndiGetConnections();
+    if (!result?.active) {
+      status.textContent = 'Receiver status is unavailable while NDI is stopped.';
+      return;
+    }
+    const count = Math.max(0, Number(result.receivers) || 0);
+    status.textContent = count
+      ? count + ' NDI receiver' + (count === 1 ? '' : 's') + ' connected. Confirm picture and audio on the receiving device.'
+      : 'No receivers connected yet. Open NDI Studio Monitor on the receiving computer and look for this source.';
+  } catch (error) {
+    status.textContent = error.message || 'Could not read the NDI receiver connection count.';
+  }
+}
+
 async function startNdi() {
   data.ndi = { name: $('#ndiName').value.trim() || 'ChurchFlow - Main Output', profile: $('#ndiProfile').value };
   save();
@@ -1280,7 +1300,12 @@ async function startNdi() {
     $('#startNdi').disabled = true; $('#stopNdi').disabled = false;
     // Publish an initial slate immediately so NDI receivers can discover the source.
     await sendDisplays();
+    if (ndiReceiverMonitorTimer) clearInterval(ndiReceiverMonitorTimer);
+    await updateNdiReceiverStatus();
+    ndiReceiverMonitorTimer = setInterval(updateNdiReceiverStatus, 2000);
   } catch (error) {
+    if (ndiReceiverMonitorTimer) clearInterval(ndiReceiverMonitorTimer);
+    ndiReceiverMonitorTimer = null;
     ndiActive = false;
     $('#ndiState').textContent = 'SDK required'; $('#ndiState').className = 'state-pill pending';
     $('#ndiStatus').textContent = error.message || 'Could not start NDI output.';
@@ -1288,6 +1313,8 @@ async function startNdi() {
 }
 
 async function stopNdi() {
+  if (ndiReceiverMonitorTimer) clearInterval(ndiReceiverMonitorTimer);
+  ndiReceiverMonitorTimer = null;
   try { await window.churchflowDesktop.ndiStop(); } catch (error) { console.error(error); }
   ndiActive = false; $('#startNdi').disabled = false; $('#stopNdi').disabled = true;
   $('#ndiState').textContent = 'Stopped'; $('#ndiState').className = 'state-pill pending';

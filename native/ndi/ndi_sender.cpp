@@ -58,7 +58,7 @@ bool LoadNdiApi() {
   ndiApi = loadApi();
   if (!ndiApi || !ndiApi->initialize || !ndiApi->destroy ||
       !ndiApi->send_create || !ndiApi->send_destroy ||
-      !ndiApi->send_send_video_v2) {
+      !ndiApi->send_send_video_v2 || !ndiApi->send_get_no_connections) {
     ndiApi = nullptr;
     FreeLibrary(ndiLibrary);
     ndiLibrary = nullptr;
@@ -169,6 +169,14 @@ Napi::Value SendFrame(const Napi::CallbackInfo& info) {
   return Napi::Boolean::New(env, true);
 }
 
+Napi::Value GetConnections(const Napi::CallbackInfo& info) {
+  if (!sender || !ndiApi || !ndiApi->send_get_no_connections) {
+    return Napi::Number::New(info.Env(), 0);
+  }
+  const int count = ndiApi->send_get_no_connections(sender, 0);
+  return Napi::Number::New(info.Env(), count < 0 ? 0 : count);
+}
+
 Napi::Value Close(const Napi::CallbackInfo& info) {
   if (sender && ndiApi) { ndiApi->send_destroy(sender); sender = nullptr; }
   bgraFrame.clear();
@@ -184,6 +192,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("initialize", Napi::Function::New(env, Initialize));
   exports.Set("setFrame", Napi::Function::New(env, SetFrame));
   exports.Set("sendFrame", Napi::Function::New(env, SendFrame));
+  exports.Set("getConnections", Napi::Function::New(env, GetConnections));
   exports.Set("close", Napi::Function::New(env, Close));
   return exports;
 }

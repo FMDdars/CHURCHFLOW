@@ -82,5 +82,6 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   },
   ndiStart: (settings) => ipcRenderer.invoke('churchflow:ndi-start', settings),
   ndiSendFrame: (pixelData, width, height) => ipcRenderer.invoke('churchflow:ndi-frame', pixelData, width, height),
-  ndiStop: () => ipcRenderer.invoke('churchflow:ndi-stop')
+  ndiStop: () => ipcRenderer.invoke('churchflow:ndi-stop'),
+  ndiGetConnections: () => ipcRenderer.invoke('churchflow:ndi-connections')
 }));

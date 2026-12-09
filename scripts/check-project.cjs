@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, '..');
 const requiredFiles = [
   'index.html', 'display.html', 'manifest.webmanifest', 'main.js', 'preload.js', 'NDI 6 Runtime.exe', 'build/ndi-runtime-installer.nsh',
   'src/app.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js', 'src/obs-websocket-client.js', 'src/obs-control.js', 'src/rtmp-studio.js', 'scripts/check-rtmp-studio.cjs', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/controller-access.js', 'scripts/check-controller-access.cjs', 'src/output-routing.js', 'scripts/check-output-routing.cjs', 'scripts/check-slide-transitions.cjs', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
-  'native/ndi/binding.gyp', 'native/ndi/ndi_sender.cpp', 'native/ndi/include/README.md',
+  'native/ndi/binding.gyp', 'native/ndi/ndi_sender.cpp', 'native/ndi/include/README.md', 'scripts/check-ndi-receiver.cjs',
   'native/ndi/include/Processing.NDI.Lib.h', 'native/ndi/include/Processing.NDI.compat.h',
   'native/ndi/include/Processing.NDI.structs.h', 'native/ndi/include/Processing.NDI.Find.h',
   'native/ndi/include/Processing.NDI.Recv.h', 'native/ndi/include/Processing.NDI.Recv.ex.h',
@@ -80,6 +80,9 @@ if (!appJs.includes('zonedDateTimeToIso') || !appJs.includes('formatTeamSchedule
 if (!html.includes('id="teamServiceTimezone"') || !html.includes('id="teamServiceCancelEdit"')) problems.push('Shared service plan editing and time-zone controls are missing.');
 if (!appJs.includes('editingTeamServiceOrder') || !appJs.includes('teamServiceUseCurrentOrder')) problems.push('Editing a scheduled plan must preserve its saved service order unless the operator explicitly replaces it.');
 
+const ndiSender = fs.readFileSync(path.join(root, 'native/ndi/ndi_sender.cpp'), 'utf8');
+if (!ndiSender.includes('GetConnections') || !ndiSender.includes('send_get_no_connections')) problems.push('The NDI sender must expose the native receiver connection count for operator diagnostics.');
+if (!html.includes('id="ndiReceiverStatus"') || !appJs.includes('updateNdiReceiverStatus')) problems.push('The NDI receiver connection status panel is incomplete.');
 const mediaFunction = fs.existsSync(path.join(root, 'supabase/functions/team-media/index.ts')) ? fs.readFileSync(path.join(root, 'supabase/functions/team-media/index.ts'), 'utf8') : '';
 const mediaMigration = fs.existsSync(path.join(root, 'supabase/migrations/20261208000800_pro_team_media.sql')) ? fs.readFileSync(path.join(root, 'supabase/migrations/20261208000800_pro_team_media.sql'), 'utf8') : '';
 for (const action of ['prepare-upload', 'complete-upload', 'download', 'delete']) if (!mediaFunction.includes(action)) problems.push(`Team media API is missing action: ${action}`);

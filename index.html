@@ -222,6 +222,8 @@
         <button id="startNdi" class="btn btn-primary full">Start native NDI output</button>
         <button id="stopNdi" class="btn btn-subtle full" disabled>Stop NDI output</button>
         <p id="ndiStatus" class="muted">Native NDI requires the official SDK and a locally built ChurchFlow NDI module. Clean capture remains available.</p>
+        <p id="ndiReceiverStatus" class="muted" role="status" aria-live="polite">Receiver connections have not been checked yet.</p>
+        <p class="muted">The connection count confirms an NDI receiver has connected to the source; verify actual video decoding and synchronization on each receiving device.</p>
         <p class="muted"><a href="https://ndi.video/" target="_blank" rel="noreferrer">About NDI and SDK licensing</a></p>
         <p class="muted">NDI® is a registered trademark of Vizrt NDI AB.</p>
         <button id="runDiagnostics" class="btn btn-subtle full" type="button">Run system checks</button>
