@@ -67,8 +67,8 @@ function getLyricsStyle(item) {
 }
 function lyricsFont(style){return `${style.italic?'italic ':''}${style.bold?'700':'400'} ${style.fontSize}px "${style.fontFamily}"`;}
 
-function songSlideLayout(item) {
- const maxLines=Math.max(1,Math.min(8,Number(data.lyricsLinesPerSlide)||4)),lowerThird=data.outputMode==='lower-third',style=getLyricsStyle(item);
+function songSlideLayout(item, outputMode = data.outputMode) {
+ const maxLines=Math.max(1,Math.min(8,Number(data.lyricsLinesPerSlide)||4)),lowerThird=outputMode==='lower-third',style=getLyricsStyle(item);
  const measure=document.createElement('canvas').getContext('2d');measure.font=lyricsFont(style);const maxWidth=lowerThird?1720:1560;
  const normalizedBody=String(item?.body||'').replace(/\r\n?/g,'\n').replace(/[\u2028\u2029]/g,'\n');
  const lyricLines=normalizedBody.split('\n').filter(line=>!/^\s*(?:-{3,}|={3,}|\*{3,})\s*$/.test(line)).flatMap(line=>wrapCanvasText(measure,line.trim(),maxWidth)).map(line=>line.trim()).filter(Boolean);
@@ -76,10 +76,10 @@ function songSlideLayout(item) {
  return {pages:pages.length?pages:[[]],fontSize:style.fontSize,maxWidth,lowerThird};
 }
 
-function slides(item) {
+function slides(item, outputMode = data.outputMode) {
   if (item?.type === 'presentation') return Array.from({ length: Math.max(1, Number(item.slideCount) || 1) }, (_, index) => `Slide ${index + 1}`);
   if (item?.type === 'song') {
-    const layout = songSlideLayout(item);
+    const layout = songSlideLayout(item, outputMode);
     return layout.pages.map((lines) => lines.join('\n'));
   }
   return (item?.body || '').split(/\n---\n/g).map((part) => part.trim()).filter(Boolean);
@@ -647,7 +647,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   }
 
   const isSong = item?.type === 'song';
-  const songLayout = isSong ? songSlideLayout(item) : null;
+  const songLayout = isSong ? songSlideLayout(item, outputMode) : null;
   const body = isSong ? (songLayout.pages[index] || []).join('\n') : (slides(item)[index] || '');
   if (item?.type !== 'presentation' && outputMode !== 'lower-third' && data.background?.url) {
     try {
@@ -894,7 +894,7 @@ function renderDisplayRoutingControls() {
       syncDisplayWindow(display).catch((error) => console.warn('Display layout update failed:', error));
     });
     const assigned = display.__churchflowRoutedItemId ? data.items.find((item) => item.id === display.__churchflowRoutedItemId) : null;
-    const slideCount = assigned ? slides(assigned).length : 0;
+    const slideCount = assigned ? slides(assigned, display.__churchflowOutputMode || data.outputMode).length : 0;
     const position = document.createElement('small'); position.textContent = assigned ? 'Assigned item · Slide ' + (Math.min(display.__churchflowRoutedIndex || 0, slideCount - 1) + 1) + ' of ' + slideCount : 'Mirroring main audience content';
     const controls = document.createElement('div'); controls.className = 'display-routing-actions';
     const previous = document.createElement('button'); previous.type = 'button'; previous.className = 'btn btn-subtle'; previous.textContent = '← Previous'; previous.disabled = !assigned || display.__churchflowRoutedIndex <= 0;
@@ -914,7 +914,7 @@ async function syncDisplayWindow(display) {
     } catch (error) { console.warn('Confidence monitor update failed:', error); }
     return;
   }
-  const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank, data.outputMode, (item) => slides(item).length);
+  const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
   const canvas = await createOutputCanvas(route.item, route.index, route.blank, route.mode);
   const payload = route.blank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
   try { display.postMessage(payload, '*'); } catch (error) { console.warn('Display update failed:', error); }
