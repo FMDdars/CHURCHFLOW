@@ -550,3 +550,8 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .display-routing-row select{width:100%;padding:8px;border:1px solid var(--border-soft);border-radius:7px;background:var(--surface);color:var(--text-primary);font:inherit}
 .display-routing-actions{display:flex;gap:6px}
 .display-routing-actions button{flex:1}
+
+.command-centre-operations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.command-centre-operations>section{min-width:0;padding:10px;border:1px solid var(--border-soft);border-radius:9px;background:var(--surface)}
+.command-centre-operations .command-centre-activity-list{max-height:160px;overflow:auto}
+@media(max-width:720px){.command-centre-operations{grid-template-columns:1fr}}
