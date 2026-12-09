@@ -483,3 +483,5 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .team-service-plan small{display:block;margin-top:3px;color:var(--text-subtle);font-size:9px}
 .team-service-plan-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 .team-service-plan-actions button{font-size:10px;padding:6px 8px}
+
+.pro-ai-tools{border-top:1px solid var(--line);margin-top:18px;padding-top:16px;display:grid;gap:10px}.pro-ai-tools h4{margin:0;font-size:13px}.pro-ai-tools .compact-label{display:grid;gap:6px}.pro-ai-tools input,.pro-ai-tools select,.pro-ai-tools textarea{width:100%;box-sizing:border-box;background:var(--surface);color:var(--text-primary);border:1px solid var(--border-soft);border-radius:8px;padding:10px;font:inherit}.pro-ai-result{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;background:var(--surface);border:1px solid var(--border-soft);border-radius:8px;padding:12px;color:var(--text-primary);font:12px/1.55 inherit;min-height:90px}.pro-ai-tools [disabled]{opacity:.5;cursor:not-allowed}
