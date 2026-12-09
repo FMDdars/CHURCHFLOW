@@ -1709,6 +1709,7 @@ async function startControllerServer() {
   const qrUrl = new URL(`http://${qrHost}:${CONTROLLER_PORT}/controller`);
   qrUrl.searchParams.set('code', controllerPairCodes.operator);
   qrUrl.searchParams.set('role', 'operator');
+  qrUrl.searchParams.set('roles', availableRoles.join(','));
   controllerQrDataUrl = await QRCode.toDataURL(qrUrl.toString(), { errorCorrectionLevel: 'M', margin: 1, width: 240 });
   const createControllerServer = () => http.createServer(async (request, response) => {
     try {
