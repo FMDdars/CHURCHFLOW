@@ -26,10 +26,10 @@ const checks = [
   ['late transcription responses from stopped sessions are ignored', /await desktop\.proAiTranscribeAudio[\s\S]*?if \(entry\.sessionId !== sessionId\) continue;/],
   ['stale transcription errors do not overwrite the current session status', /if \(entry\.sessionId === sessionId\) status\(error\.message/],
   ['AI assistant requires explicit per-request cost confirmation', /window\.confirm[\s\S]*OpenAI API usage may incur charges/],
-  ['cancelling AI cost confirmation prevents the provider request', /if \(!approved\)[\s\S]*?return;[\s\S]*?desktop\.proAiRun/]
-  ['cancelled permission resolution releases the busy UI lock', /if \\(activeSession !== sessionId\\)[\\s\\S]*?busy = false;[\\s\\S]*?controls\\(\\);[\\s\\S]*?return;/],
-  ['cancelled permission rejection releases the busy UI lock', /busy = false;[\\s\\S]*?if \\(activeSession === sessionId\\)[\\s\\S]*?else \\{[\\s\\S]*?Microphone permission request cancelled/],
-  ['cancelling pending permission clears one-session consent', /if \\(!recorder\\) consent\\.checked = false;/]
+  ['cancelling AI cost confirmation prevents the provider request', /if \(!approved\)[\s\S]*?return;[\s\S]*?desktop\.proAiRun/],
+  ['cancelled permission resolution releases the busy UI lock', /if \(activeSession !== sessionId\)[\s\S]*?busy = false;[\s\S]*?controls\(\);[\s\S]*?return;/],
+  ['cancelled permission rejection releases the busy UI lock', /busy = false;[\s\S]*?if \(activeSession === sessionId\)[\s\S]*?else \{[\s\S]*?Microphone permission request cancelled/],
+  ['cancelling pending permission clears one-session consent', /if \(!recorder\) consent\.checked = false;/]
 ];
 
 const failures = checks.filter(([label, pattern]) => {
