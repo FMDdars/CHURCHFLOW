@@ -1532,7 +1532,7 @@ $('#openCapture').onclick = openDisplay;
 $('#slideTransition').value = ['none','fade','slide-left','slide-right','zoom'].includes(data.transition) ? data.transition : 'fade';
 $('#slideTransitionDuration').value = String(Math.max(100, Math.min(1200, Number(data.transitionDuration) || 320)));
 $('#slideTransitionDurationValue').textContent = $('#slideTransitionDuration').value + ' ms';
-$('#slideTransition').onchange = async () => { data.transition = $('#slideTransition').value; save(); displayWindows.filter((display) => !display.closed && !display.__churchflowRoutedItemId).forEach((display) => { display.__churchflowLastTransitionKey = null; }); await sendDisplays(); };
+$('#slideTransition').onchange = async () => { data.transition = $('#slideTransition').value; save(); displayWindows.filter((display) => !display.closed && !display.__churchflowTransition).forEach((display) => { display.__churchflowLastTransitionKey = null; }); await sendDisplays(); };
 $('#slideTransitionDuration').oninput = () => { data.transitionDuration = Math.max(100, Math.min(1200, Number($('#slideTransitionDuration').value) || 320)); $('#slideTransitionDurationValue').textContent = data.transitionDuration + ' ms'; save(); };
 $('#outputMode').value = data.outputMode === 'lower-third' ? 'lower-third' : 'full';
 $('#lyricsLinesPerSlide').value = String(Math.max(1, Math.min(8, Number(data.lyricsLinesPerSlide) || 4)));
