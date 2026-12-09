@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { ObsWebSocketClient, makeAuthentication, isPrivateIPv4 } = require('../src/obs-websocket-client');
+const { ObsWebSocketClient, makeAuthentication, isPrivateIPv4, validateRtmpServerUrl } = require('../src/obs-websocket-client');
 
 const password = 'churchflow-test';
 const salt = 'obs-salt';
@@ -16,6 +16,10 @@ assert.equal(isPrivateIPv4('172.20.1.8'), true);
 assert.equal(isPrivateIPv4('8.8.8.8'), false);
 assert.equal(isPrivateIPv4('172.32.0.1'), false);
 assert.equal(isPrivateIPv4('obs.example.com'), false);
+assert.equal(validateRtmpServerUrl('rtmp://stream.example/live'), 'rtmp://stream.example/live');
+assert.equal(validateRtmpServerUrl('rtmps://stream.example:443/live'), 'rtmps://stream.example:443/live');
+assert.equal(validateRtmpServerUrl('https://stream.example/live'), null);
+assert.equal(validateRtmpServerUrl('rtmp://user:secret@stream.example/live'), null);
 
 class MockSocket {
   constructor() {
@@ -30,6 +34,10 @@ class MockSocket {
       assert.equal(message.d.authentication, expected);
       queueMicrotask(() => this.emit('message', { data: JSON.stringify({ op: 2, d: { negotiatedRpcVersion: 1 } }) }));
     } else if (message.op === 6) {
+      if (message.d.requestType === 'SetStreamServiceSettings') {
+        assert.equal(message.d.requestData.streamServiceType, 'rtmp_custom');
+        assert.equal(message.d.requestData.streamServiceSettings.key, 'test-stream-key');
+      }
       const responseData = message.d.requestType === 'GetStreamStatus' ? { outputActive: true, outputReconnecting: false } : {};
       queueMicrotask(() => this.emit('message', { data: JSON.stringify({ op: 7, d: { requestType: message.d.requestType, requestId: message.d.requestId, requestStatus: { result: true, code: 100 }, responseData } }) }));
     }
@@ -42,6 +50,7 @@ class MockSocket {
   const status = await client.getStreamStatus();
   assert.deepEqual(status, { connected: true, streamActive: true, outputReconnecting: false });
   await client.startStream();
+  await client.setStreamServiceSettings('rtmp://stream.example/live', 'test-stream-key');
   client.disconnect();
   console.log('OBS WebSocket protocol checks passed.');
 })().catch((error) => { console.error(error); process.exitCode = 1; });
