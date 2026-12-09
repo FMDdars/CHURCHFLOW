@@ -74,13 +74,23 @@ autoUpdater.on('update-not-available', (info) => publishUpdateState('current', {
 autoUpdater.on('download-progress', (progress) => {
   // Keep the displayed percentage monotonic: differential downloads can report
   // per-file progress and otherwise make the UI jump backwards between files.
-  updateDownloadPercent = Math.max(updateDownloadPercent, Math.min(100, Math.max(0, Math.round(progress.percent || 0))));
-  updateDownloadTransferred = Math.max(updateDownloadTransferred, Number(progress.transferred) || 0);
-  updateDownloadTotal = Math.max(updateDownloadTotal, Number(progress.total) || 0);
+  updateDownloadTransferred = Math.max(0, Number(progress.transferred) || 0);
+  updateDownloadTotal = Math.max(0, Number(progress.total) || 0);
+  // Trust actual bytes, not electron-updater's occasionally premature percent.
+  // Reserve 100% for update-downloaded, when checksum verification has finished.
+  updateDownloadPercent = updateDownloadTotal > 0
+    ? Math.min(99, Math.floor((updateDownloadTransferred / updateDownloadTotal) * 100))
+    : Math.min(99, Math.max(0, Math.round(progress.percent || 0)));
   publishUpdateState('downloading', { percent: updateDownloadPercent, bytesPerSecond: Number(progress.bytesPerSecond) || 0, transferred: updateDownloadTransferred, total: updateDownloadTotal });
 });
 autoUpdater.on('update-downloaded', (info) => publishUpdateState('downloaded', { version: info.version }));
-autoUpdater.on('error', (error) => publishUpdateState('error', { message: error?.message || 'Update check failed.' }));
+autoUpdater.on('error', (error) => {
+  const message = error?.message || 'The update request failed.';
+  // electron-updater also emits this event for download failures. Keep those
+  // separate from metadata/check failures so the UI offers a download retry.
+  if (updateDownloadPromise) publishUpdateState('download-error', { message, version: updateState.version });
+  else publishUpdateState('error', { message });
+});
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -793,13 +803,40 @@ ipcMain.handle('churchflow:check-for-updates', async () => {
 ipcMain.handle('churchflow:download-update', async () => {
   if (!app.isPackaged) throw new Error('Install ChurchFlow to download updates.');
   if (updateDownloadPromise) return updateDownloadPromise;
-  updateDownloadPercent = 0;
-  updateDownloadTransferred = 0;
-  updateDownloadTotal = 0;
-  updateDownloadPromise = autoUpdater.downloadUpdate().then(() => updateState).catch((error) => {
-    publishUpdateState('error', { message: error?.message || 'The update download failed.' });
-    throw error;
-  }).finally(() => { updateDownloadPromise = null; });
+  const targetVersion = updateState.version;
+  if (!targetVersion) throw new Error('Check for updates before downloading.');
+  updateDownloadPromise = (async () => {
+    const delays = [0, 2000, 5000];
+    let lastError;
+    for (let attempt = 0; attempt < delays.length; attempt++) {
+      if (delays[attempt]) await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+      updateDownloadPercent = 0;
+      updateDownloadTransferred = 0;
+      updateDownloadTotal = 0;
+      publishUpdateState('downloading', {
+        version: targetVersion, attempt: attempt + 1, maxAttempts: delays.length,
+        percent: 0, transferred: 0, total: 0
+      });
+      try {
+        await autoUpdater.downloadUpdate();
+        // electron-updater's update-downloaded event is emitted only after the
+        // downloaded file passes its integrity check.
+        return updateState;
+      } catch (error) {
+        lastError = error;
+        if (attempt === delays.length - 1) break;
+        publishUpdateState('download-retrying', {
+          version: targetVersion, attempt: attempt + 1, maxAttempts: delays.length,
+          message: error?.message || 'The connection was interrupted. Retrying…'
+        });
+      }
+    }
+    publishUpdateState('download-error', {
+      version: targetVersion,
+      message: lastError?.message || 'The download was interrupted. Check your connection and retry.'
+    });
+    throw lastError || new Error('The update download failed.');
+  })().finally(() => { updateDownloadPromise = null; });
   return updateDownloadPromise;
 });
 ipcMain.handle('churchflow:install-update', () => {
