@@ -20,7 +20,7 @@ function renderLibrary(state){
  const preview=document.getElementById("remoteOnlinePreview");preview.hidden=!state.onlinePreview;preview.textContent=state.onlinePreview?(state.onlinePreview.title||"Online song")+" · "+(state.onlinePreview.artist||""):"";
  document.getElementById("remoteAddOnline").hidden=!state.onlinePreview;
  const selected=(state.items||[]).find(item=>item.id===window.remoteSelectedId);
- document.querySelector('#remoteSongForm button[type="submit"]').disabled=selected?.type!=="song";
+ document.querySelector('#remoteSongForm button[type="submit"]').disabled=selected?.type!=="song"||Boolean(state.selectedSongBodyTruncated);
  if(state.selectedSongBodyTruncated)document.getElementById("remoteSongBody").placeholder="This song is too long to safely edit over the remote session. Edit it on the presentation computer.";
  if(!list.children.length)list.textContent="No library items received yet.";
 }
