@@ -47,7 +47,7 @@ jobs:
           node-version: 24
 
       - name: Install project dependencies
-        run: npm install
+        run: npm ci
 
       - name: Reject high or critical dependency advisories
         run: npm audit --audit-level=high
