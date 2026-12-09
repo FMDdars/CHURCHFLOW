@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s);
-let token='',poll=null,libraryPoll=null,libraryItems=[],serviceIds=[],selectedSlides=[],selectedSongId=null,selectedSongBody='',selectedSongStyle={},onlineResults=[],onlinePreview=null,editorSongId=null;
-function setConnected(yes){$('#pairPanel').hidden=yes;$('#controls').hidden=!yes;$('#connection').textContent=yes?'Connected':'Not connected';$('#connection').classList.toggle('online',yes);}
+let token='',poll=null,libraryPoll=null,libraryItems=[],serviceIds=[],selectedSlides=[],selectedSongId=null,selectedSongBody='',selectedSongStyle={},onlineResults=[],onlinePreview=null,editorSongId=null,currentRole='',currentName='';
+function setConnected(yes,role='',name=''){$('#pairPanel').hidden=yes;$('#controls').hidden=!yes;$('#connection').textContent=yes?'Connected':'Not connected';$('#connection').classList.toggle('online',yes);document.body.dataset.role=yes?role:'';const badge=$('#sessionRole');badge.hidden=!yes;badge.textContent=yes?(role==='admin'?'Administrator':role==='pastor'?'Pastor mode':role==='viewer'?'Monitor only':'Operator'):'';}
 async function api(path,options={}){const response=await fetch(path,{...options,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,...options.headers}});const data=await response.json();if(!response.ok)throw new Error(data.error||'Connection failed');return data;}
 async function refresh(){
  try{
@@ -116,18 +116,20 @@ function renderOnlinePreview(){
  $('#remoteOnlineLyrics').textContent=onlinePreview.body;
  $('#remoteOnlineStatus').textContent='Lyrics preview loaded. Add it to the service when ready.';
 }
-async function connectWithCode(code){
+async function connectWithCode(code,role,name){
  $('#pairError').textContent='Connecting…';
  try{
-  const response=await fetch('/api/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});
+  const response=await fetch('/api/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,role,name})});
   const result=await response.json();if(!response.ok)throw new Error(result.error||'Pairing failed');
-  token=result.token;await api('/api/state');setConnected(true);$('#pairError').textContent='';
-  history.replaceState({},'',location.pathname);poll=setInterval(refresh,800);libraryPoll=setInterval(refreshLibrary,2500);
-  await refresh();await refreshLibrary();
- }catch(e){token='';setConnected(false);$('#pairError').textContent=e.message;}
+  token=result.token;currentRole=result.role;currentName=result.name;await api('/api/state');setConnected(true,currentRole,currentName);$('#pairError').textContent='';
+  history.replaceState({},'',location.pathname);poll=setInterval(refresh,1000);
+  if(currentRole!=='viewer'){libraryPoll=setInterval(refreshLibrary,2500);await refreshLibrary();}
+  await refresh();
+ }catch(e){token='';currentRole='';currentName='';setConnected(false);$('#pairError').textContent=e.message;}
 }
-$('#connect').onclick=()=>connectWithCode($('#pairCode').value.trim());
-const qrCode=new URLSearchParams(location.search).get('code');if(qrCode)connectWithCode(qrCode);
+$('#connect').onclick=()=>connectWithCode($('#pairCode').value.trim(),$('#operatorRole').value,$('#operatorName').value.trim());
+const pairingQuery=new URLSearchParams(location.search),qrCode=pairingQuery.get('code'),qrRole=pairingQuery.get('role');
+if(qrCode){$('#pairCode').value=qrCode;if(['admin','operator','pastor','viewer'].includes(qrRole))$('#operatorRole').value=qrRole;}
 document.querySelectorAll('[data-command]').forEach(button=>button.addEventListener('click',async()=>{
  button.disabled=true;try{await api('/api/command',{method:'POST',body:JSON.stringify({command:button.dataset.command})});await refresh();}
  catch(e){$('#pairError').textContent=e.message;}finally{button.disabled=false;}
@@ -154,4 +156,4 @@ $('#remoteSaveSong').addEventListener('click',async()=>{
  try{await api('/api/song/save',{method:'POST',body:JSON.stringify({id:selectedSongId,title:$('#remoteSongTitle').value,body:$('#remoteSongBody').value,lyricsStyle:style})});$('#remoteSongStatus').textContent='Saved. The desktop library and any live copy of this song have been updated.';editorSongId=null;await refreshLibrary();}
  catch(e){$('#remoteSongStatus').textContent=e.message;}finally{button.disabled=false;}
 });
-$('#disconnect').onclick=()=>{clearInterval(poll);clearInterval(libraryPoll);token='';$('#pairCode').value='';setConnected(false);};
+$('#disconnect').onclick=()=>{clearInterval(poll);clearInterval(libraryPoll);poll=null;libraryPoll=null;token='';currentRole='';currentName='';$('#pairCode').value='';setConnected(false);};
