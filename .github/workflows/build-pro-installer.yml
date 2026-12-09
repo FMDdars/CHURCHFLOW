@@ -61,25 +61,35 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if ($env:GITHUB_EVENT_NAME -eq "workflow_run") {
-            # The Standard release tag is derived from that workflow's own run number,
-            # not the mutable latest-release pointer (which can move while this job queues).
+            # Bind both version and source to the exact successful Standard release run.
             $sourceRunNumber = [int]("${{ github.event.workflow_run.run_number }}".Trim())
             $expectedSource = "${{ github.event.workflow_run.head_sha }}"
             $tag = "v0.9.$sourceRunNumber"
-            $release = gh release view $tag --repo "$env:GITHUB_REPOSITORY" --json tagName | ConvertFrom-Json
-            if ($LASTEXITCODE -ne 0 -or $release.tagName -ne $tag) {
-              throw "The exact Standard release $tag for workflow run $sourceRunNumber is not published."
-            }
+            $releaseJson = gh release view $tag --repo "$env:GITHUB_REPOSITORY" --json tagName
+            if ($LASTEXITCODE -ne 0) { throw "The exact Standard release $tag is not published." }
+            $release = $releaseJson | ConvertFrom-Json
+            if ($release.tagName -ne $tag) { throw "Expected Standard release $tag, resolved $($release.tagName)." }
             $releaseCommit = gh api "repos/$env:GITHUB_REPOSITORY/commits/$tag" --jq .sha
             if ($LASTEXITCODE -ne 0 -or $releaseCommit.Trim() -ne $expectedSource) {
               throw "Standard release $tag does not point to triggering source $expectedSource (resolved $releaseCommit)."
             }
             $version = "0.9.$sourceRunNumber"
           } else {
-            # Manual dispatch is permitted only from the exact commit of the latest
-            # published Standard release; never package newer or unrelated source.
+            # Manual dispatch is allowed only from the exact latest published Standard release source.
             $tag = gh release view --repo "$env:GITHUB_REPOSITORY" --json tagName --jq .tagName
-            if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^v(0\.9\.\d+)      - name: Build the separate Pro installer
+            if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^v(0\.9\.\d+)$') {
+              throw "Could not determine the latest stable ChurchFlow 0.9.x release version."
+            }
+            $version = $Matches[1]
+            $releaseCommit = gh api "repos/$env:GITHUB_REPOSITORY/commits/$tag" --jq .sha
+            if ($LASTEXITCODE -ne 0 -or $releaseCommit.Trim() -ne "${{ github.sha }}") {
+              throw "Manual Pro builds must run from the exact published Standard release commit ($releaseCommit)."
+            }
+          }
+          npm version $version --no-git-tag-version
+          "CHURCHFLOW_PRO_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Building the private Pro installer for ChurchFlow $version from the verified Standard release source."
+      - name: Build the separate Pro installer
         run: npx electron-builder --win nsis --x64 --publish never --config build/electron-builder.pro.yml
       - name: Verify installer output
         shell: pwsh
