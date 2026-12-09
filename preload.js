@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   proAiSaveConfig: (request) => ipcRenderer.invoke('churchflow:pro-ai-save-config', request),
   proAiClearConfig: () => ipcRenderer.invoke('churchflow:pro-ai-clear-config'),
   proAiRun: (request) => ipcRenderer.invoke('churchflow:pro-ai-run', request),
+  proAiTranscribeAudio: (bytes, mimeType) => ipcRenderer.invoke('churchflow:pro-ai-transcribe-audio', { bytes, mimeType }),
   proSignIn: (credentials) => ipcRenderer.invoke('churchflow:pro-sign-in', credentials),
   proSignOut: () => ipcRenderer.invoke('churchflow:pro-sign-out'),
   proActivateDevice: () => ipcRenderer.invoke('churchflow:pro-activate-device'),
