@@ -1517,7 +1517,7 @@ window.churchflowDesktop?.onUpdateStatus?.(showUpdateState);
 window.churchflowDesktop?.getUpdateState?.().then((state) => { if (state?.status && state.status !== 'idle') showUpdateState(state); }).catch(() => {});
 
 $('#newService').onclick = () => {
-  if (confirm('Start a new service order? Your library will remain unchanged.')) { data.service = []; save(); renderService(); }
+  if (confirm('Start a new service order? Your library will remain unchanged.')) { window.churchflowServiceHistory?.archive('New service started'); data.service = []; save(); renderService(); }
 };
 
 $('#closeOnlineHymn').onclick = () => $('#onlineHymnDialog').close();
@@ -1800,6 +1800,7 @@ function renderTeamServicePlans(plans) {
       const entries = Array.isArray(plan.service_order) ? plan.service_order : [];
       const available = entries.filter((entry) => data.items.some((item) => item.id === entry.id));
       const missing = entries.length - available.length;
+      window.churchflowServiceHistory?.archive('Before loading a shared service plan');
       data.service = available.map((entry) => entry.id);
       selected = data.service[0] || null; slideIndex = 0;
       save(); renderService(); render();
