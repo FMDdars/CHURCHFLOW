@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   proValidateDevice: () => ipcRenderer.invoke('churchflow:pro-validate-device'),
   cloudBackupSave: (request) => ipcRenderer.invoke('churchflow:cloud-backup-save', request),
   cloudBackupRestore: (passphrase) => ipcRenderer.invoke('churchflow:cloud-backup-restore', passphrase),
+  cloudBackupStatus: () => ipcRenderer.invoke('churchflow:cloud-backup-status'),
   cloudBackupAutoStatus: () => ipcRenderer.invoke('churchflow:cloud-backup-auto-status'),
   cloudBackupAutoConfigure: (passphrase) => ipcRenderer.invoke('churchflow:cloud-backup-auto-configure', passphrase),
   cloudBackupAutoDisable: () => ipcRenderer.invoke('churchflow:cloud-backup-auto-disable'),
