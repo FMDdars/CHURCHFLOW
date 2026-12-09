@@ -2024,6 +2024,7 @@ $('#disableWebController').onclick = async () => {
   await refreshWebControllerSettings();
 };
 refreshWebControllerSettings();
+window.setInterval(() => { if (!$('#settingsDialog')?.open) return; refreshWebControllerSettings().catch(() => {}); }, 5000);
 
 
 // The appearance preference is stored separately from presentation content.
