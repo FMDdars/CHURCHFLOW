@@ -287,9 +287,11 @@ html[data-theme="light"] .btn-primary{background:var(--accent);border-color:var(
 html[data-theme="light"] .btn-danger{background:var(--danger);border-color:var(--danger-border);color:var(--danger-text)}
 html[data-theme="light"] .btn-subtle{background:#f4f6fa}
 html[data-theme="light"] .library-item.selected,html[data-theme="light"] .service-item.selected{background:#e7edff;border-color:#aab9ed}
-html[data-theme="light"] .slide-preview{background:radial-gradient(circle at 70% 25%,#dce5fa,#f5f7fb 62%);color:#172033}
-html[data-theme="light"] .preview-content p,html[data-theme="light"] .live-screen p{color:#344158}
-html[data-theme="light"] .live-screen{background:radial-gradient(circle at 70% 20%,#dce5fa,#f7f9fc 65%);border-color:#d2dbe8}
+/* The operator workspace may use light mode, but presentation surfaces must stay dark. */
+html[data-theme="light"] .slide-preview,
+html[data-theme="light"] .live-screen{background:#050914!important;color:#fff;border-color:#344158}
+html[data-theme="light"] .preview-content p,
+html[data-theme="light"] .live-screen p{color:inherit}
 html[data-theme="light"] input,html[data-theme="light"] textarea,html[data-theme="light"] select{background:#fff;color:#172033;border-color:#cbd4e2}
 html[data-theme="light"] dialog{background:#fff;color:#172033;border-color:#d2dbe8}
 html[data-theme="light"] .library-list.search-history-popover{background:#fff;border-color:#cbd4e2;box-shadow:0 12px 26px #25385820}
