@@ -43,19 +43,52 @@ let commandCentreControllerSessions = [];
 let backgroundImageCache = null;
 let backgroundVideoReadyUrl = null;
 let backgroundRefreshTimer = null;
+let backgroundScheduleTimer = null;
+let activeBackgroundScheduleId = null;
+let motionBackgroundAllowed = false;
 
 function defaultData() {
-  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 4, transition: 'fade', transitionDuration: 320, background: null, branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', goLive: 'F5', blackout: 'b' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
+  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 4, transition: 'fade', transitionDuration: 320, background: null, backgroundSchedule: [], branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', goLive: 'F5', blackout: 'b' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
 }
 
 function load() {
   try {
     const stored = JSON.parse(localStorage.getItem('churchflow-data'));
     if (!stored || !Array.isArray(stored.items)) return defaultData();
-    return { ...defaultData(), ...stored, transition: ['none','fade','slide-left','slide-right','zoom'].includes(stored.transition) ? stored.transition : 'fade', transitionDuration: Math.max(100, Math.min(1200, Number(stored.transitionDuration) || 320)), items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], camera: { ...defaultData().camera, ...(stored.camera || {}) }, branding: { ...defaultData().branding, ...(stored.branding || {}) }, shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
+    return { ...defaultData(), ...stored, transition: ['none','fade','slide-left','slide-right','zoom'].includes(stored.transition) ? stored.transition : 'fade', transitionDuration: Math.max(100, Math.min(1200, Number(stored.transitionDuration) || 320)), items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], backgroundSchedule: Array.isArray(stored.backgroundSchedule) ? stored.backgroundSchedule.filter((entry) => entry && typeof entry.id === 'string' && typeof entry.url === 'string' && ['image','video'].includes(entry.type) && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.start) && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.end) && entry.start !== entry.end).slice(0, 20) : [], camera: { ...defaultData().camera, ...(stored.camera || {}) }, branding: { ...defaultData().branding, ...(stored.branding || {}) }, shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
   } catch { return defaultData(); }
 }
 
+function scheduleWindowContains(entry, date = new Date()) {
+  const start = String(entry?.start || ''), end = String(entry?.end || '');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end) || start === end) return false;
+  const current = date.getHours() * 60 + date.getMinutes();
+  const minutes = (value) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+  const from = minutes(start), until = minutes(end);
+  return from < until ? current >= from && current < until : current >= from || current < until;
+}
+function getActiveBackground(date = new Date()) {
+  if (motionBackgroundAllowed) {
+    const active = (data.backgroundSchedule || []).find((entry) => scheduleWindowContains(entry, date));
+    if (active) return active;
+  }
+  return data.background || null;
+}
+async function refreshScheduledBackground(force = false) {
+  try {
+    const access = await window.churchflowDesktop?.checkProFeatureAccess?.('motion-backgrounds');
+    motionBackgroundAllowed = access?.allowed === true;
+  } catch { motionBackgroundAllowed = false; }
+  const active = motionBackgroundAllowed ? (data.backgroundSchedule || []).find((entry) => scheduleWindowContains(entry)) : null;
+  const nextId = active?.id || '';
+  if (!force && nextId === activeBackgroundScheduleId) return;
+  activeBackgroundScheduleId = nextId;
+  backgroundImageCache = null;
+  backgroundVideoReadyUrl = null;
+  startBackgroundRefreshLoop();
+  refreshBackgroundControls();
+  if (liveItem && !liveBlank) await sendDisplays().catch(console.warn);
+}
 function getDisplayTransition(display, routeKey) {
   const changed = display.__churchflowLastTransitionKey !== routeKey;
   display.__churchflowLastTransitionKey = routeKey;
@@ -744,12 +777,13 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   const isSong = item?.type === 'song';
   const songLayout = isSong ? songSlideLayout(item, outputMode) : null;
   const body = isSong ? (songLayout.pages[index] || []).join('\n') : (slides(item)[index] || '');
-  if (item?.type !== 'presentation' && outputMode !== 'lower-third' && data.background?.url) {
+  const activeBackground = getActiveBackground();
+  if (item?.type !== 'presentation' && outputMode !== 'lower-third' && activeBackground?.url) {
     try {
-      if (data.background.type === 'video') {
+      if (activeBackground.type === 'video') {
         const video = $('#backgroundVideo');
-        if (video && video.src !== data.background.url) {
-          video.pause();video.src=data.background.url;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.load();
+        if (video && video.src !== activeBackground.url) {
+          video.pause();video.src=activeBackground.url;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.load();
           backgroundVideoReadyUrl=data.background.url;
           await video.play().catch(()=>{});
         }
@@ -850,7 +884,8 @@ $('#cameraOverlaySize')?.addEventListener('change',()=>{data.camera={...(data.ca
 window.addEventListener('beforeunload',()=>{if(cameraStream)cameraStream.getTracks().forEach(track=>track.stop());});
 
 function startBackgroundRefreshLoop(){
- const video=$('#backgroundVideo'),videoUrl=data.background?.type==='video'?data.background.url:'';
+ const activeBackground=getActiveBackground();
+ const video=$('#backgroundVideo'),videoUrl=activeBackground?.type==='video'?activeBackground.url:'';
  const cameraOverlay=Boolean(cameraStream&&data.camera?.overlay);
  const shouldRun=Boolean(videoUrl||cameraOverlay);
  if(!shouldRun){if(backgroundRefreshTimer)clearInterval(backgroundRefreshTimer);backgroundRefreshTimer=null;backgroundRefreshUrl='';if(video?.src){video.pause();video.removeAttribute('src');video.load();}backgroundVideoReadyUrl=null;return;}
@@ -1625,8 +1660,27 @@ $('#lyricsLinesPerSlide').onchange = async () => {
 };
 function refreshBackgroundControls() {
   const background = data.background;
-  $('#backgroundStatus').textContent = background ? `Selected: ${background.name} · ${background.type}` : 'No custom background selected.';
+  const schedule = Array.isArray(data.backgroundSchedule) ? data.backgroundSchedule : [];
+  $('#backgroundStatus').textContent = background ? `Default: ${background.name} · ${background.type}` : 'No default background selected.';
   $('#removeBackground').hidden = !background;
+  const list = $('#backgroundScheduleList');
+  if (list) {
+    list.replaceChildren();
+    if (!schedule.length) {
+      const empty = document.createElement('p'); empty.className = 'muted'; empty.textContent = 'No scheduled backgrounds.';
+      list.append(empty);
+    }
+    schedule.forEach((entry) => {
+      const row = document.createElement('div'); row.className = 'background-schedule-row';
+      const details = document.createElement('span'); details.textContent = `${entry.name} · ${entry.start}–${entry.end}${entry.id === activeBackgroundScheduleId ? ' · LIVE' : ''}`;
+      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'icon-btn remove'; remove.textContent = '×'; remove.title = 'Remove scheduled background';
+      remove.addEventListener('click', async () => {
+        data.backgroundSchedule = schedule.filter((item) => item.id !== entry.id);
+        save(); await refreshScheduledBackground(true);
+      });
+      row.append(details, remove); list.append(row);
+    });
+  }
 }
 $('#chooseBackground').onclick = async () => {
   try {
@@ -1647,6 +1701,32 @@ $('#chooseBackground').onclick = async () => {
     save(); refreshBackgroundControls(); render(); await sendDisplays();
   } catch (error) { alert(error.message || 'Could not import that background.'); }
 };
+$('#addScheduledBackground')?.addEventListener('click', async () => {
+  try {
+    const access = await window.churchflowDesktop?.checkProFeatureAccess?.('motion-backgrounds');
+    if (access?.allowed !== true) {
+      $('#backgroundScheduleStatus').textContent = 'Scheduled motion backgrounds require an active ChurchFlow Pro licence and activated device.';
+      return;
+    }
+    const start = $('#backgroundScheduleStart').value, end = $('#backgroundScheduleEnd').value;
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end) || start === end) {
+      $('#backgroundScheduleStatus').textContent = 'Choose valid start and end times. They must be different.';
+      return;
+    }
+    if ((data.backgroundSchedule || []).length >= 20) {
+      $('#backgroundScheduleStatus').textContent = 'The schedule is full. Remove an entry before adding another.';
+      return;
+    }
+    const background = await window.churchflowDesktop.importBackground();
+    if (!background) return;
+    data.backgroundSchedule = [...(data.backgroundSchedule || []), { ...background, id: crypto.randomUUID(), start, end }].slice(0, 20);
+    save();
+    $('#backgroundScheduleStatus').textContent = 'Background added to the daily schedule.';
+    await refreshScheduledBackground(true);
+  } catch (error) {
+    $('#backgroundScheduleStatus').textContent = error.message || 'Could not add the scheduled background.';
+  }
+});
 $('#removeBackground').onclick = async () => {
   data.background = null; backgroundImageCache = null; backgroundVideoReadyUrl = null;
   if (backgroundRefreshTimer) clearInterval(backgroundRefreshTimer); backgroundRefreshTimer = null;
@@ -1654,6 +1734,9 @@ $('#removeBackground').onclick = async () => {
   save(); refreshBackgroundControls(); render(); await sendDisplays();
 };
 refreshBackgroundControls();
+refreshScheduledBackground(true).catch(console.warn);
+if (backgroundScheduleTimer) clearInterval(backgroundScheduleTimer);
+backgroundScheduleTimer = window.setInterval(() => refreshScheduledBackground(false).catch(console.warn), 15000);
 $('#outputMode').onchange = async () => {
   data.outputMode = $('#outputMode').value === 'lower-third' ? 'lower-third' : 'full';
   if (current()) slideIndex = Math.min(slideIndex, slides(current()).length - 1);
