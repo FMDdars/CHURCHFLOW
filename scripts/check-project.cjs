@@ -251,6 +251,9 @@ else {
   if (!proBuildConfig.includes('org.churchflow.presentation')) problems.push('The Pro installer must retain the ChurchFlow application identity and updater compatibility.');
 }
 
+if (!serviceAutomationJs.includes("cue.remainingSeconds <= cue.remainingSeconds") && !serviceAutomationJs.includes("remainingSeconds <= cue.remainingSeconds")) problems.push('Service automation must trigger operator timed cues at their configured remaining-time thresholds.');
+if (!serviceAutomationJs.includes('recordFor(id).cues.push') || !serviceAutomationJs.includes('firedCueIds') || !serviceAutomationJs.includes('Timed cue')) problems.push('Service timed cues must be saved per segment and must not fire repeatedly after timer recovery.');
+if (!serviceAutomationJs.includes('recordFor(id).cues.length >= 10') || !serviceAutomationJs.includes('cue.remainingSeconds <= recordFor(id).duration * 60')) problems.push('Service timed cues must enforce a per-segment limit and remain within the configured segment duration.');
 if (!appJs.includes('function onlineMetadataMatchesQuery(result, queryText)')) problems.push('Online lyrics search must match song title or artist metadata only.');
 if (!appJs.includes('filter((item) => onlineMetadataMatchesQuery(item, query))')) problems.push('Online lyrics provider results must exclude lyric-line-only matches.');
 if (!appJs.includes('Search online catalogues by song title or artist. Lyric-line searches are available in the Songs tab.')) problems.push('Online lyrics search guidance must distinguish title/artist search from local lyric-line search.');
