@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "check": "node scripts/check-project.cjs && node scripts/check-obs-websocket.cjs && node scripts/check-controller-access.cjs",
+    "check": "node scripts/check-project.cjs && node scripts/check-obs-websocket.cjs && node scripts/check-controller-access.cjs && node scripts/check-output-routing.cjs",
     "pack": "electron-builder --dir",
     "dist:win": "electron-builder --win --x64 --publish never",
     "dist:win:nsis": "electron-builder --win nsis --x64 --publish never",
