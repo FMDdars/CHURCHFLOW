@@ -636,13 +636,13 @@ ipcMain.handle('churchflow:cloud-backup-auto-status', async () => {
     try { storedCloudBackupPassphrase(access.accountId); enabled = true; }
     catch (error) { accountMismatch = /different ChurchFlow account/i.test(error.message || ''); credentialUnavailable = !accountMismatch; }
   }
-  return { allowed: access.allowed === true, enabled, stored, accountMismatch, credentialUnavailable, localRevision: cloudBackupRevision(), secureStorageAvailable: safeStorage.isEncryptionAvailable() };
+  return { allowed: access.allowed === true, accountId: access.accountId || null, enabled, stored, accountMismatch, credentialUnavailable, localRevision: cloudBackupRevision(), secureStorageAvailable: safeStorage.isEncryptionAvailable() };
 });
 ipcMain.handle('churchflow:cloud-backup-status', async () => {
   const access = await checkProFeatureAccess('cloud-backup');
   if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
   const remote = await proFunction('cloud-backup', { action: 'status', deviceId: getProDeviceId() });
-  return { ...remote, localRevision: cloudBackupRevision() };
+  return { ...remote, accountId: access.accountId || null, localRevision: cloudBackupRevision() };
 });
 ipcMain.handle('churchflow:cloud-backup-auto-configure', async (_event, passphrase) => {
   const access = await checkProFeatureAccess('cloud-backup');
