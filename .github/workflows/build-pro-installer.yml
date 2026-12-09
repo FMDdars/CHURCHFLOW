@@ -85,7 +85,7 @@ jobs:
           $chunkBytes = [int]$env:PRO_CHUNK_BYTES
           $inputStream = [System.IO.File]::OpenRead($installer)
           $buffer = New-Object byte[] $chunkBytes
-          $parts = [System.Collections.Generic.List[string]]::new()
+          $parts = [System.Collections.Generic.List[object]]::new()
           $index = 0
           try {
             while (($read = $inputStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
