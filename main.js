@@ -1700,7 +1700,9 @@ async function readControllerBody(request) {
 }
 async function startControllerServer() {
   if (controllerServer) return controllerStatusPayload(true);
-  controllerPairCodes = Object.fromEntries(CONTROLLER_ROLES.map((role) => [role, String(crypto.randomInt(0, 100000000)).padStart(8, '0')]));
+  const roleAccess = await checkProFeatureAccess('remote-operator-management').catch(() => ({ allowed: false }));
+  const availableRoles = roleAccess.allowed ? CONTROLLER_ROLES : ['operator'];
+  controllerPairCodes = Object.fromEntries(availableRoles.map((role) => [role, String(crypto.randomInt(0, 100000000)).padStart(8, '0')]));
   const addresses = controllerAddresses();
   if (!addresses.length) throw new Error('ChurchFlow Web Controller requires an active private IPv4 LAN connection. Connect to the church Wi-Fi or Ethernet network and try again.');
   const bindAddress = addresses[0];
