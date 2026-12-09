@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   rtmpStudioChooseFfmpeg: () => ipcRenderer.invoke('churchflow:rtmp-studio-choose-ffmpeg'),
   rtmpStudioConfigGet: () => ipcRenderer.invoke('churchflow:rtmp-studio-config-get'),
   rtmpStudioConfigSave: (request) => ipcRenderer.invoke('churchflow:rtmp-studio-config-save', request),
+  rtmpStudioPreflight: () => ipcRenderer.invoke('churchflow:rtmp-studio-preflight'),
   rtmpStudioStart: () => ipcRenderer.invoke('churchflow:rtmp-studio-start'),
   rtmpStudioStop: () => ipcRenderer.invoke('churchflow:rtmp-studio-stop'),
   rtmpStudioStatus: () => ipcRenderer.invoke('churchflow:rtmp-studio-status'),

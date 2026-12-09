@@ -861,12 +861,53 @@ function getRtmpStudioDisplays() {
 function getRtmpStudioStatus() {
   return { ...rtmpStudioState, running: Boolean(rtmpStudioProcess && !rtmpStudioProcess.killed) };
 }
+async function probeRtmpStudioEncoder(ffmpegPath, audioDevice = '') {
+  if (!ffmpegPath || !fs.existsSync(ffmpegPath) || !/^ffmpeg(?:\.exe)?$/i.test(path.basename(ffmpegPath))) {
+    throw new Error('Choose a valid ffmpeg.exe file before running the encoder check.');
+  }
+  const inspect = async (args) => {
+    const result = await execFileAsync(ffmpegPath, args, {
+      windowsHide: true,
+      timeout: 15000,
+      maxBuffer: 2 * 1024 * 1024
+    });
+    return String(result.stdout || '') + '\n' + String(result.stderr || '');
+  };
+  let devices;
+  let encoders;
+  try {
+    [devices, encoders] = await Promise.all([
+      inspect(['-hide_banner', '-devices']),
+      inspect(['-hide_banner', '-encoders'])
+    ]);
+  } catch {
+    throw new Error('FFmpeg could not complete its capability check. Choose a working Windows FFmpeg build and try again.');
+  }
+  const checks = {
+    windowsDesktopCapture: /\bgdigrab\b/i.test(devices),
+    h264Encoder: /\blibx264\b/i.test(encoders),
+    aacEncoder: /\baac\b/i.test(encoders),
+    directShowAudio: !audioDevice || /\bdshow\b/i.test(devices)
+  };
+  const missing = [];
+  if (!checks.windowsDesktopCapture) missing.push('gdigrab desktop capture');
+  if (!checks.h264Encoder) missing.push('libx264 video encoding');
+  if (!checks.aacEncoder) missing.push('AAC audio encoding');
+  if (!checks.directShowAudio) missing.push('DirectShow audio capture');
+  if (missing.length) throw new Error('This FFmpeg build is missing required support: ' + missing.join(', ') + '. Choose a full Windows build and check again.');
+  return {
+    ok: true,
+    checks,
+    message: 'FFmpeg passed the capture and encoder checks' + (audioDevice ? ', including DirectShow audio' : '') + '.'
+  };
+}
 async function startRtmpStudio() {
   await requireObsProAccess();
   if (process.platform !== 'win32') throw new Error('The standalone RTMP Studio currently supports Windows desktop capture only.');
   if (rtmpStudioProcess) throw new Error('The RTMP Studio is already running.');
   const config = readRtmpStudioConfig();
   if (!config) throw new Error('Save the RTMP Studio settings first.');
+  await probeRtmpStudioEncoder(config.ffmpegPath, config.audioDevice);
   const display = screen.getAllDisplays().find((item) => String(item.id) === config.displayId);
   if (!display) throw new Error('The selected display is no longer connected. Choose another display.');
   const bounds = display.bounds;
@@ -939,6 +980,12 @@ ipcMain.handle('churchflow:rtmp-studio-config-get', async () => {
   catch (error) { return { configured: false, message: error.message }; }
 });
 ipcMain.handle('churchflow:rtmp-studio-config-save', async (_event, request) => { await requireObsProAccess(); return saveRtmpStudioConfig(request); });
+ipcMain.handle('churchflow:rtmp-studio-preflight', async () => {
+  await requireObsProAccess();
+  const config = readRtmpStudioConfig();
+  if (!config) throw new Error('Save the RTMP Studio settings first.');
+  return probeRtmpStudioEncoder(config.ffmpegPath, config.audioDevice);
+});
 ipcMain.handle('churchflow:rtmp-studio-start', startRtmpStudio);
 ipcMain.handle('churchflow:rtmp-studio-stop', stopRtmpStudio);
 ipcMain.handle('churchflow:rtmp-studio-status', async () => { await requireObsProAccess(); return getRtmpStudioStatus(); });

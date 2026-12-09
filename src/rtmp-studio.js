@@ -6,7 +6,7 @@
   if (!desktop?.rtmpStudioConfigGet || !panel) return;
   const ffmpeg = $('rtmpStudioFfmpeg'), server = $('rtmpStudioServer'), key = $('rtmpStudioKey');
   const display = $('rtmpStudioDisplay'), fps = $('rtmpStudioFps'), audio = $('rtmpStudioAudio');
-  const choose = $('rtmpStudioChooseFfmpeg'), save = $('rtmpStudioSave'), start = $('rtmpStudioStart'), stop = $('rtmpStudioStop');
+  const choose = $('rtmpStudioChooseFfmpeg'), save = $('rtmpStudioSave'), preflight = $('rtmpStudioPreflight'), start = $('rtmpStudioStart'), stop = $('rtmpStudioStop');
   const status = $('rtmpStudioStatus'), state = $('rtmpStudioState');
   let allowed = false, running = false, busy = false;
   function paint(value) {
@@ -14,6 +14,7 @@
     status.textContent = value?.message || (running ? 'Standalone RTMP stream is running.' : 'RTMP Studio is stopped.');
     state.textContent = running ? 'Streaming' : 'Stopped';
     state.className = 'state-pill ' + (running ? 'ready' : 'pending');
+    preflight.disabled = !allowed || busy || running;
     start.disabled = !allowed || busy || running;
     stop.disabled = !allowed || busy || !running;
     save.disabled = !allowed || busy || running;
@@ -52,6 +53,21 @@
       key.value = ''; status.textContent = 'RTMP Studio settings saved securely. Enter the stream key again only when changing the destination.';
     } catch (error) { status.textContent = error.message || 'Could not save RTMP Studio settings.'; }
     finally { busy = false; paint(await desktop.rtmpStudioStatus().catch(() => ({ running: false }))); }
+  });
+  preflight.addEventListener('click', async () => {
+    if (!allowed || busy || running) return;
+    busy = true; paint({});
+    let result = null;
+    try {
+      result = await desktop.rtmpStudioPreflight();
+      status.textContent = result.message || 'FFmpeg compatibility check passed.';
+    } catch (error) {
+      status.textContent = error.message || 'FFmpeg compatibility check failed.';
+    } finally {
+      busy = false;
+      paint(await desktop.rtmpStudioStatus().catch(() => ({ running: false })));
+      if (!running && result?.message) status.textContent = result.message;
+    }
   });
   start.addEventListener('click', async () => {
     if (!allowed || busy || running) return;
