@@ -1012,7 +1012,7 @@ async function sendDisplays() {
       try { display.postMessage(confidenceDisplayPayload(), '*'); } catch (error) { /* display may be closing */ }
       return;
     }
-    const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank, data.outputMode, (item) => slides(item).length);
+    const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
     const canvas = route.mode === data.outputMode && !route.independent ? mainCanvas : await createOutputCanvas(route.item, route.index, route.blank, route.mode);
     const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
     const transition = route.blank ? null : getDisplayTransition(display, routeKey);
