@@ -321,6 +321,21 @@
       </div></div>
     </details>
 
+    <details class="settings-section" id="churchBrandingPanel" hidden>
+      <summary><h3>Church branding · Pro</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
+      <div class="settings-section-content"><div class="output-card">
+        <div class="output-title"><strong>Announcement slide identity</strong><span class="state-pill ready">ChurchFlow Pro</span></div>
+        <label class="compact-label">Church or organisation name<input id="churchBrandName" type="text" maxlength="80" placeholder="Enter your church name"></label>
+        <label class="compact-label">Brand accent colour<input id="churchBrandColor" type="color" value="#526fe5"></label>
+        <label class="compact-label">Church logo<input id="churchBrandLogoFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
+        <img id="churchBrandLogoPreview" alt="Church logo preview" hidden style="max-width:96px;max-height:72px;object-fit:contain;margin:8px 0">
+        <button id="churchBrandLogoRemove" class="btn btn-subtle full" type="button" hidden>Remove logo</button>
+        <label class="lyrics-style-check"><input id="churchBrandShowOnAnnouncements" type="checkbox"> Show branding on announcement slides</label>
+        <p id="churchBrandingStatus" class="muted" role="status">Branding is off. Your settings are stored locally on this computer.</p>
+        <p class="muted">Branding is applied only to announcement slides. Song lyrics remain clean with no church logo or watermark, and imported PowerPoint/PDF slides are left unchanged.</p>
+      </div></div>
+    </details>
+
     <details class="settings-section" id="cameraInputSection">
       <summary><h3>Camera inputs · Pro production</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
       <div class="settings-section-content"><div class="output-card">

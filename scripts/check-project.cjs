@@ -176,6 +176,9 @@ if (!obsControlJs.includes("checkProFeatureAccess('livestream-outputs')") || !ob
 if (!appJs.includes("churchflowServiceHistory?.archive('New service started')")) problems.push('Starting a new service must archive the previous service order first.');
 
 
+if (!html.includes('id="churchBrandingPanel"') || !html.includes('id="churchBrandName"') || !html.includes('id="churchBrandLogoFile"') || !html.includes('id="churchBrandShowOnAnnouncements"')) problems.push('The ChurchFlow Pro branding controls are incomplete.');
+if (!appJs.includes("checkProFeatureAccess?.('church-branding')") || !appJs.includes('async function drawChurchBranding(ctx, item)') || !appJs.includes("item?.type !== 'slide'") || !appJs.includes('await drawChurchBranding(ctx, item)')) problems.push('Church branding must be Pro-gated and applied only to announcement slides, never lyrics or imported presentations.');
+
 for (const feature of ['cloud-backup', 'team-accounts', 'advanced-screen-layouts', 'service-automation', 'media-sharing', 'command-centre', 'confidence-monitor', 'advanced-automation', 'motion-backgrounds', 'ai-live-captions', 'ai-slide-designer', 'scripture-assistant', 'song-assistant', 'livestream-outputs', 'lower-thirds-designer', 'cloud-library', 'service-history', 'church-branding', 'output-health', 'remote-operator-management']) {
   if (!mainJs.includes(`'${feature}'`)) problems.push(`Pro feature access registry is missing: ${feature}`);
 }
