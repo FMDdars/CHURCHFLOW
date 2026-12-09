@@ -1894,6 +1894,7 @@ function cloudRemoteSnapshot() {
     selectedSongStyle: controllerState.selectedSongStyle || {},
     onlineResults: (controllerState.onlineResults || []).slice(0, 8),
     onlineStatus: String(controllerState.onlineStatus || '').slice(0, 240),
+    onlinePreview: controllerState.onlinePreview ? { title: String(controllerState.onlinePreview.title || '').slice(0, 160), artist: String(controllerState.onlinePreview.artist || '').slice(0, 120), source: String(controllerState.onlinePreview.source || '').slice(0, 80) } : null,
     outputMode: controllerState.outputMode || 'full',
     lines: controllerState.lines || 4,
     ndiActive: Boolean(controllerState.ndiActive),
