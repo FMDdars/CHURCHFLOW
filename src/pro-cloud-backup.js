@@ -157,7 +157,6 @@
     try {
       await desktop.cloudBackupAutoConfigure(passphrase.value);
       autoStored = true;
-      autoStored = true;
       passphrase.value = '';
       autoEnabled = true;
       autoPaused = false;
