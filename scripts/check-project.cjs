@@ -79,7 +79,7 @@ if (!fs.readFileSync(path.join(root, 'package.json'), 'utf8').includes('check-do
 try {
   const accountSyntax = accountJs
     .replace(/^import\s+\{\s*createClient\s*\}\s+from\s+[^;]+;\s*/m, 'const createClient = () => {};')
-    .replace(/^import\s+\{\s*verifyDownloadPart\s*\}\s+from\s+[^;]+;\s*/m, '');
+    .replace(/import\\s+\\{\\s*verifyDownloadPart\\s*\\}\\s+from\\s+[^;]+;\\s*/, '');
   new vm.Script(accountSyntax, { filename: 'website/account.js' });
 } catch (error) { problems.push(`website/account.js syntax error: ${error.message}`); }
 for (const id of ['createTeamForm', 'teamInviteForm', 'teamMembers', 'teamInvitations']) {
