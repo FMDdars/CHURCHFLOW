@@ -86,10 +86,12 @@
       const account = await desktop.getProAccountStatus().catch(() => null);
       proReady = account?.hasProAccess === true;
       const settings = await desktop.cloudBackupAutoStatus();
-      autoStored = settings?.enabled === true;
+      autoStored = settings?.stored === true || settings?.enabled === true;
       autoEnabled = proReady && settings?.allowed === true && autoStored;
       if (!settings?.secureStorageAvailable) {
         showAuto('Windows secure storage is unavailable. Automatic backup cannot safely remember a passphrase on this computer.', true);
+      } else if (settings?.accountMismatch === true) {
+        showAuto('The remembered backup passphrase belongs to a different ChurchFlow account. Enter a new passphrase to replace it, or disable automatic backup.', true);
       } else if (autoStored && !autoEnabled) {
         showAuto('Automatic backup credentials are stored securely on this computer, but backups are paused until Pro access is active. You can disable them here.');
       } else if (autoEnabled) {
@@ -154,6 +156,7 @@
     autoEnableButton.dataset.busy = 'true'; updateButtons();
     try {
       await desktop.cloudBackupAutoConfigure(passphrase.value);
+      autoStored = true;
       autoStored = true;
       passphrase.value = '';
       autoEnabled = true;
