@@ -1,0 +1,76 @@
+name: Experimental electron-builder v27 compatibility
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/test-electron-builder-v27.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "build/**"
+      - "native/ndi/**"
+      - "main.js"
+      - "preload.js"
+      - "src/**"
+      - "index.html"
+      - "assets/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: churchflow-electron-builder-v27-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-compatibility:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Check out the experimental source
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install the known-good locked project dependencies
+        run: npm ci
+
+      - name: Replace only the local CI packaging tool with v27 alpha
+        shell: pwsh
+        run: |
+          npm install --no-save --package-lock=false electron-builder@27.0.0-alpha.17
+          if ($LASTEXITCODE -ne 0) { throw "Could not install the isolated electron-builder v27 prerelease." }
+          $version = node -p "require('./node_modules/electron-builder/package.json').version"
+          if ($version -ne "27.0.0-alpha.17") { throw "Expected electron-builder 27.0.0-alpha.17, found $version." }
+          Write-Host "Experimental packaging tool: $version"
+
+      - name: Reject high or critical dependency advisories
+        run: npm audit --audit-level=high
+
+      - name: Build the Electron-compatible NDI native addon
+        run: node_modules/.bin/node-gyp.cmd rebuild --directory native/ndi --arch=x64 --target=45.2.3 --dist-url=https://electronjs.org/headers
+
+      - name: Run the complete ChurchFlow project checks
+        run: npm run check
+
+      - name: Build the Standard NSIS and portable packages with v27
+        run: npm run dist:win
+
+      - name: Build the separate Pro NSIS package with v27
+        run: npx electron-builder --win nsis --x64 --publish never --config build/electron-builder.pro.yml
+
+      - name: Verify both editions produced usable Windows installers
+        shell: pwsh
+        run: |
+          $standard = Get-Item "dist/ChurchFlow-Setup-0.9.0-x64.exe" -ErrorAction Stop
+          $portable = Get-Item "dist/ChurchFlow-Portable-0.9.0-x64.exe" -ErrorAction Stop
+          $pro = Get-ChildItem "dist-pro" -Filter "*.exe" -File | Where-Object { $_.Length -gt 50000000 } | Select-Object -First 1
+          foreach ($file in @($standard, $portable)) {
+            if ($file.Length -lt 50000000) { throw "$($file.Name) is unexpectedly small." }
+            Write-Host "Verified $($file.Name): $($file.Length) bytes."
+          }
+          if (-not $pro) { throw "No valid Pro installer was produced by electron-builder v27." }
+          Write-Host "Verified $($pro.Name): $($pro.Length) bytes."
