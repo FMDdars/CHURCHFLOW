@@ -474,7 +474,7 @@ async function checkProFeatureAccess(featureKey) {
   try {
     const device = await proFunction('validate-device', { deviceId: getProDeviceId() });
     if (device.active !== true) return { allowed: false, reason: 'device-not-activated' };
-    return { allowed: true, feature: key, planId: device.planId, teamId: device.teamId || null };
+    return { allowed: true, feature: key, planId: device.planId, teamId: device.teamId || null, accountId: device.accountId || null };
   } catch (error) {
     // Fail closed: an unavailable licensing service must never unlock a Pro feature.
     return { allowed: false, reason: 'verification-unavailable', message: error.message };
@@ -485,18 +485,25 @@ const CLOUD_BACKUP_REVISION_PATH = () => path.join(app.getPath('userData'), 'chu
 const CLOUD_BACKUP_PASSPHRASE_PATH = () => path.join(app.getPath('userData'), 'churchflow-cloud-backup-passphrase.bin');
 const CLOUD_BACKUP_MAX_BYTES = 8 * 1024 * 1024;
 const CLOUD_BACKUP_MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024;
-function storedCloudBackupPassphrase() {
+function storedCloudBackupPassphrase(accountId) {
   const file = CLOUD_BACKUP_PASSPHRASE_PATH();
   if (!safeStorage.isEncryptionAvailable() || !fs.existsSync(file)) return null;
-  try { return safeStorage.decryptString(fs.readFileSync(file)); }
-  catch { throw new Error('The saved automatic-backup passphrase could not be unlocked by Windows secure storage. Re-enter it to enable automatic backups again.'); }
+  try {
+    const saved = JSON.parse(safeStorage.decryptString(fs.readFileSync(file)));
+    if (!accountId || saved.accountId !== accountId) throw new Error('The remembered backup passphrase belongs to a different ChurchFlow account. Enter a new passphrase or disable automatic backup.');
+    return typeof saved.passphrase === 'string' ? saved.passphrase : null;
+  } catch (error) {
+    if (/different ChurchFlow account/i.test(error.message || '')) throw error;
+    throw new Error('The saved automatic-backup passphrase could not be unlocked by Windows secure storage. Re-enter it to enable automatic backups again.');
+  }
 }
-function configureCloudBackupPassphrase(passphrase) {
+function configureCloudBackupPassphrase(passphrase, accountId) {
   const password = String(passphrase || '');
   if (password.length < 12 || password.length > 256) throw new Error('Use a backup passphrase of at least 12 characters.');
+  if (!/^[a-f0-9-]{36}$/i.test(String(accountId || ''))) throw new Error('A verified ChurchFlow account is required to enable automatic backup.');
   if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows secure storage is unavailable. Automatic backup cannot safely remember your passphrase on this computer.');
   fs.mkdirSync(path.dirname(CLOUD_BACKUP_PASSPHRASE_PATH()), { recursive: true });
-  const encrypted = safeStorage.encryptString(password);
+  const encrypted = safeStorage.encryptString(JSON.stringify({ accountId, passphrase: password }));
   fs.writeFileSync(CLOUD_BACKUP_PASSPHRASE_PATH(), encrypted, { mode: 0o600 });
 }
 function clearCloudBackupPassphrase() {
@@ -596,7 +603,7 @@ ipcMain.handle('churchflow:cloud-backup-save', async (_event, request) => {
   const access = await checkProFeatureAccess('cloud-backup');
   if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
   const archive = await createCloudBackupArchive(request?.data);
-  const backupPassphrase = typeof request?.passphrase === 'string' && request.passphrase.length ? request.passphrase : storedCloudBackupPassphrase();
+  const backupPassphrase = typeof request?.passphrase === 'string' && request.passphrase.length ? request.passphrase : storedCloudBackupPassphrase(access.accountId);
   if (!backupPassphrase) throw new Error('Enter your backup passphrase or enable automatic backup on this computer.');
   const ciphertext = encryptCloudBackup(archive, backupPassphrase);
   const result = await proFunction('cloud-backup', { action: 'save', deviceId: getProDeviceId(), formatVersion: 1, expectedRevision: cloudBackupRevision(), ciphertext });
@@ -609,7 +616,7 @@ ipcMain.handle('churchflow:cloud-backup-restore', async (_event, passphrase) => 
   if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
   const remote = await proFunction('cloud-backup', { action: 'restore', deviceId: getProDeviceId() });
   if (!remote.exists) return { exists: false, revision: 0 };
-  const backupPassphrase = typeof passphrase === 'string' && passphrase.length ? passphrase : storedCloudBackupPassphrase();
+  const backupPassphrase = typeof passphrase === 'string' && passphrase.length ? passphrase : storedCloudBackupPassphrase(access.accountId);
   if (!backupPassphrase) throw new Error('Enter the backup passphrase or enable automatic backup on this computer.');
   const archive = decryptCloudBackup(remote.ciphertext, backupPassphrase);
   const data = await restoreCloudBackupFiles(archive);
@@ -621,12 +628,19 @@ ipcMain.handle('churchflow:cloud-backup-restore', async (_event, passphrase) => 
 
 ipcMain.handle('churchflow:cloud-backup-auto-status', async () => {
   const access = await checkProFeatureAccess('cloud-backup');
-  return { allowed: access.allowed === true, enabled: fs.existsSync(CLOUD_BACKUP_PASSPHRASE_PATH()), secureStorageAvailable: safeStorage.isEncryptionAvailable() };
+  const stored = fs.existsSync(CLOUD_BACKUP_PASSPHRASE_PATH());
+  let enabled = false;
+  let accountMismatch = false;
+  if (stored && access.allowed) {
+    try { storedCloudBackupPassphrase(access.accountId); enabled = true; }
+    catch (error) { accountMismatch = /different ChurchFlow account/i.test(error.message || ''); }
+  }
+  return { allowed: access.allowed === true, enabled, stored, accountMismatch, secureStorageAvailable: safeStorage.isEncryptionAvailable() };
 });
 ipcMain.handle('churchflow:cloud-backup-auto-configure', async (_event, passphrase) => {
   const access = await checkProFeatureAccess('cloud-backup');
   if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
-  configureCloudBackupPassphrase(passphrase);
+  configureCloudBackupPassphrase(passphrase, access.accountId);
   return { enabled: true, secureStorageAvailable: true };
 });
 ipcMain.handle('churchflow:cloud-backup-auto-disable', async () => {
