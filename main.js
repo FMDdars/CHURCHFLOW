@@ -860,8 +860,8 @@ ipcMain.handle('churchflow:get-lrc-red-lyrics', async (_event, trackIsrc) => {
   const isrc = String(trackIsrc || '').trim().toUpperCase();
   if (!/^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$/.test(isrc)) throw new Error('Invalid lrc.red track reference.');
   const headers = {
-    'User-Agent': 'ChurchFlow/0.8.1 (https://github.com/FMDdars/CHURCHFLOW)',
-    'X-Client-ID': 'ChurchFlow/0.8.1 (https://github.com/FMDdars/CHURCHFLOW/issues)'
+    'User-Agent': `ChurchFlow/${app.getVersion()} (https://github.com/FMDdars/CHURCHFLOW)`,
+    'X-Client-ID': `ChurchFlow/${app.getVersion()} (https://github.com/FMDdars/CHURCHFLOW/issues)`
   };
   const metadataResponse = await fetchLyricsResponse(`https://lrc.red/s/${isrc}.json`, { headers, timeoutMs: 18000 });
   if (metadataResponse.status === 404) throw new Error('lrc.red does not have a lyrics record for this track.');
@@ -891,7 +891,7 @@ ipcMain.handle('churchflow:get-lrc-red-lyrics', async (_event, trackIsrc) => {
   if (!body && typeof files.ttml === 'string') {
     const url = new URL(files.ttml);
     if (url.origin !== 'https://lrc.red') throw new Error('lrc.red returned an unsupported lyrics URL.');
-    const response = await fetch(url, { headers, signal: AbortSignal.timeout(18000) });
+    const response = await fetchLyricsResponse(url, { headers, timeoutMs: 18000 });
     if (response.status === 429) throw new Error('lrc.red is receiving too many requests. Please wait a moment and try again.');
     if (response.ok) {
       const xml = await response.text();
