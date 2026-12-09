@@ -21,7 +21,7 @@ const requiredFiles = [
   '.github/workflows/windows-installer.yml',
   'website/account.html', 'website/account.js', 'website/account.css', 'website/download-integrity.mjs', 'scripts/check-download-integrity.cjs', 'scripts/check-runtime-dependencies.cjs', 'website/remote-controller.html',
   'supabase/functions/team-accounts/index.ts', 'supabase/migrations/20261208000700_pro_team_accounts.sql',
-  'supabase/functions/team-media/index.ts', 'supabase/migrations/20261208000800_pro_team_media.sql', 'supabase/functions/team-services/index.ts', 'supabase/migrations/20261208001200_pro_team_services.sql', 'supabase/migrations/20261209000100_team_service_schedule_timezone.sql'
+  'supabase/functions/team-media/index.ts', 'supabase/migrations/20261208000800_pro_team_media.sql', 'supabase/functions/team-services/index.ts', 'supabase/migrations/20261208001200_pro_team_services.sql', 'supabase/migrations/20261209000100_team_service_schedule_timezone.sql', 'supabase/migrations/20261209000200_atomic_pro_device_activation.sql'
 ];
 const problems = [];
 const iconPath = path.join(root, 'assets/churchflow.ico');
@@ -102,6 +102,10 @@ for (const [name, source] of [['charge', flutterwaveWebhook], ['refund', flutter
   if (!source.includes('claimWebhookEvent') || !source.includes('staleBefore') || !source.includes('.lt("received_at", staleBefore)') || !source.includes('return new Response("') || !source.includes('status: 503')) problems.push(`The Flutterwave ${name} webhook must claim event processing atomically and ask the provider to retry while another delivery owns the event.`);
 }
 if (!accountJs.includes('await reconcileFlutterwaveReturn()')) problems.push('Signed-in customers must reconcile Flutterwave payment returns after loading their account.');
+const activateDeviceFunction = fs.readFileSync(path.join(root, 'supabase/functions/activate-device/index.ts'), 'utf8');
+const atomicActivationMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261209000200_atomic_pro_device_activation.sql'), 'utf8');
+if (!activateDeviceFunction.includes('admin.rpc("activate_pro_device"') || activateDeviceFunction.includes('select("id", { count: "exact", head: true })') || !atomicActivationMigration.includes('pg_advisory_xact_lock') || !atomicActivationMigration.includes('DEVICE_LIMIT') || !atomicActivationMigration.includes('to service_role')) problems.push('Pro device activation limits must be enforced atomically by a service-role-only database function.');
+if (!supabaseReadme.includes('20261209000200_atomic_pro_device_activation.sql')) problems.push('Supabase production documentation is missing the atomic Pro device activation migration.');
 for (const id of ['createTeamForm', 'teamInviteForm', 'teamMembers', 'teamInvitations']) {
   if (!accountHtml.includes(`id="${id}"`)) problems.push(`ChurchFlow team account interface is missing #${id}.`);
 }
