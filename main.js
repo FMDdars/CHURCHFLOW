@@ -621,7 +621,7 @@ ipcMain.handle('churchflow:cloud-backup-restore', async (_event, passphrase) => 
 
 ipcMain.handle('churchflow:cloud-backup-auto-status', async () => {
   const access = await checkProFeatureAccess('cloud-backup');
-  return { allowed: access.allowed === true, enabled: access.allowed === true && fs.existsSync(CLOUD_BACKUP_PASSPHRASE_PATH()), secureStorageAvailable: safeStorage.isEncryptionAvailable() };
+  return { allowed: access.allowed === true, enabled: fs.existsSync(CLOUD_BACKUP_PASSPHRASE_PATH()), secureStorageAvailable: safeStorage.isEncryptionAvailable() };
 });
 ipcMain.handle('churchflow:cloud-backup-auto-configure', async (_event, passphrase) => {
   const access = await checkProFeatureAccess('cloud-backup');
@@ -630,8 +630,7 @@ ipcMain.handle('churchflow:cloud-backup-auto-configure', async (_event, passphra
   return { enabled: true, secureStorageAvailable: true };
 });
 ipcMain.handle('churchflow:cloud-backup-auto-disable', async () => {
-  const access = await checkProFeatureAccess('cloud-backup');
-  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
+  // Disabling is always allowed, even after a Pro licence expires or is revoked.
   clearCloudBackupPassphrase();
   return { enabled: false };
 });
