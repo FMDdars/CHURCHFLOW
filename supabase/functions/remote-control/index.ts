@@ -99,6 +99,7 @@ Deno.serve(async (req) => {
         selectedSongStyle: snapshot.selectedSongStyle && typeof snapshot.selectedSongStyle === "object" ? snapshot.selectedSongStyle : {},
         onlineResults: Array.isArray(snapshot.onlineResults) ? snapshot.onlineResults.slice(0,8).map((item:any)=>({id:String(item.id||"").slice(0,100),title:String(item.title||"").slice(0,160),artist:String(item.artist||"").slice(0,120),provider:String(item.provider||"").slice(0,40)})) : [],
         onlineStatus: String(snapshot.onlineStatus||"").slice(0,240),
+        onlinePreview: snapshot.onlinePreview && typeof snapshot.onlinePreview === "object" ? { title: String(snapshot.onlinePreview.title||"").slice(0,160), artist: String(snapshot.onlinePreview.artist||"").slice(0,120), source: String(snapshot.onlinePreview.source||"").slice(0,80) } : null,
         service: Array.isArray(snapshot.service) ? snapshot.service.slice(0,30).map((id:any)=>String(id).slice(0,100)) : [],
         outputMode: snapshot.outputMode === "lower-third" ? "lower-third" : "full",
         lines: Math.max(1,Math.min(8,Number(snapshot.lines)||4)),
