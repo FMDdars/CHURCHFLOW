@@ -3,6 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'pro-live-captions.js'), 'utf8');
+const assistant = fs.readFileSync(path.join(__dirname, '..', 'src', 'pro-ai-assistant.js'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 const checks = [
   ['microphone capture requires explicit consent', /!consent\.checked/],
@@ -11,13 +13,24 @@ const checks = [
   ['microphone capture requests audio only', /audio:\s*\{/],
   ['video capture is explicitly disabled', /video:\s*false/],
   ['audio is sent in bounded five-second recorder chunks', /recorder\.start\(5000\)/],
-  ['caption capture is stopped when the window closes', /beforeunload[\s\S]*?stop\(\)/]
+  ['caption capture is stopped when the window closes', /beforeunload[\s\S]*?stop\(\)/],
+  ['caption session duration control is present', /id="captionSessionLimit"/],
+  ['caption duration is restricted to supported limits', /\[5, 10, 15, 30\]/],
+  ['caption capture auto-stops at the selected session limit', /sessionChunks >= maxSessionChunks[\s\S]*?stop\('The selected '/],
+  ['caption session limit uses a wall-clock auto-stop', /window\.setTimeout\(\(\) => stop\('The selected '[\s\S]*?safeMinutes \* 60 \* 1000/],
+  ['manual stop clears the caption session timer', /window\.clearTimeout\(sessionStopTimer\)/],
+  ['caption duration selector is locked during capture and permission prompt', /sessionLimit\.disabled = Boolean\(recorder\) \|\| busy/],
+  ['AI assistant requires explicit per-request cost confirmation', /window\.confirm[\s\S]*OpenAI API usage may incur charges/],
+  ['cancelling AI cost confirmation prevents the provider request', /if \(!approved\)[\s\S]*?return;[\s\S]*?desktop\.proAiRun/]
 ];
 
-const failures = checks.filter(([, pattern]) => !pattern.test(source));
+const failures = checks.filter(([label, pattern]) => {
+  const target = label.includes('AI assistant') || label.includes('cost confirmation') ? assistant : label.includes('duration control') ? html : source;
+  return !pattern.test(target);
+});
 if (failures.length) {
   for (const [label] of failures) console.error('FAIL:', label);
   process.exitCode = 1;
 } else {
-  console.log('ChurchFlow live-caption consent and microphone checks passed.');
+  console.log('ChurchFlow AI cost confirmation and live-caption session-limit checks passed.');
 }

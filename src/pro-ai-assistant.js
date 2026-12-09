@@ -43,6 +43,10 @@
   });
   runButton.addEventListener('click',async()=>{
     const context=contextInput.value.trim();if(!proAllowed||!keyConfigured||context.length<8||busy)return;
+    const actionName = actionSelect.selectedOptions[0]?.textContent || 'AI assistant';
+    const modelName = modelInput.value.trim() || 'configured OpenAI model';
+    const approved = window.confirm(`Send this ${actionName} request to OpenAI using ${modelName}? OpenAI API usage may incur charges on your account. No price is guaranteed by ChurchFlow. Continue only if you approve this request and the information you entered.`);
+    if (!approved) { status('AI request cancelled. No request was sent.'); return; }
     busy=true;updateControls();resultNode.textContent='';status('ChurchFlow AI is preparing your response…');
     try{const result=await desktop.proAiRun({action:actionSelect.value,context});resultNode.textContent=result.text||'The AI provider returned an empty response.';status('Completed. Review the response before using it in a live service.');}
     catch(error){status(error.message||'The AI request failed.',true);}finally{busy=false;updateControls();}
