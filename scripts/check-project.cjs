@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const requiredFiles = [
   'index.html', 'display.html', 'manifest.webmanifest', 'main.js', 'preload.js', 'NDI 6 Runtime.exe', 'build/ndi-runtime-installer.nsh',
-  'src/app.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/service-automation.js', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
+  'src/app.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/service-automation.js', 'src/service-history.js', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
   'native/ndi/binding.gyp', 'native/ndi/ndi_sender.cpp', 'native/ndi/include/README.md',
   'native/ndi/include/Processing.NDI.Lib.h', 'native/ndi/include/Processing.NDI.compat.h',
   'native/ndi/include/Processing.NDI.structs.h', 'native/ndi/include/Processing.NDI.Find.h',
@@ -37,7 +37,7 @@ for (const relative of requiredFiles) {
   if (!fs.existsSync(path.join(root, relative))) problems.push(`Missing required file: ${relative}`);
 }
 
-for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/service-automation.js']) {
+for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/service-automation.js', 'src/service-history.js']) {
   const file = path.join(root, relative);
   if (!fs.existsSync(file)) continue;
   try { new vm.Script(fs.readFileSync(file, 'utf8'), { filename: relative }); }
@@ -103,7 +103,7 @@ if (!serviceAutomationJs.includes('localStorage') || !serviceAutomationJs.includ
 if (!html.includes('id="serviceHistoryPanel"') || !html.includes('id="serviceHistoryList"') || !html.includes('id="serviceHistoryClear"')) problems.push('The Pro service activity history interface is incomplete.');
 if (!serviceAutomationJs.includes("checkProFeatureAccess?.('service-history')") || !serviceAutomationJs.includes('Timer completed') || !serviceAutomationJs.includes('RUNTIME_KEY') || !serviceAutomationJs.includes('restoreTimer()')) problems.push('Pro service history must be entitlement-gated and timer state must recover after restart.');
 if (!html.includes('id="serviceOrderHistoryPanel"') || !html.includes('id="serviceOrderHistoryList"') || !html.includes('src/service-history.js')) problems.push('The offline Pro service-order archive and restore interface is missing.');
-if (!serviceHistoryJs.includes("checkProFeatureAccess?.('service-history')") || !serviceHistoryJs.includes('MAX_RECORDS = 40') || !serviceHistoryJs.includes('function archive(') || !serviceHistoryJs.includes('function restore(') || !serviceHistoryJs.includes('Live output was not changed')) problems.push('Offline service-order history must be Pro-gated, capped at 40 records and restore without changing live output.');
+if (!serviceHistoryJs.includes("checkProFeatureAccess?.('service-history')") || !serviceHistoryJs.includes('MAX_RECORDS = 40') || !serviceHistoryJs.includes('async function archive(') || !serviceHistoryJs.includes('function restore(') || !serviceHistoryJs.includes('Live output was not changed')) problems.push('Offline service-order history must be Pro-gated, capped at 40 records and restore without changing live output.');
 if (!appJs.includes("churchflowServiceHistory?.archive('New service started')")) problems.push('Starting a new service must archive the previous service order first.');
 
 
