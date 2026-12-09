@@ -91,7 +91,10 @@
       recorder.addEventListener('error', (event) => status(event.error?.message || 'Microphone recording failed.', true));
       recorder.addEventListener('stop', () => {
         if (stream) stream.getTracks().forEach((track) => track.stop());
-        stream = null; recorder = null; controls();
+        stream = null; recorder = null;
+        // Consent applies to one microphone session only; require a fresh opt-in before restarting.
+        consent.checked = false;
+        controls();
       });
       recorder.start(5000);
       status('Microphone active. ChurchFlow sends short audio chunks to OpenAI for transcription.');
