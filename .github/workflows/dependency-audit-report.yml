@@ -23,6 +23,8 @@ jobs:
           npm ls --depth=0 adm-zip pdfjs-dist electron-builder node-gyp
           npm ls --all glob minimatch rimraf tar > npm-transitive-tree.txt || true
           cat npm-transitive-tree.txt
+          npm audit --omit=dev --json > npm-audit-production.json || true
+          node -e "const a=require('./npm-audit-production.json'); console.log('PRODUCTION-ONLY AUDIT', JSON.stringify(a.metadata?.vulnerabilities || {}))"
           npm audit --json > npm-audit-report.json || true
           node - <<'NODE'
           const report = require('./npm-audit-report.json');
