@@ -21,6 +21,7 @@ function renderLibrary(state){
  document.getElementById("remoteAddOnline").hidden=!state.onlinePreview;
  const selected=(state.items||[]).find(item=>item.id===window.remoteSelectedId);
  document.querySelector('#remoteSongForm button[type="submit"]').disabled=selected?.type!=="song";
+ if(state.selectedSongBodyTruncated)document.getElementById("remoteSongBody").placeholder="This song is too long to safely edit over the remote session. Edit it on the presentation computer.";
  if(!list.children.length)list.textContent="No library items received yet.";
 }
 async function send(command,payload={}){try{await invoke({action:"command",sessionId,command,payload});say("Command queued: "+command);setTimeout(refreshStatus,800);}catch(e){say(e.message,true);}}
