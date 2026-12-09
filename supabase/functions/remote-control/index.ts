@@ -23,10 +23,10 @@ const uuid = (value: unknown) => /^[a-f0-9-]{36}$/i.test(String(value || ""));
 const active = (row: any) => row?.status === "active" &&
   (!row.expires_at || new Date(row.expires_at).getTime() > Date.now());
 const allowedCommands: Record<string, Set<string>> = {
-  owner: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings"]),
-  admin: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings"]),
-  operator: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder"]),
-  pastor: new Set(["previous","next","go-live","blackout","clear","select"]),
+  owner: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save"]),
+  admin: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save"]),
+  operator: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save"]),
+  pastor: new Set(["previous","next","go-live","blackout","clear","select","select-slide","go-live-slide"]),
   viewer: new Set(),
 };
 const validCommand = (value: unknown): value is string =>
@@ -84,12 +84,30 @@ Deno.serve(async (req) => {
       return reply({ ok: true, serverTime: now });
     }
     if (action === "host-poll") {
+      const snapshot = body.state && typeof body.state === "object" && !Array.isArray(body.state) ? body.state : {};
+      const safeState = {
+        liveTitle: String(snapshot.liveTitle || "").slice(0,160),
+        liveIndex: Math.max(0,Math.min(10000,Number(snapshot.liveIndex)||0)),
+        slideCount: Math.max(0,Math.min(10000,Number(snapshot.slideCount)||0)),
+        liveBlank: Boolean(snapshot.liveBlank),
+        selectedTitle: String(snapshot.selectedTitle || "").slice(0,160),
+        selectedId: String(snapshot.selectedId || "").slice(0,100),
+        slideIndex: Math.max(0,Math.min(10000,Number(snapshot.slideIndex)||0)),
+        items: Array.isArray(snapshot.items) ? snapshot.items.slice(0,200).map((item:any)=>({id:String(item.id||"").slice(0,100),title:String(item.title||"").slice(0,160),type:String(item.type||"song").slice(0,30),slideCount:Math.max(0,Number(item.slideCount)||0)})) : [],
+        service: Array.isArray(snapshot.service) ? snapshot.service.slice(0,100).map((id:any)=>String(id).slice(0,100)) : [],
+        outputMode: snapshot.outputMode === "lower-third" ? "lower-third" : "full",
+        lines: Math.max(1,Math.min(8,Number(snapshot.lines)||4)),
+        ndiActive: Boolean(snapshot.ndiActive),
+        updatedAt: now
+      };
+      const { error: stateError } = await admin.from("church_remote_sessions")
+        .update({ host_state: safeState, host_last_seen_at: now, last_seen_at: now }).eq("id", session.id);
+      if (stateError) return reply({ error: "Could not update presentation status." }, 500);
       const { data, error: pollError } = await admin.from("church_remote_commands")
         .select("id,command,payload,issued_at,expires_at")
         .eq("session_id", session.id).is("consumed_at", null)
         .gt("expires_at", now).order("issued_at", { ascending: true }).limit(20);
       if (pollError) return reply({ error: "Could not retrieve remote commands." }, 500);
-      await admin.from("church_remote_sessions").update({ host_last_seen_at: now, last_seen_at: now }).eq("id", session.id);
       return reply({ commands: data || [], serverTime: now });
     }
     if (action === "host-ack") {
