@@ -17,7 +17,7 @@ const checks = [
   ['caption session duration control is present', /id="captionSessionLimit"/],
   ['caption duration is restricted to supported limits', /\[5, 10, 15, 30\]/],
   ['caption capture auto-stops at the selected session limit', /sessionChunks >= maxSessionChunks[\s\S]*?stop\('The selected '/],
-  ['caption duration selector is locked during capture', /sessionLimit\.disabled = Boolean\(recorder\)/],
+  ['caption duration selector is locked during capture and permission prompt', /sessionLimit\.disabled = Boolean\(recorder\) \|\| busy/],
   ['AI assistant requires explicit per-request cost confirmation', /window\.confirm[\s\S]*OpenAI API usage may incur charges/],
   ['cancelling AI cost confirmation prevents the provider request', /if \(!approved\)[\s\S]*?return;[\s\S]*?desktop\.proAiRun/]
 ];
