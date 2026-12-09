@@ -36,6 +36,7 @@ const presentationDocs = new Map();
 let ndiActive = false;
 let commandCentreAllowed = false;
 let commandCentreControllerRunning = false;
+let commandCentreControllerSessions = [];
 let backgroundImageCache = null;
 let backgroundVideoReadyUrl = null;
 let backgroundRefreshTimer = null;
@@ -474,6 +475,37 @@ function renderCommandCentre() {
   const activeDisplays = displayWindows.filter((display) => !display.closed);
   const responding = activeDisplays.filter((display) => display.__healthAckAt && Date.now() - display.__healthAckAt < 8000).length;
   const unresponsive = activeDisplays.length - responding;
+  const operatorList = $('#commandCentreOperatorList');
+  if (operatorList) {
+    operatorList.replaceChildren();
+    const roleNames = { admin: 'Administrator', operator: 'Operator', pastor: 'Pastor mode', viewer: 'Monitor only' };
+    $('#commandCentreOperators').textContent = commandCentreControllerRunning ? commandCentreControllerSessions.length + ' paired device' + (commandCentreControllerSessions.length === 1 ? '' : 's') : 'Controller off';
+    if (!commandCentreControllerSessions.length) {
+      const empty = document.createElement('p'); empty.className = 'muted'; empty.textContent = commandCentreControllerRunning ? 'No devices paired yet.' : 'Enable the LAN controller to pair operators.'; operatorList.append(empty);
+    } else commandCentreControllerSessions.forEach((session) => {
+      const row = document.createElement('div'); row.className = 'command-centre-activity-entry';
+      const title = document.createElement('strong'); title.textContent = session.name || 'Unnamed device';
+      const meta = document.createElement('small'); meta.textContent = (roleNames[session.role] || session.role) + ' · Active ' + new Date(session.lastSeenAt).toLocaleTimeString();
+      row.append(title, meta); operatorList.append(row);
+    });
+  }
+  const routeList = $('#commandCentreDisplayRoutes');
+  if (routeList) {
+    routeList.replaceChildren();
+    if (!activeDisplays.length) {
+      const empty = document.createElement('p'); empty.className = 'muted'; empty.textContent = 'No external screens are open.'; routeList.append(empty);
+    } else activeDisplays.forEach((display, index) => {
+      const row = document.createElement('div'); row.className = 'command-centre-activity-entry';
+      const routedItem = display.__churchflowRoutedItemId ? data.items.find((item) => item.id === display.__churchflowRoutedItemId) : null;
+      const titleText = display.__churchflowOutputRole === 'confidence' ? 'Confidence monitor' : routedItem ? String(routedItem.title || routedItem.originalName || 'Assigned item') : 'Follow main audience output';
+      const title = document.createElement('strong'); title.textContent = 'Display ' + (index + 1) + ' · ' + titleText;
+      const mode = display.__churchflowOutputMode || data.outputMode;
+      const slideCount = routedItem ? slides(routedItem, mode).length : 0;
+      const slideIndex = routedItem ? Math.min(display.__churchflowRoutedIndex || 0, Math.max(0, slideCount - 1)) : liveIndex;
+      const meta = document.createElement('small'); meta.textContent = display.__churchflowOutputRole === 'confidence' ? 'Operator-only confidence view' : (mode === 'lower-third' ? 'Transparent lower thirds' : 'Full-screen') + (routedItem ? ' · Slide ' + (slideIndex + 1) + ' of ' + slideCount : ' · Mirroring main slide ' + (liveIndex + 1));
+      row.append(title, meta); routeList.append(row);
+    });
+  }
   $('#commandCentreDisplays').textContent = activeDisplays.length
     ? responding + ' of ' + activeDisplays.length + ' display' + (activeDisplays.length === 1 ? '' : 's') + ' responding' + (unresponsive ? ' · ' + unresponsive + ' not responding' : '')
     : 'No external display window open';
@@ -528,6 +560,7 @@ async function refreshCommandCentre() {
   try {
     const status = await window.churchflowDesktop?.getWebControllerStatus?.();
     commandCentreControllerRunning = status?.running === true;
+    commandCentreControllerSessions = Array.isArray(status?.sessions) ? status.sessions : [];
   } catch { commandCentreControllerRunning = false; }
   renderCommandCentre();
 }
