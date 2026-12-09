@@ -1516,8 +1516,8 @@ $('#installUpdate').onclick = async () => {
 window.churchflowDesktop?.onUpdateStatus?.(showUpdateState);
 window.churchflowDesktop?.getUpdateState?.().then((state) => { if (state?.status && state.status !== 'idle') showUpdateState(state); }).catch(() => {});
 
-$('#newService').onclick = () => {
-  if (confirm('Start a new service order? Your library will remain unchanged.')) { window.churchflowServiceHistory?.archive('New service started'); data.service = []; save(); renderService(); }
+$('#newService').onclick = async () => {
+  if (confirm('Start a new service order? Your library will remain unchanged.')) { await window.churchflowServiceHistory?.archive('New service started'); data.service = []; save(); renderService(); }
 };
 
 $('#closeOnlineHymn').onclick = () => $('#onlineHymnDialog').close();
@@ -1796,11 +1796,11 @@ function renderTeamServicePlans(plans) {
     info.append(title, meta);
     const actions = document.createElement('div'); actions.className = 'team-service-plan-actions';
     const loadButton = document.createElement('button'); loadButton.className = 'btn btn-subtle'; loadButton.type = 'button'; loadButton.textContent = 'Load';
-    loadButton.addEventListener('click', () => {
+    loadButton.addEventListener('click', async () => {
       const entries = Array.isArray(plan.service_order) ? plan.service_order : [];
       const available = entries.filter((entry) => data.items.some((item) => item.id === entry.id));
       const missing = entries.length - available.length;
-      window.churchflowServiceHistory?.archive('Before loading a shared service plan');
+      await window.churchflowServiceHistory?.archive('Before loading a shared service plan');
       data.service = available.map((entry) => entry.id);
       selected = data.service[0] || null; slideIndex = 0;
       save(); renderService(); render();
