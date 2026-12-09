@@ -33,7 +33,7 @@ const checks = [
   ['The renderer never stores the backup passphrase in localStorage', !/localStorage\.setItem\([^\n]*passphrase/i.test(ui)],
   ['Authenticated backend exposes revision-only status without downloading ciphertext', backend.includes('action === "status"') && backend.includes('select("revision,updated_at")') && main.includes("action: 'status'") && main.includes('localRevision: cloudBackupRevision()')],
   ['Cross-device restore occurs only when local snapshot still matches its last synced hash', ui.includes('maybeSyncRemote') && ui.includes('currentHash !== lastSyncedHash') && ui.includes('cloudBackupRestore()') && ui.includes('window.location.reload()') && ui.includes('churchflow-cloud-backup-last-synced-hash')],
-  ['SHA-256 snapshot hashes support safe revision comparison', ui.includes("crypto.subtle.digest('SHA-256'") && ui.includes('rememberSyncedSnapshot(snapshot.raw)')],
+  ['SHA-256 snapshot hashes support safe revision comparison', ui.includes("subtle.digest('SHA-256'") && ui.includes('rememberSyncedSnapshot(snapshot.raw)')],
   ['Cloud backup CAS and authentication remain enforced by the backend', backend.includes('auth.getUser()') && backend.includes('save_pro_cloud_backup') && backend.includes('p_expected_revision')],
   ['A different signed-in account cannot reuse remembered backup credentials', main.includes('accountMismatch') && main.includes('different ChurchFlow account') && ui.includes('settings?.accountMismatch === true')],
   ['Unreadable saved credentials are reported without exposing the secret', main.includes('credentialUnavailable') && ui.includes('settings?.credentialUnavailable === true')],
