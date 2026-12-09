@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, screen, safeStorage, session } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, screen, safeStorage, session, net } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -150,8 +150,33 @@ function createWindow() {
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
-async function fetchJson(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(18000) });
+async function fetchLyricsResponse(url, options = {}) {
+  const { timeoutMs = 18000, ...requestOptions } = options;
+  const headers = { Accept: 'application/json', ...requestOptions.headers };
+  const hostname = new URL(url).hostname;
+  const transports = [
+    ['Windows system network', () => net.fetch(url, { ...requestOptions, headers, signal: AbortSignal.timeout(timeoutMs) })],
+    ['direct network', () => globalThis.fetch(url, { ...requestOptions, headers, signal: AbortSignal.timeout(timeoutMs) })]
+  ];
+  const failures = [];
+  for (let index = 0; index < transports.length; index += 1) {
+    const [label, request] = transports[index];
+    try {
+      const response = await request();
+      if (index === 0 && (response.status === 403 || response.status >= 500)) {
+        failures.push(`${label}: HTTP ${response.status}`);
+        continue;
+      }
+      return response;
+    } catch (error) {
+      failures.push(`${label}: ${String(error?.message || error).slice(0, 180)}`);
+    }
+  }
+  throw new Error(`Could not connect to ${hostname}. ${failures.join(' · ')}`);
+}
+
+async function fetchJson(url, options = {}) {
+  const response = await fetchLyricsResponse(url, options);
   if (response.status === 429) throw new Error('The lyrics provider has reached its request limit. Please try again later.');
   if (!response.ok) throw new Error(`The online lyrics service returned HTTP ${response.status}.`);
   return response.json();
@@ -769,9 +794,9 @@ ipcMain.handle('churchflow:search-lrclib', async (_event, query) => {
   if (q.length < 2 || q.length > 100) throw new Error('Enter between 2 and 100 characters to search.');
   const url = new URL('https://lrclib.net/api/search');
   url.search = new URLSearchParams({ q }).toString();
-  const response = await fetch(url.toString(), {
-    headers: { 'User-Agent': 'ChurchFlow/0.8.1 (https://github.com/FMDdars/CHURCHFLOW)' },
-    signal: AbortSignal.timeout(18000)
+  const response = await fetchLyricsResponse(url.toString(), {
+    headers: { 'User-Agent': `ChurchFlow/${app.getVersion()} (https://github.com/FMDdars/CHURCHFLOW)` },
+    timeoutMs: 18000
   });
   if (response.status === 429) throw new Error('LRCLIB is receiving too many requests. Please wait a moment and try again.');
   if (!response.ok) throw new Error(`LRCLIB returned HTTP ${response.status}.`);
@@ -786,9 +811,9 @@ ipcMain.handle('churchflow:search-lrclib', async (_event, query) => {
 ipcMain.handle('churchflow:get-lrclib-lyrics', async (_event, trackId) => {
   const id = String(trackId || '').trim();
   if (!/^\d{1,12}$/.test(id)) throw new Error('Invalid LRCLIB track reference.');
-  const response = await fetch(`https://lrclib.net/api/get/${id}`, {
-    headers: { 'User-Agent': 'ChurchFlow/0.8.1 (https://github.com/FMDdars/CHURCHFLOW)' },
-    signal: AbortSignal.timeout(18000)
+  const response = await fetchLyricsResponse(`https://lrclib.net/api/get/${id}`, {
+    headers: { 'User-Agent': `ChurchFlow/${app.getVersion()} (https://github.com/FMDdars/CHURCHFLOW)` },
+    timeoutMs: 18000
   });
   if (response.status === 404) throw new Error('LRCLIB no longer has this lyrics record.');
   if (response.status === 429) throw new Error('LRCLIB is receiving too many requests. Please wait a moment and try again.');
@@ -810,12 +835,12 @@ ipcMain.handle('churchflow:search-lrc-red', async (_event, query) => {
   if (q.length < 2 || q.length > 100) throw new Error('Enter between 2 and 100 characters to search.');
   const url = new URL('https://lrc.red/search.json');
   url.search = new URLSearchParams({ q }).toString();
-  const response = await fetch(url.toString(), {
+  const response = await fetchLyricsResponse(url.toString(), {
     headers: {
-      'User-Agent': 'ChurchFlow/0.8.1 (https://github.com/FMDdars/CHURCHFLOW)',
-      'X-Client-ID': 'ChurchFlow/0.8.1 (https://github.com/FMDdars/CHURCHFLOW/issues)'
+      'User-Agent': `ChurchFlow/${app.getVersion()} (https://github.com/FMDdars/CHURCHFLOW)`,
+      'X-Client-ID': `ChurchFlow/${app.getVersion()} (https://github.com/FMDdars/CHURCHFLOW/issues)`
     },
-    signal: AbortSignal.timeout(18000)
+    timeoutMs: 18000
   });
   if (response.status === 429) throw new Error('lrc.red is receiving too many requests. Please wait a moment and try again.');
   if (!response.ok) throw new Error(`lrc.red returned HTTP ${response.status}.`);
@@ -838,9 +863,7 @@ ipcMain.handle('churchflow:get-lrc-red-lyrics', async (_event, trackIsrc) => {
     'User-Agent': 'ChurchFlow/0.8.1 (https://github.com/FMDdars/CHURCHFLOW)',
     'X-Client-ID': 'ChurchFlow/0.8.1 (https://github.com/FMDdars/CHURCHFLOW/issues)'
   };
-  const metadataResponse = await fetch(`https://lrc.red/s/${isrc}.json`, {
-    headers, signal: AbortSignal.timeout(18000)
-  });
+  const metadataResponse = await fetchLyricsResponse(`https://lrc.red/s/${isrc}.json`, { headers, timeoutMs: 18000 });
   if (metadataResponse.status === 404) throw new Error('lrc.red does not have a lyrics record for this track.');
   if (metadataResponse.status === 429) throw new Error('lrc.red is receiving too many requests. Please wait a moment and try again.');
   if (!metadataResponse.ok) throw new Error(`lrc.red returned HTTP ${metadataResponse.status}.`);
@@ -852,7 +875,7 @@ ipcMain.handle('churchflow:get-lrc-red-lyrics', async (_event, trackIsrc) => {
     try {
       const url = new URL(files.lrc);
       if (url.origin === 'https://lrc.red') {
-        const response = await fetch(url, { headers, signal: AbortSignal.timeout(18000) });
+        const response = await fetchLyricsResponse(url, { headers, timeoutMs: 18000 });
         if (response.ok) {
           const lrc = await response.text();
           body = lrc.split(/\r?\n/).map((line) =>
@@ -963,7 +986,10 @@ ipcMain.handle('churchflow:import-openlyrics', async () => {
 ipcMain.handle('churchflow:search-lyrics-ovh', async (_event, query) => {
   const q = String(query || '').trim();
   if (q.length < 2 || q.length > 100) throw new Error('Enter between 2 and 100 characters to search.');
-  const response = await fetch(`https://api.lyrics.ovh/suggest/${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(16000) });
+  const response = await fetchLyricsResponse(`https://api.lyrics.ovh/suggest/${encodeURIComponent(q)}`, {
+    headers: { 'User-Agent': `ChurchFlow/${app.getVersion()} (https://github.com/FMDdars/CHURCHFLOW)` },
+    timeoutMs: 16000
+  });
   if (!response.ok) throw new Error(`Lyrics.ovh returned HTTP ${response.status}.`);
   const payload = await response.json();
   if (!Array.isArray(payload?.data)) throw new Error('Lyrics.ovh returned an unexpected search response.');
@@ -980,7 +1006,7 @@ ipcMain.handle('churchflow:get-lyrics-ovh', async (_event, artist, title) => {
   const safeTitle = String(title || '').trim().slice(0, 160);
   if (!safeArtist || !safeTitle) throw new Error('The song title or artist is missing.');
   const url = `https://api.lyrics.ovh/v1/${encodeURIComponent(safeArtist)}/${encodeURIComponent(safeTitle)}`;
-  const response = await fetch(url, { signal: AbortSignal.timeout(18000) });
+  const response = await fetchLyricsResponse(url, { timeoutMs: 18000 });
   if (response.status === 404) throw new Error('Lyrics.ovh has no lyrics for this track.');
   if (!response.ok) throw new Error(`Lyrics.ovh returned HTTP ${response.status}.`);
   const payload = await response.json();
@@ -1004,7 +1030,7 @@ async function fetchBetterLyrics(track) {
   if (!title || !artist) return null;
   const url = new URL('https://api.betterlyrics.org/getLyrics');
   url.search = new URLSearchParams({ s: title, a: artist, al: album, d: String(duration) }).toString();
-  const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+  const response = await fetchLyricsResponse(url, { timeoutMs: 12000 });
   if (!response.ok) return null; // No-key mode is cache-first; uncached tracks may require a key.
   const payload = await response.json();
   const body = ttmlToText(payload.ttml);
