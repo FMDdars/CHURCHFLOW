@@ -15,6 +15,7 @@
 
   let proReady = false;
   let autoEnabled = false;
+  let autoStored = false;
   let autoPaused = false;
   let autoBusy = false;
   let autoTimer = null;
@@ -34,7 +35,7 @@
     saveButton.disabled = !proReady || !usablePassphrase || saveButton.dataset.busy === 'true' || autoBusy;
     restoreButton.disabled = !proReady || !usablePassphrase || restoreButton.dataset.busy === 'true' || autoBusy;
     autoEnableButton.disabled = !proReady || !passphraseValid() || autoEnableButton.dataset.busy === 'true';
-    autoDisableButton.disabled = !proReady || !autoEnabled || autoDisableButton.dataset.busy === 'true';
+    autoDisableButton.disabled = !autoStored || autoDisableButton.dataset.busy === 'true';
   };
   const readSnapshot = () => {
     const raw = localStorage.getItem('churchflow-data');
@@ -85,9 +86,12 @@
       const account = await desktop.getProAccountStatus();
       proReady = account?.hasProAccess === true;
       const settings = await desktop.cloudBackupAutoStatus();
-      autoEnabled = proReady && settings?.enabled === true;
+      autoStored = settings?.enabled === true;
+      autoEnabled = proReady && autoStored;
       if (!settings?.secureStorageAvailable) {
         showAuto('Windows secure storage is unavailable. Automatic backup cannot safely remember a passphrase on this computer.', true);
+      } else if (autoStored && !proReady) {
+        showAuto('Automatic backup credentials are stored securely on this computer, but backups are paused until Pro access is active. You can disable them here.');
       } else if (autoEnabled) {
         showAuto('Automatic encrypted backup is enabled on this computer. It runs after local changes and periodically while ChurchFlow is open.');
       } else {
@@ -150,6 +154,7 @@
     autoEnableButton.dataset.busy = 'true'; updateButtons();
     try {
       await desktop.cloudBackupAutoConfigure(passphrase.value);
+      autoStored = true;
       passphrase.value = '';
       autoEnabled = true;
       autoPaused = false;
@@ -166,11 +171,12 @@
   });
 
   autoDisableButton.addEventListener('click', async () => {
-    if (!proReady || !autoEnabled) return;
+    if (!autoStored) return;
     autoDisableButton.dataset.busy = 'true'; updateButtons();
     try {
       await desktop.cloudBackupAutoDisable();
       autoEnabled = false;
+      autoStored = false;
       autoPaused = false;
       lastBackupSnapshot = '';
       clearAutoTimer();
