@@ -11,6 +11,7 @@ on:
       - "main.js"
       - "preload.js"
       - "src/**"
+      - "scripts/check-project.cjs"
       - "index.html"
       - "assets/**"
   workflow_dispatch:
