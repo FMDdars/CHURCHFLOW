@@ -85,7 +85,7 @@
       const lastSyncedHash = localStorage.getItem(LAST_SYNC_HASH_PREFIX + accountId);
       if (!currentHash || !lastSyncedHash || currentHash !== lastSyncedHash) {
         autoPaused = true;
-        showAuto('A newer cloud revision exists and this computer has local changes not included in the last backup. Restore explicitly or keep the local copy; automatic writes are paused to prevent overwriting either copy.', true);
+        showAuto('A newer cloud revision exists, but this device cannot verify that its local library is unchanged since the last backup. Restore explicitly or keep the local copy; automatic writes are paused to prevent overwriting either copy.', true);
         return false;
       }
 
