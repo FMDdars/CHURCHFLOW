@@ -21,7 +21,7 @@ const requiredFiles = [
   '.github/workflows/windows-installer.yml',
   'website/account.html', 'website/account.js', 'website/account.css', 'website/remote-controller.html', 'website/remote-controller.js', 'website/remote-controller.css',
   'supabase/functions/team-accounts/index.ts', 'supabase/migrations/20261208000700_pro_team_accounts.sql',
-  'supabase/functions/team-media/index.ts', 'supabase/migrations/20261208000800_pro_team_media.sql'
+  'supabase/functions/team-media/index.ts', 'supabase/migrations/20261208000800_pro_team_media.sql', 'supabase/functions/team-services/index.ts', 'supabase/migrations/20261208001200_pro_team_services.sql'
 ];
 const problems = [];
 const iconPath = path.join(root, 'assets/churchflow.ico');
@@ -137,6 +137,7 @@ if (fs.existsSync(proBuildConfigPathForChecks)) {
   for (const marker of ['native/ndi/build/Release/**/*.node','build/ndi-runtime-installer.nsh','NDI 6 Runtime.exe','ChurchFlow-Pro-Setup-']) if (!proInstallerConfig.includes(marker)) problems.push('The ChurchFlow Pro installer configuration is missing required NDI runtime or native-addon packaging: ' + marker);
 }
 
+if (!html.includes('id="teamServicePlansPanel"') || !html.includes('id="teamServiceSave"') || !appJs.includes('function refreshTeamServicePlans()') || !preloadJs.includes('teamServicesList') || !mainJs.includes("proFunction('team-services'")) problems.push('ChurchFlow Pro shared team service plans are incomplete.');
 const proBuildConfigPath = path.join(root, 'build/electron-builder.pro.yml');
 if (!fs.existsSync(proBuildConfigPath)) problems.push('The separate private ChurchFlow Pro installer build configuration is missing.');
 else {
