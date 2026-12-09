@@ -100,9 +100,24 @@
           <div><span class="muted">Output state</span><strong id="commandCentreLiveState">Checking…</strong></div>
           <div><span class="muted">On-air item</span><strong id="commandCentreLiveItem">—</strong></div>
           <div><span class="muted">Slide position</span><strong id="commandCentreSlide">—</strong></div>
+          <div><span class="muted">Service progress</span><strong id="commandCentreServiceProgress">—</strong></div>
+          <div><span class="muted">Next service item</span><strong id="commandCentreNextItem">—</strong></div>
           <div><span class="muted">Audience displays</span><strong id="commandCentreDisplays">Checking…</strong></div>
           <div><span class="muted">NDI output</span><strong id="commandCentreNdi">Checking…</strong></div>
+          <div><span class="muted">Camera input</span><strong id="commandCentreCamera">Checking…</strong></div>
           <div><span class="muted">LAN controller</span><strong id="commandCentreController">Checking…</strong></div>
+          <div><span class="muted">Service timer</span><strong id="commandCentreTimer">Checking…</strong></div>
+        </div>
+        <div class="command-centre-progress" role="progressbar" aria-label="Service progress" aria-valuemin="0" aria-valuemax="100"><div id="commandCentreProgressBar"></div></div>
+        <div class="command-centre-actions">
+          <button id="commandCentrePrepareNext" class="btn btn-subtle" type="button">Prepare next item</button>
+          <button id="commandCentreNextSlide" class="btn btn-subtle" type="button">Next slide</button>
+          <button id="commandCentreGoLive" class="btn btn-primary" type="button">Go live</button>
+          <button id="commandCentreBlackout" class="btn btn-danger" type="button">Black screen</button>
+        </div>
+        <div class="command-centre-activity">
+          <div class="command-centre-activity-heading"><strong>Recent operator activity</strong><span class="muted">This computer</span></div>
+          <div id="commandCentreActivity" class="command-centre-activity-list" aria-live="polite"><p class="muted">Loading activity…</p></div>
         </div>
         <button id="commandCentreRefresh" class="btn btn-subtle full" type="button">Refresh monitoring</button>
       </section>
