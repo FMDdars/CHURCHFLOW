@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const os = require('node:os');
 const crypto = require('node:crypto');
-const { execFile } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const http = require('node:http');
 const QRCode = require('qrcode');
@@ -46,6 +46,8 @@ let mainWindow = null;
 let ndiNative = null;
 let ndiTimer = null;
 let ndiHasFrame = false;
+let rtmpStudioProcess = null;
+let rtmpStudioState = { running: false, message: 'RTMP Studio is stopped.' };
 let ndiSettings = { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' };
 let updateState = { status: 'idle' };
 let updateDownloadPercent = 0;
@@ -812,6 +814,135 @@ async function ensureObsConnected() {
   if (!obsClient?.identified) await connectObs();
   if (!obsClient?.identified) throw new Error('OBS WebSocket is not connected.');
 }
+
+const RTMP_STUDIO_CONFIG_PATH = () => path.join(app.getPath('userData'), 'rtmp-studio-config.bin');
+function readRtmpStudioConfig() {
+  if (!fs.existsSync(RTMP_STUDIO_CONFIG_PATH())) return null;
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Secure credential storage is unavailable on this computer.');
+  let value;
+  try { value = JSON.parse(safeStorage.decryptString(fs.readFileSync(RTMP_STUDIO_CONFIG_PATH()))); }
+  catch { throw new Error('The saved RTMP Studio settings could not be decrypted. Save them again.'); }
+  const ffmpegPath = String(value?.ffmpegPath || '');
+  const server = validateRtmpServerUrl(value?.server);
+  const streamKey = String(value?.streamKey || '');
+  const fps = Number(value?.fps);
+  const displayId = String(value?.displayId || '');
+  const audioDevice = String(value?.audioDevice || '').slice(0, 256);
+  if (!ffmpegPath || !fs.existsSync(ffmpegPath) || !/^ffmpeg(?:\.exe)?$/i.test(path.basename(ffmpegPath))) throw new Error('Choose a valid ffmpeg.exe file.');
+  if (!server || !streamKey || streamKey.length > 512) throw new Error('The saved RTMP destination is invalid. Save it again.');
+  if (![30, 60].includes(fps)) throw new Error('Choose 30 or 60 frames per second.');
+  if (!/^\d+$/.test(displayId)) throw new Error('Choose a valid display.');
+  return { ffmpegPath, server, streamKey, fps, displayId, audioDevice };
+}
+function saveRtmpStudioConfig(request) {
+  const ffmpegPath = String(request?.ffmpegPath || '').trim();
+  const server = validateRtmpServerUrl(request?.server);
+  const streamKey = String(request?.streamKey || '').trim();
+  const fps = Number(request?.fps || 30);
+  const displayId = String(request?.displayId || '');
+  const audioDevice = String(request?.audioDevice || '').trim().slice(0, 256);
+  if (!ffmpegPath || !fs.existsSync(ffmpegPath) || !/^ffmpeg(?:\.exe)?$/i.test(path.basename(ffmpegPath))) throw new Error('Choose the ffmpeg.exe application file.');
+  if (!server) throw new Error('Enter a valid rtmp:// or rtmps:// destination URL.');
+  if (!streamKey || streamKey.length > 512) throw new Error('Enter a valid stream key.');
+  if (![30, 60].includes(fps)) throw new Error('Choose 30 or 60 frames per second.');
+  if (!/^\d+$/.test(displayId) || !screen.getAllDisplays().some((display) => String(display.id) === displayId)) throw new Error('Choose a connected display.');
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Secure credential storage is unavailable; the stream key was not saved.');
+  fs.mkdirSync(path.dirname(RTMP_STUDIO_CONFIG_PATH()), { recursive: true });
+  fs.writeFileSync(RTMP_STUDIO_CONFIG_PATH(), safeStorage.encryptString(JSON.stringify({ ffmpegPath, server, streamKey, fps, displayId, audioDevice })), { mode: 0o600 });
+  return { configured: true };
+}
+function getRtmpStudioDisplays() {
+  return screen.getAllDisplays().map((display, index) => ({
+    id: String(display.id),
+    label: 'Display ' + (index + 1) + ' · ' + display.bounds.width + '×' + display.bounds.height,
+    bounds: { x: display.bounds.x, y: display.bounds.y, width: display.bounds.width, height: display.bounds.height }
+  }));
+}
+function getRtmpStudioStatus() {
+  return { ...rtmpStudioState, running: Boolean(rtmpStudioProcess && !rtmpStudioProcess.killed) };
+}
+async function startRtmpStudio() {
+  await requireObsProAccess();
+  if (process.platform !== 'win32') throw new Error('The standalone RTMP Studio currently supports Windows desktop capture only.');
+  if (rtmpStudioProcess) throw new Error('The RTMP Studio is already running.');
+  const config = readRtmpStudioConfig();
+  if (!config) throw new Error('Save the RTMP Studio settings first.');
+  const display = screen.getAllDisplays().find((item) => String(item.id) === config.displayId);
+  if (!display) throw new Error('The selected display is no longer connected. Choose another display.');
+  const bounds = display.bounds;
+  const outputUrl = config.server.replace(/\/+$/, '') + '/' + encodeURIComponent(config.streamKey);
+  const args = [
+    '-hide_banner', '-loglevel', 'error',
+    '-f', 'gdigrab', '-draw_mouse', '1', '-framerate', String(config.fps),
+    '-offset_x', String(bounds.x), '-offset_y', String(bounds.y),
+    '-video_size', bounds.width + 'x' + bounds.height, '-i', 'desktop'
+  ];
+  if (config.audioDevice) args.push('-f', 'dshow', '-i', 'audio=' + config.audioDevice);
+  args.push('-map', '0:v:0');
+  if (config.audioDevice) args.push('-map', '1:a:0', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000');
+  else args.push('-an');
+  args.push('-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency',
+    '-pix_fmt', 'yuv420p', '-r', String(config.fps), '-g', String(config.fps * 2),
+    '-f', 'flv', outputUrl);
+  const child = spawn(config.ffmpegPath, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'], shell: false });
+  rtmpStudioProcess = child;
+  rtmpStudioState = { running: true, message: 'Connecting to the RTMP destination…' };
+  let started = false;
+  child.stderr.on('data', () => {
+    if (!started) {
+      // FFmpeg diagnostics are deliberately not forwarded: they may contain the stream URL/key.
+      rtmpStudioState = { running: true, message: 'RTMP encoder is starting. Check the destination if it does not connect.' };
+    }
+  });
+  child.once('spawn', () => {
+    started = true;
+    rtmpStudioState = { running: true, message: 'Standalone RTMP stream is running.' };
+  });
+  child.once('error', () => {
+    rtmpStudioProcess = null;
+    rtmpStudioState = { running: false, message: 'FFmpeg could not start. Check the selected ffmpeg.exe path.' };
+  });
+  child.once('close', (code) => {
+    rtmpStudioProcess = null;
+    rtmpStudioState = { running: false, message: code === 0 ? 'RTMP stream stopped.' : 'RTMP encoder stopped. Check the destination and FFmpeg device settings.' };
+  });
+  return getRtmpStudioStatus();
+}
+async function stopRtmpStudio() {
+  await requireObsProAccess();
+  const child = rtmpStudioProcess;
+  if (!child) return getRtmpStudioStatus();
+  try { child.stdin.write('q\n'); } catch { /* process may already have exited */ }
+  await new Promise((resolve) => {
+    let settled = false;
+    const finish = () => { if (!settled) { settled = true; clearTimeout(timer); resolve(); } };
+    const timer = setTimeout(() => { try { child.kill(); } catch { /* already exited */ } finish(); }, 3500);
+    child.once('close', finish);
+    child.once('error', finish);
+  });
+  if (rtmpStudioProcess === child) rtmpStudioProcess = null;
+  rtmpStudioState = { running: false, message: 'RTMP stream stopped.' };
+  return getRtmpStudioStatus();
+}
+ipcMain.handle('churchflow:rtmp-studio-displays', async () => { await requireObsProAccess(); return getRtmpStudioDisplays(); });
+ipcMain.handle('churchflow:rtmp-studio-choose-ffmpeg', async () => {
+  await requireObsProAccess();
+  const result = await dialog.showOpenDialog(mainWindow, { title: 'Choose FFmpeg', properties: ['openFile'], filters: [{ name: 'FFmpeg executable', extensions: ['exe'] }] });
+  if (result.canceled || !result.filePaths.length) return null;
+  const selected = result.filePaths[0];
+  if (!/^ffmpeg\.exe$/i.test(path.basename(selected))) throw new Error('Select ffmpeg.exe, not another executable.');
+  return selected;
+});
+ipcMain.handle('churchflow:rtmp-studio-config-get', async () => {
+  await requireObsProAccess();
+  try { const value = readRtmpStudioConfig(); return value ? { configured: true, ffmpegPath: value.ffmpegPath, server: value.server, fps: value.fps, displayId: value.displayId, audioDevice: value.audioDevice } : { configured: false }; }
+  catch (error) { return { configured: false, message: error.message }; }
+});
+ipcMain.handle('churchflow:rtmp-studio-config-save', async (_event, request) => { await requireObsProAccess(); return saveRtmpStudioConfig(request); });
+ipcMain.handle('churchflow:rtmp-studio-start', startRtmpStudio);
+ipcMain.handle('churchflow:rtmp-studio-stop', stopRtmpStudio);
+ipcMain.handle('churchflow:rtmp-studio-status', async () => { await requireObsProAccess(); return getRtmpStudioStatus(); });
+
 const OBS_RTMP_CONFIG_PATH = () => path.join(app.getPath('userData'), 'obs-rtmp-destination.bin');
 function readObsRtmpConfig() {
   if (!fs.existsSync(OBS_RTMP_CONFIG_PATH())) return null;
@@ -1839,6 +1970,7 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
   obsClient?.disconnect();
   obsClient = null;
+  if (rtmpStudioProcess) { try { rtmpStudioProcess.kill(); } catch { /* exiting */ } rtmpStudioProcess = null; }
   stopControllerServer();
   if (ndiTimer) clearInterval(ndiTimer);
   if (ndiNative) { try { ndiNative.close(); } catch { /* exiting */ } }

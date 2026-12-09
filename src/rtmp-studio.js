@@ -1,0 +1,75 @@
+'use strict';
+(() => {
+  const desktop = window.churchflowDesktop;
+  const $ = (id) => document.getElementById(id);
+  const panel = $('rtmpStudioPanel');
+  if (!desktop?.rtmpStudioConfigGet || !panel) return;
+  const ffmpeg = $('rtmpStudioFfmpeg'), server = $('rtmpStudioServer'), key = $('rtmpStudioKey');
+  const display = $('rtmpStudioDisplay'), fps = $('rtmpStudioFps'), audio = $('rtmpStudioAudio');
+  const choose = $('rtmpStudioChooseFfmpeg'), save = $('rtmpStudioSave'), start = $('rtmpStudioStart'), stop = $('rtmpStudioStop');
+  const status = $('rtmpStudioStatus'), state = $('rtmpStudioState');
+  let allowed = false, running = false, busy = false;
+  function paint(value) {
+    running = value?.running === true;
+    status.textContent = value?.message || (running ? 'Standalone RTMP stream is running.' : 'RTMP Studio is stopped.');
+    state.textContent = running ? 'Streaming' : 'Stopped';
+    state.className = 'state-pill ' + (running ? 'ready' : 'pending');
+    start.disabled = !allowed || busy || running;
+    stop.disabled = !allowed || busy || !running;
+    save.disabled = !allowed || busy || running;
+    choose.disabled = !allowed || busy || running;
+  }
+  async function load() {
+    try {
+      const access = await desktop.checkProFeatureAccess?.('livestream-outputs');
+      allowed = access?.allowed === true;
+      panel.hidden = !allowed;
+      if (!allowed) return;
+      const displays = await desktop.rtmpStudioDisplays();
+      display.replaceChildren(...displays.map((item) => {
+        const option = document.createElement('option'); option.value = item.id; option.textContent = item.label; return option;
+      }));
+      const config = await desktop.rtmpStudioConfigGet();
+      if (config.configured) {
+        ffmpeg.value = config.ffmpegPath || ''; fps.value = String(config.fps || 30);
+        audio.value = config.audioDevice || '';
+        if (config.displayId && [...display.options].some((item) => item.value === config.displayId)) display.value = config.displayId;
+      }
+      if (config.message) status.textContent = config.message;
+      paint(await desktop.rtmpStudioStatus());
+    } catch (error) { status.textContent = error.message || 'RTMP Studio is unavailable.'; }
+  }
+  choose.addEventListener('click', async () => {
+    if (!allowed || busy || running) return;
+    try { const selected = await desktop.rtmpStudioChooseFfmpeg(); if (selected) ffmpeg.value = selected; }
+    catch (error) { status.textContent = error.message || 'Could not choose FFmpeg.'; }
+  });
+  save.addEventListener('click', async () => {
+    if (!allowed || busy || running) return;
+    busy = true; paint({});
+    try {
+      await desktop.rtmpStudioConfigSave({ ffmpegPath: ffmpeg.value, server: server.value.trim(), streamKey: key.value, displayId: display.value, fps: Number(fps.value), audioDevice: audio.value.trim() });
+      key.value = ''; status.textContent = 'RTMP Studio settings saved securely. Enter the stream key again only when changing the destination.';
+    } catch (error) { status.textContent = error.message || 'Could not save RTMP Studio settings.'; }
+    finally { busy = false; paint(await desktop.rtmpStudioStatus().catch(() => ({ running: false }))); }
+  });
+  start.addEventListener('click', async () => {
+    if (!allowed || busy || running) return;
+    busy = true; paint({});
+    try { paint(await desktop.rtmpStudioStart()); }
+    catch (error) { status.textContent = error.message || 'Could not start the standalone stream.'; }
+    finally { busy = false; paint(await desktop.rtmpStudioStatus().catch(() => ({ running: false }))); }
+  });
+  stop.addEventListener('click', async () => {
+    if (!allowed || busy || !running) return;
+    busy = true; paint({});
+    try { paint(await desktop.rtmpStudioStop()); }
+    catch (error) { status.textContent = error.message || 'Could not stop the standalone stream.'; }
+    finally { busy = false; paint(await desktop.rtmpStudioStatus().catch(() => ({ running: false }))); }
+  });
+  load();
+  window.setInterval(async () => {
+    if (!allowed || busy || panel.hidden) return;
+    try { paint(await desktop.rtmpStudioStatus()); } catch (error) { status.textContent = error.message || 'RTMP Studio status unavailable.'; }
+  }, 2500);
+})();
