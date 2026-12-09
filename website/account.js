@@ -437,7 +437,8 @@ async function showDashboard(user) {
   dashboardPanel.hidden = false;
   showNotice("");
   await loadDashboard();
-  await reconcileFlutterwaveReturn();\n  await acceptPendingTeamInvitation();
+  await reconcileFlutterwaveReturn();
+  await acceptPendingTeamInvitation();
 }
 
 signupForm.addEventListener("submit", async (event) => {
