@@ -114,6 +114,8 @@ class ObsWebSocketClient {
   }
   async startStream() { await this.request('StartStream'); return this.getStreamStatus(); }
   async stopStream() { await this.request('StopStream'); return this.getStreamStatus(); }
+  async getScenes() { const result = await this.request('GetSceneList'); return { scenes: Array.isArray(result.scenes) ? result.scenes : [], currentProgramSceneName: result.currentProgramSceneName || '' }; }
+  async setScene(sceneName) { await this.request('SetCurrentProgramScene', { sceneName: String(sceneName || '') }); return this.getScenes(); }
   disconnect() {
     this.identified = false;
     if (this.socket) {
