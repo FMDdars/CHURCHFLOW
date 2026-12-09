@@ -901,6 +901,48 @@ async function probeRtmpStudioEncoder(ffmpegPath, audioDevice = '') {
     message: 'FFmpeg passed the capture and encoder checks' + (audioDevice ? ', including DirectShow audio' : '') + '.'
   };
 }
+async function listRtmpStudioAudioDevices(ffmpegPath) {
+  if (!ffmpegPath || !fs.existsSync(ffmpegPath) || !/^ffmpeg(?:\\.exe)?$/i.test(path.basename(ffmpegPath))) {
+    throw new Error('Choose a valid ffmpeg.exe file before listing Windows audio devices.');
+  }
+  let output = '';
+  try {
+    await execFileAsync(ffmpegPath, ['-hide_banner', '-list_devices', 'true', '-f', 'dshow', '-i', 'dummy'], {
+      windowsHide: true, timeout: 15000, maxBuffer: 2 * 1024 * 1024
+    });
+  } catch (error) {
+    // FFmpeg intentionally exits non-zero because "dummy" is not a real input.
+    output = String(error?.stdout || '') + '\\n' + String(error?.stderr || '');
+  }
+  const devices = [...output.matchAll(/"([^"\\r\\n]+)"\\s+\\(audio\\)/gi)]
+    .map((match) => match[1].trim())
+    .filter((name, index, all) => name && all.indexOf(name) === index && !name.startsWith('@device_'));
+  if (!devices.length) {
+    if (!/\\bdshow\\b/i.test(output)) throw new Error('This FFmpeg build cannot list Windows DirectShow audio devices. Choose a full Windows FFmpeg build with dshow support.');
+    throw new Error('Windows did not report any DirectShow audio inputs. Connect or enable a microphone/loopback device, then refresh the list.');
+  }
+  return devices;
+}
+function describeRtmpStudioFailure(diagnostics, config) {
+  const safe = String(diagnostics || '')
+    .replaceAll(config.streamKey, '[stream key]')
+    .replaceAll(config.server, '[RTMP server]')
+    .replace(/rtmps?:\\/\\/[^\\s"'\\]]+/gi, '[RTMP destination]')
+    .slice(-6000);
+  if (/could not find audio device|audio device.{0,40}(not found|could not be opened)|cannot open audio device|error opening input.*audio/i.test(safe)) {
+    return 'The selected Windows audio device could not be opened. Refresh the audio-device list, select an available input, and save the settings.';
+  }
+  if (/gdigrab|desktop capture|could not capture|error opening input.*desktop/i.test(safe)) {
+    return 'Windows desktop capture failed. Check that the selected display is connected and that ChurchFlow has permission to capture it.';
+  }
+  if (/connection refused|connection timed out|failed to resolve|handshake|server returned/i.test(safe)) {
+    return 'The RTMP destination could not be reached. Check the server URL, network connection, and stream key.';
+  }
+  if (/libx264|unknown encoder|encoder.*not found/i.test(safe)) {
+    return 'The selected FFmpeg build cannot start H.264 encoding. Choose a full Windows FFmpeg build with libx264 support.';
+  }
+  return 'The RTMP encoder stopped unexpectedly. Check the FFmpeg build, selected display/audio input, and RTMP destination.';
+}
 async function startRtmpStudio() {
   await requireObsProAccess();
   if (process.platform !== 'win32') throw new Error('The standalone RTMP Studio currently supports Windows desktop capture only.');
@@ -929,11 +971,11 @@ async function startRtmpStudio() {
   rtmpStudioProcess = child;
   rtmpStudioState = { running: true, message: 'Connecting to the RTMP destination…' };
   let started = false;
-  child.stderr.on('data', () => {
-    if (!started) {
-      // FFmpeg diagnostics are deliberately not forwarded: they may contain the stream URL/key.
-      rtmpStudioState = { running: true, message: 'RTMP encoder is starting. Check the destination if it does not connect.' };
-    }
+  let stderrTail = '';
+  child.stderr.on('data', (chunk) => {
+    // Keep a bounded diagnostic tail in memory only; never expose the raw RTMP URL/key.
+    stderrTail = (stderrTail + String(chunk || '')).slice(-12000);
+    if (!started) rtmpStudioState = { running: true, message: 'RTMP encoder is starting and checking the selected capture inputs…' };
   });
   child.once('spawn', () => {
     started = true;
@@ -945,7 +987,7 @@ async function startRtmpStudio() {
   });
   child.once('close', (code) => {
     rtmpStudioProcess = null;
-    rtmpStudioState = { running: false, message: code === 0 ? 'RTMP stream stopped.' : 'RTMP encoder stopped. Check the destination and FFmpeg device settings.' };
+    rtmpStudioState = { running: false, message: code === 0 ? 'RTMP stream stopped.' : describeRtmpStudioFailure(stderrTail, config) };
   });
   return getRtmpStudioStatus();
 }
@@ -965,7 +1007,7 @@ async function stopRtmpStudio() {
   rtmpStudioState = { running: false, message: 'RTMP stream stopped.' };
   return getRtmpStudioStatus();
 }
-ipcMain.handle('churchflow:rtmp-studio-displays', async () => { await requireObsProAccess(); return getRtmpStudioDisplays(); });
+ipcMain.handle('churchflow:rtmp-studio-displays', async () => { await requireObsProAccess(); return getRtmpStudioDisplays(); });\nipcMain.handle('churchflow:rtmp-studio-audio-devices', async () => { await requireObsProAccess(); const config = readRtmpStudioConfig(); if (!config) throw new Error('Save an FFmpeg path before listing audio devices.'); return listRtmpStudioAudioDevices(config.ffmpegPath); });
 ipcMain.handle('churchflow:rtmp-studio-choose-ffmpeg', async () => {
   await requireObsProAccess();
   const result = await dialog.showOpenDialog(mainWindow, { title: 'Choose FFmpeg', properties: ['openFile'], filters: [{ name: 'FFmpeg executable', extensions: ['exe'] }] });
