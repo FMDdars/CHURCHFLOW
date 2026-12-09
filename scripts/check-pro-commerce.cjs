@@ -15,7 +15,7 @@ const download = read('supabase/functions/request-download/index.ts');
 
 const checks = [
   ['Account registration, sign-in, recovery and session restore are wired', ['supabase.auth.signUp', 'supabase.auth.signInWithPassword', 'supabase.auth.resetPasswordForEmail', 'supabase.auth.getSession', 'supabase.auth.onAuthStateChange'].every((value) => account.includes(value))],
-  ['Account UI offers NGN and USD plans', accountHtml.includes('<option value="NGN">') && accountHtml.includes('<option value="USD">') && account.includes('["NGN", "USD"]')],
+  ['Account UI offers NGN and USD plans', accountHtml.includes('<option value="NGN">') && accountHtml.includes('<option value="USD">') && prices.includes('["NGN", "USD"]')],
   ['Monthly, annual and lifetime Pro plans are presented', ['monthly', 'annual', 'lifetime'].every((value) => account.includes('id: "' + value + '"'))],
   ['Checkout is initiated through the server and redirects only to returned authorisation URL', account.includes('functions.invoke("create-flutterwave-checkout"') && account.includes('data?.authorizationUrl') && account.includes('window.location.assign(data.authorizationUrl)')],
   ['Browser configuration contains no payment or service-role secrets', !/FLUTTERWAVE_SECRET_KEY|FLUTTERWAVE_WEBHOOK_SECRET_HASH|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEY/.test(config)],
