@@ -43,14 +43,14 @@ let backgroundVideoReadyUrl = null;
 let backgroundRefreshTimer = null;
 
 function defaultData() {
-  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 4, transition: 'fade', transitionDuration: 320, background: null, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', goLive: 'F5', blackout: 'b' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
+  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 4, transition: 'fade', transitionDuration: 320, background: null, branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', goLive: 'F5', blackout: 'b' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
 }
 
 function load() {
   try {
     const stored = JSON.parse(localStorage.getItem('churchflow-data'));
     if (!stored || !Array.isArray(stored.items)) return defaultData();
-    return { ...defaultData(), ...stored, transition: ['none','fade','slide-left','slide-right','zoom'].includes(stored.transition) ? stored.transition : 'fade', transitionDuration: Math.max(100, Math.min(1200, Number(stored.transitionDuration) || 320)), items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], camera: { ...defaultData().camera, ...(stored.camera || {}) }, shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
+    return { ...defaultData(), ...stored, transition: ['none','fade','slide-left','slide-right','zoom'].includes(stored.transition) ? stored.transition : 'fade', transitionDuration: Math.max(100, Math.min(1200, Number(stored.transitionDuration) || 320)), items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], camera: { ...defaultData().camera, ...(stored.camera || {}) }, branding: { ...defaultData().branding, ...(stored.branding || {}) }, shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
   } catch { return defaultData(); }
 }
 
@@ -667,6 +667,44 @@ window.churchflowLiveCaptions = Object.freeze({
   clear() { liveCaptionText = ''; refreshCaptionOutput(); }
 });
 
+let brandingLogoCache = null;
+async function drawChurchBranding(ctx, item) {
+  const branding = data.branding || {};
+  if (item?.type !== 'slide' || !branding.showOnAnnouncements) return;
+  const churchName = String(branding.churchName || '').trim().slice(0, 80);
+  const logoUrl = typeof branding.logoDataUrl === 'string' && branding.logoDataUrl.startsWith('data:image/') ? branding.logoDataUrl : '';
+  if (!churchName && !logoUrl) return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(5,9,20,.76)';
+  ctx.fillRect(64, 958, 1792, 64);
+  const accent = /^#[0-9a-f]{6}$/i.test(String(branding.accentColor || '')) ? branding.accentColor : '#526fe5';
+  ctx.fillStyle = accent;
+  ctx.fillRect(64, 958, 7, 64);
+  let textX = 94;
+  if (logoUrl) {
+    try {
+      if (!brandingLogoCache || brandingLogoCache.src !== logoUrl) {
+        const image = new Image();
+        image.src = logoUrl;
+        await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; });
+        brandingLogoCache = image;
+      }
+      ctx.drawImage(brandingLogoCache, 88, 966, 48, 48);
+      textX = 154;
+    } catch (error) {
+      console.warn('Church branding logo could not be rendered:', error);
+    }
+  }
+  if (churchName) {
+    ctx.font = '600 26px Inter, Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(churchName, textX, 990, 1640);
+  }
+  ctx.restore();
+}
+
 async function createOutputCanvas(item, index, blank = false, outputMode = data.outputMode) {
   const canvas = document.createElement('canvas'); canvas.width = 1920; canvas.height = 1080;
   // Keep alpha enabled so the lower-third overlay can be composited by vMix / NDI.
@@ -730,6 +768,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   const lines=isSong?(songLayout.pages[index]||[]):wrapCanvasText(ctx,body,1560).filter(line=>line.trim()).slice(0,Number(data.lyricsLinesPerSlide)||4);
   const lineHeight=Math.min(style.fontSize*1.28,760/Math.max(1,lines.length));let y=1080*style.verticalPosition/100-(lines.length*lineHeight)/2+lineHeight/2;const x=1920*style.horizontalPosition/100;
   lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});
+  await drawChurchBranding(ctx, item);
   drawCaptionOverlay(ctx);
   return canvas;
 }
@@ -1608,6 +1647,90 @@ $('#outputMode').onchange = async () => {
   render();
   await sendDisplays();
 };
+function refreshChurchBrandingControls() {
+  const branding = data.branding || {};
+  $('#churchBrandName').value = branding.churchName || '';
+  $('#churchBrandColor').value = /^#[0-9a-f]{6}$/i.test(String(branding.accentColor || '')) ? branding.accentColor : '#526fe5';
+  $('#churchBrandShowOnAnnouncements').checked = branding.showOnAnnouncements === true;
+  const preview = $('#churchBrandLogoPreview');
+  preview.hidden = !branding.logoDataUrl;
+  if (branding.logoDataUrl) preview.src = branding.logoDataUrl;
+  $('#churchBrandLogoRemove').hidden = !branding.logoDataUrl;
+}
+async function refreshChurchBrandingAccess() {
+  const panel = $('#churchBrandingPanel');
+  if (!panel) return;
+  try {
+    const access = await window.churchflowDesktop?.checkProFeatureAccess?.('church-branding');
+    panel.hidden = access?.allowed !== true;
+  } catch {
+    panel.hidden = true;
+  }
+}
+function saveChurchBranding() {
+  data.branding = {
+    ...data.branding,
+    churchName: String($('#churchBrandName').value || '').trim().slice(0, 80),
+    accentColor: /^#[0-9a-f]{6}$/i.test($('#churchBrandColor').value) ? $('#churchBrandColor').value : '#526fe5',
+    showOnAnnouncements: $('#churchBrandShowOnAnnouncements').checked
+  };
+  save();
+  $('#churchBrandingStatus').textContent = 'Church branding saved on this computer.';
+  render();
+  sendDisplays().catch((error) => console.warn('Could not update branded audience displays:', error));
+}
+$('#churchBrandName').addEventListener('change', saveChurchBranding);
+$('#churchBrandColor').addEventListener('change', saveChurchBranding);
+$('#churchBrandShowOnAnnouncements').addEventListener('change', saveChurchBranding);
+$('#churchBrandLogoFile').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    $('#churchBrandingStatus').textContent = 'Choose a PNG, JPEG or WebP logo no larger than 5 MB.';
+    event.target.value = '';
+    return;
+  }
+  try {
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('The logo file could not be read.'));
+      reader.readAsDataURL(file);
+    });
+    const image = new Image();
+    image.src = dataUrl;
+    await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; });
+    const scale = Math.min(1, 256 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    data.branding.logoDataUrl = canvas.toDataURL('image/png');
+    brandingLogoCache = null;
+    save();
+    refreshChurchBrandingControls();
+    $('#churchBrandingStatus').textContent = 'Logo saved locally and resized for presentation output.';
+    render();
+    await sendDisplays();
+  } catch (error) {
+    $('#churchBrandingStatus').textContent = error.message || 'The logo could not be saved.';
+  } finally {
+    event.target.value = '';
+  }
+});
+$('#churchBrandLogoRemove').addEventListener('click', async () => {
+  data.branding.logoDataUrl = '';
+  brandingLogoCache = null;
+  save();
+  refreshChurchBrandingControls();
+  $('#churchBrandingStatus').textContent = 'Church logo removed.';
+  render();
+  await sendDisplays();
+});
+refreshChurchBrandingControls();
+refreshChurchBrandingAccess();
+window.addEventListener('churchflow:pro-status-updated', refreshChurchBrandingAccess);
+
 $('#ndiName').value = data.ndi?.name || 'ChurchFlow - Main Output';
 $('#ndiProfile').value = data.ndi?.profile || '1080p · 30 fps';
 $('#saveNdi').onclick = () => { data.ndi = { name: $('#ndiName').value.trim() || 'ChurchFlow - Main Output', profile: $('#ndiProfile').value }; save(); $('#ndiStatus').textContent = 'NDI source settings saved.'; };
