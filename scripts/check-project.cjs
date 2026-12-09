@@ -61,6 +61,9 @@ try {
   const accountSyntax = accountJs.replace(/^import\s+\{\s*createClient\s*\}\s+from\s+[^;]+;\s*/m, 'const createClient = () => {};');
   new vm.Script(accountSyntax, { filename: 'website/account.js' });
 } catch (error) { problems.push(`website/account.js syntax error: ${error.message}`); }
+if (!accountJs.includes('params.get("tx_ref")') || !accountJs.includes('params.get("reference")')) problems.push('Flutterwave return handling must recognise both tx_ref and reference callback parameters.');
+if (!accountJs.includes('order.status === "paid"') || !accountJs.includes('server-side verification') || !accountJs.includes('transaction_id')) problems.push('Flutterwave return handling must poll the server-owned order state and never trust browser callback status.');
+if (!accountJs.includes('await reconcileFlutterwaveReturn()')) problems.push('Signed-in customers must reconcile Flutterwave payment returns after loading their account.');
 for (const id of ['createTeamForm', 'teamInviteForm', 'teamMembers', 'teamInvitations']) {
   if (!accountHtml.includes(`id="${id}"`)) problems.push(`ChurchFlow team account interface is missing #${id}.`);
 }
