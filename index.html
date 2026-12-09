@@ -56,6 +56,11 @@
             <div id="serviceHistoryList" class="service-history-list" aria-live="polite"></div>
           </section>
         </section>
+        <section id="serviceOrderHistoryPanel" class="service-order-history-panel" aria-label="Pro archived service orders" hidden>
+          <div class="service-order-history-heading"><div><h4>Service history &amp; restore</h4><p class="muted">Restore up to 40 previous service orders saved on this computer.</p></div><button id="serviceOrderHistoryClear" class="text-action" type="button" hidden>Clear</button></div>
+          <p id="serviceOrderHistoryStatus" class="muted" role="status">Archived services stay on this computer and do not change live output when restored.</p>
+          <div id="serviceOrderHistoryList" class="service-order-history-list" aria-live="polite"></div>
+        </section>
       </section>
       <div id="libraryFooter" class="library-footer"><button id="editSelectedSong" class="btn btn-subtle full" hidden>✎ Edit selected song</button><button id="addSlide" class="btn btn-subtle full">＋ New announcement slide</button><button id="importPowerPointLibrary" class="btn btn-subtle full">＋ Import PowerPoint / PDF</button></div>
     </aside>
@@ -291,6 +296,7 @@
   <script src="src/pro-cloud-backup.js"></script>
   <script src="src/pro-media-sharing.js"></script>
   <script src="src/pro-ai-assistant.js"></script>
+  <script src="src/service-history.js"></script>
   <script src="src/service-automation.js"></script>
 </body>
 </html>
