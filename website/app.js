@@ -1,6 +1,6 @@
 const REPO_API = 'https://api.github.com/repos/FMDdars/CHURCHFLOW/releases/latest';
-const FALLBACK_INSTALLER = 'https://github.com/FMDdars/CHURCHFLOW/releases/download/v0.9.112/ChurchFlow-Setup-0.9.112-x64.exe';
-const FALLBACK_PORTABLE = 'https://github.com/FMDdars/CHURCHFLOW/releases/download/v0.9.112/ChurchFlow-Portable-0.9.112-x64.exe';
+const FALLBACK_INSTALLER = 'https://github.com/FMDdars/CHURCHFLOW/releases/latest';
+const FALLBACK_PORTABLE = 'https://github.com/FMDdars/CHURCHFLOW/releases/latest';
 
 document.getElementById('year').textContent = new Date().getFullYear();
 
@@ -62,7 +62,7 @@ async function loadLatestRelease() {
   } catch (error) {
     version.textContent = 'Latest available installer';
     date.textContent = '';
-    status.textContent = 'Direct installer download is ready. Release details could not be refreshed, so the last confirmed installer is linked.';
+    status.textContent = 'The release service could not be refreshed. Open the official ChurchFlow releases page to choose the latest verified installer.';
   }
 }
 
