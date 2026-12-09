@@ -13,11 +13,28 @@ ChurchFlow is an offline-first Windows worship presentation application. It prov
 2. Run `Build-ChurchFlow-Installer.bat`.
 3. When the build completes, open the `dist` folder and run the ChurchFlow installer.
 
-The build script runs `npm run check` before creating the installer and portable build. The project check validates required files and JavaScript syntax.
+The build script runs `npm run check` before creating the installer and portable build. The project check validates required files, JavaScript syntax and feature-specific regression checks.
 
 ## Presenter View
 
-Presenter View follows the currently live slide when the selected PowerPoint presentation is already on air. Opening Presenter View does not send a preview slide to the audience. Previous/Next navigate the live presentation; **Send selected live** is the explicit action for putting a selected preview on air.
+Presenter View is designed for the operator to monitor the presentation and control the live PowerPoint slide. Opening Presenter View does not itself send a preview slide to the audience. Use the Presenter View controls to navigate or explicitly send the selected slide live; verify the behaviour with the connected display before a service.
+
+## ChurchFlow Pro
+
+ChurchFlow Pro extends the offline presentation application with licensed production and team tools. The current source includes:
+
+- AI slide design, scripture assistance using passage text supplied by the operator, song assistance and consent-based live sermon captions. These require a configured OpenAI API key, internet access and an active Pro entitlement. Submitted text/audio is sent to OpenAI; review provider terms, possible charges and church data-handling policies before use.
+- Independent content and layout routing for additional displays, confidence-monitor layouts and configurable slide transitions.
+- Service automation, timed cues, scheduling, service history and recovery.
+- A LAN-only Web Controller with named operator sessions and Administrator, Operator, Pastor and Monitor roles. The controlling device and ChurchFlow computer must be on the same local network; internet/universal remote control is not supported.
+- OBS WebSocket control as an optional integration, plus a separate standalone RTMP Studio. Standalone RTMP uses a separately supplied compatible FFmpeg executable; it does not require OBS to encode. OBS integration and standalone RTMP are separate workflows.
+- Optional NDI output/receiver diagnostics and camera compositing.
+- Pro team accounts, shared media, shared service plans and encrypted manual cloud backup/restore.
+- Command Centre monitoring for service progress, displays, NDI/controller state, connected operators and screen assignments.
+
+Pro cloud, team and AI functions require their corresponding online services and an active entitlement. The normal local presentation workflow remains available offline. Camera, microphone, NDI, OBS, FFmpeg, LAN and multi-display features depend on the connected hardware, drivers, local network and separately installed software.
+
+**Implementation and automated build checks are not the same as production acceptance.** Before relying on a Pro feature for a live service, test it on the target Windows computer with the actual displays, network, audio/video devices and receiver. Production account, payment, licence and private-download services must be deployed and tested separately; do not assume a successful installer build means paid customer onboarding is ready.
 
 ## Updates
 
