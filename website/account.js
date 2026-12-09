@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { verifyDownloadPart } from "./download-integrity.mjs";
+import { fetchVerifiedDownloadPart } from "./download-integrity.mjs";
 
 const config = window.CHURCHFLOW_CONFIG || {};
 const configured = Boolean(config.supabaseUrl && config.supabaseAnonKey);
@@ -508,23 +508,23 @@ document.getElementById("downloadPro").addEventListener("click", async () => {
   button.textContent = "Preparing download…";
   try {
     const { data, error } = await supabase.functions.invoke("request-download", { body: {} });
-    if (error || !Array.isArray(data?.parts) || !data.parts.length || !data.fileName ||
-        !data.parts.every((part) => part && typeof part.url === "string" && /^[a-f0-9]{64}$/.test(part.sha256) && Number.isSafeInteger(part.size) && part.size > 0)) {
+    if (error || !Array.isArray(data?.parts) || !data.parts.length || data.parts.length > 16 ||
+        typeof data.fileName !== "string" || !/^ChurchFlow-Pro-Setup-0\.9\.\d+-x64\.exe$/.test(data.fileName) ||
+        !Number.isSafeInteger(data.totalBytes) || data.totalBytes <= 0 || data.totalBytes > 536870912 ||
+        !data.parts.every((part) => part && typeof part.url === "string" && /^https:\/\//i.test(part.url) &&
+          /^[a-f0-9]{64}$/.test(part.sha256) && Number.isSafeInteger(part.size) && part.size > 0 && part.size <= 33554432) ||
+        data.parts.reduce((total, part) => total + part.size, 0) !== data.totalBytes) {
       throw new Error(data?.error || error?.message || "Your download could not be prepared.");
     }
     const chunks = [];
     for (let index = 0; index < data.parts.length; index += 1) {
       const part = data.parts[index];
       button.textContent = `Downloading and verifying part ${index + 1} of ${data.parts.length}…`;
-      const response = await fetch(part.url);
-      if (!response.ok) throw new Error(`Download part ${index + 1} failed (HTTP ${response.status}). Please try again.`);
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength !== part.size) throw new Error(`Download part ${index + 1} has an unexpected size. Please retry the download.`);
-      try {
-        await verifyDownloadPart(bytes, { size: part.size, sha256: part.sha256 });
-      } catch (error) {
-        throw new Error(`Download part ${index + 1} failed integrity verification: ${error.message} Please retry the download.`);
-      }
+      const bytes = await fetchVerifiedDownloadPart(part, {
+        onRetry: (attempt) => {
+          button.textContent = `Retrying part ${index + 1} (attempt ${attempt} of 3)…`;
+        },
+      });
       chunks.push(new Uint8Array(bytes));
     }
     button.textContent = "Preparing installer…";
