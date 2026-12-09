@@ -58,10 +58,10 @@ jobs:
         run: npm run check
 
       - name: Build the Standard NSIS and portable packages with v27
-        run: npm run dist:win
+        run: npx electron-builder --config build/electron-builder.v27.json --win --x64 --publish never
 
       - name: Build the separate Pro NSIS package with v27
-        run: npx electron-builder --win nsis --x64 --publish never --config build/electron-builder.pro.yml
+        run: npx electron-builder --config build/electron-builder.pro.v27.json --win nsis --x64 --publish never
 
       - name: Verify both editions produced usable Windows installers
         shell: pwsh
