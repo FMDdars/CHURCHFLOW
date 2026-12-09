@@ -468,7 +468,7 @@ function renderCommandCentre() {
   $('#commandCentreNextItem').textContent = nextItem ? String(nextItem.title || nextItem.originalName || 'Untitled item') : 'End of service';
   const progress = serviceCount ? Math.round((progressCount / serviceCount) * 100) : 0;
   const progressBar = $('#commandCentreProgressBar');
-  if (progressBar) progressBar.style.width = progress + '%';
+  if (progressBar) { progressBar.style.width = progress + '%'; progressBar.parentElement?.setAttribute('aria-valuenow', String(progress)); }
   const prepareNext = $('#commandCentrePrepareNext');
   if (prepareNext) prepareNext.disabled = !nextItem;
   const activeDisplays = displayWindows.filter((display) => !display.closed);
