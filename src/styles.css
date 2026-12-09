@@ -558,3 +558,12 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .command-centre-operations>section{min-width:0;padding:10px;border:1px solid var(--border-soft);border-radius:9px;background:var(--surface)}
 .command-centre-operations .command-centre-activity-list{max-height:160px;overflow:auto}
 @media(max-width:720px){.command-centre-operations{grid-template-columns:1fr}}
+
+
+.background-scheduler{margin-top:18px;padding-top:16px;border-top:1px solid var(--border,#263247)}
+.background-scheduler h4{margin:0 0 6px}
+.background-schedule-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.background-schedule-times input{width:100%;margin-top:6px}
+.background-schedule-list{display:grid;gap:8px;margin-top:10px}
+.background-schedule-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border:1px solid var(--border,#263247);border-radius:10px;background:var(--panel,#111827)}
+.background-schedule-row span{min-width:0;overflow-wrap:anywhere;font-size:13px}
