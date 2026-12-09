@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
     const verifyResponse = await fetch("https://api.flutterwave.com/v3/transactions/" + encodeURIComponent(String(data.id)) + "/verify", { headers: { Authorization: "Bearer " + secret } });
     const verification = await verifyResponse.json();
     const transaction = verification?.data;
-    if (!verifyResponse.ok || verification?.status !== "success" || transaction?.status !== "successful") throw new Error("Flutterwave transaction verification failed.");
+    if (!verifyResponse.ok || verification?.status !== "success" || !transaction) throw new Error("Flutterwave transaction verification failed.");
     const reference = String(transaction.tx_ref || "");
     const orderId = transaction?.meta?.order_id || transaction?.meta?.orderId;
     if (!reference || !orderId) throw new Error("ChurchFlow order metadata is missing.");
@@ -45,6 +45,19 @@ Deno.serve(async (req) => {
     if (error || !order) throw new Error("The matching Flutterwave order was not found.");
     const paidMinor = Math.round(Number(transaction.amount) * 100);
     if (paidMinor !== Number(order.amount_minor) || transaction.currency !== order.currency) throw new Error("Verified amount or currency does not match the order.");
+    if (transaction.status === "failed") {
+      if (order.status === "pending") {
+        const { error: failedOrderError } = await admin.from("pro_orders")
+          .update({ status: "failed", updated_at: new Date().toISOString() })
+          .eq("id", order.id).eq("status", "pending");
+        if (failedOrderError) throw failedOrderError;
+      }
+      await admin.from("pro_payment_events").update({
+        status: "processed", processed_at: new Date().toISOString(), error_message: null,
+      }).eq("event_key", eventKey);
+      return new Response("Payment not successful", { status: 200 });
+    }
+    if (transaction.status !== "successful") throw new Error("Flutterwave transaction is not in a final successful or failed state.");
     if (order.status !== "paid") {
       const now = new Date();
       const { data: previous } = await admin.from("pro_entitlements").select("plan_id,status,expires_at,source_order_id").eq("user_id", order.user_id).maybeSingle();
