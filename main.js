@@ -12,6 +12,7 @@ const QRCode = require('qrcode');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 const proConfig = require('./src/pro-config.js');
+const { ObsWebSocketClient, isPrivateIPv4 } = require('./src/obs-websocket-client.js');
 
 // Stable feature identifiers shared by the desktop's Pro feature gates.
 const PRO_FEATURE_KEYS = new Set([
@@ -728,6 +729,109 @@ ipcMain.handle('churchflow:pro-ai-transcribe-audio', async (_event, request) => 
   const result = await response.json().catch(() => ({}));
   const text = typeof result?.text === 'string' ? result.text.trim().slice(0, 6000) : '';
   return { text };
+});
+
+const OBS_CONFIG_PATH = () => path.join(app.getPath('userData'), 'obs-websocket-config.json');
+const OBS_PASSWORD_PATH = () => path.join(app.getPath('userData'), 'obs-websocket-password.bin');
+let obsClient = null;
+let obsStatus = { connected: false, streamActive: false, host: '', port: 4455 };
+function readObsConfig() {
+  let config;
+  try { config = JSON.parse(fs.readFileSync(OBS_CONFIG_PATH(), 'utf8')); }
+  catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw new Error('Saved OBS connection settings are invalid. Save the connection settings again.');
+  }
+  const host = String(config.host || '');
+  const port = Number(config.port);
+  if (!isPrivateIPv4(host)) throw new Error('Saved OBS host must be localhost or a private IPv4 address.');
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Saved OBS WebSocket port is invalid.');
+  let password = '';
+  if (fs.existsSync(OBS_PASSWORD_PATH())) {
+    if (!safeStorage.isEncryptionAvailable()) throw new Error('Secure credential storage is unavailable on this computer.');
+    try { password = safeStorage.decryptString(fs.readFileSync(OBS_PASSWORD_PATH())); }
+    catch { throw new Error('The saved OBS password could not be decrypted. Save the password again.'); }
+  }
+  return { host, port, password };
+}
+async function requireObsProAccess() {
+  const access = await checkProFeatureAccess('livestream-outputs');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence is required for OBS integration.');
+}
+function saveObsConfig(request) {
+  const host = String(request?.host || '').trim();
+  const port = Number(request?.port || 4455);
+  const password = String(request?.password || '');
+  if (!isPrivateIPv4(host)) throw new Error('Use localhost or a private IPv4 address on your church LAN (10.x, 172.16–31.x or 192.168.x).');
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Enter a valid OBS WebSocket port.');
+  if (password.length > 256) throw new Error('The OBS WebSocket password is too long.');
+  if (password && !safeStorage.isEncryptionAvailable()) throw new Error('Secure credential storage is unavailable; the OBS password was not saved.');
+  fs.mkdirSync(path.dirname(OBS_CONFIG_PATH()), { recursive: true });
+  fs.writeFileSync(OBS_CONFIG_PATH(), JSON.stringify({ host, port, savedAt: new Date().toISOString() }), { mode: 0o600 });
+  if (password) fs.writeFileSync(OBS_PASSWORD_PATH(), safeStorage.encryptString(password), { mode: 0o600 });
+  else fs.rmSync(OBS_PASSWORD_PATH(), { force: true });
+  if (obsClient) { obsClient.disconnect(); obsClient = null; }
+  obsStatus = { connected: false, streamActive: false, host, port };
+  return { configured: true, host, port };
+}
+function getObsConfigSummary() {
+  const config = readObsConfig();
+  return { configured: Boolean(config), host: config?.host || '127.0.0.1', port: config?.port || 4455 };
+}
+async function connectObs() {
+  await requireObsProAccess();
+  const config = readObsConfig();
+  if (!config) throw new Error('Save your OBS WebSocket connection settings first.');
+  if (obsClient) obsClient.disconnect();
+  obsClient = new ObsWebSocketClient({
+    host: config.host, port: config.port, password: config.password,
+    onState: (state) => { obsStatus = { ...obsStatus, ...state, host: config.host, port: config.port }; }
+  });
+  try {
+    await obsClient.connect();
+    const stream = await obsClient.getStreamStatus();
+    obsStatus = { ...obsStatus, ...stream, connected: true, host: config.host, port: config.port };
+    return { ...obsStatus };
+  } catch (error) {
+    obsClient?.disconnect(); obsClient = null;
+    obsStatus = { connected: false, streamActive: false, host: config.host, port: config.port, error: error.message };
+    throw error;
+  }
+}
+async function ensureObsConnected() {
+  if (!obsClient?.identified) await connectObs();
+  if (!obsClient?.identified) throw new Error('OBS WebSocket is not connected.');
+}
+ipcMain.handle('churchflow:obs-config-get', async () => { await requireObsProAccess(); return getObsConfigSummary(); });
+ipcMain.handle('churchflow:obs-config-save', async (_event, request) => { await requireObsProAccess(); return saveObsConfig(request); });
+ipcMain.handle('churchflow:obs-connect', connectObs);
+ipcMain.handle('churchflow:obs-disconnect', async () => {
+  if (obsClient) obsClient.disconnect();
+  obsClient = null; obsStatus = { ...obsStatus, connected: false, streamActive: false };
+  return { ...obsStatus };
+});
+ipcMain.handle('churchflow:obs-status', async () => { await requireObsProAccess(); return { ...obsStatus, connected: Boolean(obsClient?.identified) }; });
+ipcMain.handle('churchflow:obs-scenes', async () => {
+  await requireObsProAccess(); await ensureObsConnected();
+  return obsClient.getScenes();
+});
+ipcMain.handle('churchflow:obs-set-scene', async (_event, sceneName) => {
+  await requireObsProAccess(); await ensureObsConnected();
+  if (typeof sceneName !== 'string' || !sceneName.trim() || sceneName.length > 160) throw new Error('Choose a valid OBS scene.');
+  const result = await obsClient.setScene(sceneName);
+  return { ...result, ...obsStatus };
+});
+ipcMain.handle('churchflow:obs-stream-start', async () => {
+  await requireObsProAccess(); await ensureObsConnected();
+  const result = await obsClient.startStream();
+  obsStatus = { ...obsStatus, ...result };
+  return { ...obsStatus };
+});
+ipcMain.handle('churchflow:obs-stream-stop', async () => {
+  await requireObsProAccess(); await ensureObsConnected();
+  const result = await obsClient.stopStream();
+  obsStatus = { ...obsStatus, ...result };
+  return { ...obsStatus };
 });
 
 ipcMain.handle('churchflow:pro-feature-access', async (_event, featureKey) => checkProFeatureAccess(featureKey));
@@ -1586,6 +1690,8 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  obsClient?.disconnect();
+  obsClient = null;
   stopControllerServer();
   if (ndiTimer) clearInterval(ndiTimer);
   if (ndiNative) { try { ndiNative.close(); } catch { /* exiting */ } }
