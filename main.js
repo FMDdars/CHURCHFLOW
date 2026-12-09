@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, screen, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, screen, safeStorage, session } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -1240,7 +1240,7 @@ async function readControllerBody(request) {
   let body = '';
   for await (const chunk of request) {
     body += chunk;
-    if (body.length > 4096) throw new Error('Request body too large.');
+    if (body.length > 128 * 1024) throw new Error('Request body too large.');
   }
   return body ? JSON.parse(body) : {};
 }
@@ -1293,7 +1293,63 @@ async function startControllerServer() {
         return controllerJson(response, 401, { error: 'Pairing code is invalid.' });
       }
       if (request.method === 'GET' && pathname === '/api/state') return controllerJson(response, 200, controllerState);
-      if (request.method === 'GET' && pathname === '/api/library') return controllerJson(response, 200, { items: controllerState.items || [], service: controllerState.service || [] });
+      if (request.method === 'GET' && pathname === '/api/library') return controllerJson(response, 200, { items: controllerState.items || [], service: controllerState.service || [], selectedId: controllerState.selectedId || null, selectedSlides: controllerState.selectedSlides || [], selectedSongBody: controllerState.selectedSongBody || '', selectedSongStyle: controllerState.selectedSongStyle || {} });
+      if (request.method === 'POST' && pathname === '/api/slide/select') {
+        const body = await readControllerBody(request);
+        const index = Number(body.index);
+        if (!Number.isInteger(index) || index < 0 || index >= (controllerState.selectedSlides || []).length) return controllerJson(response, 400, { error: 'Invalid song slide.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'select-slide', index });
+        return controllerJson(response, 202, { accepted: true });
+      }
+      if (request.method === 'POST' && pathname === '/api/slide/live') {
+        const body = await readControllerBody(request);
+        const index = Number(body.index);
+        if (!Number.isInteger(index) || index < 0 || index >= (controllerState.selectedSlides || []).length) return controllerJson(response, 400, { error: 'Invalid song slide.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'go-live-slide', index });
+        return controllerJson(response, 202, { accepted: true });
+      }
+      if (request.method === 'POST' && pathname === '/api/song/save') {
+        const body = await readControllerBody(request);
+        const id = String(body.id || '');
+        const title = String(body.title || '').trim().slice(0, 120);
+        const lyrics = String(body.body || '');
+        if (!id || !title || lyrics.length > 100000 || !controllerState.items?.some((item) => item.id === id && item.type === 'song')) return controllerJson(response, 400, { error: 'Choose a song and enter a valid title and lyrics.' });
+        const style = body.lyricsStyle && typeof body.lyricsStyle === 'object' ? body.lyricsStyle : {};
+        const fontFamily = ['Arial','Inter','Georgia','Verdana','Tahoma','Trebuchet MS'].includes(style.fontFamily) ? style.fontFamily : 'Arial';
+        const fontSize = Math.max(28, Math.min(100, Number(style.fontSize) || 62));
+        const fontColor = /^#[0-9a-f]{6}$/i.test(String(style.fontColor || '')) ? String(style.fontColor) : '#ffffff';
+        const textAlign = ['left','center','right'].includes(style.textAlign) ? style.textAlign : 'center';
+        const verticalPosition = Math.max(10, Math.min(90, Number(style.verticalPosition) || 50));
+        const horizontalPosition = Math.max(10, Math.min(90, Number(style.horizontalPosition) || 50));
+        const lyricsStyle = { fontFamily, fontSize, fontColor, textAlign, verticalPosition, horizontalPosition, bold: Boolean(style.bold), italic: Boolean(style.italic) };
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'song-save', id, title, body: lyrics, lyricsStyle });
+        return controllerJson(response, 202, { accepted: true });
+      }
+      if (request.method === 'POST' && pathname === '/api/online/search') {
+        const body = await readControllerBody(request);
+        const query = String(body.query || '').trim();
+        if (query.length < 2 || query.length > 100) return controllerJson(response, 400, { error: 'Enter between 2 and 100 characters to search.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'online-search', query });
+        return controllerJson(response, 202, { accepted: true });
+      }
+      if (request.method === 'POST' && pathname === '/api/online/select') {
+        const body = await readControllerBody(request);
+        const candidate = (controllerState.onlineResults || []).find((item) => item.id === body.id && item.provider === body.provider);
+        if (!candidate) return controllerJson(response, 404, { error: 'Online search result is no longer available. Search again.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'online-select', id: candidate.id, provider: candidate.provider });
+        return controllerJson(response, 202, { accepted: true });
+      }
+      if (request.method === 'POST' && pathname === '/api/online/add') {
+        if (!controllerState.onlinePreview) return controllerJson(response, 409, { error: 'Preview an online song first.' });
+        if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'online-add' });
+        return controllerJson(response, 202, { accepted: true });
+      }
       if (request.method === 'POST' && pathname === '/api/action') {
         const body = await readControllerBody(request);
         const allowed = ['openDisplay', 'chooseBackground', 'startNdi', 'stopNdi', 'importPowerPoint'];
@@ -1404,11 +1460,19 @@ ipcMain.handle('churchflow:controller-state', (_event, state) => {
   if (!state || typeof state !== 'object') return false;
   controllerState = {
     selectedTitle: String(state.selectedTitle || '').slice(0, 160),
+    selectedId: String(state.selectedId || '').slice(0, 100),
     slideIndex: Math.max(0, Number(state.slideIndex) || 0),
     slideCount: Math.max(0, Number(state.slideCount) || 0),
+    selectedSlides: Array.isArray(state.selectedSlides) ? state.selectedSlides.slice(0, 200).map((slide, index) => ({ index, text: String(slide?.text || '').slice(0, 1600) })) : [],
+    selectedSongBody: String(state.selectedSongBody || '').slice(0, 100000),
+    selectedSongStyle: state.selectedSongStyle && typeof state.selectedSongStyle === 'object' ? state.selectedSongStyle : {},
+    onlineResults: Array.isArray(state.onlineResults) ? state.onlineResults.slice(0, 40).map((item) => ({ id: String(item.id || '').slice(0, 100), title: String(item.title || '').slice(0, 160), artist: String(item.artist || '').slice(0, 160), provider: String(item.provider || '').slice(0, 40), source: String(item.source || '').slice(0, 80), number: String(item.number || '').slice(0, 20), category: String(item.category || '').slice(0, 80) })) : [],
+    onlineStatus: String(state.onlineStatus || '').slice(0, 500),
+    onlinePreview: state.onlinePreview && typeof state.onlinePreview === 'object' ? { title: String(state.onlinePreview.title || '').slice(0, 160), artist: String(state.onlinePreview.artist || '').slice(0, 160), body: String(state.onlinePreview.body || '').slice(0, 100000), source: String(state.onlinePreview.source || '').slice(0, 80) } : null,
     liveTitle: String(state.liveTitle || '').slice(0, 160),
     liveIndex: Math.max(0, Number(state.liveIndex) || 0),
     liveBlank: Boolean(state.liveBlank),
+    livePreview: typeof state.livePreview === 'string' ? state.livePreview.slice(0, 900000) : '',
     items: Array.isArray(state.items) ? state.items.slice(0, 500).map((item) => ({ id: String(item.id).slice(0, 100), title: String(item.title || '').slice(0, 160), type: String(item.type || 'song').slice(0, 30), slideCount: Math.max(0, Number(item.slideCount) || 0) })) : [],
     service: Array.isArray(state.service) ? state.service.slice(0, 200).map((id) => String(id).slice(0, 100)) : [],
     outputMode: state.outputMode === 'lower-third' ? 'lower-third' : 'full',
@@ -1431,6 +1495,11 @@ if (!hasSingleInstanceLock) {
 }
 
 app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    const trustedAppWindow = Boolean(mainWindow && !mainWindow.isDestroyed() && webContents === mainWindow.webContents);
+    const cameraOnly = permission === 'media' && Array.isArray(details?.mediaTypes) && details.mediaTypes.includes('video') && !details.mediaTypes.includes('audio');
+    callback(trustedAppWindow && cameraOnly);
+  });
   if (!hasSingleInstanceLock) return;
   createWindow();
   if (app.isPackaged) {

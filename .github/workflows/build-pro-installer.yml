@@ -2,11 +2,13 @@ name: Build and publish private ChurchFlow Pro installer
 
 on:
   workflow_dispatch:
-  push:
+  workflow_run:
+    workflows:
+      - Build and publish ChurchFlow for Windows
+    types:
+      - completed
     branches:
       - main
-    paths:
-      - .github/workflows/build-pro-installer.yml
 
 permissions:
   contents: read
@@ -17,6 +19,7 @@ concurrency:
 
 jobs:
   build-and-upload:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: windows-2022
     timeout-minutes: 45
     env:
@@ -30,13 +33,6 @@ jobs:
         uses: actions/checkout@v5
         with:
           ref: main
-
-      - name: Verify private upload credential is configured
-        shell: pwsh
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:SUPABASE_SERVICE_ROLE_KEY)) {
-            throw "Missing SUPABASE_SERVICE_ROLE_KEY repository secret. An authorised project administrator must configure it before publishing the private Pro installer."
-          }
 
       - name: Set up Node.js 24 LTS
         uses: actions/setup-node@v5
@@ -84,9 +80,16 @@ jobs:
           name: ChurchFlow-Pro-Installer-Test-${{ env.CHURCHFLOW_PRO_VERSION }}
           path: dist-pro/ChurchFlow-Pro-Setup-${{ env.CHURCHFLOW_PRO_VERSION }}-x64.exe
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
+
+      - name: Keep the Pro installer available as a build artifact when private storage is not configured
+        if: ${{ env.SUPABASE_SERVICE_ROLE_KEY == '' }}
+        shell: pwsh
+        run: |
+          "The ChurchFlow Pro installer was built and attached to this workflow run. Private website downloads remain disabled until an authorised administrator configures SUPABASE_SERVICE_ROLE_KEY." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       - name: Upload installer in private storage-sized chunks
+        if: ${{ env.SUPABASE_SERVICE_ROLE_KEY != '' }}
         shell: pwsh
         run: |
           $installer = (Resolve-Path "dist-pro/ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe").Path

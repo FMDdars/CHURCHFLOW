@@ -1,13 +1,38 @@
-# Private ChurchFlow Pro distribution package.
-# Keep the same app identity and update channel as ChurchFlow: Pro access is
-# granted by the signed-in account's server-validated entitlement, not by a
-# client-side build flag.
+# Complete private ChurchFlow Pro Windows installer configuration.
+# The app identity remains shared with Free so Pro unlocks through the signed-in,
+# server-validated entitlement rather than a client-side installer flag.
 appId: org.churchflow.presentation
 productName: ChurchFlow
+asar: true
+asarUnpack:
+  - native/ndi/build/Release/**/*.node
 directories:
   output: dist-pro
+files:
+  - index.html
+  - manifest.webmanifest
+  - display.html
+  - src/**/*
+  - assets/**/*
+  - native/ndi/**/*
+  - main.js
+  - preload.js
+  - package.json
+  - README.md
 win:
   target:
     - nsis
+  icon: assets/churchflow.ico
 nsis:
+  oneClick: false
+  perMachine: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: ChurchFlow Pro
   artifactName: ChurchFlow-Pro-Setup-${version}-${arch}.${ext}
+  allowElevation: true
+  include: build/ndi-runtime-installer.nsh
+extraResources:
+  - from: NDI 6 Runtime.exe
+    to: NDI 6 Runtime.exe
