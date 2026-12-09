@@ -13,6 +13,7 @@ const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 const proConfig = require('./src/pro-config.js');
 const { ObsWebSocketClient, isPrivateIPv4, validateRtmpServerUrl } = require('./src/obs-websocket-client.js');
+const controllerAccess = require('./src/controller-access.js');
 
 // Stable feature identifiers shared by the desktop's Pro feature gates.
 const PRO_FEATURE_KEYS = new Set([
@@ -1516,13 +1517,24 @@ ipcMain.handle('churchflow:ndi-stop', () => {
 // Authenticated local-network Web Controller. The server is opt-in and never
 // exposes Electron IPC directly; it accepts a small allowlist of presentation commands.
 let controllerServer = null;
-let controllerToken = null;
-let controllerPairCode = null;
+let controllerPairCodes = null;
+const controllerSessions = new Map();
+const CONTROLLER_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 let controllerQrDataUrl = null;
 const controllerPairAttempts = new Map();
 let controllerState = { connected: false, updatedAt: 0 };
 const CONTROLLER_PORT = 47821;
 const CONTROLLER_COMMANDS = new Set(['previous', 'next', 'go-live', 'blackout', 'clear']);
+const CONTROLLER_ROLES = ['admin', 'operator', 'pastor', 'viewer'];
+function controllerSessionSummaries() {
+  const now = Date.now();
+  for (const [token, session] of controllerSessions) if (now - session.lastSeenAt > CONTROLLER_SESSION_TTL_MS) controllerSessions.delete(token);
+  return [...controllerSessions.values()].map((session) => ({ id: session.id, role: session.role, name: session.name, connectedAt: session.connectedAt, lastSeenAt: session.lastSeenAt }));
+}
+function controllerStatusPayload(running = Boolean(controllerServer)) {
+  const codes = controllerPairCodes ? { ...controllerPairCodes } : null;
+  return { running, port: CONTROLLER_PORT, addresses: running ? controllerAddresses() : [], pairingCode: codes?.operator || null, pairingCodes: codes, qrDataUrl: running ? controllerQrDataUrl : null, sessions: running ? controllerSessionSummaries() : [] };
+}
 
 function controllerAddresses() {
   const addresses = [];
@@ -1551,15 +1563,15 @@ async function readControllerBody(request) {
   return body ? JSON.parse(body) : {};
 }
 async function startControllerServer() {
-  if (controllerServer) return { running: true, port: CONTROLLER_PORT, token: controllerToken, pairingCode: controllerPairCode, qrDataUrl: controllerQrDataUrl, addresses: controllerAddresses() };
-  controllerToken = crypto.randomBytes(32).toString('base64url');
-  controllerPairCode = String(crypto.randomInt(0, 100000000)).padStart(8, '0');
+  if (controllerServer) return controllerStatusPayload(true);
+  controllerPairCodes = Object.fromEntries(CONTROLLER_ROLES.map((role) => [role, String(crypto.randomInt(0, 100000000)).padStart(8, '0')]));
   const addresses = controllerAddresses();
   if (!addresses.length) throw new Error('ChurchFlow Web Controller requires an active private IPv4 LAN connection. Connect to the church Wi-Fi or Ethernet network and try again.');
   const bindAddress = addresses[0];
   const qrHost = bindAddress;
   const qrUrl = new URL(`http://${qrHost}:${CONTROLLER_PORT}/controller`);
-  qrUrl.searchParams.set('code', controllerPairCode);
+  qrUrl.searchParams.set('code', controllerPairCodes.operator);
+  qrUrl.searchParams.set('role', 'operator');
   controllerQrDataUrl = await QRCode.toDataURL(qrUrl.toString(), { errorCorrectionLevel: 'M', margin: 1, width: 240 });
   controllerServer = http.createServer(async (request, response) => {
     try {
@@ -1581,27 +1593,44 @@ async function startControllerServer() {
         if (attempt.blockedUntil > now) return controllerJson(response, 429, { error: 'Too many pairing attempts. Wait five minutes and try again.' });
         const body = await readControllerBody(request);
         const suppliedCode = String(body.code || '');
-        const expectedCode = String(controllerPairCode || '');
-        const valid = /^\d{8}$/.test(suppliedCode) && suppliedCode.length === expectedCode.length
+        const role = String(body.role || 'operator');
+        const expectedCode = String(controllerPairCodes?.[role] || '');
+        const name = String(body.name || '').trim().replace(/[<>\u0000-\u001f]/g, '').slice(0, 48);
+        const valid = CONTROLLER_ROLES.includes(role) && name.length > 0 && /^\d{8}$/.test(suppliedCode) && suppliedCode.length === expectedCode.length
           && crypto.timingSafeEqual(Buffer.from(suppliedCode), Buffer.from(expectedCode));
         if (!valid) {
           attempt.failures += 1;
           if (attempt.failures >= 5) { attempt.failures = 0; attempt.blockedUntil = now + 5 * 60 * 1000; }
           controllerPairAttempts.set(ip, attempt);
-          return controllerJson(response, 401, { error: 'Pairing code is incorrect or expired.' });
+          return controllerJson(response, 401, { error: 'Pairing code, assigned role or operator name is incorrect.' });
         }
+        if (controllerSessions.size >= 12) return controllerJson(response, 429, { error: 'The controller already has 12 paired devices. Revoke an inactive session first.' });
         controllerPairAttempts.delete(ip);
-        return controllerJson(response, 200, { token: controllerToken });
+        const token = crypto.randomBytes(32).toString('base64url');
+        const nowConnected = Date.now();
+        const session = { id: crypto.randomUUID(), role, name, connectedAt: nowConnected, lastSeenAt: nowConnected };
+        controllerSessions.set(token, session);
+        return controllerJson(response, 200, { token, role, name, sessionId: session.id });
       }
       if (!['GET', 'POST'].includes(request.method)) return controllerJson(response, 405, { error: 'Method not allowed.' });
       const supplied = String(request.headers.authorization || '').replace(/^Bearer\s+/i, '');
-      const suppliedBuffer = Buffer.from(supplied);
-      const expectedBuffer = Buffer.from(controllerToken || '');
-      if (!controllerToken || suppliedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(suppliedBuffer, expectedBuffer)) {
-        return controllerJson(response, 401, { error: 'Pairing code is invalid.' });
+      const controllerSession = controllerSessions.get(supplied);
+      if (!controllerSession || Date.now() - controllerSession.lastSeenAt > CONTROLLER_SESSION_TTL_MS) {
+        if (controllerSession) controllerSessions.delete(supplied);
+        return controllerJson(response, 401, { error: 'This controller session has expired or was revoked. Pair this device again.' });
       }
-      if (request.method === 'GET' && pathname === '/api/state') return controllerJson(response, 200, controllerState);
-      if (request.method === 'GET' && pathname === '/api/library') return controllerJson(response, 200, { items: controllerState.items || [], service: controllerState.service || [], selectedId: controllerState.selectedId || null, selectedSlides: controllerState.selectedSlides || [], selectedSongBody: controllerState.selectedSongBody || '', selectedSongStyle: controllerState.selectedSongStyle || {} });
+      controllerSession.lastSeenAt = Date.now();
+      if (pathname !== '/api/pair' && !controllerAccess.canAccessRoute(controllerSession.role, pathname)) {
+        return controllerJson(response, 403, { error: 'Your assigned ' + controllerAccess.ROLE_NAMES[controllerSession.role] + ' role does not have permission for this action.' });
+      }
+      if (request.method === 'GET' && pathname === '/api/state') return controllerJson(response, 200, { ...controllerState, controllerRole: controllerSession.role, controllerName: controllerSession.name });
+      if (request.method === 'GET' && pathname === '/api/library') {
+        const items = controllerSession.role === 'pastor'
+          ? (controllerState.items || []).filter((item) => item.id === controllerState.selectedId)
+          : (controllerState.items || []);
+        const service = controllerSession.role === 'pastor' ? [] : (controllerState.service || []);
+        return controllerJson(response, 200, { items, service, selectedId: controllerState.selectedId || null, selectedSlides: controllerState.selectedSlides || [], selectedSongBody: controllerState.selectedSongBody || '', selectedSongStyle: controllerState.selectedSongStyle || {} });
+      }
       if (request.method === 'POST' && pathname === '/api/slide/select') {
         const body = await readControllerBody(request);
         const index = Number(body.index);
@@ -1698,6 +1727,7 @@ async function startControllerServer() {
       if (request.method === 'POST' && pathname === '/api/command') {
         const body = await readControllerBody(request);
         if (!CONTROLLER_COMMANDS.has(body.command)) return controllerJson(response, 400, { error: 'Unsupported controller command.' });
+        if (!controllerAccess.canRunCommand(controllerSession.role, body.command)) return controllerJson(response, 403, { error: 'Your assigned role cannot run this command.' });
         if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
         mainWindow.webContents.send('churchflow:controller-command', body.command);
         return controllerJson(response, 202, { accepted: true });
@@ -1711,17 +1741,23 @@ async function startControllerServer() {
     controllerServer.once('error', reject);
     controllerServer.listen(CONTROLLER_PORT, bindAddress, resolve);
   });
-  return { running: true, port: CONTROLLER_PORT, token: controllerToken, pairingCode: controllerPairCode, qrDataUrl: controllerQrDataUrl, addresses: [bindAddress] };
+  return controllerStatusPayload(true);
 }
 function stopControllerServer() {
   if (controllerServer) controllerServer.close();
-  controllerServer = null; controllerToken = null; controllerPairCode = null; controllerQrDataUrl = null; controllerPairAttempts.clear();
+  controllerServer = null; controllerPairCodes = null; controllerSessions.clear(); controllerQrDataUrl = null; controllerPairAttempts.clear();
   return { running: false };
 }
 
 ipcMain.handle('churchflow:controller-start', startControllerServer);
 ipcMain.handle('churchflow:controller-stop', stopControllerServer);
-ipcMain.handle('churchflow:controller-status', () => ({ running: Boolean(controllerServer), port: CONTROLLER_PORT, addresses: controllerServer ? controllerAddresses() : [], pairingCode: controllerServer ? controllerPairCode : null, qrDataUrl: controllerServer ? controllerQrDataUrl : null }));
+ipcMain.handle('churchflow:controller-status', () => controllerStatusPayload(Boolean(controllerServer)));
+ipcMain.handle('churchflow:controller-revoke-session', (_event, sessionId) => {
+  const entry = [...controllerSessions.entries()].find(([, session]) => session.id === String(sessionId || ''));
+  if (!entry) return { revoked: false, sessions: controllerSessionSummaries() };
+  controllerSessions.delete(entry[0]);
+  return { revoked: true, sessions: controllerSessionSummaries() };
+});
 ipcMain.handle('churchflow:controller-state', (_event, state) => {
   if (!state || typeof state !== 'object') return false;
   controllerState = {
