@@ -112,6 +112,46 @@
     finally { busy = false; controls(); }
   });
   sceneSelect.addEventListener('change', controls);
+  const rtmpServer = $('obsRtmpServer'), rtmpKey = $('obsRtmpKey'), rtmpStatus = $('obsRtmpStatus');
+  const rtmpSave = $('obsRtmpSave'), rtmpApply = $('obsRtmpApply'), rtmpStart = $('obsRtmpStart'), rtmpStop = $('obsRtmpStop');
+  async function refreshRtmpConfig() {
+    try {
+      const config = await desktop.obsRtmpConfigGet();
+      if (rtmpStatus) rtmpStatus.textContent = config.configured ? 'RTMP destination saved securely. The stream key is not displayed.' : 'Save an RTMP server URL and stream key to configure the OBS encoder.';
+    } catch (error) { if (rtmpStatus) rtmpStatus.textContent = error.message || 'RTMP destination status unavailable.'; }
+  }
+  rtmpSave?.addEventListener('click', async () => {
+    if (!allowed || busy) return;
+    busy = true; controls();
+    try {
+      await desktop.obsRtmpConfigSave({ server: rtmpServer.value.trim(), streamKey: rtmpKey.value });
+      rtmpKey.value = '';
+      rtmpStatus.textContent = 'RTMP destination and stream key saved encrypted on this computer.';
+    } catch (error) { rtmpStatus.textContent = error.message || 'Could not save RTMP destination.'; }
+    finally { busy = false; controls(); }
+  });
+  rtmpApply?.addEventListener('click', async () => {
+    if (!allowed || busy) return;
+    busy = true; controls(); rtmpStatus.textContent = 'Applying RTMP destination to OBS…';
+    try { const result = await desktop.obsRtmpApply(); rtmpStatus.textContent = result.message || 'RTMP destination applied to OBS.'; }
+    catch (error) { rtmpStatus.textContent = error.message || 'Could not configure OBS RTMP destination.'; }
+    finally { busy = false; controls(); }
+  });
+  rtmpStart?.addEventListener('click', async () => {
+    if (!allowed || busy) return;
+    busy = true; controls(); rtmpStatus.textContent = 'Applying destination and starting OBS RTMP stream…';
+    try { const result = await desktop.obsRtmpStart(); paintState(result); rtmpStatus.textContent = result.streamActive ? 'OBS RTMP stream is active.' : 'OBS accepted the RTMP start request; confirm stream status in OBS.'; }
+    catch (error) { rtmpStatus.textContent = error.message || 'Could not start RTMP stream.'; }
+    finally { busy = false; controls(); }
+  });
+  rtmpStop?.addEventListener('click', async () => {
+    if (!allowed || busy) return;
+    busy = true; controls(); rtmpStatus.textContent = 'Stopping OBS RTMP stream…';
+    try { const result = await desktop.obsRtmpStop(); paintState(result); rtmpStatus.textContent = 'OBS RTMP stop request completed.'; }
+    catch (error) { rtmpStatus.textContent = error.message || 'Could not stop RTMP stream.'; }
+    finally { busy = false; controls(); }
+  });
+  refreshRtmpConfig();
   refresh();
   window.setInterval(async () => {
     if (!allowed || busy || panel.hidden) return;
