@@ -92,6 +92,13 @@
       const result = await desktop.cloudBackupRestore();
       if (!result.exists) return false;
       if (!result.data || !Array.isArray(result.data.items)) throw new Error('The newer cloud backup did not contain a valid ChurchFlow library.');
+      const latestSnapshot = readSnapshot();
+      const latestHash = await hashSnapshot(latestSnapshot.raw);
+      if (!latestHash || latestHash !== currentHash) {
+        autoPaused = true;
+        showAuto('The local library changed while the remote backup was downloading. The restore was canceled to protect those local edits.', true);
+        return false;
+      }
       const restoredRaw = JSON.stringify(result.data);
       localStorage.setItem('churchflow-data', restoredRaw);
       lastBackupSnapshot = restoredRaw;
