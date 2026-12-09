@@ -2328,7 +2328,9 @@ app.whenReady().then(() => {
   });
   if (!hasSingleInstanceLock) return;
   createWindow();
-  resumeCloudRemoteHost().catch((error) => console.warn('Could not resume cloud controller host:', error.message));
+  if (mainWindow) mainWindow.webContents.once('did-finish-load', () => {
+    resumeCloudRemoteHost().catch((error) => console.warn('Could not resume cloud controller host:', error.message));
+  });
   if (app.isPackaged) {
     setTimeout(() => autoUpdater.checkForUpdates().catch((error) => publishUpdateState('error', { message: error.message })), 5000);
   }
