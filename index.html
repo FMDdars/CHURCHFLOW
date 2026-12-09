@@ -256,6 +256,15 @@
           <img id="controllerQrCode" class="controller-qr" alt="Scan to open ChurchFlow Web Controller">
           <div class="controller-pair-details"><span class="muted">8-digit pairing code</span><strong id="controllerPairingCode">••••••••</strong><button id="copyControllerCode" class="btn btn-subtle" type="button">Copy code</button></div>
         </div>
+        <section id="controllerRoleCodes" class="controller-role-codes" hidden aria-label="Role-specific pairing codes">
+          <h4>Pair multiple operators with assigned roles</h4>
+          <p class="muted">Share each code only with the person assigned to that role. Codes reset when the LAN controller is restarted.</p>
+          <div id="controllerRoleCodeList"></div>
+        </section>
+        <section id="controllerSessionsList" class="controller-sessions-list" hidden aria-label="Connected controller sessions">
+          <h4>Paired devices and operator sessions</h4>
+          <div id="controllerSessionRows"></div>
+        </section>
         <p class="muted">Scan the QR code with your phone camera. The code is generated for this session and changes whenever the controller is restarted. Only share it with trusted operators. ChurchFlow binds only to a private LAN address; use a trusted church network, not public Wi-Fi.</p>
         <p id="controllerRemoteStatus" class="muted">LAN controller: your phone and ChurchFlow computer must be connected to the same trusted local network.</p>
       </div></div>

@@ -1953,10 +1953,14 @@ async function refreshWebControllerSettings() {
   $('#enableWebController').hidden = enabled;
   $('#disableWebController').hidden = !enabled;
   const panel = $('#controllerPairingPanel');
+  const rolePanel = $('#controllerRoleCodes');
+  const sessionsPanel = $('#controllerSessionsList');
   if (!enabled) {
     $('#controllerAddress').textContent = 'The controller is currently disabled.';
     $('#controllerPairingCode').textContent = '••••••••';
     $('#controllerQrCode').removeAttribute('src'); panel.hidden = true;
+    rolePanel.hidden = true; sessionsPanel.hidden = true;
+    $('#controllerRoleCodeList').replaceChildren(); $('#controllerSessionRows').replaceChildren();
   } else {
     const addresses = [...new Set(state.addresses || [])];
     const links = addresses.map((host) => `http://${host}:${state.port}/controller`);
@@ -1966,6 +1970,38 @@ async function refreshWebControllerSettings() {
     $('#controllerPairingCode').textContent = state.pairingCode || '••••••••';
     if (state.qrDataUrl) $('#controllerQrCode').src = state.qrDataUrl;
     panel.hidden = !state.qrDataUrl;
+
+    const codeList = $('#controllerRoleCodeList');
+    codeList.replaceChildren();
+    const labels = { admin: 'Administrator', operator: 'Operator', pastor: 'Pastor mode', viewer: 'Monitor only' };
+    Object.entries(state.pairingCodes || {}).forEach(([role, code]) => {
+      const row = document.createElement('div'); row.className = 'controller-role-code-row';
+      const label = document.createElement('strong'); label.textContent = labels[role] || role;
+      const value = document.createElement('code'); value.textContent = code;
+      const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'btn btn-subtle'; copy.textContent = 'Copy';
+      copy.addEventListener('click', async () => { await navigator.clipboard.writeText(String(code)); copy.textContent = 'Copied'; });
+      row.append(label, value, copy); codeList.append(row);
+    });
+    rolePanel.hidden = !Object.keys(state.pairingCodes || {}).length;
+
+    const sessionRows = $('#controllerSessionRows');
+    sessionRows.replaceChildren();
+    (state.sessions || []).forEach((session) => {
+      const row = document.createElement('div'); row.className = 'controller-session-row';
+      const identity = document.createElement('div');
+      const name = document.createElement('strong'); name.textContent = session.name || 'Unnamed device';
+      const detail = document.createElement('small'); detail.textContent = `${labels[session.role] || session.role} · Last activity ${new Date(session.lastSeenAt).toLocaleTimeString()}`;
+      identity.append(name, detail);
+      const revoke = document.createElement('button'); revoke.type = 'button'; revoke.className = 'btn btn-subtle'; revoke.textContent = 'Revoke';
+      revoke.addEventListener('click', async () => {
+        revoke.disabled = true;
+        try { await window.churchflowDesktop.revokeWebControllerSession(session.id); await refreshWebControllerSettings(); }
+        catch (error) { $('#controllerAddress').textContent = error.message || 'Could not revoke the session.'; }
+        finally { revoke.disabled = false; }
+      });
+      row.append(identity, revoke); sessionRows.append(row);
+    });
+    sessionsPanel.hidden = !(state.sessions || []).length;
   }
 }
 $('#enableWebController').onclick = async () => {
@@ -1988,6 +2024,7 @@ $('#disableWebController').onclick = async () => {
   await refreshWebControllerSettings();
 };
 refreshWebControllerSettings();
+window.setInterval(() => { if (!$('#settingsDialog')?.open) return; refreshWebControllerSettings().catch(() => {}); }, 5000);
 
 
 // The appearance preference is stored separately from presentation content.

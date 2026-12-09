@@ -17,3 +17,7 @@
 .remote-online-meta{min-width:0;display:grid;gap:4px;flex:1}.remote-online-meta strong{font-size:13px;overflow-wrap:anywhere}
 #remoteOnlinePreview{margin-top:12px;padding:12px;border:1px solid #394a66;border-radius:9px;background:#0e1726}
 #remoteOnlineLyrics{max-height:260px;overflow:auto;white-space:pre-wrap;font:12px/1.55 inherit;color:#dce6f7}
+
+.role-pill{padding:6px 9px;border-radius:999px;background:#1b2b49;color:#b8ccff;font-size:11px;font-weight:700;white-space:nowrap}
+body[data-role="pastor"] .library,body[data-role="pastor"] .service,body[data-role="pastor"] .remote-song-editor,body[data-role="pastor"] .online-search,body[data-role="pastor"] .output-controls,body[data-role="operator"] .output-controls{display:none!important}
+body[data-role="viewer"] .transport,body[data-role="viewer"] .actions,body[data-role="viewer"] .library,body[data-role="viewer"] .service,body[data-role="viewer"] .selected-slides,body[data-role="viewer"] .remote-song-editor,body[data-role="viewer"] .online-search,body[data-role="viewer"] .output-controls{display:none!important}
