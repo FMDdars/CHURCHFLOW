@@ -482,8 +482,26 @@ async function checkProFeatureAccess(featureKey) {
 }
 
 const CLOUD_BACKUP_REVISION_PATH = () => path.join(app.getPath('userData'), 'churchflow-cloud-backup-revision.json');
+const CLOUD_BACKUP_PASSPHRASE_PATH = () => path.join(app.getPath('userData'), 'churchflow-cloud-backup-passphrase.bin');
 const CLOUD_BACKUP_MAX_BYTES = 8 * 1024 * 1024;
 const CLOUD_BACKUP_MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024;
+function storedCloudBackupPassphrase() {
+  const file = CLOUD_BACKUP_PASSPHRASE_PATH();
+  if (!safeStorage.isEncryptionAvailable() || !fs.existsSync(file)) return null;
+  try { return safeStorage.decryptString(fs.readFileSync(file)); }
+  catch { throw new Error('The saved automatic-backup passphrase could not be unlocked by Windows secure storage. Re-enter it to enable automatic backups again.'); }
+}
+function configureCloudBackupPassphrase(passphrase) {
+  const password = String(passphrase || '');
+  if (password.length < 12 || password.length > 256) throw new Error('Use a backup passphrase of at least 12 characters.');
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows secure storage is unavailable. Automatic backup cannot safely remember your passphrase on this computer.');
+  fs.mkdirSync(path.dirname(CLOUD_BACKUP_PASSPHRASE_PATH()), { recursive: true });
+  const encrypted = safeStorage.encryptString(password);
+  fs.writeFileSync(CLOUD_BACKUP_PASSPHRASE_PATH(), encrypted, { mode: 0o600 });
+}
+function clearCloudBackupPassphrase() {
+  try { fs.unlinkSync(CLOUD_BACKUP_PASSPHRASE_PATH()); } catch (error) { if (error?.code !== 'ENOENT') throw error; }
+}
 function cloudBackupRevision() {
   try { const value = JSON.parse(fs.readFileSync(CLOUD_BACKUP_REVISION_PATH(), 'utf8')); return Number.isSafeInteger(value.revision) && value.revision >= 0 ? value.revision : 0; }
   catch { return 0; }
@@ -578,7 +596,9 @@ ipcMain.handle('churchflow:cloud-backup-save', async (_event, request) => {
   const access = await checkProFeatureAccess('cloud-backup');
   if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
   const archive = await createCloudBackupArchive(request?.data);
-  const ciphertext = encryptCloudBackup(archive, request?.passphrase);
+  const backupPassphrase = typeof request?.passphrase === 'string' && request.passphrase.length ? request.passphrase : storedCloudBackupPassphrase();
+  if (!backupPassphrase) throw new Error('Enter your backup passphrase or enable automatic backup on this computer.');
+  const ciphertext = encryptCloudBackup(archive, backupPassphrase);
   const result = await proFunction('cloud-backup', { action: 'save', deviceId: getProDeviceId(), formatVersion: 1, expectedRevision: cloudBackupRevision(), ciphertext });
   fs.mkdirSync(path.dirname(CLOUD_BACKUP_REVISION_PATH()), { recursive: true });
   fs.writeFileSync(CLOUD_BACKUP_REVISION_PATH(), JSON.stringify({ revision: result.revision, updatedAt: result.updatedAt }), { mode: 0o600 });
@@ -589,13 +609,32 @@ ipcMain.handle('churchflow:cloud-backup-restore', async (_event, passphrase) => 
   if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
   const remote = await proFunction('cloud-backup', { action: 'restore', deviceId: getProDeviceId() });
   if (!remote.exists) return { exists: false, revision: 0 };
-  const archive = decryptCloudBackup(remote.ciphertext, passphrase);
+  const backupPassphrase = typeof passphrase === 'string' && passphrase.length ? passphrase : storedCloudBackupPassphrase();
+  if (!backupPassphrase) throw new Error('Enter the backup passphrase or enable automatic backup on this computer.');
+  const archive = decryptCloudBackup(remote.ciphertext, backupPassphrase);
   const data = await restoreCloudBackupFiles(archive);
   fs.mkdirSync(path.dirname(CLOUD_BACKUP_REVISION_PATH()), { recursive: true });
   fs.writeFileSync(CLOUD_BACKUP_REVISION_PATH(), JSON.stringify({ revision: remote.revision, updatedAt: remote.updatedAt }), { mode: 0o600 });
   return { exists: true, revision: remote.revision, updatedAt: remote.updatedAt, data };
 });
 
+
+ipcMain.handle('churchflow:cloud-backup-auto-status', async () => {
+  const access = await checkProFeatureAccess('cloud-backup');
+  return { allowed: access.allowed === true, enabled: access.allowed === true && fs.existsSync(CLOUD_BACKUP_PASSPHRASE_PATH()), secureStorageAvailable: safeStorage.isEncryptionAvailable() };
+});
+ipcMain.handle('churchflow:cloud-backup-auto-configure', async (_event, passphrase) => {
+  const access = await checkProFeatureAccess('cloud-backup');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
+  configureCloudBackupPassphrase(passphrase);
+  return { enabled: true, secureStorageAvailable: true };
+});
+ipcMain.handle('churchflow:cloud-backup-auto-disable', async () => {
+  const access = await checkProFeatureAccess('cloud-backup');
+  if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
+  clearCloudBackupPassphrase();
+  return { enabled: false };
+});
 
 const TEAM_MEDIA_MAX_BYTES = 300 * 1024 * 1024;
 const TEAM_MEDIA_ROOT = () => path.join(app.getPath('userData'), 'team-media');
