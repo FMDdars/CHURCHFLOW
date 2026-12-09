@@ -28,7 +28,7 @@ Deno.serve(async(req)=>{
  if(!active(entitlement))return reply({error:"The team's ChurchFlow Pro subscription is not active."},403);
  const action=String(body.action||"");
  if(action==="list"){
-  const {data,error}=await admin.from("church_team_services").select("id,title,scheduled_for,notes,service_order,created_by,created_at,updated_at").eq("team_id",device.team_id).is("archived_at",null).order("scheduled_for",{ascending:true,nullsFirst:false}).order("updated_at",{ascending:false}).limit(100);
+  const {data,error}=await admin.from("church_team_services").select("id,title,scheduled_for,schedule_timezone,notes,service_order,created_by,created_at,updated_at").eq("team_id",device.team_id).is("archived_at",null).order("scheduled_for",{ascending:true,nullsFirst:false}).order("updated_at",{ascending:false}).limit(100);
   if(error)return reply({error:"Could not load the shared service plans."},500);
   return reply({plans:(data||[]).map((plan:any)=>({...plan,canDelete:plan.created_by===authenticatedUserId||["owner","admin"].includes(membership.role)}))});
  }
@@ -37,6 +37,9 @@ Deno.serve(async(req)=>{
   const scheduledDate=body.scheduledFor?new Date(String(body.scheduledFor)):null;
   if(scheduledDate&&!Number.isFinite(scheduledDate.getTime()))return reply({error:"Choose a valid service date and time."},400);
   const scheduledFor=scheduledDate?scheduledDate.toISOString():null;
+  const scheduleTimezone=String(body.scheduleTimezone||"UTC").trim();
+  if(scheduleTimezone.length>80)return reply({error:"Enter a valid IANA time-zone name."},400);
+  try{new Intl.DateTimeFormat("en-US",{timeZone:scheduleTimezone}).format(new Date())}catch{return reply({error:"Enter a valid IANA time-zone name, such as Africa/Lagos."},400)}
   const order=Array.isArray(body.serviceOrder)?body.serviceOrder.slice(0,200):null;
   if(title.length<2||!order||order.length>200)return reply({error:"Enter a plan title and a valid service order."},400);
   const safeOrder=[];
@@ -49,14 +52,18 @@ Deno.serve(async(req)=>{
   if(JSON.stringify(safeOrder).length>24000)return reply({error:"This service plan is too large to sync."},413);
   if(id){
    if(!uuid(id))return reply({error:"Invalid service plan."},400);
-   const {data:existing,error}=await admin.from("church_team_services").select("id,created_by").eq("id",id).eq("team_id",device.team_id).maybeSingle();
+   const expectedUpdatedAt=String(body.expectedUpdatedAt||"");
+   if(!expectedUpdatedAt||!Number.isFinite(new Date(expectedUpdatedAt).getTime()))return reply({error:"Refresh the plans before editing so the latest revision can be checked."},409);
+   const {data:existing,error}=await admin.from("church_team_services").select("id,created_by,updated_at").eq("id",id).eq("team_id",device.team_id).maybeSingle();
    if(error||!existing)return reply({error:"Service plan not found."},404);
    if(existing.created_by!==authenticatedUserId&&!["owner","admin"].includes(membership.role))return reply({error:"Only the plan creator or a team administrator can update this plan."},403);
-   const {data,error:updateError}=await admin.from("church_team_services").update({title,scheduled_for:scheduledFor,notes,service_order:safeOrder,updated_at:new Date().toISOString()}).eq("id",id).select("id,title,scheduled_for,notes,service_order,created_by,created_at,updated_at").single();
-   if(updateError||!data)return reply({error:"Could not update the shared service plan."},500);
+   if(new Date(existing.updated_at).getTime()!==new Date(expectedUpdatedAt).getTime())return reply({error:"This service plan was changed by another team member. Refresh the plans before editing again."},409);
+   const {data,error:updateError}=await admin.from("church_team_services").update({title,scheduled_for:scheduledFor,schedule_timezone:scheduleTimezone,notes,service_order:safeOrder,updated_at:new Date().toISOString()}).eq("id",id).eq("updated_at",existing.updated_at).select("id,title,scheduled_for,schedule_timezone,notes,service_order,created_by,created_at,updated_at").maybeSingle();
+   if(updateError)return reply({error:"Could not update the shared service plan."},500);
+   if(!data)return reply({error:"This service plan was changed by another team member. Refresh the plans before editing again."},409);
    return reply({saved:true,plan:data});
   }
-  const {data,error:insertError}=await admin.from("church_team_services").insert({team_id:device.team_id,created_by:authenticatedUserId,title,scheduled_for:scheduledFor,notes,service_order:safeOrder}).select("id,title,scheduled_for,notes,service_order,created_by,created_at,updated_at").single();
+  const {data,error:insertError}=await admin.from("church_team_services").insert({team_id:device.team_id,created_by:authenticatedUserId,title,scheduled_for:scheduledFor,schedule_timezone:scheduleTimezone,notes,service_order:safeOrder}).select("id,title,scheduled_for,schedule_timezone,notes,service_order,created_by,created_at,updated_at").single();
   if(insertError||!data)return reply({error:"Could not save the shared service plan."},500);
   return reply({saved:true,plan:data});
  }

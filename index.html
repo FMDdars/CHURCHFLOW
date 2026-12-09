@@ -39,8 +39,11 @@
           <div class="team-service-plan-form">
             <label>Service title<input id="teamServiceTitle" type="text" maxlength="120" placeholder="e.g. Sunday worship service"></label>
             <label>Scheduled date and time<input id="teamServiceDate" type="datetime-local"></label>
+            <label>Time zone (IANA name)<input id="teamServiceTimezone" type="text" maxlength="80" value="Africa/Lagos" spellcheck="false" placeholder="Africa/Lagos"></label>
+            <p class="muted">The selected time zone is saved with the plan, so team members in other locations see the same service time.</p>
             <label>Operator notes<textarea id="teamServiceNotes" rows="2" maxlength="2000" placeholder="Preparation notes for the team…"></textarea></label>
             <button id="teamServiceSave" class="btn btn-primary full" type="button">Save service plan to cloud</button>
+            <button id="teamServiceCancelEdit" class="btn btn-subtle full" type="button" hidden>Cancel editing</button>
           </div>
           <p id="teamServiceStatus" class="muted" role="status">Checking team cloud access…</p>
           <div id="teamServicePlanList" class="team-service-plan-list"></div>

@@ -1985,6 +1985,76 @@ window.setInterval(publishWebControllerState, 700);
 window.setInterval(refreshControllerPreview, 1500);
 window.addEventListener('load', publishWebControllerState, { once: true });
 
+const TEAM_SERVICE_CACHE_KEY = 'churchflow-team-service-plans-cache-v1';
+let editingTeamServiceId = null;
+let editingTeamServiceUpdatedAt = null;
+function currentScheduleTimezone() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+}
+function validScheduleTimezone(value) {
+  const zone = String(value || '').trim();
+  try { new Intl.DateTimeFormat('en-US', { timeZone: zone }).format(new Date()); return zone; }
+  catch { throw new Error('Enter a valid IANA time-zone name, such as Africa/Lagos.'); }
+}
+function dateTimePartsInZone(date, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone, year:'numeric', month:'2-digit', day:'2-digit',
+    hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+  }).formatToParts(date);
+  return Object.fromEntries(parts.filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]));
+}
+function localDateTimeInZone(iso, timeZone) {
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return '';
+  const p = dateTimePartsInZone(date, timeZone);
+  return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute;
+}
+function zonedDateTimeToIso(value, timeZone) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(value || ''));
+  if (!match) throw new Error('Choose a valid service date and time.');
+  const target = Date.UTC(Number(match[1]), Number(match[2])-1, Number(match[3]), Number(match[4]), Number(match[5]));
+  let candidate = target;
+  for (let attempt=0; attempt<5; attempt++) {
+    const p = dateTimePartsInZone(new Date(candidate), timeZone);
+    const represented = Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day),Number(p.hour),Number(p.minute));
+    const delta = target - represented;
+    if (!delta) break;
+    candidate += delta;
+  }
+  const final = dateTimePartsInZone(new Date(candidate), timeZone);
+  if (final.year!==match[1] || final.month!==match[2] || final.day!==match[3] || final.hour!==match[4] || final.minute!==match[5]) {
+    throw new Error('That local time does not exist in the selected time zone because of a clock change. Choose another time.');
+  }
+  return new Date(candidate).toISOString();
+}
+function formatTeamSchedule(iso, timeZone) {
+  if (!iso) return 'Date not scheduled';
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return 'Invalid schedule date';
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      timeZone: validScheduleTimezone(timeZone || 'UTC'),
+      year:'numeric', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short'
+    }).format(date);
+  } catch { return date.toLocaleString() + ' · UTC'; }
+}
+function readCachedTeamServicePlans() {
+  try {
+    const value = JSON.parse(localStorage.getItem(TEAM_SERVICE_CACHE_KEY) || 'null');
+    return value && Array.isArray(value.plans) ? value : null;
+  } catch { return null; }
+}
+function cacheTeamServicePlans(plans) {
+  try { localStorage.setItem(TEAM_SERVICE_CACHE_KEY, JSON.stringify({ plans: (plans || []).slice(0,100), syncedAt: new Date().toISOString() })); }
+  catch (error) { console.warn('Could not cache shared service plans locally:', error); }
+}
+function resetTeamServiceEditor() {
+  editingTeamServiceId = null; editingTeamServiceUpdatedAt = null;
+  $('#teamServiceTitle').value = ''; $('#teamServiceDate').value = ''; $('#teamServiceNotes').value = '';
+  $('#teamServiceTimezone').value = currentScheduleTimezone();
+  $('#teamServiceSave').textContent = 'Save service plan to cloud';
+  $('#teamServiceCancelEdit').hidden = true;
+}
 async function refreshTeamServicePlans() {
   const panel = $('#teamServicePlansPanel');
   if (!panel) return;
@@ -1994,11 +2064,35 @@ async function refreshTeamServicePlans() {
   $('#teamServiceStatus').textContent = 'Loading shared team service plans…';
   try {
     const plans = await window.churchflowDesktop.teamServicesList();
+    cacheTeamServicePlans(plans);
     renderTeamServicePlans(plans);
-    $('#teamServiceStatus').textContent = plans.length ? plans.length + ' shared service plan' + (plans.length === 1 ? '' : 's') + ' available to your team.' : 'No shared service plans yet. Save this service order to start your team library.';
+    $('#teamServiceStatus').textContent = plans.length
+      ? plans.length + ' shared service plan' + (plans.length === 1 ? '' : 's') + ' available to your team. Times show in each plan’s saved time zone.'
+      : 'No shared service plans yet. Save this service order to start your team library.';
   } catch (error) {
-    $('#teamServiceStatus').textContent = error.message || 'Could not load the team service plans.';
+    const cached = readCachedTeamServicePlans();
+    if (cached) {
+      renderTeamServicePlans(cached.plans);
+      const synced = cached.syncedAt ? new Date(cached.syncedAt).toLocaleString() : 'an earlier session';
+      $('#teamServiceStatus').textContent = 'Offline: showing saved plans from ' + synced + '. Loading is read-only until you reconnect. Your unsaved form entries are preserved.';
+    } else {
+      $('#teamServiceStatus').textContent = (error.message || 'Could not load the team service plans.') + ' Connect to the internet and refresh. Your current service order remains available locally.';
+    }
   }
+}
+function beginTeamServiceEdit(plan) {
+  editingTeamServiceId = plan.id;
+  editingTeamServiceUpdatedAt = plan.updated_at || null;
+  const zone = plan.schedule_timezone || 'UTC';
+  $('#teamServiceTitle').value = plan.title || '';
+  $('#teamServiceTimezone').value = zone;
+  $('#teamServiceDate').value = plan.scheduled_for ? localDateTimeInZone(plan.scheduled_for, zone) : '';
+  $('#teamServiceNotes').value = plan.notes || '';
+  $('#teamServiceSave').textContent = 'Update shared service plan';
+  $('#teamServiceCancelEdit').hidden = false;
+  $('#teamServiceStatus').textContent = editingTeamServiceUpdatedAt
+    ? 'Editing "' + (plan.title || 'service') + '". Updates use conflict protection so another operator’s changes are not overwritten.'
+    : 'This plan has no revision timestamp. Refresh the list before editing it.';
 }
 function renderTeamServicePlans(plans) {
   const list = $('#teamServicePlanList'); list.replaceChildren();
@@ -2007,7 +2101,7 @@ function renderTeamServicePlans(plans) {
     const info = document.createElement('div');
     const title = document.createElement('strong'); title.textContent = plan.title || 'Untitled service';
     const meta = document.createElement('small');
-    const date = plan.scheduled_for ? new Date(plan.scheduled_for).toLocaleString() : 'Date not scheduled';
+    const date = formatTeamSchedule(plan.scheduled_for, plan.schedule_timezone || 'UTC');
     const count = Array.isArray(plan.service_order) ? plan.service_order.length : 0;
     meta.textContent = date + ' · ' + count + ' service item' + (count === 1 ? '' : 's');
     info.append(title, meta);
@@ -2026,6 +2120,11 @@ function renderTeamServicePlans(plans) {
         : 'Loaded "' + (plan.title || 'service') + '" into the service order. Audience output was not changed.';
     });
     actions.append(loadButton);
+    if (plan.canEdit) {
+      const editButton = document.createElement('button'); editButton.className = 'btn btn-subtle'; editButton.type = 'button'; editButton.textContent = 'Edit';
+      editButton.addEventListener('click', () => beginTeamServiceEdit(plan));
+      actions.append(editButton);
+    }
     if (plan.canDelete) {
       const deleteButton = document.createElement('button'); deleteButton.className = 'btn btn-subtle'; deleteButton.type = 'button'; deleteButton.textContent = 'Delete';
       deleteButton.addEventListener('click', async () => {
@@ -2044,22 +2143,36 @@ $('#teamServiceSave')?.addEventListener('click', async () => {
   if (title.length < 2) { $('#teamServiceStatus').textContent = 'Enter a title for this service plan.'; return; }
   const serviceOrder = data.service.map((id) => data.items.find((item) => item.id === id)).filter(Boolean).map((item) => ({ id:item.id, title:item.title || 'Untitled item', type:item.type || 'song' }));
   if (!serviceOrder.length) { $('#teamServiceStatus').textContent = 'Add at least one item to the service order before saving.'; return; }
-  const button = $('#teamServiceSave'); button.disabled = true; $('#teamServiceStatus').textContent = 'Saving the shared service plan…';
+  let scheduleTimezone, scheduledFor;
   try {
-    const dateValue = $('#teamServiceDate').value;
+    scheduleTimezone = validScheduleTimezone($('#teamServiceTimezone').value);
+    scheduledFor = $('#teamServiceDate').value ? zonedDateTimeToIso($('#teamServiceDate').value, scheduleTimezone) : null;
+  } catch (error) { $('#teamServiceStatus').textContent = error.message; return; }
+  if (editingTeamServiceId && !editingTeamServiceUpdatedAt) {
+    $('#teamServiceStatus').textContent = 'This plan is missing its revision timestamp. Refresh the plans and edit it again to avoid overwriting newer changes.';
+    return;
+  }
+  const button = $('#teamServiceSave'); button.disabled = true; $('#teamServiceStatus').textContent = editingTeamServiceId ? 'Updating the shared service plan…' : 'Saving the shared service plan…';
+  try {
     const result = await window.churchflowDesktop.teamServicesSave({
-      title, scheduledFor: dateValue ? new Date(dateValue).toISOString() : null,
-      notes: $('#teamServiceNotes').value, serviceOrder
+      id: editingTeamServiceId, expectedUpdatedAt: editingTeamServiceUpdatedAt,
+      title, scheduledFor, scheduleTimezone, notes: $('#teamServiceNotes').value, serviceOrder
     });
-    $('#teamServiceTitle').value = ''; $('#teamServiceDate').value = ''; $('#teamServiceNotes').value = '';
-    $('#teamServiceStatus').textContent = 'Saved "' + result.plan.title + '" to your church team cloud library.';
+    const savedTitle = result.plan.title;
+    resetTeamServiceEditor();
+    $('#teamServiceStatus').textContent = 'Saved "' + savedTitle + '" to your church team cloud library.';
     await refreshTeamServicePlans();
-  } catch (error) { $('#teamServiceStatus').textContent = error.message || 'Could not save the shared service plan.'; }
-  finally { button.disabled = false; }
+  } catch (error) {
+    const message = error.message || 'Could not save the shared service plan.';
+    $('#teamServiceStatus').textContent = /conflict|changed by another|refresh the plans/i.test(message)
+      ? 'Conflict detected: another team member updated this plan. Your form entries are still here. Refresh the plans, compare the latest version, then edit again.'
+      : message + ' Your form entries are preserved; reconnect and retry when online.';
+  } finally { button.disabled = false; }
 });
+$('#teamServiceCancelEdit')?.addEventListener('click', resetTeamServiceEditor);
 $('#teamServiceRefresh')?.addEventListener('click', refreshTeamServicePlans);
+$('#teamServiceTimezone').value = currentScheduleTimezone();
 refreshTeamServicePlans();
-
 async function refreshWebControllerSettings() {
   const state = await window.churchflowDesktop?.getWebControllerStatus?.().catch(() => ({ running: false }));
   const enabled = Boolean(state?.running);
