@@ -98,7 +98,8 @@ jobs:
               $status = & curl.exe --silent --show-error --output upload-response.txt --write-out "%{http_code}" --request POST $uri --header "Authorization: Bearer $env:SUPABASE_SERVICE_ROLE_KEY" --header "apikey: $env:SUPABASE_SERVICE_ROLE_KEY" --header "x-upsert: true" --header "Content-Type: application/octet-stream" --data-binary "@$partPath"
               $responseBody = if (Test-Path upload-response.txt) { Get-Content upload-response.txt -Raw } else { "(empty response)" }
               if ($LASTEXITCODE -ne 0 -or $status -notin @("200", "201")) { throw "Private Pro part $index upload failed (HTTP $status): $responseBody" }
-              $parts.Add($objectPath)
+              $partHash = (Get-FileHash -LiteralPath $partPath -Algorithm SHA256).Hash.ToLowerInvariant()
+              $parts.Add(@{ path = $objectPath; sha256 = $partHash; size = $read })
               Remove-Item $partPath -Force
               Write-Host "Uploaded private installer part $index ($read bytes)."
               $index++
