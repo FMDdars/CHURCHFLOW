@@ -184,6 +184,8 @@
           <h4>Live sermon captions · Pro</h4>
           <p class="muted">Use your computer microphone to transcribe the speaker in short audio chunks. Captions stay in memory and are not saved to your library.</p>
           <label class="caption-consent"><input id="captionConsent" type="checkbox"> I agree that microphone audio will be sent to OpenAI for transcription. OpenAI may process it under its terms and charge my API account. I have church approval to use this microphone and service.</label>
+          <label class="compact-label">Maximum live-caption session<select id="captionSessionLimit"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></label>
+          <p class="muted">ChurchFlow automatically stops microphone capture at this limit. This limits one session, not your total OpenAI account spend; check your provider usage and budget controls before starting.</p>
           <div class="pro-account-actions"><button id="captionStart" class="btn btn-primary" type="button" disabled>Start microphone captions</button><button id="captionStop" class="btn btn-subtle" type="button" disabled>Stop captions</button></div>
           <label class="caption-consent"><input id="captionShowOutput" type="checkbox"> Show the latest caption on audience displays and NDI</label>
           <button id="captionClear" class="btn btn-subtle" type="button">Clear caption</button>
