@@ -30,7 +30,7 @@ Deno.serve(async(req)=>{
  if(action==="list"){
   const {data,error}=await admin.from("church_team_services").select("id,title,scheduled_for,schedule_timezone,notes,service_order,created_by,created_at,updated_at").eq("team_id",device.team_id).is("archived_at",null).order("scheduled_for",{ascending:true,nullsFirst:false}).order("updated_at",{ascending:false}).limit(100);
   if(error)return reply({error:"Could not load the shared service plans."},500);
-  return reply({plans:(data||[]).map((plan:any)=>({...plan,canDelete:plan.created_by===authenticatedUserId||["owner","admin"].includes(membership.role)}))});
+  return reply({plans:(data||[]).map((plan:any)=>({...plan,canEdit:plan.created_by===authenticatedUserId||["owner","admin"].includes(membership.role),canDelete:plan.created_by===authenticatedUserId||["owner","admin"].includes(membership.role)}))});
  }
  if(action==="save"){
   const title=String(body.title||"").trim().slice(0,120),notes=String(body.notes||"").slice(0,2000),id=body.id?String(body.id):"";
@@ -57,7 +57,7 @@ Deno.serve(async(req)=>{
    const {data:existing,error}=await admin.from("church_team_services").select("id,created_by,updated_at").eq("id",id).eq("team_id",device.team_id).maybeSingle();
    if(error||!existing)return reply({error:"Service plan not found."},404);
    if(existing.created_by!==authenticatedUserId&&!["owner","admin"].includes(membership.role))return reply({error:"Only the plan creator or a team administrator can update this plan."},403);
-   if(new Date(existing.updated_at).getTime()!==new Date(expectedUpdatedAt).getTime())return reply({error:"This service plan was changed by another team member. Refresh the plans before editing again."},409);
+   if(String(existing.updated_at)!==expectedUpdatedAt)return reply({error:"This service plan was changed by another team member. Refresh the plans before editing again."},409);
    const {data,error:updateError}=await admin.from("church_team_services").update({title,scheduled_for:scheduledFor,schedule_timezone:scheduleTimezone,notes,service_order:safeOrder,updated_at:new Date().toISOString()}).eq("id",id).eq("updated_at",existing.updated_at).select("id,title,scheduled_for,schedule_timezone,notes,service_order,created_by,created_at,updated_at").maybeSingle();
    if(updateError)return reply({error:"Could not update the shared service plan."},500);
    if(!data)return reply({error:"This service plan was changed by another team member. Refresh the plans before editing again."},409);

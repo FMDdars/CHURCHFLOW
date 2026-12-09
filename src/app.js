@@ -1988,6 +1988,7 @@ window.addEventListener('load', publishWebControllerState, { once: true });
 const TEAM_SERVICE_CACHE_KEY = 'churchflow-team-service-plans-cache-v1';
 let editingTeamServiceId = null;
 let editingTeamServiceUpdatedAt = null;
+let teamServicePlansOffline = false;
 function currentScheduleTimezone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 }
@@ -2065,6 +2066,7 @@ async function refreshTeamServicePlans() {
   try {
     const plans = await window.churchflowDesktop.teamServicesList();
     cacheTeamServicePlans(plans);
+    teamServicePlansOffline = false;
     renderTeamServicePlans(plans);
     $('#teamServiceStatus').textContent = plans.length
       ? plans.length + ' shared service plan' + (plans.length === 1 ? '' : 's') + ' available to your team. Times show in each plan’s saved time zone.'
@@ -2072,6 +2074,7 @@ async function refreshTeamServicePlans() {
   } catch (error) {
     const cached = readCachedTeamServicePlans();
     if (cached) {
+      teamServicePlansOffline = true;
       renderTeamServicePlans(cached.plans);
       const synced = cached.syncedAt ? new Date(cached.syncedAt).toLocaleString() : 'an earlier session';
       $('#teamServiceStatus').textContent = 'Offline: showing saved plans from ' + synced + '. Loading is read-only until you reconnect. Your unsaved form entries are preserved.';
@@ -2120,12 +2123,12 @@ function renderTeamServicePlans(plans) {
         : 'Loaded "' + (plan.title || 'service') + '" into the service order. Audience output was not changed.';
     });
     actions.append(loadButton);
-    if (plan.canEdit) {
+    if (plan.canEdit && !teamServicePlansOffline) {
       const editButton = document.createElement('button'); editButton.className = 'btn btn-subtle'; editButton.type = 'button'; editButton.textContent = 'Edit';
       editButton.addEventListener('click', () => beginTeamServiceEdit(plan));
       actions.append(editButton);
     }
-    if (plan.canDelete) {
+    if (plan.canDelete && !teamServicePlansOffline) {
       const deleteButton = document.createElement('button'); deleteButton.className = 'btn btn-subtle'; deleteButton.type = 'button'; deleteButton.textContent = 'Delete';
       deleteButton.addEventListener('click', async () => {
         if (!window.confirm('Remove this shared service plan from the team cloud library?')) return;
