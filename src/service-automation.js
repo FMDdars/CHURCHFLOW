@@ -29,10 +29,11 @@
   function selectedItem() { return serviceItems().find((item) => item.classList.contains('selected')) || null; }
   function itemTitle(item) { return item && item.querySelector('.service-name') ? item.querySelector('.service-name').textContent.trim() || 'Service item' : 'Service item'; }
   function recordFor(id) {
-    if (!records[id] || typeof records[id] !== 'object') records[id] = { duration: 5, notes: '' };
+    if (!records[id] || typeof records[id] !== 'object') records[id] = { duration: 5, notes: '', cues: [] };
     const duration = Number(records[id].duration);
     records[id].duration = Number.isFinite(duration) ? Math.max(1, Math.min(180, Math.round(duration))) : 5;
     records[id].notes = String(records[id].notes || '').slice(0, 500);
+    records[id].cues = Array.isArray(records[id].cues) ? records[id].cues.filter((cue) => cue && typeof cue.id === 'string' && Number.isInteger(cue.remainingSeconds) && cue.remainingSeconds >= 60 && cue.remainingSeconds <= 10800 && typeof cue.text === 'string' && cue.text.trim()).slice(0, 10) : [];
     return records[id];
   }
   function addHistory(action, item, detail) {
@@ -88,6 +89,17 @@
   function tick() {
     remainingSeconds = Math.max(0, Math.ceil((Number(runtime.deadline) - Date.now()) / 1000));
     const clock = $('#serviceAutomationClock'); if (clock) clock.textContent = formatTime(remainingSeconds);
+    const item = selectedItem();
+    if (item && runtime.serviceId === item.dataset.serviceId) {
+      const fired = Array.isArray(runtime.firedCueIds) ? runtime.firedCueIds : [];
+      for (const cue of recordFor(item.dataset.serviceId).cues) {
+        if (remainingSeconds <= cue.remainingSeconds && !fired.includes(cue.id)) {
+          fired.push(cue.id); runtime.firedCueIds = fired; saveRuntime();
+          addHistory('Timed cue', item, cue.text);
+          setStatus('TIMED CUE: ' + cue.text, 'alert');
+        }
+      }
+    }
     if (remainingSeconds <= 0) {
       const item = selectedItem(); stopTimer();
       addHistory('Timer completed', item, 'Time reached; audience output was not changed.');
@@ -106,7 +118,8 @@
       setStatus('Timer paused. Resume when ready.', 'paused'); updatePanel(); return;
     }
     if (remainingSeconds <= 0) remainingSeconds = recordFor(id).duration * 60;
-    runtime = { serviceId: id, deadline: Date.now() + remainingSeconds * 1000 }; saveRuntime();
+    const firedCueIds = runtime.serviceId === id && Array.isArray(runtime.firedCueIds) ? runtime.firedCueIds : [];
+    runtime = { serviceId: id, deadline: Date.now() + remainingSeconds * 1000, firedCueIds }; saveRuntime();
     running = true; addHistory('Timer started', item, String(recordFor(id).duration) + ' minute segment');
     setStatus('Timer running. ChurchFlow will cue you when the segment time is reached.', 'running');
     tick(); if (running) interval = setInterval(tick, 250); updatePanel();
@@ -151,7 +164,33 @@
     textarea.setAttribute('aria-label', 'Operator cue notes');
     textarea.addEventListener('click', (event) => event.stopPropagation());
     textarea.addEventListener('input', () => { recordFor(id).notes = textarea.value.slice(0, 500); saveRecords(); });
-    notes.append(summary, textarea); controls.append(durationLabel, notes); element.append(controls);
+    notes.append(summary, textarea);
+    const cueDetails = document.createElement('details'); cueDetails.className = 'service-automation-cues';
+    const cueSummary = document.createElement('summary'); cueSummary.textContent = 'Timed cues';
+    const cueForm = document.createElement('div'); cueForm.className = 'service-automation-cue-form';
+    const cueMinutes = document.createElement('input'); cueMinutes.type = 'number'; cueMinutes.min = '1'; cueMinutes.max = String(record.duration); cueMinutes.step = '1'; cueMinutes.value = String(Math.min(2, record.duration)); cueMinutes.setAttribute('aria-label', 'Minutes remaining when cue should appear');
+    const cueText = document.createElement('input'); cueText.type = 'text'; cueText.maxLength = 140; cueText.placeholder = 'Operator cue message'; cueText.setAttribute('aria-label', 'Timed cue message');
+    const cueAdd = document.createElement('button'); cueAdd.type = 'button'; cueAdd.className = 'btn btn-subtle'; cueAdd.textContent = 'Add cue';
+    const cueList = document.createElement('div'); cueList.className = 'service-automation-cue-list';
+    function renderCues() {
+      cueList.replaceChildren();
+      recordFor(id).cues.forEach((cue) => {
+        const row = document.createElement('div'); row.className = 'service-automation-cue-row';
+        const label = document.createElement('span'); label.textContent = formatTime(cue.remainingSeconds) + ' remaining · ' + cue.text;
+        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'text-action'; remove.textContent = 'Remove';
+        remove.addEventListener('click', (event) => { event.stopPropagation(); recordFor(id).cues = recordFor(id).cues.filter((entry) => entry.id !== cue.id); saveRecords(); renderCues(); });
+        row.append(label, remove); cueList.append(row);
+      });
+      cueAdd.disabled = recordFor(id).cues.length >= 10;
+    }
+    cueAdd.addEventListener('click', (event) => {
+      event.stopPropagation(); const minutes = Number(cueMinutes.value), message = cueText.value.trim();
+      if (!Number.isInteger(minutes) || minutes < 1 || minutes > recordFor(id).duration || !message || recordFor(id).cues.length >= 10) return;
+      recordFor(id).cues.push({ id: globalThis.crypto?.randomUUID?.() || String(Date.now()) + Math.random(), remainingSeconds: minutes * 60, text: message.slice(0, 140) });
+      saveRecords(); cueText.value = ''; renderCues();
+    });
+    for (const input of [cueMinutes, cueText]) input.addEventListener('click', (event) => event.stopPropagation());
+    cueForm.append(cueMinutes, cueText, cueAdd); cueDetails.append(cueSummary, cueForm, cueList); controls.append(durationLabel, notes, cueDetails); element.append(controls); renderCues();
   }
   function enhanceAll() {
     serviceItems().forEach(enhanceServiceItem);
