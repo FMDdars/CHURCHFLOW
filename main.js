@@ -1604,6 +1604,7 @@ async function startControllerServer() {
           controllerPairAttempts.set(ip, attempt);
           return controllerJson(response, 401, { error: 'Pairing code, assigned role or operator name is incorrect.' });
         }
+        controllerSessionSummaries();
         if (controllerSessions.size >= 12) return controllerJson(response, 429, { error: 'The controller already has 12 paired devices. Revoke an inactive session first.' });
         controllerPairAttempts.delete(ip);
         const token = crypto.randomBytes(32).toString('base64url');
