@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const requiredFiles = [
   'index.html', 'display.html', 'manifest.webmanifest', 'main.js', 'preload.js', 'NDI 6 Runtime.exe', 'build/ndi-runtime-installer.nsh',
-  'src/app.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
+  'src/app.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js', 'src/obs-websocket-client.js', 'src/obs-control.js', 'scripts/check-obs-websocket.cjs', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
   'native/ndi/binding.gyp', 'native/ndi/ndi_sender.cpp', 'native/ndi/include/README.md',
   'native/ndi/include/Processing.NDI.Lib.h', 'native/ndi/include/Processing.NDI.compat.h',
   'native/ndi/include/Processing.NDI.structs.h', 'native/ndi/include/Processing.NDI.Find.h',
@@ -37,7 +37,7 @@ for (const relative of requiredFiles) {
   if (!fs.existsSync(path.join(root, relative))) problems.push(`Missing required file: ${relative}`);
 }
 
-for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js']) {
+for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js', 'src/obs-websocket-client.js', 'src/obs-control.js']) {
   const file = path.join(root, relative);
   if (!fs.existsSync(file)) continue;
   try { new vm.Script(fs.readFileSync(file, 'utf8'), { filename: relative }); }
@@ -48,6 +48,8 @@ const html = fs.existsSync(path.join(root, 'index.html')) ? fs.readFileSync(path
 const appJs = fs.existsSync(path.join(root, 'src/app.js')) ? fs.readFileSync(path.join(root, 'src/app.js'), 'utf8') : '';
 const serviceAutomationJs = fs.existsSync(path.join(root, 'src/service-automation.js')) ? fs.readFileSync(path.join(root, 'src/service-automation.js'), 'utf8') : '';
 const serviceHistoryJs = fs.existsSync(path.join(root, 'src/service-history.js')) ? fs.readFileSync(path.join(root, 'src/service-history.js'), 'utf8') : '';
+const obsClientJs = fs.existsSync(path.join(root, 'src/obs-websocket-client.js')) ? fs.readFileSync(path.join(root, 'src/obs-websocket-client.js'), 'utf8') : '';
+const obsControlJs = fs.existsSync(path.join(root, 'src/obs-control.js')) ? fs.readFileSync(path.join(root, 'src/obs-control.js'), 'utf8') : '';
 const controllerJs = fs.existsSync(path.join(root, 'src/controller.js')) ? fs.readFileSync(path.join(root, 'src/controller.js'), 'utf8') : '';
 const controllerHtml = fs.existsSync(path.join(root, 'src/controller.html')) ? fs.readFileSync(path.join(root, 'src/controller.html'), 'utf8') : '';
 const accountHtml = fs.existsSync(path.join(root, 'website/account.html')) ? fs.readFileSync(path.join(root, 'website/account.html'), 'utf8') : '';
@@ -105,6 +107,14 @@ if (!html.includes('id="serviceHistoryPanel"') || !html.includes('id="serviceHis
 if (!serviceAutomationJs.includes("checkProFeatureAccess?.('service-history')") || !serviceAutomationJs.includes('Timer completed') || !serviceAutomationJs.includes('RUNTIME_KEY') || !serviceAutomationJs.includes('restoreTimer()')) problems.push('Pro service history must be entitlement-gated and timer state must recover after restart.');
 if (!html.includes('id="serviceOrderHistoryPanel"') || !html.includes('id="serviceOrderHistoryList"') || !html.includes('src/service-history.js')) problems.push('The offline Pro service-order archive and restore interface is missing.');
 if (!serviceHistoryJs.includes("checkProFeatureAccess?.('service-history')") || !serviceHistoryJs.includes('MAX_RECORDS = 40') || !serviceHistoryJs.includes('async function archive(') || !serviceHistoryJs.includes('function restore(') || !serviceHistoryJs.includes('Live output was not changed')) problems.push('Offline service-order history must be Pro-gated, capped at 40 records and restore without changing live output.');
+if (!html.includes('id="obsControlPanel"') || !html.includes('id="obsConnect"') || !html.includes('id="obsStartStream"') || !html.includes('id="obsSceneSelect"') || !html.includes('src/obs-control.js')) problems.push('The ChurchFlow Pro OBS WebSocket interface is incomplete.');
+if (!mainJs.includes("churchflow:obs-connect") || !mainJs.includes("churchflow:obs-stream-start") || !mainJs.includes('safeStorage.encryptString') || !mainJs.includes('isPrivateIPv4(host)') || !preloadJs.includes('obsConfigSave') || !preloadJs.includes('obsStreamStop')) problems.push('OBS integration must use private LAN hosts, encrypted credentials and a main-process WebSocket bridge.');
+if (!obsClientJs.includes('makeAuthentication') || !obsClientJs.includes("request('GetStreamStatus')") || !obsClientJs.includes("request('GetSceneList')") || !obsClientJs.includes("request('SetCurrentProgramScene',")) problems.push('OBS WebSocket v5 authentication, stream status and scene control are incomplete.');
+if (!obsControlJs.includes("checkProFeatureAccess('livestream-outputs')") || !obsControlJs.includes('obsStreamStart') || !obsControlJs.includes('obsSetScene')) problems.push('OBS controls must be Pro-gated and connected to working stream and scene actions.');
+if (!obsClientJs.includes('validateRtmpServerUrl') || !obsClientJs.includes("request('SetStreamServiceSettings'")) problems.push('OBS-backed RTMP destination validation and service configuration are incomplete.');
+if (!html.includes('id="obsRtmpServer"') || !html.includes('id="obsRtmpKey"') || !html.includes('id="obsRtmpStart"') || !html.includes('not a standalone ChurchFlow encoder')) problems.push('OBS-backed RTMP settings must clearly disclose their OBS encoder dependency.');
+if (!mainJs.includes("churchflow:obs-rtmp-start") || !mainJs.includes('OBS_RTMP_CONFIG_PATH') || !mainJs.includes('safeStorage.encryptString(JSON.stringify') || !mainJs.includes("['127.0.0.1', 'localhost'].includes(obsStatus.host)")) problems.push('RTMP stream keys must be encrypted and only sent to local OBS over loopback.');
+if (!preloadJs.includes('obsRtmpStart') || !preloadJs.includes('obsRtmpStop') || !obsControlJs.includes('obsRtmpStart')) problems.push('The OBS-backed RTMP controls are not connected to the secure desktop bridge.');
 if (!appJs.includes("churchflowServiceHistory?.archive('New service started')")) problems.push('Starting a new service must archive the previous service order first.');
 
 
