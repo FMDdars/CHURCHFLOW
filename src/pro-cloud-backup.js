@@ -83,11 +83,11 @@
   };
   const refreshAccess = async () => {
     try {
-      const account = await desktop.getProAccountStatus();
+      const account = await desktop.getProAccountStatus().catch(() => null);
       proReady = account?.hasProAccess === true;
       const settings = await desktop.cloudBackupAutoStatus();
       autoStored = settings?.enabled === true;
-      autoEnabled = proReady && autoStored;
+      autoEnabled = proReady && settings?.allowed === true && autoStored;
       if (!settings?.secureStorageAvailable) {
         showAuto('Windows secure storage is unavailable. Automatic backup cannot safely remember a passphrase on this computer.', true);
       } else if (autoStored && !proReady) {
