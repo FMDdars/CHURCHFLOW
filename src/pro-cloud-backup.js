@@ -174,8 +174,8 @@
       }
       updateButtons();
       if (autoEnabled) {
-        await maybeSyncRemote();
-        scheduleAutoBackup();
+        const restoredRemote = await maybeSyncRemote();
+        if (!restoredRemote) scheduleAutoBackup();
       }
     } catch (error) {
       proReady = false;
@@ -281,16 +281,17 @@
 
   window.setInterval(async () => {
     if (autoEnabled && !autoPaused) {
-      await maybeSyncRemote();
-      if (!autoPaused) await runAutoBackup();
+      const restoredRemote = await maybeSyncRemote();
+      if (!restoredRemote && !autoPaused) await runAutoBackup();
     }
   }, 30 * 60 * 1000);
 
   refreshAccess();
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
-      refreshAccess();
-      if (autoEnabled && !autoPaused) runAutoBackup();
+      refreshAccess().then(() => {
+        if (autoEnabled && !autoPaused) runAutoBackup();
+      });
     }
   });
 })();
