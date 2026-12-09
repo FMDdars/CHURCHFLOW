@@ -96,10 +96,15 @@
     sessionChunks = 0;
     status('Requesting microphone permission…');
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
+      const acquiredStream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         video: false
       });
+      if (activeSession !== sessionId) {
+        acquiredStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      stream = acquiredStream;
       const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
       mimeType = preferred.find((type) => MediaRecorder.isTypeSupported(type)) || '';
       recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
