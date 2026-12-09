@@ -77,7 +77,19 @@ jobs:
           } else {
             # Manual dispatch is allowed only from the exact latest published Standard release source.
             $tag = gh release view --repo "$env:GITHUB_REPOSITORY" --json tagName --jq .tagName
-            if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^v(0\.9\.\d+)      - name: Build the separate Pro installer
+            if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^v(0[.]9[.][0-9]+)$') {
+              throw "Could not determine the latest stable ChurchFlow 0.9.x release version."
+            }
+            $version = $Matches[1]
+            $releaseCommit = gh api "repos/$env:GITHUB_REPOSITORY/commits/$tag" --jq .sha
+            if ($LASTEXITCODE -ne 0 -or $releaseCommit.Trim() -ne "${{ github.sha }}") {
+              throw "Manual Pro builds must run from the exact published Standard release commit ($releaseCommit)."
+            }
+          }
+          npm version $version --no-git-tag-version
+          "CHURCHFLOW_PRO_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Building the private Pro installer for ChurchFlow $version from verified source."
+      - name: Build the separate Pro installer
         run: npx electron-builder --win nsis --x64 --publish never --config build/electron-builder.pro.yml
       - name: Verify installer output
         shell: pwsh
