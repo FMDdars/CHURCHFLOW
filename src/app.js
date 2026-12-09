@@ -2227,7 +2227,8 @@ async function refreshWebControllerSettings() {
     $('#controllerRoleCodeList').replaceChildren(); $('#controllerSessionRows').replaceChildren();
   } else {
     const addresses = [...new Set(state.addresses || [])];
-    const links = addresses.map((host) => `http://${host}:${state.port}/controller`);
+    const rolesQuery = encodeURIComponent(Object.keys(state.pairingCodes || {}).join(','));
+    const links = addresses.map((host) => `http://${host}:${state.port}/controller?roles=${rolesQuery}`);
     $('#controllerAddress').textContent = links.length
       ? `On a phone or computer connected to the same router (Wi-Fi or Ethernet), open any of these addresses:\n${links.join('\n')}`
       : 'No private LAN address is available. Connect this computer to the church router using Wi-Fi or Ethernet, then try again.';
@@ -2246,7 +2247,7 @@ async function refreshWebControllerSettings() {
       copy.addEventListener('click', async () => { await navigator.clipboard.writeText(String(code)); copy.textContent = 'Copied'; });
       row.append(label, value, copy); codeList.append(row);
     });
-    rolePanel.hidden = !Object.keys(state.pairingCodes || {}).length;
+    rolePanel.hidden = !Object.keys(state.pairingCodes || {}).some((role) => role !== 'operator');
 
     const sessionRows = $('#controllerSessionRows');
     sessionRows.replaceChildren();

@@ -1699,7 +1699,7 @@ ipcMain.handle('churchflow:ndi-connections', () => {
 
 // Authenticated local-network Web Controller. The server is opt-in and never
 // exposes Electron IPC directly; it accepts a small allowlist of presentation commands.
-let controllerServer = null;
+let controllerServers = [];
 let controllerPairCodes = null;
 const controllerSessions = new Map();
 const CONTROLLER_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -1714,7 +1714,7 @@ function controllerSessionSummaries() {
   for (const [token, session] of controllerSessions) if (now - session.lastSeenAt > CONTROLLER_SESSION_TTL_MS) controllerSessions.delete(token);
   return [...controllerSessions.values()].map((session) => ({ id: session.id, role: session.role, name: session.name, connectedAt: session.connectedAt, lastSeenAt: session.lastSeenAt }));
 }
-function controllerStatusPayload(running = Boolean(controllerServer)) {
+function controllerStatusPayload(running = controllerServers.length > 0) {
   const codes = controllerPairCodes ? { ...controllerPairCodes } : null;
   return { running, port: CONTROLLER_PORT, addresses: running ? controllerAddresses() : [], pairingCode: codes?.operator || null, pairingCodes: codes, qrDataUrl: running ? controllerQrDataUrl : null, sessions: running ? controllerSessionSummaries() : [] };
 }
@@ -1746,17 +1746,19 @@ async function readControllerBody(request) {
   return body ? JSON.parse(body) : {};
 }
 async function startControllerServer() {
-  if (controllerServer) return controllerStatusPayload(true);
-  controllerPairCodes = Object.fromEntries(CONTROLLER_ROLES.map((role) => [role, String(crypto.randomInt(0, 100000000)).padStart(8, '0')]));
+  if (controllerServers.length) return controllerStatusPayload(true);
+  const roleAccess = await checkProFeatureAccess('remote-operator-management').catch(() => ({ allowed: false }));
+  const availableRoles = roleAccess.allowed ? CONTROLLER_ROLES : ['operator'];
+  controllerPairCodes = Object.fromEntries(availableRoles.map((role) => [role, String(crypto.randomInt(0, 100000000)).padStart(8, '0')]));
   const addresses = controllerAddresses();
   if (!addresses.length) throw new Error('ChurchFlow Web Controller requires an active private IPv4 LAN connection. Connect to the church Wi-Fi or Ethernet network and try again.');
-  const bindAddress = addresses[0];
-  const qrHost = bindAddress;
+  const qrHost = addresses[0];
   const qrUrl = new URL(`http://${qrHost}:${CONTROLLER_PORT}/controller`);
   qrUrl.searchParams.set('code', controllerPairCodes.operator);
   qrUrl.searchParams.set('role', 'operator');
+  qrUrl.searchParams.set('roles', availableRoles.join(','));
   controllerQrDataUrl = await QRCode.toDataURL(qrUrl.toString(), { errorCorrectionLevel: 'M', margin: 1, width: 240 });
-  controllerServer = http.createServer(async (request, response) => {
+  const createControllerServer = () => http.createServer(async (request, response) => {
     try {
       const pathname = new URL(request.url, 'http://localhost').pathname;
       if (request.method === 'GET' && pathname === '/controller') {
@@ -1944,21 +1946,29 @@ async function startControllerServer() {
       controllerJson(response, 400, { error: error.message || 'Invalid request.' });
     }
   });
-  await new Promise((resolve, reject) => {
-    controllerServer.once('error', reject);
-    controllerServer.listen(CONTROLLER_PORT, bindAddress, resolve);
-  });
+  const listeners = addresses.map((address) => ({ address, server: createControllerServer() }));
+  try {
+    await Promise.all(listeners.map(({ address, server }) => new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(CONTROLLER_PORT, address, resolve);
+    })));
+    controllerServers = listeners.map((entry) => entry.server);
+  } catch (error) {
+    for (const { server } of listeners) { try { server.close(); } catch { /* listener did not start */ } }
+    controllerPairCodes = null;
+    throw new Error(`Could not open the Web Controller on every detected Wi-Fi/LAN address: ${error.message}`);
+  }
   return controllerStatusPayload(true);
 }
 function stopControllerServer() {
-  if (controllerServer) controllerServer.close();
-  controllerServer = null; controllerPairCodes = null; controllerSessions.clear(); controllerQrDataUrl = null; controllerPairAttempts.clear();
+  for (const server of controllerServers) { try { server.close(); } catch { /* already stopped */ } }
+  controllerServers = []; controllerPairCodes = null; controllerSessions.clear(); controllerQrDataUrl = null; controllerPairAttempts.clear();
   return { running: false };
 }
 
 ipcMain.handle('churchflow:controller-start', startControllerServer);
 ipcMain.handle('churchflow:controller-stop', stopControllerServer);
-ipcMain.handle('churchflow:controller-status', () => controllerStatusPayload(Boolean(controllerServer)));
+ipcMain.handle('churchflow:controller-status', () => controllerStatusPayload(controllerServers.length > 0));
 ipcMain.handle('churchflow:controller-revoke-session', (_event, sessionId) => {
   const entry = [...controllerSessions.entries()].find(([, session]) => session.id === String(sessionId || ''));
   if (!entry) return { revoked: false, sessions: controllerSessionSummaries() };

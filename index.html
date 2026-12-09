@@ -274,9 +274,9 @@
     <details class="settings-section">
       <summary><h3>Web Controller</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
       <div class="settings-section-content"><div class="output-card">
-        <div class="output-title"><strong>Local network controller</strong><span id="controllerStatePill" class="state-pill pending">Off</span></div>
-        <p class="muted">Control ChurchFlow from a phone, tablet or another computer on the same Wi-Fi or LAN. Internet is not required.</p>
-        <button id="enableWebController" class="btn btn-primary full" type="button">Enable local controller</button>
+        <div class="output-title"><strong>Wi-Fi / local network controller</strong><span id="controllerStatePill" class="state-pill pending">Off</span></div>
+        <p class="muted">Control ChurchFlow from a phone or tablet over Wi-Fi. The ChurchFlow computer can use Wi-Fi or Ethernet, as long as both devices connect through the same router. Open the displayed http:// address; no HTTPS certificate or internet access is required.</p>
+        <button id="enableWebController" class="btn btn-primary full" type="button">Enable Wi-Fi controller</button>
         <button id="disableWebController" class="btn btn-subtle full" type="button" hidden>Disable controller</button>
         <p id="controllerAddress" class="muted">The controller is currently disabled.</p>
         <div id="controllerPairingPanel" class="controller-pairing" hidden>
@@ -284,16 +284,16 @@
           <div class="controller-pair-details"><span class="muted">8-digit pairing code</span><strong id="controllerPairingCode">••••••••</strong><button id="copyControllerCode" class="btn btn-subtle" type="button">Copy code</button></div>
         </div>
         <section id="controllerRoleCodes" class="controller-role-codes" hidden aria-label="Role-specific pairing codes">
-          <h4>Pair multiple operators with assigned roles</h4>
-          <p class="muted">Share each code only with the person assigned to that role. Codes reset when the LAN controller is restarted.</p>
+          <h4>ChurchFlow Pro · Multiple operators and assigned roles</h4>
+          <p class="muted">Share each code only with the person assigned to that role. This Pro feature is available with an active ChurchFlow Pro licence. Codes reset when the controller is restarted.</p>
           <div id="controllerRoleCodeList"></div>
         </section>
         <section id="controllerSessionsList" class="controller-sessions-list" hidden aria-label="Connected controller sessions">
           <h4>Paired devices and operator sessions</h4>
           <div id="controllerSessionRows"></div>
         </section>
-        <p class="muted">Scan the QR code with your phone camera. The code is generated for this session and changes whenever the controller is restarted. Only share it with trusted operators. ChurchFlow binds only to a private LAN address; use a trusted church network, not public Wi-Fi.</p>
-        <p id="controllerRemoteStatus" class="muted">LAN controller: your phone and ChurchFlow computer must be connected to the same trusted local network.</p>
+        <p class="muted">Scan the QR code with your phone camera while connected to the same trusted church Wi-Fi router as this computer. The code is generated for this session and changes whenever the controller is restarted. Only share it with trusted operators. ChurchFlow listens only on private network addresses; do not use public Wi-Fi.</p>
+        <p id="controllerRemoteStatus" class="muted">Wi-Fi access: connect your phone or tablet to the same router as the ChurchFlow computer. The computer may be connected by Wi-Fi or Ethernet.</p>
       </div></div>
     </details>
 
