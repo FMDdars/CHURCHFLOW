@@ -47,6 +47,7 @@ for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.j
 const html = fs.existsSync(path.join(root, 'index.html')) ? fs.readFileSync(path.join(root, 'index.html'), 'utf8') : '';
 const appJs = fs.existsSync(path.join(root, 'src/app.js')) ? fs.readFileSync(path.join(root, 'src/app.js'), 'utf8') : '';
 const serviceAutomationJs = fs.existsSync(path.join(root, 'src/service-automation.js')) ? fs.readFileSync(path.join(root, 'src/service-automation.js'), 'utf8') : '';
+const serviceHistoryJs = fs.existsSync(path.join(root, 'src/service-history.js')) ? fs.readFileSync(path.join(root, 'src/service-history.js'), 'utf8') : '';
 const controllerJs = fs.existsSync(path.join(root, 'src/controller.js')) ? fs.readFileSync(path.join(root, 'src/controller.js'), 'utf8') : '';
 const controllerHtml = fs.existsSync(path.join(root, 'src/controller.html')) ? fs.readFileSync(path.join(root, 'src/controller.html'), 'utf8') : '';
 const accountHtml = fs.existsSync(path.join(root, 'website/account.html')) ? fs.readFileSync(path.join(root, 'website/account.html'), 'utf8') : '';
@@ -101,6 +102,9 @@ if (!serviceAutomationJs.includes('audience output was not changed') || !service
 if (!serviceAutomationJs.includes('localStorage') || !serviceAutomationJs.includes('Cue notes')) problems.push('Service automation must persist per-item timing and operator cue notes.');
 if (!html.includes('id="serviceHistoryPanel"') || !html.includes('id="serviceHistoryList"') || !html.includes('id="serviceHistoryClear"')) problems.push('The Pro service activity history interface is incomplete.');
 if (!serviceAutomationJs.includes("checkProFeatureAccess?.('service-history')") || !serviceAutomationJs.includes('Timer completed') || !serviceAutomationJs.includes('RUNTIME_KEY') || !serviceAutomationJs.includes('restoreTimer()')) problems.push('Pro service history must be entitlement-gated and timer state must recover after restart.');
+if (!html.includes('id="serviceOrderHistoryPanel"') || !html.includes('id="serviceOrderHistoryList"') || !html.includes('src/service-history.js')) problems.push('The offline Pro service-order archive and restore interface is missing.');
+if (!serviceHistoryJs.includes("checkProFeatureAccess?.('service-history')") || !serviceHistoryJs.includes('MAX_RECORDS = 40') || !serviceHistoryJs.includes('function archive(') || !serviceHistoryJs.includes('function restore(') || !serviceHistoryJs.includes('Live output was not changed')) problems.push('Offline service-order history must be Pro-gated, capped at 40 records and restore without changing live output.');
+if (!appJs.includes("churchflowServiceHistory?.archive('New service started')")) problems.push('Starting a new service must archive the previous service order first.');
 
 
 for (const feature of ['cloud-backup', 'team-accounts', 'advanced-screen-layouts', 'service-automation', 'media-sharing', 'command-centre', 'confidence-monitor', 'advanced-automation', 'motion-backgrounds', 'ai-live-captions', 'ai-slide-designer', 'scripture-assistant', 'song-assistant', 'livestream-outputs', 'lower-thirds-designer', 'cloud-library', 'service-history', 'church-branding', 'output-health', 'remote-operator-management']) {
