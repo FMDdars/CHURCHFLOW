@@ -784,14 +784,14 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
         const video = $('#backgroundVideo');
         if (video && video.src !== activeBackground.url) {
           video.pause();video.src=activeBackground.url;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.load();
-          backgroundVideoReadyUrl=data.background.url;
+          backgroundVideoReadyUrl=activeBackground.url;
           await video.play().catch(()=>{});
         }
         if(video?.paused)video.play().catch(()=>{});
         if(video?.readyState>=2)ctx.drawImage(video,0,0,1920,1080);
       } else {
-        if (!backgroundImageCache || backgroundImageCache.src !== data.background.url) {
-          const image = new Image(); image.src = data.background.url;
+        if (!backgroundImageCache || backgroundImageCache.src !== activeBackground.url) {
+          const image = new Image(); image.src = activeBackground.url;
           await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; });
           backgroundImageCache = image;
         }
