@@ -1,4 +1,5 @@
 name: Validate ChurchFlow Windows changes
+# Includes OBS WebSocket mock protocol tests through npm run check.
 
 on:
   pull_request:
