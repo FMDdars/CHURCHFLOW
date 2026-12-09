@@ -76,7 +76,7 @@ const requiredEdgeFunctions = ['get-pro-prices', 'create-flutterwave-checkout', 
 for (const name of requiredEdgeFunctions) {
   if (!supabaseDeployHelper.includes(`"${name}"`) || !supabaseDeployWorkflow.includes(name) || !supabaseReadme.includes(`\`${name}\``)) problems.push(`Supabase deployment documentation and helpers must include ${name}.`);
 }
-const requiredMigrations = ['20261208000700_pro_team_accounts.sql', '20261208000800_pro_team_media.sql', '20261208000900_pro_download_bucket_size.sql', '20261208001000_pro_remote_control.sql', '20261208001100_pro_pastor_role.sql', '20261208001200_pro_team_services.sql', '20261209000100_team_service_schedule_timezone.sql'];
+const requiredMigrations = ['20261209000200_atomic_pro_device_activation.sql', '20261208000700_pro_team_accounts.sql', '20261208000800_pro_team_media.sql', '20261208000900_pro_download_bucket_size.sql', '20261208001000_pro_remote_control.sql', '20261208001100_pro_pastor_role.sql', '20261208001200_pro_team_services.sql', '20261209000100_team_service_schedule_timezone.sql'];
 for (const name of requiredMigrations) if (!supabaseReadme.includes(name)) problems.push(`Supabase production documentation is missing migration ${name}.`);
 if (!supabaseDeployHelper.includes('Read-Host') || !supabaseDeployHelper.includes('DEPLOY') || !supabaseDeployWorkflow.includes("inputs.confirm_deployment == 'DEPLOY'")) problems.push('Production Supabase deployment must require explicit DEPLOY confirmation.');
 
