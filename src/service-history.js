@@ -39,7 +39,7 @@
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? 'Unknown date' : date.toLocaleString();
   }
-  function restore(id) {
+  async function restore(id) {
     const record = records.find((entry) => entry.id === id);
     if (!record) return;
     const available = record.items.filter((entry) => data.items.some((item) => item.id === entry.id));
@@ -49,7 +49,7 @@
       if (status) status.textContent = 'None of this service’s items are in the local library. Restore the missing songs or presentations first.';
       return;
     }
-    archive('Before restoring an earlier service');
+    await archive('Before restoring an earlier service');
     data.service = available.map((entry) => entry.id);
     selected = data.service[0] || null;
     slideIndex = 0;
