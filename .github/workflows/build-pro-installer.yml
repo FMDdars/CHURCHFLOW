@@ -63,7 +63,7 @@ jobs:
           if ($env:GITHUB_EVENT_NAME -eq "workflow_run") {
             # The Standard release tag is derived from that workflow's own run number,
             # not the mutable latest-release pointer (which can move while this job queues).
-            $sourceRunNumber = [int]" ${{ github.event.workflow_run.run_number }}".Trim()
+            $sourceRunNumber = [int]("${{ github.event.workflow_run.run_number }}".Trim())
             $expectedSource = "${{ github.event.workflow_run.head_sha }}"
             $tag = "v0.9.$sourceRunNumber"
             $release = gh release view $tag --repo "$env:GITHUB_REPOSITORY" --json tagName | ConvertFrom-Json
