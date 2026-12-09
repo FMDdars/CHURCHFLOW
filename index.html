@@ -258,7 +258,7 @@
           <label class="compact-label">DirectShow audio device (optional)<input id="rtmpStudioAudio" type="text" maxlength="256" placeholder="Exact Windows audio device name; leave blank for video only"></label>
           <button id="rtmpStudioSave" class="btn btn-subtle full" type="button">Save Studio settings</button>
           <div class="obs-control-actions"><button id="rtmpStudioStart" class="btn btn-primary" type="button">Start standalone stream</button><button id="rtmpStudioStop" class="btn btn-subtle" type="button" disabled>Stop stream</button></div>
-          <p id="rtmpStudioStatus" class="muted" role="status">Stream keys are encrypted locally. The encoder runs independently of OBS.</p>
+          <p id="rtmpStudioStatus" class="muted" role="status">Stream keys are encrypted at rest. While streaming, FFmpeg receives the destination in its process arguments, which may be visible to local administrators or process-inspection tools. The encoder runs independently of OBS.</p>
         </section>
 
       </div></div>

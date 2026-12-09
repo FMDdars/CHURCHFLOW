@@ -935,7 +935,7 @@ ipcMain.handle('churchflow:rtmp-studio-choose-ffmpeg', async () => {
 });
 ipcMain.handle('churchflow:rtmp-studio-config-get', async () => {
   await requireObsProAccess();
-  try { const value = readRtmpStudioConfig(); return value ? { configured: true, ffmpegPath: value.ffmpegPath, fps: value.fps, displayId: value.displayId, audioDevice: value.audioDevice } : { configured: false }; }
+  try { const value = readRtmpStudioConfig(); return value ? { configured: true, ffmpegPath: value.ffmpegPath, server: value.server, fps: value.fps, displayId: value.displayId, audioDevice: value.audioDevice } : { configured: false }; }
   catch (error) { return { configured: false, message: error.message }; }
 });
 ipcMain.handle('churchflow:rtmp-studio-config-save', async (_event, request) => { await requireObsProAccess(); return saveRtmpStudioConfig(request); });
