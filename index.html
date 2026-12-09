@@ -261,7 +261,8 @@
           <label class="compact-label">Stream key<input id="rtmpStudioKey" type="password" maxlength="512" autocomplete="new-password" placeholder="Stream key"></label>
           <label class="compact-label">Capture display<select id="rtmpStudioDisplay"></select></label>
           <label class="compact-label">Frame rate<select id="rtmpStudioFps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
-          <label class="compact-label">DirectShow audio device (optional)<input id="rtmpStudioAudio" type="text" maxlength="256" placeholder="Exact Windows audio device name; leave blank for video only"></label>
+          <label class="compact-label">Windows audio input (optional)<select id="rtmpStudioAudio"><option value="">No audio · video only</option></select></label>
+          <button id="rtmpStudioRefreshAudio" class="btn btn-subtle full" type="button">Refresh audio devices</button>
           <button id="rtmpStudioSave" class="btn btn-subtle full" type="button">Save Studio settings</button>
           <button id="rtmpStudioPreflight" class="btn btn-subtle full" type="button">Check FFmpeg compatibility</button>
           <div class="obs-control-actions"><button id="rtmpStudioStart" class="btn btn-primary" type="button">Start standalone stream</button><button id="rtmpStudioStop" class="btn btn-subtle" type="button" disabled>Stop stream</button></div>
