@@ -13,7 +13,11 @@ const required = [
   ['reduced-motion support', /prefers-reduced-motion:\s*reduce/.test(display) && /matchMedia\('\(prefers-reduced-motion: reduce\)'\)/.test(display)],
   ['transition allowlist', /\['fade', 'slide-left', 'slide-right', 'zoom'\]\.includes\(data\.transition\)/.test(display)],
   ['display synchronization transition', /transition:\s*'fade'/.test(app)],
-  ['blank output clears prior frames', /data\.blank[\s\S]{0,220}querySelectorAll\('body > img'\)/.test(display)]
+  ['blank output clears prior frames', /data\.blank[\s\S]{0,220}querySelectorAll\('body > img'\)/.test(display)],
+  ['transition preferences persisted', /transitionDuration/.test(app)],
+  ['per-display transition override', /__churchflowTransition/.test(app) && /transitionSelect/.test(app)],
+  ['duration clamped before display animation', /Math\.max\(100, Math\.min\(1200, Number\(data\.transitionDuration\)/.test(display)],
+  ['transition controls available in settings', /id="slideTransition"/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8')) && /id="slideTransitionDuration"/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8'))]
 ];
 const failures = required.filter(([, passed]) => !passed).map(([name]) => name);
 if (failures.length) {

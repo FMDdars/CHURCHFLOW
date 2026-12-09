@@ -291,6 +291,16 @@
     </details>
 
     <details class="settings-section">
+      <summary><h3>Slide transitions</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
+      <div class="settings-section-content"><div class="output-card">
+        <div class="output-title"><strong>Audience slide transition</strong><span class="state-pill ready">On-device</span></div>
+        <label class="compact-label">Default transition<select id="slideTransition"><option value="none">None</option><option value="fade">Fade</option><option value="slide-left">Slide left</option><option value="slide-right">Slide right</option><option value="zoom">Zoom</option></select></label>
+        <label class="compact-label">Transition duration <output id="slideTransitionDurationValue">320 ms</output><input id="slideTransitionDuration" type="range" min="100" max="1200" step="20" value="320"></label>
+        <p class="muted">Applies when the audience changes item or slide. Motion is disabled when the operating system requests reduced motion. Each independently routed display can override the default transition in Display windows.</p>
+      </div></div>
+    </details>
+
+    <details class="settings-section">
       <summary><h3>Custom background</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
       <div class="settings-section-content"><div class="output-card">
         <div class="output-title"><strong>Image / video background</strong><span class="state-pill ready">Optional</span></div>
