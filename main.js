@@ -1,5 +1,5 @@
 const { app, BrowserWindow, ipcMain, shell, dialog, screen, safeStorage, session, net } = require('electron');
-const { autoUpdater } = require('electron-updater');
+const { autoUpdater, CancellationToken } = require('electron-updater');
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
@@ -1158,12 +1158,13 @@ ipcMain.handle('churchflow:download-update', async () => {
         // connection stalls without closing. Cancel and retry if no progress
         // event arrives for 45 seconds; do not leave the UI stuck at 0%.
         let stallWatchdog;
-        const downloadPromise = autoUpdater.downloadUpdate();
+        const cancellationToken = new CancellationToken();
+        const downloadPromise = autoUpdater.downloadUpdate(cancellationToken);
         const stalledPromise = new Promise((resolve, reject) => {
           stallWatchdog = setInterval(() => {
             if (Date.now() - updateLastProgressAt < 45000) return;
             clearInterval(stallWatchdog);
-            try { autoUpdater.cancelDownload?.(); } catch {}
+            cancellationToken.cancel();
             reject(new Error('The update download stopped receiving data for 45 seconds.'));
           }, 5000);
         });
@@ -1171,6 +1172,7 @@ ipcMain.handle('churchflow:download-update', async () => {
           await Promise.race([downloadPromise, stalledPromise]);
         } finally {
           if (stallWatchdog) clearInterval(stallWatchdog);
+          cancellationToken.dispose?.();
         }
         // electron-updater's update-downloaded event is emitted only after the
         // downloaded file passes its integrity check.
