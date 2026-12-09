@@ -703,19 +703,23 @@ const OBS_PASSWORD_PATH = () => path.join(app.getPath('userData'), 'obs-websocke
 let obsClient = null;
 let obsStatus = { connected: false, streamActive: false, host: '', port: 4455 };
 function readObsConfig() {
-  try {
-    const config = JSON.parse(fs.readFileSync(OBS_CONFIG_PATH(), 'utf8'));
-    let password = '';
-    if (fs.existsSync(OBS_PASSWORD_PATH())) {
-      if (!safeStorage.isEncryptionAvailable()) throw new Error('Secure credential storage is unavailable on this computer.');
-      password = safeStorage.decryptString(fs.readFileSync(OBS_PASSWORD_PATH()));
-    }
-    return { host: String(config.host || ''), port: Number(config.port) || 4455, password };
-  } catch (error) {
+  let config;
+  try { config = JSON.parse(fs.readFileSync(OBS_CONFIG_PATH(), 'utf8')); }
+  catch (error) {
     if (error.code === 'ENOENT') return null;
-    if (error.message && error.message.includes('Secure credential')) throw error;
-    return null;
+    throw new Error('Saved OBS connection settings are invalid. Save the connection settings again.');
   }
+  const host = String(config.host || '');
+  const port = Number(config.port);
+  if (!isPrivateIPv4(host)) throw new Error('Saved OBS host must be localhost or a private IPv4 address.');
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Saved OBS WebSocket port is invalid.');
+  let password = '';
+  if (fs.existsSync(OBS_PASSWORD_PATH())) {
+    if (!safeStorage.isEncryptionAvailable()) throw new Error('Secure credential storage is unavailable on this computer.');
+    try { password = safeStorage.decryptString(fs.readFileSync(OBS_PASSWORD_PATH())); }
+    catch { throw new Error('The saved OBS password could not be decrypted. Save the password again.'); }
+  }
+  return { host, port, password };
 }
 async function requireObsProAccess() {
   const access = await checkProFeatureAccess('livestream-outputs');
