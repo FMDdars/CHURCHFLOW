@@ -1,3 +1,5 @@
+alter table public.church_remote_sessions alter column team_id drop not null;
+
 alter table public.church_remote_sessions
   add column if not exists host_state jsonb not null default '{}'::jsonb;
 
