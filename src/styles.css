@@ -498,3 +498,11 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .service-order-history-entry p{margin:4px 0 0;color:var(--text-subtle);font-size:9px;overflow-wrap:anywhere}
 .service-order-history-actions{display:flex;gap:4px;flex-wrap:wrap}
 .service-order-history-actions button{font-size:10px;padding:6px 8px}
+
+.pro-live-captions{display:grid;gap:9px;border-top:1px solid var(--line);margin-top:16px;padding-top:15px}
+.pro-live-captions[hidden]{display:none!important}
+.pro-live-captions h4{margin:0;font-size:13px}
+.caption-consent{display:flex;align-items:flex-start;gap:8px;color:var(--text-subtle);font-size:11px;line-height:1.5}
+.caption-consent input{margin-top:2px;flex:0 0 auto}
+.pro-live-captions .pro-account-actions{display:flex;gap:7px;flex-wrap:wrap}
+.pro-live-captions .pro-account-actions button{flex:1;min-width:140px}
