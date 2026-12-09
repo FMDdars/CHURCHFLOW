@@ -4,11 +4,13 @@
   const $ = (id) => document.getElementById(id);
   const panel = $('proLiveCaptionsPanel');
   const consent = $('captionConsent');
+  const sessionLimit = $('captionSessionLimit');
   const startButton = $('captionStart'), stopButton = $('captionStop');
   const showOutput = $('captionShowOutput'), clearButton = $('captionClear');
   const statusNode = $('captionStatus'), preview = $('captionLatest');
-  if (!desktop?.proAiTranscribeAudio || !panel || !consent || !startButton || !stopButton || !statusNode) return;
+  if (!desktop?.proAiTranscribeAudio || !panel || !consent || !sessionLimit || !startButton || !stopButton || !statusNode) return;
   let allowed = false, configured = false, stream = null, recorder = null, busy = false;
+  let sessionChunks = 0, maxSessionChunks = 120;
   let queue = [], processing = false, mimeType = 'audio/webm';
 
   function status(message, error = false) {
@@ -19,6 +21,7 @@
     startButton.disabled = !allowed || !configured || !consent.checked || Boolean(recorder);
     stopButton.disabled = !recorder;
     consent.disabled = Boolean(recorder);
+    sessionLimit.disabled = Boolean(recorder);
   }
   async function refresh() {
     try {
@@ -38,13 +41,17 @@
     controls();
   }
   function enqueue(blob) {
-    if (!blob || !blob.size) return;
+    if (!blob || !blob.size || sessionChunks >= maxSessionChunks) return;
+    sessionChunks += 1;
     if (queue.length >= 4) {
       queue.shift();
       status('The transcription queue was full; the oldest waiting audio chunk was skipped.');
     }
     queue.push(blob);
     processQueue();
+    if (sessionChunks >= maxSessionChunks) {
+      stop('The selected ' + sessionLimit.value + '-minute caption limit was reached. Microphone capture stopped to limit OpenAI usage.');
+    }
   }
   async function processQueue() {
     if (processing) return;
@@ -77,6 +84,10 @@
       return;
     }
     startButton.disabled = true;
+    const requestedMinutes = Number(sessionLimit.value);
+    const safeMinutes = [5, 10, 15, 30].includes(requestedMinutes) ? requestedMinutes : 10;
+    maxSessionChunks = safeMinutes * 12;
+    sessionChunks = 0;
     status('Requesting microphone permission…');
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -106,9 +117,9 @@
       controls();
     }
   }
-  function stop() {
+  function stop(reason = '') {
     if (recorder && recorder.state !== 'inactive') {
-      status('Stopping microphone capture and finishing the final audio chunk…');
+      status(typeof reason === 'string' && reason ? reason : 'Stopping microphone capture and finishing the final audio chunk…');
       try { recorder.stop(); } catch { recorder = null; }
     } else if (stream) {
       stream.getTracks().forEach((track) => track.stop());
@@ -119,7 +130,7 @@
   consent.addEventListener('change', controls);
   showOutput.addEventListener('change', () => window.churchflowLiveCaptions?.setVisible(showOutput.checked));
   startButton.addEventListener('click', start);
-  stopButton.addEventListener('click', stop);
+  stopButton.addEventListener('click', () => stop());
   clearButton.addEventListener('click', () => {
     preview.textContent = 'Recognised speech will appear here.';
     window.churchflowLiveCaptions?.clear();
