@@ -1881,7 +1881,7 @@ function clearCloudRemoteHost() {
 function cloudRemoteSnapshot() {
   const library = controllerState.items || [];
   const selected = library.find((item) => item.id === controllerState.selectedId);
-  const compactItems = [...(selected ? [selected] : []), ...library.filter((item) => item.id !== controllerState.selectedId)].slice(0, 8);
+  const compactItems = [...(selected ? [selected] : []), ...library.filter((item) => item.id !== controllerState.selectedId)].slice(0, 15);
   const songBody = String(controllerState.selectedSongBody || '');
   return {
     liveTitle: controllerState.liveTitle || '',
@@ -1892,10 +1892,11 @@ function cloudRemoteSnapshot() {
     selectedId: controllerState.selectedId || '',
     slideIndex: controllerState.slideIndex || 0,
     items: compactItems,
-    service: (controllerState.service || []).slice(0, 20),
-    selectedSlides: (controllerState.selectedSlides || []).slice(0, 4).map((slide) => ({ text: String(slide.text || '').slice(0, 160) })),
-    selectedSongBody: songBody.slice(0, 6000),
-    selectedSongBodyTruncated: songBody.length > 6000,
+    service: (controllerState.service || []).slice(0, 40),
+    serviceTruncated: (controllerState.service || []).length > 40,
+    selectedSlides: (controllerState.selectedSlides || []).slice(0, 8).map((slide) => ({ text: String(slide.text || '').slice(0, 160) })),
+    selectedSongBody: songBody.slice(0, 4000),
+    selectedSongBodyTruncated: songBody.length > 4000,
     selectedSongStyle: controllerState.selectedSongStyle || {},
     onlineResults: (controllerState.onlineResults || []).slice(0, 4),
     onlineStatus: String(controllerState.onlineStatus || '').slice(0, 240),
