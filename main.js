@@ -12,7 +12,7 @@ const QRCode = require('qrcode');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 const proConfig = require('./src/pro-config.js');
-const { ObsWebSocketClient, isPrivateIPv4 } = require('./src/obs-websocket-client.js');
+const { ObsWebSocketClient, isPrivateIPv4, validateRtmpServerUrl } = require('./src/obs-websocket-client.js');
 
 // Stable feature identifiers shared by the desktop's Pro feature gates.
 const PRO_FEATURE_KEYS = new Set([
@@ -812,6 +812,57 @@ async function ensureObsConnected() {
   if (!obsClient?.identified) await connectObs();
   if (!obsClient?.identified) throw new Error('OBS WebSocket is not connected.');
 }
+const OBS_RTMP_CONFIG_PATH = () => path.join(app.getPath('userData'), 'obs-rtmp-destination.bin');
+function readObsRtmpConfig() {
+  if (!fs.existsSync(OBS_RTMP_CONFIG_PATH())) return null;
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Secure credential storage is unavailable on this computer.');
+  let value;
+  try { value = JSON.parse(safeStorage.decryptString(fs.readFileSync(OBS_RTMP_CONFIG_PATH()))); }
+  catch { throw new Error('The saved RTMP destination could not be decrypted. Save it again.'); }
+  const server = validateRtmpServerUrl(value?.server);
+  const streamKey = String(value?.streamKey || '');
+  if (!server || !streamKey || streamKey.length > 512) throw new Error('The saved RTMP destination is invalid. Save it again.');
+  return { server, streamKey };
+}
+function saveObsRtmpConfig(request) {
+  const server = validateRtmpServerUrl(request?.server);
+  const streamKey = String(request?.streamKey || '').trim();
+  if (!server) throw new Error('Enter a valid rtmp:// or rtmps:// destination URL.');
+  if (!streamKey || streamKey.length > 512) throw new Error('Enter a valid stream key.');
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Secure credential storage is unavailable; the stream key was not saved.');
+  fs.writeFileSync(OBS_RTMP_CONFIG_PATH(), safeStorage.encryptString(JSON.stringify({ server, streamKey })), { mode: 0o600 });
+  return { configured: true };
+}
+function getObsRtmpConfigSummary() {
+  return { configured: Boolean(fs.existsSync(OBS_RTMP_CONFIG_PATH())) };
+}
+async function applyObsRtmpConfig() {
+  await requireObsProAccess();
+  await ensureObsConnected();
+  const config = readObsRtmpConfig();
+  if (!config) throw new Error('Save an RTMP destination and stream key first.');
+  if (!['127.0.0.1', 'localhost'].includes(obsStatus.host)) {
+    throw new Error('For stream-key protection, configure RTMP only through OBS running on this same computer (127.0.0.1 or localhost). A plain LAN WebSocket connection is not encrypted.');
+  }
+  await obsClient.setStreamServiceSettings(config.server, config.streamKey);
+  return { configured: true, message: 'RTMP destination securely applied to the local OBS encoder.' };
+}
+ipcMain.handle('churchflow:obs-rtmp-config-get', async () => { await requireObsProAccess(); return getObsRtmpConfigSummary(); });
+ipcMain.handle('churchflow:obs-rtmp-config-save', async (_event, request) => { await requireObsProAccess(); return saveObsRtmpConfig(request); });
+ipcMain.handle('churchflow:obs-rtmp-apply', applyObsRtmpConfig);
+ipcMain.handle('churchflow:obs-rtmp-start', async () => {
+  await applyObsRtmpConfig();
+  const result = await obsClient.startStream();
+  obsStatus = { ...obsStatus, ...result };
+  return { ...obsStatus };
+});
+ipcMain.handle('churchflow:obs-rtmp-stop', async () => {
+  await requireObsProAccess(); await ensureObsConnected();
+  if (!['127.0.0.1', 'localhost'].includes(obsStatus.host)) throw new Error('RTMP stream controls are restricted to OBS on this computer.');
+  const result = await obsClient.stopStream();
+  obsStatus = { ...obsStatus, ...result };
+  return { ...obsStatus };
+});
 ipcMain.handle('churchflow:obs-config-get', async () => { await requireObsProAccess(); return getObsConfigSummary(); });
 ipcMain.handle('churchflow:obs-config-save', async (_event, request) => { await requireObsProAccess(); return saveObsConfig(request); });
 ipcMain.handle('churchflow:obs-connect', connectObs);
