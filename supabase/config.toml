@@ -14,3 +14,6 @@ verify_jwt = false
 
 [functions.remote-control]
 verify_jwt = true
+
+[functions.team-services]
+verify_jwt = true
