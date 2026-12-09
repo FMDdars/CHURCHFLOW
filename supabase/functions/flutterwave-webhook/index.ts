@@ -8,6 +8,36 @@ function safeEqual(a: string, b: string) {
   return mismatch === 0;
 }
 
+async function claimWebhookEvent(admin: any, eventKey: string, eventType: string, reference: string): Promise<"claimed" | "processed" | "busy"> {
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - 5 * 60 * 1000).toISOString();
+  const { error: insertError } = await admin.from("pro_payment_events").insert({
+    event_key: eventKey, event_type: eventType, reference, status: "processing", received_at: now.toISOString(),
+  });
+  if (!insertError) return "claimed";
+  if (insertError.code !== "23505") throw insertError;
+
+  const { data: existing, error: readError } = await admin.from("pro_payment_events")
+    .select("status,received_at").eq("event_key", eventKey).maybeSingle();
+  if (readError) throw readError;
+  if (!existing) throw new Error("Could not inspect the existing webhook event.");
+  if (existing.status === "processed") return "processed";
+
+  let update = admin.from("pro_payment_events")
+    .update({ status: "processing", received_at: now.toISOString(), error_message: null })
+    .eq("event_key", eventKey);
+  if (existing.status === "failed") {
+    update = update.eq("status", "failed");
+  } else if (existing.status === "processing") {
+    update = update.eq("status", "processing").lt("received_at", staleBefore);
+  } else {
+    return "busy";
+  }
+  const { data: claimed, error: claimError } = await update.select("event_key").maybeSingle();
+  if (claimError) throw claimError;
+  return claimed ? "claimed" : "busy";
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
   const raw = await req.text();
@@ -26,18 +56,20 @@ Deno.serve(async (req) => {
   if (!url || !service || !secret) return new Response("Webhook is not configured", { status: 503 });
   const admin = createClient(url, service, { auth: { persistSession: false } });
   const eventKey = "flutterwave:charge.completed:" + String(data.id);
-  const { data: existing } = await admin.from("pro_payment_events").select("status").eq("event_key", eventKey).maybeSingle();
-  if (existing?.status === "processed") return new Response("Already processed", { status: 200 });
-  if (!existing) {
-    const { error } = await admin.from("pro_payment_events").insert({ event_key: eventKey, event_type: "flutterwave.charge.completed", reference: String(data.tx_ref || ""), status: "processing" });
-    if (error && error.code !== "23505") return new Response("Could not record event", { status: 500 });
-  } else await admin.from("pro_payment_events").update({ status: "processing", error_message: null }).eq("event_key", eventKey);
+  let claim: "claimed" | "processed" | "busy";
+  try {
+    claim = await claimWebhookEvent(admin, eventKey, "flutterwave.charge.completed", String(data.tx_ref || ""));
+  } catch {
+    return new Response("Could not claim webhook event", { status: 500 });
+  }
+  if (claim === "processed") return new Response("Already processed", { status: 200 });
+  if (claim === "busy") return new Response("Webhook event is already processing; retry later", { status: 503 });
 
   try {
     const verifyResponse = await fetch("https://api.flutterwave.com/v3/transactions/" + encodeURIComponent(String(data.id)) + "/verify", { headers: { Authorization: "Bearer " + secret } });
     const verification = await verifyResponse.json();
     const transaction = verification?.data;
-    if (!verifyResponse.ok || verification?.status !== "success" || transaction?.status !== "successful") throw new Error("Flutterwave transaction verification failed.");
+    if (!verifyResponse.ok || verification?.status !== "success" || !transaction) throw new Error("Flutterwave transaction verification failed.");
     const reference = String(transaction.tx_ref || "");
     const orderId = transaction?.meta?.order_id || transaction?.meta?.orderId;
     if (!reference || !orderId) throw new Error("ChurchFlow order metadata is missing.");
@@ -45,6 +77,26 @@ Deno.serve(async (req) => {
     if (error || !order) throw new Error("The matching Flutterwave order was not found.");
     const paidMinor = Math.round(Number(transaction.amount) * 100);
     if (paidMinor !== Number(order.amount_minor) || transaction.currency !== order.currency) throw new Error("Verified amount or currency does not match the order.");
+    if (transaction.status === "failed") {
+      if (order.status === "pending") {
+        const { error: failedOrderError } = await admin.from("pro_orders")
+          .update({ status: "failed", updated_at: new Date().toISOString() })
+          .eq("id", order.id).eq("status", "pending");
+        if (failedOrderError) throw failedOrderError;
+      }
+      await admin.from("pro_payment_events").update({
+        status: "processed", processed_at: new Date().toISOString(), error_message: null,
+      }).eq("event_key", eventKey);
+      return new Response("Payment not successful", { status: 200 });
+    }
+    if (transaction.status !== "successful") throw new Error("Flutterwave transaction is not in a final successful or failed state.");
+    // A delayed duplicate charge event must never reactivate an order that a verified refund has closed.
+    if (order.status === "refunded") {
+      await admin.from("pro_payment_events").update({
+        status: "processed", processed_at: new Date().toISOString(), error_message: null,
+      }).eq("event_key", eventKey);
+      return new Response("Order already refunded", { status: 200 });
+    }
     if (order.status !== "paid") {
       const now = new Date();
       const { data: previous } = await admin.from("pro_entitlements").select("plan_id,status,expires_at,source_order_id").eq("user_id", order.user_id).maybeSingle();

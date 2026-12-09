@@ -92,6 +92,16 @@ try {
     .replace(/import\s+\{\s*verifyDownloadPart\s*\}\s+from\s+[^;]+;\s*/, '');
   new vm.Script(accountSyntax, { filename: 'website/account.js' });
 } catch (error) { problems.push(`website/account.js syntax error: ${error.message}`); }
+if (!accountJs.includes('params.get("tx_ref")') || !accountJs.includes('params.get("reference")')) problems.push('Flutterwave return handling must recognise both tx_ref and reference callback parameters.');
+if (!accountJs.includes('order.status === "paid"') || !accountJs.includes('server-side verification') || !accountJs.includes('transaction_id')) problems.push('Flutterwave return handling must poll the server-owned order state and never trust browser callback status.');
+const flutterwaveWebhook = fs.readFileSync(path.join(root, 'supabase/functions/flutterwave-webhook/index.ts'), 'utf8');
+if (!flutterwaveWebhook.includes('transaction.status === "failed"') || !flutterwaveWebhook.includes('status: "failed"')) problems.push('Verified failed Flutterwave transactions must mark pending orders failed so the account return can show the correct outcome.');
+if (!flutterwaveWebhook.includes('order.status === "refunded"') || !flutterwaveWebhook.includes('Order already refunded')) problems.push('A delayed successful charge webhook must not reactivate an order already marked refunded.');
+const flutterwaveRefundWebhook = fs.readFileSync(path.join(root, 'supabase/functions/flutterwave-refund-webhook/index.ts'), 'utf8');
+for (const [name, source] of [['charge', flutterwaveWebhook], ['refund', flutterwaveRefundWebhook]]) {
+  if (!source.includes('claimWebhookEvent') || !source.includes('staleBefore') || !source.includes('.lt("received_at", staleBefore)') || !source.includes('return new Response("') || !source.includes('status: 503')) problems.push(`The Flutterwave ${name} webhook must claim event processing atomically and ask the provider to retry while another delivery owns the event.`);
+}
+if (!accountJs.includes('await reconcileFlutterwaveReturn()')) problems.push('Signed-in customers must reconcile Flutterwave payment returns after loading their account.');
 for (const id of ['createTeamForm', 'teamInviteForm', 'teamMembers', 'teamInvitations']) {
   if (!accountHtml.includes(`id="${id}"`)) problems.push(`ChurchFlow team account interface is missing #${id}.`);
 }
