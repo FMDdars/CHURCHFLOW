@@ -92,6 +92,8 @@
         showAuto('Windows secure storage is unavailable. Automatic backup cannot safely remember a passphrase on this computer.', true);
       } else if (settings?.accountMismatch === true) {
         showAuto('The remembered backup passphrase belongs to a different ChurchFlow account. Enter a new passphrase to replace it, or disable automatic backup.', true);
+      } else if (settings?.credentialUnavailable === true) {
+        showAuto('The saved backup passphrase cannot be unlocked on this computer. Enter a new passphrase to replace it, or disable automatic backup.', true);
       } else if (autoStored && !autoEnabled) {
         showAuto('Automatic backup credentials are stored securely on this computer, but backups are paused until Pro access is active. You can disable them here.');
       } else if (autoEnabled) {
