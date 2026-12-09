@@ -17,3 +17,28 @@ export async function verifyDownloadPart(bytes, expected) {
   }
   return true;
 }
+export async function fetchVerifiedDownloadPart(part, options = {}) {
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const sleep = options.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const retries = Number.isSafeInteger(options.retries) ? Math.max(0, Math.min(options.retries, 5)) : 2;
+  if (!part || typeof part.url !== "string" || !/^https:\/\//i.test(part.url)) {
+    throw new Error("The installer download URL is invalid.");
+  }
+
+  let lastError;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const response = await fetchImpl(part.url);
+      if (!response || !response.ok) throw new Error(`Download request failed (HTTP ${response?.status || "unknown"}).`);
+      const bytes = await response.arrayBuffer();
+      await verifyDownloadPart(bytes, { size: part.size, sha256: part.sha256 });
+      return bytes;
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error("The installer download failed.");
+      if (attempt >= retries) break;
+      if (typeof options.onRetry === "function") options.onRetry(attempt + 2);
+      await sleep(Math.min(250 * (2 ** attempt), 2000));
+    }
+  }
+  throw new Error(`Installer part failed after ${retries + 1} attempts: ${lastError?.message || "download error"}`);
+}
