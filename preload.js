@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   obsRtmpStart: () => ipcRenderer.invoke('churchflow:obs-rtmp-start'),
   obsRtmpStop: () => ipcRenderer.invoke('churchflow:obs-rtmp-stop'),
   rtmpStudioDisplays: () => ipcRenderer.invoke('churchflow:rtmp-studio-displays'),
+  rtmpStudioAudioDevices: () => ipcRenderer.invoke('churchflow:rtmp-studio-audio-devices'),
   rtmpStudioChooseFfmpeg: () => ipcRenderer.invoke('churchflow:rtmp-studio-choose-ffmpeg'),
   rtmpStudioConfigGet: () => ipcRenderer.invoke('churchflow:rtmp-studio-config-get'),
   rtmpStudioConfigSave: (request) => ipcRenderer.invoke('churchflow:rtmp-studio-config-save', request),

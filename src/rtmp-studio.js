@@ -6,6 +6,7 @@
   if (!desktop?.rtmpStudioConfigGet || !panel) return;
   const ffmpeg = $('rtmpStudioFfmpeg'), server = $('rtmpStudioServer'), key = $('rtmpStudioKey');
   const display = $('rtmpStudioDisplay'), fps = $('rtmpStudioFps'), audio = $('rtmpStudioAudio');
+  const refreshAudio = $('rtmpStudioRefreshAudio');
   const choose = $('rtmpStudioChooseFfmpeg'), save = $('rtmpStudioSave'), preflight = $('rtmpStudioPreflight'), start = $('rtmpStudioStart'), stop = $('rtmpStudioStop');
   const status = $('rtmpStudioStatus'), state = $('rtmpStudioState');
   let allowed = false, running = false, busy = false;
@@ -17,8 +18,37 @@
     preflight.disabled = !allowed || busy || running;
     start.disabled = !allowed || busy || running;
     stop.disabled = !allowed || busy || !running;
+    refreshAudio.disabled = !allowed || busy || running;
     save.disabled = !allowed || busy || running;
     choose.disabled = !allowed || busy || running;
+  }
+  async function refreshAudioDevices(selectedName = audio.value) {
+    const ffmpegPath = ffmpeg.value.trim();
+    audio.replaceChildren(new Option('No audio · video only', ''));
+    if (!ffmpegPath) {
+      audio.disabled = true;
+      refreshAudio.disabled = true;
+      status.textContent = 'Choose ffmpeg.exe before discovering Windows audio inputs.';
+      return;
+    }
+    audio.disabled = true;
+    refreshAudio.disabled = true;
+    try {
+      const devices = await desktop.rtmpStudioAudioDevices(ffmpegPath);
+      for (const name of devices) audio.add(new Option(name, name));
+      if (selectedName && !devices.includes(selectedName)) {
+        audio.add(new Option('Unavailable saved device: ' + selectedName, selectedName));
+      }
+      audio.value = selectedName && [...audio.options].some((option) => option.value === selectedName) ? selectedName : '';
+      status.textContent = devices.length
+        ? `Found ${devices.length} Windows audio input(s). Choose one or leave video-only.`
+        : 'No Windows audio inputs were found.';
+    } catch (error) {
+      status.textContent = error.message || 'Could not discover Windows audio devices.';
+    } finally {
+      audio.disabled = false;
+      refreshAudio.disabled = false;
+    }
   }
   async function load() {
     try {
@@ -37,12 +67,14 @@
         if (config.displayId && [...display.options].some((item) => item.value === config.displayId)) display.value = config.displayId;
       }
       if (config.message) status.textContent = config.message;
+      await refreshAudioDevices(config.configured ? (config.audioDevice || '') : '');
       paint(await desktop.rtmpStudioStatus());
     } catch (error) { status.textContent = error.message || 'RTMP Studio is unavailable.'; }
   }
+  refreshAudio.addEventListener('click', () => refreshAudioDevices(audio.value));
   choose.addEventListener('click', async () => {
     if (!allowed || busy || running) return;
-    try { const selected = await desktop.rtmpStudioChooseFfmpeg(); if (selected) ffmpeg.value = selected; }
+    try { const selected = await desktop.rtmpStudioChooseFfmpeg(); if (selected) { ffmpeg.value = selected; await refreshAudioDevices(''); } }
     catch (error) { status.textContent = error.message || 'Could not choose FFmpeg.'; }
   });
   save.addEventListener('click', async () => {
