@@ -171,6 +171,19 @@
     addHistory('Next segment selected', next, 'Selected for preparation; use Go live when ready.');
     setStatus('Next item selected for preparation. Use Go live when you are ready.', 'ready');
   }
+  window.churchflowServiceAutomation = Object.freeze({
+    getRecentActivity() {
+      if (!historyAllowed) return [];
+      return history.slice().reverse().slice(0, 6).map((entry) => ({
+        action: String(entry.action || '').slice(0, 80),
+        item: String(entry.item || '').slice(0, 120),
+        time: (() => { const date = new Date(entry.at); return Number.isNaN(date.getTime()) ? 'Unknown time' : date.toLocaleTimeString(); })()
+      }));
+    },
+    getTimerStatus() {
+      return { running, remaining: formatTime(remainingSeconds), item: itemTitle(selectedItem()) };
+    }
+  });
   async function init() {
     try {
       const access = await Promise.all([
