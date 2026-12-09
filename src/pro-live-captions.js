@@ -10,7 +10,7 @@
   const statusNode = $('captionStatus'), preview = $('captionLatest');
   if (!desktop?.proAiTranscribeAudio || !panel || !consent || !sessionLimit || !startButton || !stopButton || !statusNode) return;
   let allowed = false, configured = false, stream = null, recorder = null, busy = false;
-  let sessionChunks = 0, maxSessionChunks = 120;
+  let sessionChunks = 0, maxSessionChunks = 120, sessionStopTimer = null;
   let queue = [], processing = false, mimeType = 'audio/webm';
 
   function status(message, error = false) {
@@ -104,17 +104,22 @@
       recorder.addEventListener('stop', () => {
         if (stream) stream.getTracks().forEach((track) => track.stop());
         stream = null; recorder = null;
+        if (sessionStopTimer) window.clearTimeout(sessionStopTimer);
+        sessionStopTimer = null;
         // Consent applies to one microphone session only; require a fresh opt-in before restarting.
         consent.checked = false;
         controls();
       });
       recorder.start(5000);
+      sessionStopTimer = window.setTimeout(() => stop('The selected ' + safeMinutes + '-minute caption limit was reached. Microphone capture stopped to limit OpenAI usage.'), safeMinutes * 60 * 1000);
       busy = false;
       status('Microphone active. ChurchFlow sends short audio chunks to OpenAI for transcription.');
       controls();
     } catch (error) {
       if (stream) stream.getTracks().forEach((track) => track.stop());
       stream = null; recorder = null;
+      if (sessionStopTimer) window.clearTimeout(sessionStopTimer);
+      sessionStopTimer = null;
       busy = false;
       status(error.message || 'Microphone permission was not granted.', true);
       controls();
