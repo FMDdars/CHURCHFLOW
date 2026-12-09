@@ -689,7 +689,10 @@ async function drawChurchBranding(ctx, item) {
         await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; });
         brandingLogoCache = image;
       }
-      ctx.drawImage(brandingLogoCache, 88, 966, 48, 48);
+      const logoScale = Math.min(48 / brandingLogoCache.naturalWidth, 48 / brandingLogoCache.naturalHeight);
+      const logoWidth = brandingLogoCache.naturalWidth * logoScale;
+      const logoHeight = brandingLogoCache.naturalHeight * logoScale;
+      ctx.drawImage(brandingLogoCache, 88 + (48 - logoWidth) / 2, 966 + (48 - logoHeight) / 2, logoWidth, logoHeight);
       textX = 154;
     } catch (error) {
       console.warn('Church branding logo could not be rendered:', error);
