@@ -83,13 +83,13 @@ if (!supabaseDeployHelper.includes('Read-Host') || !supabaseDeployHelper.include
 if (!proDownloadWorkflow.includes('Get-FileHash -LiteralPath $partPath -Algorithm SHA256') || !proDownloadWorkflow.includes('sha256 = $partHash') || !proDownloadWorkflow.includes('size = $read')) problems.push('Private Pro installer builds must publish a SHA-256 digest and byte size for every uploaded chunk.');
 if (!proDownloadFunction.includes('part.sha256') || !proDownloadFunction.includes('manifestBytes !== manifest.totalBytes') || !proDownloadFunction.includes('part.size') || !proDownloadFunction.includes('part.path')) problems.push('The private Pro download API must validate chunk hashes, sizes, safe object paths and total manifest size.');
 const downloadIntegrityHelper = fs.readFileSync(path.join(root, 'website/download-integrity.mjs'), 'utf8');
-if (!accountJs.includes('verifyDownloadPart(bytes') || !downloadIntegrityHelper.includes('crypto.subtle.digest("SHA-256"') || !downloadIntegrityHelper.includes('bytes.byteLength !== expected.size') || !downloadIntegrityHelper.includes('actualHash !== expected.sha256.toLowerCase()')) problems.push('The Pro account download must verify every chunk size and SHA-256 digest before assembling the installer.');
+if (!accountJs.includes('fetchVerifiedDownloadPart(part') || !downloadIntegrityHelper.includes('verifyDownloadPart(bytes') || !downloadIntegrityHelper.includes('crypto.subtle.digest("SHA-256"') || !downloadIntegrityHelper.includes('bytes.byteLength !== expected.size') || !downloadIntegrityHelper.includes('actualHash !== expected.sha256.toLowerCase()')) problems.push('The Pro account download must verify every chunk size and SHA-256 digest before assembling the installer.');
 if (!fs.readFileSync(path.join(root, 'package.json'), 'utf8').includes('check-download-integrity.cjs')) problems.push('The Pro installer integrity tests must run as part of npm check.');
 
 try {
   const accountSyntax = accountJs
     .replace(/^import\s+\{\s*createClient\s*\}\s+from\s+[^;]+;\s*/m, 'const createClient = () => {};')
-    .replace(/import\s+\{\s*verifyDownloadPart\s*\}\s+from\s+[^;]+;\s*/, '');
+    .replace(/import\s+\{\s*fetchVerifiedDownloadPart\s*\}\s+from\s+[^;]+;\s*/, '');
   new vm.Script(accountSyntax, { filename: 'website/account.js' });
 } catch (error) { problems.push(`website/account.js syntax error: ${error.message}`); }
 if (!accountJs.includes('params.get("tx_ref")') || !accountJs.includes('params.get("reference")')) problems.push('Flutterwave return handling must recognise both tx_ref and reference callback parameters.');
