@@ -18,6 +18,7 @@ const required = [
   ['per-display transition override', /__churchflowTransition/.test(app) && /transitionSelect/.test(app)],
   ['global transition updates every inheriting display', /filter\(\(display\) => !display\.closed && !display\.__churchflowTransition\)/.test(app)],
   ['duration clamped before display animation', /Math\.max\(100, Math\.min\(1200, Number\(data\.transitionDuration\)/.test(display)],
+  ['outgoing frame uses selected duration', /oldImage\.style\.transitionDuration = duration \+ 'ms'/.test(display) && /duration \+ 20/.test(display)],
   ['transition controls available in settings', /id="slideTransition"/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8')) && /id="slideTransitionDuration"/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8'))]
 ];
 const failures = required.filter(([, passed]) => !passed).map(([name]) => name);
