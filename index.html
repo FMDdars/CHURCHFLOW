@@ -153,10 +153,12 @@
         <p class="muted">Your session is stored using Windows secure credential storage. Device activation requires an active Pro purchase.</p>
         <div class="cloud-backup-tools">
           <h4>Encrypted cloud backup</h4>
-          <p class="muted">Back up your songs, service plan, imported PowerPoint/PDF files and background media. Your backup passphrase is never stored by ChurchFlow. You will need it to restore on another computer.</p>
+          <p class="muted">Back up your songs, service plan, imported PowerPoint/PDF files and background media. Backups are encrypted before upload. By default, ChurchFlow does not store your passphrase. If you enable automatic backup, it is encrypted with Windows secure storage on this computer only and is never uploaded. Use the same passphrase to restore on another computer.</p>
           <label for="cloudBackupPassphrase">Backup passphrase</label>
           <input id="cloudBackupPassphrase" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters">
           <div class="pro-account-actions"><button id="cloudBackupSave" class="btn btn-primary" type="button" disabled>Back up now</button><button id="cloudBackupRestore" class="btn btn-subtle" type="button" disabled>Restore backup</button></div>
+          <div class="pro-account-actions"><button id="cloudBackupAutoEnable" class="btn btn-subtle" type="button" disabled>Enable automatic backup on this computer</button><button id="cloudBackupAutoDisable" class="btn btn-subtle" type="button" disabled>Disable automatic backup</button></div>
+          <p id="cloudBackupAutoStatus" class="pro-account-notice" aria-live="polite">Automatic backup is off.</p>
           <p id="cloudBackupStatus" class="pro-account-notice" aria-live="polite">Sign in and activate ChurchFlow Pro to use cloud backup.</p>
         </div>
         <div class="cloud-backup-tools team-media-tools">
