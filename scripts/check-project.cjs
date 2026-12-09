@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const requiredFiles = [
   'index.html', 'display.html', 'manifest.webmanifest', 'main.js', 'preload.js', 'NDI 6 Runtime.exe', 'build/ndi-runtime-installer.nsh',
-  'src/app.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js', 'src/obs-websocket-client.js', 'src/obs-control.js', 'scripts/check-obs-websocket.cjs', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/controller-access.js', 'scripts/check-controller-access.cjs', 'src/output-routing.js', 'scripts/check-output-routing.cjs', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
+  'src/app.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js', 'src/obs-websocket-client.js', 'src/obs-control.js', 'scripts/check-obs-websocket.cjs', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/controller-access.js', 'scripts/check-controller-access.cjs', 'src/output-routing.js', 'scripts/check-output-routing.cjs', 'scripts/check-slide-transitions.cjs', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
   'native/ndi/binding.gyp', 'native/ndi/ndi_sender.cpp', 'native/ndi/include/README.md',
   'native/ndi/include/Processing.NDI.Lib.h', 'native/ndi/include/Processing.NDI.compat.h',
   'native/ndi/include/Processing.NDI.structs.h', 'native/ndi/include/Processing.NDI.Find.h',
