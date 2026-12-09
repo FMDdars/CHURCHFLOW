@@ -540,3 +540,13 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .controller-role-code-row button,.controller-session-row button{flex:0 0 auto}
 .controller-session-row>div{display:grid;gap:3px;min-width:0}
 .controller-session-row small{color:var(--text-subtle);font-size:10px}
+
+.display-routing-panel{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.display-routing-panel h4{margin:0 0 6px;font-size:12px}
+#displayRoutingList{display:grid;gap:8px;margin-top:10px}
+.display-routing-row{display:grid;gap:7px;padding:10px;border:1px solid var(--border-soft);border-radius:9px;background:var(--surface)}
+.display-routing-row>strong{font-size:11px}
+.display-routing-row>small{color:var(--text-subtle);font-size:10px}
+.display-routing-row select{width:100%;padding:8px;border:1px solid var(--border-soft);border-radius:7px;background:var(--surface);color:var(--text-primary);font:inherit}
+.display-routing-actions{display:flex;gap:6px}
+.display-routing-actions button{flex:1}
