@@ -609,7 +609,7 @@ ipcMain.handle('churchflow:cloud-backup-save', async (_event, request) => {
   const result = await proFunction('cloud-backup', { action: 'save', deviceId: getProDeviceId(), formatVersion: 1, expectedRevision: cloudBackupRevision(), ciphertext });
   fs.mkdirSync(path.dirname(CLOUD_BACKUP_REVISION_PATH()), { recursive: true });
   fs.writeFileSync(CLOUD_BACKUP_REVISION_PATH(), JSON.stringify({ revision: result.revision, updatedAt: result.updatedAt }), { mode: 0o600 });
-  return { saved: true, revision: result.revision, updatedAt: result.updatedAt };
+  return { saved: true, revision: result.revision, updatedAt: result.updatedAt, accountId: access.accountId || null };
 });
 ipcMain.handle('churchflow:cloud-backup-restore', async (_event, passphrase) => {
   const access = await checkProFeatureAccess('cloud-backup');
@@ -622,7 +622,7 @@ ipcMain.handle('churchflow:cloud-backup-restore', async (_event, passphrase) => 
   const data = await restoreCloudBackupFiles(archive);
   fs.mkdirSync(path.dirname(CLOUD_BACKUP_REVISION_PATH()), { recursive: true });
   fs.writeFileSync(CLOUD_BACKUP_REVISION_PATH(), JSON.stringify({ revision: remote.revision, updatedAt: remote.updatedAt }), { mode: 0o600 });
-  return { exists: true, revision: remote.revision, updatedAt: remote.updatedAt, data };
+  return { exists: true, revision: remote.revision, updatedAt: remote.updatedAt, accountId: access.accountId || null, data };
 });
 
 
