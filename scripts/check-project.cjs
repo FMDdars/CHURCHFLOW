@@ -128,7 +128,9 @@ if (!html.includes('id="proLiveCaptionsPanel"') || !html.includes('id="captionCo
 if (!mainJs.includes("ipcMain.handle('churchflow:pro-ai-transcribe-audio'") || !mainJs.includes("checkProFeatureAccess('ai-live-captions')") || !mainJs.includes('https://api.openai.com/v1/audio/transcriptions') || !mainJs.includes('microphoneOnly')) problems.push('Live captions must use an explicitly requested microphone permission and a Pro-gated OpenAI transcription request.');
 if (!preloadJs.includes('proAiTranscribeAudio') || !liveCaptionsJs.includes('!consent.checked') || !liveCaptionsJs.includes('getUserMedia({') || !liveCaptionsJs.includes('recorder.start(5000)')) problems.push('Live captions must require explicit consent, use the microphone and transcribe short audio chunks through the secure bridge.');
 if (!appJs.includes('function drawCaptionOverlay(ctx)') || !appJs.includes('window.churchflowLiveCaptions') || !appJs.includes('sendDisplays().catch')) problems.push('Live captions must render on the audience canvas and refresh display/NDI output.');
-const captionHandler = mainJs.slice(mainJs.indexOf("ipcMain.handle('churchflow:pro-ai-transcribe-audio'"), mainJs.indexOf("ipcMain.handle('churchflow:pro-feature-access'"));
+const captionStart = mainJs.indexOf("ipcMain.handle('churchflow:pro-ai-transcribe-audio'");
+const captionEnd = mainJs.indexOf('\n});', captionStart);
+const captionHandler = captionStart >= 0 && captionEnd > captionStart ? mainJs.slice(captionStart, captionEnd) : '';
 if (captionHandler.includes('fs.writeFileSync') || captionHandler.includes('createWriteStream')) problems.push('Live microphone audio must not be written to local files.');
 
 if (!mainJs.includes('hasProAccess: entitlement?.active === true && deviceActive === true')) problems.push('Pro status must require both an active entitlement and an activated device.');
