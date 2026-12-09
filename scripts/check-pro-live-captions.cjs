@@ -21,7 +21,7 @@ const checks = [
   ['manual stop clears the caption session timer', /window\.clearTimeout\(sessionStopTimer\)/],
   ['caption duration selector is locked during capture and permission prompt', /sessionLimit\.disabled = Boolean\(recorder\) \|\| busy/],
   ['stopping invalidates the session and discards queued audio', /sessionId \+= 1;[\s\S]*?queue\.length = 0;/],
-  ['late microphone permission cannot start capture after the session was cancelled', /const acquiredStream = await navigator\\.mediaDevices\\.getUserMedia[\\s\\S]*?if \\(activeSession !== sessionId\\)[\\s\\S]*?acquiredStream\\.getTracks\\(\\)\\.forEach/],
+  ['late microphone permission cannot start capture after the session was cancelled', /const acquiredStream = await navigator\.mediaDevices\.getUserMedia[\s\S]*?if \(activeSession !== sessionId\)[\s\S]*?acquiredStream\.getTracks\(\)\.forEach/],
   ['audio chunks are tagged with their originating session', /queue\.push\(\{ blob, sessionId: ownerSession \}\)/],
   ['late transcription responses from stopped sessions are ignored', /await desktop\.proAiTranscribeAudio[\s\S]*?if \(entry\.sessionId !== sessionId\) continue;/],
   ['stale transcription errors do not overwrite the current session status', /if \(entry\.sessionId === sessionId\) status\(error\.message/],
