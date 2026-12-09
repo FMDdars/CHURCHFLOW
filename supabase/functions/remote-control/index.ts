@@ -206,34 +206,34 @@ Deno.serve(async (req) => {
     if (!/^[a-f0-9]{8}$/i.test(code) || !["admin","operator","pastor","viewer"].includes(requestedRole) || name.length < 1) {
       return reply({ error: "Enter a valid pairing code, role and display name." }, 400);
     }
-    const { data: memberships, error: memberError } = await admin.from("church_team_memberships")
-      .select("team_id,role,church_teams(owner_user_id)").eq("user_id", user.id).eq("status", "active").limit(2);
-    if (memberError) return reply({ error: "Could not verify team membership." }, 500);
-    if ((memberships || []).length > 1) return reply({ error: "Your account belongs to multiple teams. Select the team in ChurchFlow before pairing." }, 409);
-    const matching = memberships?.[0] || null;
-    let teamId = matching?.team_id || null;
-    if (!matching) {
+    const { data: teamSession, error: sessionError } = await admin.from("church_remote_sessions")
+      .select("id,team_id,host_user_id,expires_at,revoked_at,pairing_expires_at")
+      .eq("pairing_code_hash", await digest(code)).is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString()).gt("pairing_expires_at", new Date().toISOString()).maybeSingle();
+    if (sessionError) return reply({ error: "Could not verify the pairing code." }, 500);
+    if (!teamSession) return reply({ error: "Pairing code expired or does not belong to your account or team." }, 404);
+
+    let roleAllowed = false;
+    if (teamSession.team_id) {
+      const { data: membership, error: memberError } = await admin.from("church_team_memberships")
+        .select("team_id,role").eq("team_id", teamSession.team_id)
+        .eq("user_id", user.id).eq("status", "active").maybeSingle();
+      if (memberError) return reply({ error: "Could not verify team membership." }, 500);
+      if (!membership) return reply({ error: "You are not an active member of this ChurchFlow team." }, 403);
+      const membershipRole = String(membership.role);
+      roleAllowed = requestedRole === "viewer" ||
+        (requestedRole === "pastor" && ["owner","admin","operator","pastor"].includes(membershipRole)) ||
+        (requestedRole === "operator" && ["owner","admin","operator"].includes(membershipRole)) ||
+        (requestedRole === "admin" && ["owner","admin"].includes(membershipRole));
+    } else {
+      if (teamSession.host_user_id !== user.id) return reply({ error: "Personal Pro controllers must sign in with the host account." }, 403);
       const { data: personalEntitlement, error: personalError } = await admin.from("pro_entitlements")
         .select("status,expires_at").eq("user_id", user.id).maybeSingle();
       if (personalError) return reply({ error: "Could not verify your personal Pro entitlement." }, 500);
-      if (!active(personalEntitlement)) return reply({ error: "You need an active ChurchFlow Pro licence or team membership to pair." }, 403);
+      roleAllowed = active(personalEntitlement);
     }
-    let sessionQuery = admin.from("church_remote_sessions")
-      .select("id,team_id,host_user_id,expires_at,revoked_at,pairing_expires_at")
-      .eq("pairing_code_hash", await digest(code)).is("revoked_at", null)
-      .gt("expires_at", new Date().toISOString()).gt("pairing_expires_at", new Date().toISOString());
-    if (teamId) sessionQuery = sessionQuery.eq("team_id", teamId);
-    else sessionQuery = sessionQuery.is("team_id", null).eq("host_user_id", user.id);
-    const { data: teamSession, error: sessionError } = await sessionQuery.maybeSingle();
-    if (sessionError) return reply({ error: "Could not verify the pairing code." }, 500);
-    if (!teamSession) return reply({ error: "Pairing code expired or does not belong to your account or team." }, 404);
-    const membershipRole = String(matching?.role || "");
-    const roleAllowed = !matching ||
-      requestedRole === "viewer" ||
-      (requestedRole === "pastor" && ["owner","admin","operator","pastor"].includes(membershipRole)) ||
-      (requestedRole === "operator" && ["owner","admin","operator"].includes(membershipRole)) ||
-      (requestedRole === "admin" && ["owner","admin"].includes(membershipRole));
-    if (!roleAllowed) return reply({ error: "Your team role does not permit the requested controller role." }, 403);
+    if (!roleAllowed) return reply({ error: "Your account does not permit the requested controller role." }, 403);
+
     const now = new Date().toISOString();
     const { data: claimed, error: claimError } = await admin.from("church_remote_sessions")
       .update({ pairing_code_hash: null, pairing_expires_at: null, controller_user_id: user.id, controller_role: requestedRole, last_seen_at: now })
