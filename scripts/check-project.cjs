@@ -175,6 +175,12 @@ try {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   if (!/^0\.9\.\d+$/.test(pkg.version)) problems.push(`Expected a 0.9.x release version, found ${pkg.version}`);
   if (!pkg.scripts?.['dist:win']) problems.push('Missing dist:win build script.');
+  const updaterSource = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
+  const updaterUi = fs.readFileSync(path.join(root, 'src/app.js'), 'utf8');
+  if (!updaterSource.includes('download-retrying') || !updaterSource.includes('download-error') || !updaterSource.includes('const delays = [0, 2000, 5000]')) problems.push('The desktop updater must retry interrupted downloads and expose a recoverable download error.');
+  if (!updaterSource.includes('Math.min(99, Math.floor((updateDownloadTransferred / updateDownloadTotal) * 100))')) problems.push('Updater progress must be based on transferred bytes and only reach 100% after integrity verification.');
+  if (!updaterUi.includes('Retry download') || !updaterUi.includes('Update download interrupted') || !updaterUi.includes('Try again')) problems.push('The updater dialog must let operators retry failed downloads and update checks.');
+  if (updaterUi.includes('version: updateState.version')) problems.push('Renderer updater error handling must not reference main-process-only state.');
   if (pkg.devDependencies?.electron !== '45.2.3') problems.push('Electron must remain pinned to the v0.7 tested release.');
   if (pkg.engines?.node !== '>=24.0.0 <27') problems.push('Node.js engine range must allow supported major versions 24 through 26.');
   if (!pkg.build?.files?.includes('manifest.webmanifest')) problems.push('manifest.webmanifest is not included in the packaged application.');
