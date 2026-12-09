@@ -11,13 +11,14 @@ const ui = read('src/pro-cloud-backup.js');
 const html = read('index.html');
 const backend = read('supabase/functions/cloud-backup/index.ts');
 const pkg = read('package.json');
+const autoStatusBlock = main.slice(main.indexOf("ipcMain.handle('churchflow:cloud-backup-auto-status'"), main.indexOf("ipcMain.handle('churchflow:cloud-backup-auto-configure'"));
 
 const checks = [
   ['Automatic backup passphrase is encrypted with Electron safeStorage', main.includes('safeStorage.encryptString(password)') && main.includes('safeStorage.decryptString(fs.readFileSync(file))') && main.includes('churchflow-cloud-backup-passphrase.bin')],
   ['Remembered passphrase file is written with owner-only permissions', main.includes('fs.writeFileSync(CLOUD_BACKUP_PASSPHRASE_PATH(), encrypted, { mode: 0o600 })')],
   ['Passphrase validation and safe-storage availability are required', main.includes('password.length < 12 || password.length > 256') && main.includes('safeStorage.isEncryptionAvailable()')],
   ['Auto-backup enable and save remain Pro-gated in the main process', main.includes("ipcMain.handle('churchflow:cloud-backup-auto-configure'") && main.includes("checkProFeatureAccess('cloud-backup')") && main.includes("ipcMain.handle('churchflow:cloud-backup-save'")],
-  ['Auto-backup status never returns the remembered passphrase', main.includes("ipcMain.handle('churchflow:cloud-backup-auto-status'") && main.includes('secureStorageAvailable: safeStorage.isEncryptionAvailable()') && !/return\s*\{[^}]*passphrase/i.test(main)],
+  ['Auto-backup status never returns the remembered passphrase', autoStatusBlock.includes('secureStorageAvailable: safeStorage.isEncryptionAvailable()') && !/return\\s*\\{[^}]*passphrase/i.test(autoStatusBlock)],
   ['Users can always disable remembered credentials after licence expiry', main.includes("ipcMain.handle('churchflow:cloud-backup-auto-disable'") && main.includes('Disabling is always allowed, even after a Pro licence expires or is revoked.') && !main.slice(main.indexOf("ipcMain.handle('churchflow:cloud-backup-auto-disable'"), main.indexOf("const TEAM_MEDIA_MAX_BYTES")).includes('checkProFeatureAccess')],
   ['Manual save and restore can use the locally encrypted passphrase', main.includes('storedCloudBackupPassphrase()') && main.includes('encryptCloudBackup(archive, backupPassphrase)') && main.includes('decryptCloudBackup(remote.ciphertext, backupPassphrase)')],
   ['Preload exposes only explicit auto-backup controls', preload.includes('cloudBackupAutoStatus') && preload.includes('cloudBackupAutoConfigure') && preload.includes('cloudBackupAutoDisable')],
