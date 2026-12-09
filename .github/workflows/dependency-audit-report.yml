@@ -20,6 +20,9 @@ jobs:
         shell: bash
         run: |
           npm install
+          npm ls --depth=0 adm-zip pdfjs-dist electron-builder node-gyp
+          npm ls --all glob minimatch rimraf tar > npm-transitive-tree.txt || true
+          cat npm-transitive-tree.txt
           npm audit --json > npm-audit-report.json || true
           node - <<'NODE'
           const report = require('./npm-audit-report.json');
