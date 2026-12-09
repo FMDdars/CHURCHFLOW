@@ -1,4 +1,4 @@
-name: Build and publish private ChurchFlow Pro installer
+name: Build and publish ChurchFlow Pro installer and portable build
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: churchflow-pro-private-installer
+  group: churchflow-pro-windows-distribution
   cancel-in-progress: false
 
 jobs:
@@ -89,19 +89,31 @@ jobs:
           npm version $version --no-git-tag-version
           "CHURCHFLOW_PRO_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Write-Host "Building the private Pro installer for ChurchFlow $version from verified source."
-      - name: Build the separate Pro installer
-        run: npx electron-builder --win nsis --x64 --publish never --config build/electron-builder.pro.yml
-      - name: Verify installer output
+      - name: Build Pro installer and portable executable
+        run: npx electron-builder --win nsis portable --x64 --publish never --config build/electron-builder.pro.yml
+      - name: Verify both Pro distribution outputs
         shell: pwsh
         run: |
           $installer = Get-Item "dist-pro/ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe" -ErrorAction Stop
-          if ($installer.Length -lt 50000000) { throw "The Pro installer is unexpectedly small; refusing to publish it." }
-          Write-Host "Verified $($installer.Name) ($($installer.Length) bytes)."
-      - name: Publish a temporary private test artifact
+          $portable = Get-Item "dist-pro/ChurchFlow-Pro-Portable-$env:CHURCHFLOW_PRO_VERSION-x64.exe" -ErrorAction Stop
+          foreach ($artifact in @($installer, $portable)) {
+            if ($artifact.Length -lt 50000000) { throw "$($artifact.Name) is unexpectedly small; refusing to publish it." }
+            Write-Host "Verified $($artifact.Name) ($($artifact.Length) bytes)."
+          }
+          "Pro installer: $($installer.Name) ($($installer.Length) bytes)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "Pro portable: $($portable.Name) ($($portable.Length) bytes)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+      - name: Publish the Pro installer test artifact
         uses: actions/upload-artifact@v6
         with:
           name: ChurchFlow-Pro-Installer-Test-${{ env.CHURCHFLOW_PRO_VERSION }}
           path: dist-pro/ChurchFlow-Pro-Setup-${{ env.CHURCHFLOW_PRO_VERSION }}-x64.exe
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish the Pro portable executable artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: ChurchFlow-Pro-Portable-${{ env.CHURCHFLOW_PRO_VERSION }}
+          path: dist-pro/ChurchFlow-Pro-Portable-${{ env.CHURCHFLOW_PRO_VERSION }}-x64.exe
           if-no-files-found: error
           retention-days: 30
       - name: Keep the Pro installer available as a build artifact when private storage is not configured
