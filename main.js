@@ -631,11 +631,12 @@ ipcMain.handle('churchflow:cloud-backup-auto-status', async () => {
   const stored = fs.existsSync(CLOUD_BACKUP_PASSPHRASE_PATH());
   let enabled = false;
   let accountMismatch = false;
+  let credentialUnavailable = false;
   if (stored && access.allowed) {
     try { storedCloudBackupPassphrase(access.accountId); enabled = true; }
-    catch (error) { accountMismatch = /different ChurchFlow account/i.test(error.message || ''); }
+    catch (error) { accountMismatch = /different ChurchFlow account/i.test(error.message || ''); credentialUnavailable = !accountMismatch; }
   }
-  return { allowed: access.allowed === true, enabled, stored, accountMismatch, secureStorageAvailable: safeStorage.isEncryptionAvailable() };
+  return { allowed: access.allowed === true, enabled, stored, accountMismatch, credentialUnavailable, secureStorageAvailable: safeStorage.isEncryptionAvailable() };
 });
 ipcMain.handle('churchflow:cloud-backup-auto-configure', async (_event, passphrase) => {
   const access = await checkProFeatureAccess('cloud-backup');
