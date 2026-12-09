@@ -1550,18 +1550,7 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
-let remoteCleanupAllowsQuit = false;
-app.on('before-quit', (event) => {
-  if (proRemoteSession && !remoteCleanupAllowsQuit) {
-    event.preventDefault();
-    const cleanup = Promise.resolve();
-    const timeout = new Promise((resolve) => setTimeout(resolve, 3000));
-    Promise.race([cleanup, timeout]).finally(() => {
-      remoteCleanupAllowsQuit = true;
-      app.quit();
-    });
-    return;
-  }
+app.on('before-quit', () => {
   stopControllerServer();
   if (ndiTimer) clearInterval(ndiTimer);
   if (ndiNative) { try { ndiNative.close(); } catch { /* exiting */ } }
