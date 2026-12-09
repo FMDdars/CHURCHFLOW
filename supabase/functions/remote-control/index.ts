@@ -57,11 +57,24 @@ Deno.serve(async (req) => {
     const token = req.headers.get("x-churchflow-host-token") || "";
     if (!/^[a-f0-9]{64}$/i.test(token)) return reply({ error: "Host authentication required." }, 401);
     const { data: session, error } = await admin.from("church_remote_sessions")
-      .select("id,team_id,host_user_id,expires_at,revoked_at")
+      .select("id,team_id,host_user_id,host_device_id,expires_at,revoked_at")
       .eq("host_token_hash", await digest(token)).maybeSingle();
     if (error) return reply({ error: "Could not verify the presentation host." }, 500);
     if (!session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now()) {
       return reply({ error: "This remote-control host session has expired or been revoked." }, 401);
+    }
+    const { data: activeDevice } = await admin.from("pro_device_activations")
+      .select("status,team_id").eq("user_id", session.host_user_id).eq("device_id", session.host_device_id).maybeSingle();
+    const { data: hostMembership } = await admin.from("church_team_memberships")
+      .select("team_id,church_teams(owner_user_id)").eq("team_id", session.team_id)
+      .eq("user_id", session.host_user_id).eq("status", "active").maybeSingle();
+    const hostTeam = Array.isArray(hostMembership?.church_teams) ? hostMembership.church_teams[0] : hostMembership?.church_teams;
+    const { data: hostEntitlement } = hostTeam?.owner_user_id
+      ? await admin.from("pro_entitlements").select("status,expires_at").eq("user_id", hostTeam.owner_user_id).maybeSingle()
+      : { data: null };
+    if (activeDevice?.status !== "active" || activeDevice.team_id !== session.team_id || !hostMembership || !active(hostEntitlement)) {
+      await admin.from("church_remote_sessions").update({ revoked_at: new Date().toISOString() }).eq("id", session.id);
+      return reply({ error: "The host device, team membership or Pro entitlement is no longer active." }, 403);
     }
     const now = new Date().toISOString();
     if (action === "host-heartbeat") {
@@ -189,6 +202,18 @@ Deno.serve(async (req) => {
   if (!controller || controller.revoked_at || !session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now()) {
     return reply({ error: "This controller session has expired or been revoked." }, 401);
   }
+  const { data: currentMembership } = await admin.from("church_team_memberships")
+    .select("role,church_teams(owner_user_id)").eq("team_id", session.team_id)
+    .eq("user_id", user.id).eq("status", "active").maybeSingle();
+  const currentTeam = Array.isArray(currentMembership?.church_teams) ? currentMembership.church_teams[0] : currentMembership?.church_teams;
+  const { data: currentEntitlement } = currentTeam?.owner_user_id
+    ? await admin.from("pro_entitlements").select("status,expires_at").eq("user_id", currentTeam.owner_user_id).maybeSingle()
+    : { data: null };
+  if (!currentMembership || !active(currentEntitlement)) {
+    await admin.from("church_remote_session_controllers").update({ revoked_at: new Date().toISOString() })
+      .eq("session_id", sessionId).eq("user_id", user.id);
+    return reply({ error: "Your team membership or Pro entitlement is no longer active." }, 403);
+  }
 
   if (action === "command") {
     const command = body.command;
@@ -196,6 +221,12 @@ Deno.serve(async (req) => {
     if (!validCommand(command) || !allowedCommands[controller.role]?.has(command)) return reply({ error: "Your assigned role cannot send this command." }, 403);
     if (JSON.stringify(payload).length > 8_000) return reply({ error: "Command payload is too large." }, 413);
     const now = new Date().toISOString();
+    const windowStart = new Date(Date.now() - 60_000).toISOString();
+    const { count: recentCommands, error: rateError } = await admin.from("church_remote_commands")
+      .select("id", { count: "exact", head: true }).eq("session_id", sessionId)
+      .eq("issued_by", user.id).gt("issued_at", windowStart);
+    if (rateError) return reply({ error: "Could not check the remote command rate limit." }, 500);
+    if ((recentCommands || 0) >= 30) return reply({ error: "Too many commands. Wait a moment and try again." }, 429);
     const { data: inserted, error: insertError } = await admin.from("church_remote_commands").insert({
       session_id: sessionId, issued_by: user.id, command, payload,
       expires_at: new Date(Date.now() + 30_000).toISOString(),
