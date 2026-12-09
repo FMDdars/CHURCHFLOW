@@ -66,7 +66,9 @@ if (!accountJs.includes('verifyDownloadPart(bytes') || !downloadIntegrityHelper.
 if (!fs.readFileSync(path.join(root, 'package.json'), 'utf8').includes('check-download-integrity.cjs')) problems.push('The Pro installer integrity tests must run as part of npm check.');
 
 try {
-  const accountSyntax = accountJs.replace(/^import\s+\{\s*createClient\s*\}\s+from\s+[^;]+;\s*/m, 'const createClient = () => {};');
+  const accountSyntax = accountJs
+    .replace(/^import\\s+\\{\\s*createClient\\s*\\}\\s+from\\s+[^;]+;\\s*/m, 'const createClient = () => {};')
+    .replace(/^import\\s+\\{\\s*verifyDownloadPart\\s*\\}\\s+from\\s+[^;]+;\\s*/m, '');
   new vm.Script(accountSyntax, { filename: 'website/account.js' });
 } catch (error) { problems.push(`website/account.js syntax error: ${error.message}`); }
 for (const id of ['createTeamForm', 'teamInviteForm', 'teamMembers', 'teamInvitations']) {
