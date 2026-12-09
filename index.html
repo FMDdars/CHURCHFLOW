@@ -245,6 +245,22 @@
             <p id="obsRtmpStatus" class="muted" role="status">RTMP server and stream key are encrypted locally and are never returned to the interface.</p>
           </div>
         </section>
+
+        <section id="rtmpStudioPanel" class="output-card" aria-label="Standalone ChurchFlow RTMP Studio" hidden>
+          <div class="output-title"><strong>ChurchFlow RTMP Studio · Standalone encoder</strong><span id="rtmpStudioState" class="state-pill pending">Stopped</span></div>
+          <p class="muted">Streams a selected Windows display directly through FFmpeg. OBS Studio is not required. FFmpeg is supplied separately; ChurchFlow does not redistribute it. Optional DirectShow audio input can be a microphone or a virtual loopback device.</p>
+          <label class="compact-label">FFmpeg executable<input id="rtmpStudioFfmpeg" type="text" readonly placeholder="Choose ffmpeg.exe"></label>
+          <button id="rtmpStudioChooseFfmpeg" class="btn btn-subtle full" type="button">Choose FFmpeg</button>
+          <label class="compact-label">RTMP server URL<input id="rtmpStudioServer" type="url" maxlength="512" placeholder="rtmps://stream.example/live"></label>
+          <label class="compact-label">Stream key<input id="rtmpStudioKey" type="password" maxlength="512" autocomplete="new-password" placeholder="Stream key"></label>
+          <label class="compact-label">Capture display<select id="rtmpStudioDisplay"></select></label>
+          <label class="compact-label">Frame rate<select id="rtmpStudioFps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+          <label class="compact-label">DirectShow audio device (optional)<input id="rtmpStudioAudio" type="text" maxlength="256" placeholder="Exact Windows audio device name; leave blank for video only"></label>
+          <button id="rtmpStudioSave" class="btn btn-subtle full" type="button">Save Studio settings</button>
+          <div class="obs-control-actions"><button id="rtmpStudioStart" class="btn btn-primary" type="button">Start standalone stream</button><button id="rtmpStudioStop" class="btn btn-subtle" type="button" disabled>Stop stream</button></div>
+          <p id="rtmpStudioStatus" class="muted" role="status">Stream keys are encrypted locally. The encoder runs independently of OBS.</p>
+        </section>
+
       </div></div>
     </details>
 
@@ -363,5 +379,6 @@
   <script src="src/service-history.js"></script>
   <script src="src/service-automation.js"></script>
   <script src="src/obs-control.js"></script>
+  <script src="src/rtmp-studio.js"></script>
 </body>
 </html>
