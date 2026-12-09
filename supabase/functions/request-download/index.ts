@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
   try { manifest = JSON.parse(await manifestFile.text()); }
   catch { return reply({ error: "The Pro download manifest is invalid." }, 503); }
   const prefix = `${objectPath}.parts/`;
-  const validFileName = typeof manifest.fileName === "string" && /^ChurchFlow-Pro-Setup-0\\.9\\.\\d+-x64\\.exe$/.test(manifest.fileName);
+  const validFileName = typeof manifest.fileName === "string" && /^ChurchFlow-Pro-Setup-0\.9\.\d+-x64\\.exe$/.test(manifest.fileName);
   const validTotal = Number.isSafeInteger(manifest.totalBytes) && Number(manifest.totalBytes) > 0 && Number(manifest.totalBytes) <= 536870912;
   if (!validFileName || !validTotal || !Array.isArray(manifest.parts) || !manifest.parts.length ||
       manifest.parts.length > 16 || manifest.parts.some((part) =>
