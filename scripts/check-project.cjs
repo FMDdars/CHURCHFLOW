@@ -111,7 +111,7 @@ const proAiJs = fs.existsSync(path.join(root, 'src/pro-ai-assistant.js')) ? fs.r
 if (!html.includes('id="proAiApiKey"') || !html.includes('id="proAiAction"') || !html.includes('id="proAiRun"') || !html.includes('src/pro-ai-assistant.js')) problems.push('The ChurchFlow Pro AI assistant settings and actions are incomplete.');
 if (!mainJs.includes("ipcMain.handle('churchflow:pro-ai-save-config'") || !mainJs.includes('safeStorage.encryptString(JSON.stringify({apiKey,model')) || !mainJs.includes("Authorization:'Bearer '+config.apiKey")) problems.push('ChurchFlow AI credentials must be encrypted in the Electron main process and used only by the main-process provider request.');
 if (!preloadJs.includes('proAiSaveConfig') || !preloadJs.includes('proAiRun')) problems.push('The secure ChurchFlow Pro AI bridge is missing.');
-for (const action of ['slides', 'scripture', 'song']) if (!mainJs.includes(action+':') || !proAiJs.includes('value="'+action+'"')) problems.push('The ChurchFlow Pro '+action+' assistant is not wired.');
+for (const action of ['slides', 'scripture', 'song']) if (!mainJs.includes(action+':') || !html.includes('value="'+action+'"')) problems.push('The ChurchFlow Pro '+action+' assistant is not wired.');
 if (!mainJs.includes('Do not provide, complete, or reproduce copyrighted song lyrics') || !mainJs.includes('Do not invent verse wording')) problems.push('ChurchFlow AI assistants must preserve scripture-source accuracy and avoid reproducing copyrighted song lyrics.');
 
 if (!mainJs.includes('hasProAccess: entitlement?.active === true && deviceActive === true')) problems.push('Pro status must require both an active entitlement and an activated device.');
