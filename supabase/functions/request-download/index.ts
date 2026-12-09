@@ -64,18 +64,24 @@ Deno.serve(async (req) => {
   const manifestPath = `${objectPath}.manifest.json`;
   const { data: manifestFile, error: manifestError } = await admin.storage.from(bucket).download(manifestPath);
   if (manifestError || !manifestFile) return reply({ error: "The Pro installer is not available yet." }, 503);
-  let manifest: { fileName?: string; parts?: string[]; totalBytes?: number };
+  let manifest: { fileName?: string; parts?: Array<{ path?: string; sha256?: string; size?: number }>; totalBytes?: number };
   try { manifest = JSON.parse(await manifestFile.text()); }
   catch { return reply({ error: "The Pro download manifest is invalid." }, 503); }
   const prefix = `${objectPath}.parts/`;
-  if (!manifest.fileName || !Array.isArray(manifest.parts) || !manifest.parts.length ||
+  const validFileName = typeof manifest.fileName === "string" && /^ChurchFlow-Pro-Setup-0\\.9\\.\\d+-x64\\.exe$/.test(manifest.fileName);
+  const validTotal = Number.isSafeInteger(manifest.totalBytes) && Number(manifest.totalBytes) > 0 && Number(manifest.totalBytes) <= 536870912;
+  if (!validFileName || !validTotal || !Array.isArray(manifest.parts) || !manifest.parts.length ||
       manifest.parts.length > 16 || manifest.parts.some((part) =>
-        typeof part !== "string" || !part.startsWith(prefix) || part.includes(".."))) {
+        !part || typeof part.path !== "string" || !part.path.startsWith(prefix) || part.path.includes("..") ||
+        typeof part.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(part.sha256) ||
+        !Number.isSafeInteger(part.size) || Number(part.size) <= 0 || Number(part.size) > 33554432)) {
     return reply({ error: "The Pro download manifest is invalid." }, 503);
   }
+  const manifestBytes = manifest.parts.reduce((total, part) => total + Number(part.size), 0);
+  if (manifestBytes !== manifest.totalBytes) return reply({ error: "The Pro download manifest size is inconsistent." }, 503);
   const signedParts = await Promise.all(manifest.parts.map(async (part) => {
-    const { data, error: partError } = await admin.storage.from(bucket).createSignedUrl(part, 600);
-    return partError || !data?.signedUrl ? null : { url: data.signedUrl };
+    const { data, error: partError } = await admin.storage.from(bucket).createSignedUrl(part.path!, 600);
+    return partError || !data?.signedUrl ? null : { url: data.signedUrl, sha256: part.sha256, size: part.size };
   }));
   if (signedParts.some((part) => !part)) return reply({ error: "A Pro installer part is missing. Please try again later." }, 503);
   return reply({ fileName: manifest.fileName, totalBytes: manifest.totalBytes, parts: signedParts, expiresIn: 600 });
