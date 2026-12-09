@@ -23,14 +23,14 @@ const uuid = (value: unknown) => /^[a-f0-9-]{36}$/i.test(String(value || ""));
 const active = (row: any) => row?.status === "active" &&
   (!row.expires_at || new Date(row.expires_at).getTime() > Date.now());
 const allowedCommands: Record<string, Set<string>> = {
-  owner: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings"]),
-  admin: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings"]),
-  operator: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder"]),
-  pastor: new Set(["previous","next","go-live","blackout","clear","select"]),
+  owner: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save"]),
+  admin: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save"]),
+  operator: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save"]),
+  pastor: new Set(["previous","next","go-live","blackout","clear","select","select-slide","go-live-slide"]),
   viewer: new Set(),
 };
 const validCommand = (value: unknown): value is string =>
-  ["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings"].includes(String(value));
+  ["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save"].includes(String(value));
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -84,12 +84,37 @@ Deno.serve(async (req) => {
       return reply({ ok: true, serverTime: now });
     }
     if (action === "host-poll") {
+      const snapshot = body.state && typeof body.state === "object" && !Array.isArray(body.state) ? body.state : {};
+      const safeState = {
+        liveTitle: String(snapshot.liveTitle || "").slice(0,160),
+        liveIndex: Math.max(0,Math.min(10000,Number(snapshot.liveIndex)||0)),
+        slideCount: Math.max(0,Math.min(10000,Number(snapshot.slideCount)||0)),
+        liveBlank: Boolean(snapshot.liveBlank),
+        selectedTitle: String(snapshot.selectedTitle || "").slice(0,160),
+        selectedId: String(snapshot.selectedId || "").slice(0,100),
+        slideIndex: Math.max(0,Math.min(10000,Number(snapshot.slideIndex)||0)),
+        items: Array.isArray(snapshot.items) ? snapshot.items.slice(0,8).map((item:any)=>({id:String(item.id||"").slice(0,100),title:String(item.title||"").slice(0,160),type:String(item.type||"song").slice(0,30),slideCount:Math.max(0,Number(item.slideCount)||0)})) : [],
+        selectedSlides: Array.isArray(snapshot.selectedSlides) ? snapshot.selectedSlides.slice(0,4).map((slide:any)=>({text:String(slide.text||"").slice(0,160)})) : [],
+        selectedSongBody: String(snapshot.selectedSongBody||"").slice(0,6000),
+        selectedSongBodyTruncated: Boolean(snapshot.selectedSongBodyTruncated),
+        selectedSongStyle: snapshot.selectedSongStyle && typeof snapshot.selectedSongStyle === "object" ? snapshot.selectedSongStyle : {},
+        onlineResults: Array.isArray(snapshot.onlineResults) ? snapshot.onlineResults.slice(0,6).map((item:any)=>({id:String(item.id||"").slice(0,100),title:String(item.title||"").slice(0,160),artist:String(item.artist||"").slice(0,120),provider:String(item.provider||"").slice(0,40)})) : [],
+        onlineStatus: String(snapshot.onlineStatus||"").slice(0,240),
+        onlinePreview: snapshot.onlinePreview && typeof snapshot.onlinePreview === "object" ? { title: String(snapshot.onlinePreview.title||"").slice(0,160), artist: String(snapshot.onlinePreview.artist||"").slice(0,120), source: String(snapshot.onlinePreview.source||"").slice(0,80) } : null,
+        service: Array.isArray(snapshot.service) ? snapshot.service.slice(0,20).map((id:any)=>String(id).slice(0,100)) : [],
+        outputMode: snapshot.outputMode === "lower-third" ? "lower-third" : "full",
+        lines: Math.max(1,Math.min(8,Number(snapshot.lines)||4)),
+        ndiActive: Boolean(snapshot.ndiActive),
+        updatedAt: now
+      };
+      const { error: stateError } = await admin.from("church_remote_sessions")
+        .update({ host_state: safeState, host_last_seen_at: now, last_seen_at: now }).eq("id", session.id);
+      if (stateError) return reply({ error: "Could not update presentation status." }, 500);
       const { data, error: pollError } = await admin.from("church_remote_commands")
         .select("id,command,payload,issued_at,expires_at")
         .eq("session_id", session.id).is("consumed_at", null)
         .gt("expires_at", now).order("issued_at", { ascending: true }).limit(20);
       if (pollError) return reply({ error: "Could not retrieve remote commands." }, 500);
-      await admin.from("church_remote_sessions").update({ host_last_seen_at: now, last_seen_at: now }).eq("id", session.id);
       return reply({ commands: data || [], serverTime: now });
     }
     if (action === "host-ack") {
@@ -239,7 +264,14 @@ Deno.serve(async (req) => {
     return reply({ queued: true, commandId: inserted.id, issuedAt: inserted.issued_at, expiresAt: inserted.expires_at });
   }
 
-  if (action === "status") return reply({ connected: Boolean(session.host_last_seen_at && Date.now() - new Date(session.host_last_seen_at).getTime() < 15_000), role: controller.role, expiresAt: session.expires_at });
+  if (action === "status") {\n    const { data: latest } = await admin.from("church_remote_sessions").select("host_last_seen_at,host_state").eq("id", sessionId).maybeSingle();\n    return reply({ connected: Boolean(latest?.host_last_seen_at && Date.now() - new Date(latest.host_last_seen_at).getTime() < 15_000), role: controller.role, expiresAt: session.expires_at, hostState: latest?.host_state || {} });\n  }
+
+  if (action === "unpair") {
+    const { error: unpairError } = await admin.from("church_remote_session_controllers")
+      .update({ revoked_at: new Date().toISOString() }).eq("session_id", sessionId).eq("user_id", user.id).is("revoked_at", null);
+    if (unpairError) return reply({ error: "Could not unpair this browser controller." }, 500);
+    return reply({ unpaired: true });
+  }
 
   if (action === "revoke") {
     const { data: membership } = await admin.from("church_team_memberships")
