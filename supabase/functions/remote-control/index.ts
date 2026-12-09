@@ -65,14 +65,26 @@ Deno.serve(async (req) => {
     }
     const { data: activeDevice } = await admin.from("pro_device_activations")
       .select("status,team_id").eq("user_id", session.host_user_id).eq("device_id", session.host_device_id).maybeSingle();
-    const { data: hostMembership } = await admin.from("church_team_memberships")
-      .select("team_id,church_teams(owner_user_id)").eq("team_id", session.team_id)
-      .eq("user_id", session.host_user_id).eq("status", "active").maybeSingle();
-    const hostTeam = Array.isArray(hostMembership?.church_teams) ? hostMembership.church_teams[0] : hostMembership?.church_teams;
-    const { data: hostEntitlement } = hostTeam?.owner_user_id
-      ? await admin.from("pro_entitlements").select("status,expires_at").eq("user_id", hostTeam.owner_user_id).maybeSingle()
-      : { data: null };
-    if (activeDevice?.status !== "active" || activeDevice.team_id !== session.team_id || !hostMembership || !active(hostEntitlement)) {
+    let hostMembership: any = null;
+    let hostEntitlement: any = null;
+    if (session.team_id) {
+      const { data } = await admin.from("church_team_memberships")
+        .select("team_id,church_teams(owner_user_id)").eq("team_id", session.team_id)
+        .eq("user_id", session.host_user_id).eq("status", "active").maybeSingle();
+      hostMembership = data;
+      const hostTeam = Array.isArray(hostMembership?.church_teams) ? hostMembership.church_teams[0] : hostMembership?.church_teams;
+      if (hostTeam?.owner_user_id) {
+        const { data: entitlement } = await admin.from("pro_entitlements")
+          .select("status,expires_at").eq("user_id", hostTeam.owner_user_id).maybeSingle();
+        hostEntitlement = entitlement;
+      }
+    } else {
+      const { data: entitlement } = await admin.from("pro_entitlements")
+        .select("status,expires_at").eq("user_id", session.host_user_id).maybeSingle();
+      hostEntitlement = entitlement;
+    }
+    if (activeDevice?.status !== "active" || activeDevice.team_id !== session.team_id ||
+        (Boolean(session.team_id) && !hostMembership) || !active(hostEntitlement)) {
       await admin.from("church_remote_sessions").update({ revoked_at: new Date().toISOString() }).eq("id", session.id);
       return reply({ error: "The host device, team membership or Pro entitlement is no longer active." }, 403);
     }
@@ -149,26 +161,37 @@ Deno.serve(async (req) => {
     const { data: device, error: deviceError } = await admin.from("pro_device_activations")
       .select("status,team_id").eq("user_id", user.id).eq("device_id", deviceId).maybeSingle();
     if (deviceError) return reply({ error: "Could not verify this computer's activation." }, 500);
-    if (device?.status !== "active" || !device.team_id) return reply({ error: "An active ChurchFlow Pro team device is required." }, 403);
-    const { data: membership, error: memberError } = await admin.from("church_team_memberships")
-      .select("team_id,role,church_teams(owner_user_id)")
-      .eq("team_id", device.team_id).eq("user_id", user.id).eq("status", "active").maybeSingle();
-    if (memberError) return reply({ error: "Could not verify team membership." }, 500);
-    const team = Array.isArray(membership?.church_teams) ? membership.church_teams[0] : membership?.church_teams;
-    if (!membership || !team?.owner_user_id || !["owner","admin"].includes(membership.role)) {
-      return reply({ error: "Only a team owner or administrator can register a remote presentation host." }, 403);
+    if (device?.status !== "active") return reply({ error: "An active ChurchFlow Pro computer is required." }, 403);
+
+    const teamId = device.team_id || null;
+    let entitlement: any = null;
+    if (teamId) {
+      const { data: membership, error: memberError } = await admin.from("church_team_memberships")
+        .select("team_id,role,church_teams(owner_user_id)")
+        .eq("team_id", teamId).eq("user_id", user.id).eq("status", "active").maybeSingle();
+      if (memberError) return reply({ error: "Could not verify team membership." }, 500);
+      const team = Array.isArray(membership?.church_teams) ? membership.church_teams[0] : membership?.church_teams;
+      if (!membership || !team?.owner_user_id || !["owner","admin"].includes(membership.role)) {
+        return reply({ error: "Only a team owner or administrator can register a team presentation host." }, 403);
+      }
+      const { data, error: entitlementError } = await admin.from("pro_entitlements")
+        .select("status,expires_at").eq("user_id", team.owner_user_id).maybeSingle();
+      if (entitlementError) return reply({ error: "Could not verify the team's Pro entitlement." }, 500);
+      entitlement = data;
+    } else {
+      const { data, error: entitlementError } = await admin.from("pro_entitlements")
+        .select("status,expires_at").eq("user_id", user.id).maybeSingle();
+      if (entitlementError) return reply({ error: "Could not verify your Pro entitlement." }, 500);
+      entitlement = data;
     }
-    const { data: entitlement, error: entitlementError } = await admin.from("pro_entitlements")
-      .select("status,expires_at").eq("user_id", team.owner_user_id).maybeSingle();
-    if (entitlementError) return reply({ error: "Could not verify the team's Pro entitlement." }, 500);
-    if (!active(entitlement)) return reply({ error: "The team's ChurchFlow Pro entitlement is not active." }, 403);
+    if (!active(entitlement)) return reply({ error: "An active ChurchFlow Pro entitlement is required." }, 403);
 
     const hostToken = randomToken();
     const pairingCode = randomToken(4).slice(0, 8);
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const pairingExpiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     const { data: created, error: createError } = await admin.from("church_remote_sessions").insert({
-      team_id: device.team_id, host_user_id: user.id, host_device_id: deviceId,
+      team_id: teamId, host_user_id: user.id, host_device_id: deviceId,
       host_token_hash: await digest(hostToken), pairing_code_hash: await digest(pairingCode),
       pairing_expires_at: pairingExpiresAt, expires_at: expiresAt,
     }).select("id,expires_at").single();
@@ -186,18 +209,27 @@ Deno.serve(async (req) => {
     const { data: memberships, error: memberError } = await admin.from("church_team_memberships")
       .select("team_id,role,church_teams(owner_user_id)").eq("user_id", user.id).eq("status", "active").limit(2);
     if (memberError) return reply({ error: "Could not verify team membership." }, 500);
-    if (!memberships?.length) return reply({ error: "You are not an active member of a ChurchFlow team." }, 403);
-    const matching = memberships.length === 1 ? memberships[0] : null;
-    if (!matching) return reply({ error: "Your account belongs to multiple teams. Select the team in ChurchFlow before pairing." }, 409);
-    const { data: teamSession, error: sessionError } = await admin.from("church_remote_sessions")
-      .select("id,team_id,expires_at,revoked_at,pairing_expires_at")
-      .eq("pairing_code_hash", await digest(code)).eq("team_id", matching.team_id)
-      .is("revoked_at", null).gt("expires_at", new Date().toISOString())
-      .gt("pairing_expires_at", new Date().toISOString()).maybeSingle();
+    if ((memberships || []).length > 1) return reply({ error: "Your account belongs to multiple teams. Select the team in ChurchFlow before pairing." }, 409);
+    const matching = memberships?.[0] || null;
+    let teamId = matching?.team_id || null;
+    if (!matching) {
+      const { data: personalEntitlement, error: personalError } = await admin.from("pro_entitlements")
+        .select("status,expires_at").eq("user_id", user.id).maybeSingle();
+      if (personalError) return reply({ error: "Could not verify your personal Pro entitlement." }, 500);
+      if (!active(personalEntitlement)) return reply({ error: "You need an active ChurchFlow Pro licence or team membership to pair." }, 403);
+    }
+    let sessionQuery = admin.from("church_remote_sessions")
+      .select("id,team_id,host_user_id,expires_at,revoked_at,pairing_expires_at")
+      .eq("pairing_code_hash", await digest(code)).is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString()).gt("pairing_expires_at", new Date().toISOString());
+    if (teamId) sessionQuery = sessionQuery.eq("team_id", teamId);
+    else sessionQuery = sessionQuery.is("team_id", null).eq("host_user_id", user.id);
+    const { data: teamSession, error: sessionError } = await sessionQuery.maybeSingle();
     if (sessionError) return reply({ error: "Could not verify the pairing code." }, 500);
-    if (!teamSession) return reply({ error: "Pairing code expired or does not belong to your team." }, 404);
-    const membershipRole = String(matching.role);
-    const roleAllowed = requestedRole === "viewer" ||
+    if (!teamSession) return reply({ error: "Pairing code expired or does not belong to your account or team." }, 404);
+    const membershipRole = String(matching?.role || "");
+    const roleAllowed = !matching ||
+      requestedRole === "viewer" ||
       (requestedRole === "pastor" && ["owner","admin","operator","pastor"].includes(membershipRole)) ||
       (requestedRole === "operator" && ["owner","admin","operator"].includes(membershipRole)) ||
       (requestedRole === "admin" && ["owner","admin"].includes(membershipRole));
@@ -221,25 +253,38 @@ Deno.serve(async (req) => {
   const sessionId = String(body.sessionId || "");
   if (!uuid(sessionId)) return reply({ error: "Invalid remote session." }, 400);
   const { data: controller, error: controllerError } = await admin.from("church_remote_session_controllers")
-    .select("role,revoked_at,church_remote_sessions(id,team_id,expires_at,revoked_at,host_last_seen_at)")
+    .select("role,revoked_at,church_remote_sessions(id,team_id,host_user_id,expires_at,revoked_at,host_last_seen_at)")
     .eq("session_id", sessionId).eq("user_id", user.id).maybeSingle();
   if (controllerError) return reply({ error: "Could not verify controller access." }, 500);
   const session = Array.isArray(controller?.church_remote_sessions) ? controller.church_remote_sessions[0] : controller?.church_remote_sessions;
   if (!controller || controller.revoked_at || !session || session.revoked_at || new Date(session.expires_at).getTime() <= Date.now()) {
     return reply({ error: "This controller session has expired or been revoked." }, 401);
   }
-  const { data: currentMembership } = await admin.from("church_team_memberships")
-    .select("role,church_teams(owner_user_id)").eq("team_id", session.team_id)
-    .eq("user_id", user.id).eq("status", "active").maybeSingle();
-  const currentTeam = Array.isArray(currentMembership?.church_teams) ? currentMembership.church_teams[0] : currentMembership?.church_teams;
-  const { data: currentEntitlement } = currentTeam?.owner_user_id
-    ? await admin.from("pro_entitlements").select("status,expires_at").eq("user_id", currentTeam.owner_user_id).maybeSingle()
-    : { data: null };
-  const controllerRoleStillAllowed = controller.role === "viewer" ||
-    (controller.role === "pastor" && ["owner","admin","operator","pastor"].includes(String(currentMembership?.role))) ||
-    (controller.role === "operator" && ["owner","admin","operator"].includes(String(currentMembership?.role))) ||
-    (controller.role === "admin" && ["owner","admin"].includes(String(currentMembership?.role)));
-  if (!currentMembership || !active(currentEntitlement) || !controllerRoleStillAllowed) {
+  let currentMembership: any = null;
+  let currentEntitlement: any = null;
+  let controllerRoleStillAllowed = false;
+  if (session.team_id) {
+    const { data } = await admin.from("church_team_memberships")
+      .select("role,church_teams(owner_user_id)").eq("team_id", session.team_id)
+      .eq("user_id", user.id).eq("status", "active").maybeSingle();
+    currentMembership = data;
+    const currentTeam = Array.isArray(currentMembership?.church_teams) ? currentMembership.church_teams[0] : currentMembership?.church_teams;
+    if (currentTeam?.owner_user_id) {
+      const { data: entitlement } = await admin.from("pro_entitlements")
+        .select("status,expires_at").eq("user_id", currentTeam.owner_user_id).maybeSingle();
+      currentEntitlement = entitlement;
+    }
+    controllerRoleStillAllowed = controller.role === "viewer" ||
+      (controller.role === "pastor" && ["owner","admin","operator","pastor"].includes(String(currentMembership?.role))) ||
+      (controller.role === "operator" && ["owner","admin","operator"].includes(String(currentMembership?.role))) ||
+      (controller.role === "admin" && ["owner","admin"].includes(String(currentMembership?.role)));
+  } else if (session.host_user_id === user.id) {
+    const { data: entitlement } = await admin.from("pro_entitlements")
+      .select("status,expires_at").eq("user_id", user.id).maybeSingle();
+    currentEntitlement = entitlement;
+    controllerRoleStillAllowed = ["admin","operator","pastor","viewer"].includes(String(controller.role));
+  }
+  if (!active(currentEntitlement) || !controllerRoleStillAllowed) {
     await admin.from("church_remote_session_controllers").update({ revoked_at: new Date().toISOString() })
       .eq("session_id", sessionId).eq("user_id", user.id);
     return reply({ error: "Your team membership, role or Pro entitlement is no longer active." }, 403);
@@ -284,9 +329,13 @@ Deno.serve(async (req) => {
   }
 
   if (action === "revoke") {
-    const { data: membership } = await admin.from("church_team_memberships")
-      .select("role").eq("team_id", session.team_id).eq("user_id", user.id).eq("status", "active").maybeSingle();
-    if (!["owner","admin"].includes(String(membership?.role))) return reply({ error: "Only team administrators can revoke a remote host." }, 403);
+    if (session.team_id) {
+      const { data: membership } = await admin.from("church_team_memberships")
+        .select("role").eq("team_id", session.team_id).eq("user_id", user.id).eq("status", "active").maybeSingle();
+      if (!["owner","admin"].includes(String(membership?.role))) return reply({ error: "Only team administrators can revoke a remote host." }, 403);
+    } else if (session.host_user_id !== user.id) {
+      return reply({ error: "Only the host account can revoke this personal remote session." }, 403);
+    }
     await admin.from("church_remote_sessions").update({ revoked_at: new Date().toISOString(), revoked_by: user.id }).eq("id", sessionId);
     await admin.from("church_remote_session_controllers").update({ revoked_at: new Date().toISOString() }).eq("session_id", sessionId).is("revoked_at", null);
     return reply({ revoked: true });
