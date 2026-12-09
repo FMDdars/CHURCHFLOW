@@ -506,3 +506,10 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .caption-consent input{margin-top:2px;flex:0 0 auto}
 .pro-live-captions .pro-account-actions{display:flex;gap:7px;flex-wrap:wrap}
 .pro-live-captions .pro-account-actions button{flex:1;min-width:140px}
+
+.obs-control-panel{display:grid;gap:9px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.obs-control-panel[hidden]{display:none!important}
+.obs-control-panel .compact-label{display:grid;gap:5px}
+.obs-control-panel input,.obs-control-panel select{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--border-soft);border-radius:8px;background:var(--surface);color:var(--text-primary);font:inherit}
+.obs-control-actions{display:flex;gap:6px;flex-wrap:wrap}
+.obs-control-actions button{flex:1;min-width:100px}
