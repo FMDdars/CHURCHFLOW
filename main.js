@@ -927,7 +927,7 @@ function describeRtmpStudioFailure(diagnostics, config) {
   const safe = String(diagnostics || '')
     .replaceAll(config.streamKey, '[stream key]')
     .replaceAll(config.server, '[RTMP server]')
-    .replace(/rtmps?:\\/\\/[^\\s"'\\]]+/gi, '[RTMP destination]')
+    .replace(/rtmps?:\/\/[^\s"'\\]]+/gi, '[RTMP destination]')
     .slice(-6000);
   if (/could not find audio device|audio device.{0,40}(not found|could not be opened)|cannot open audio device|error opening input.*audio/i.test(safe)) {
     return 'The selected Windows audio device could not be opened. Refresh the audio-device list, select an available input, and save the settings.';
