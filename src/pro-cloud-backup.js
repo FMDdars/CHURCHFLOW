@@ -95,7 +95,7 @@
       const restoredRaw = JSON.stringify(result.data);
       localStorage.setItem('churchflow-data', restoredRaw);
       lastBackupSnapshot = restoredRaw;
-      await rememberSyncedSnapshot(restoredRaw);
+      await rememberSyncedSnapshot(restoredRaw, result.accountId || accountId);
       autoPaused = false;
       show('A newer cloud backup from another device was restored. ChurchFlow is reloading your library…');
       window.location.reload();
@@ -128,7 +128,7 @@
     try {
       const result = await desktop.cloudBackupSave({ data: snapshot.data });
       lastBackupSnapshot = snapshot.raw;
-      await rememberSyncedSnapshot(snapshot.raw);
+      await rememberSyncedSnapshot(snapshot.raw, result.accountId || currentAccountId);
       show('Automatic encrypted backup saved. Cloud revision ' + result.revision + '.');
       showAuto('Automatic backup is enabled on this computer. It checks for safe remote updates and backs up local changes while ChurchFlow is open.');
     } catch (error) {
@@ -225,7 +225,7 @@
       const restoredRaw = JSON.stringify(result.data);
       localStorage.setItem('churchflow-data', restoredRaw);
       lastBackupSnapshot = restoredRaw;
-      await rememberSyncedSnapshot(restoredRaw);
+      await rememberSyncedSnapshot(restoredRaw, result.accountId || currentAccountId);
       autoPaused = false;
       remoteSyncCheckedAt = Date.now();
       show('Backup restored. ChurchFlow is reloading your restored library…');
