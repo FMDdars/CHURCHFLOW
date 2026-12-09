@@ -19,7 +19,7 @@ const requiredFiles = [
   'native/ndi/include/Processing.NDI.FrameSync.h', 'native/ndi/include/Processing.NDI.DynamicLoad.h',
   'native/ndi/include/Processing.NDI.Lib.cplusplus.h',
   '.github/workflows/windows-installer.yml',
-  'website/account.html', 'website/account.js', 'website/account.css', 'website/download-integrity.mjs', 'scripts/check-download-integrity.cjs', 'website/remote-controller.html',
+  'website/account.html', 'website/account.js', 'website/account.css', 'website/download-integrity.mjs', 'scripts/check-download-integrity.cjs', 'scripts/check-runtime-dependencies.cjs', 'website/remote-controller.html',
   'supabase/functions/team-accounts/index.ts', 'supabase/migrations/20261208000700_pro_team_accounts.sql',
   'supabase/functions/team-media/index.ts', 'supabase/migrations/20261208000800_pro_team_media.sql', 'supabase/functions/team-services/index.ts', 'supabase/migrations/20261208001200_pro_team_services.sql', 'supabase/migrations/20261209000100_team_service_schedule_timezone.sql'
 ];
