@@ -119,6 +119,10 @@
           <div class="command-centre-activity-heading"><strong>Recent operator activity</strong><span class="muted">This computer</span></div>
           <div id="commandCentreActivity" class="command-centre-activity-list" aria-live="polite"><p class="muted">Loading activity…</p></div>
         </div>
+        <div class="command-centre-operations">
+          <section><div class="command-centre-activity-heading"><strong>Connected operators</strong><span id="commandCentreOperators" class="muted">Checking…</span></div><div id="commandCentreOperatorList" class="command-centre-activity-list"></div></section>
+          <section><div class="command-centre-activity-heading"><strong>Screen assignments</strong><span class="muted">Live routing</span></div><div id="commandCentreDisplayRoutes" class="command-centre-activity-list"></div></section>
+        </div>
         <button id="commandCentreRefresh" class="btn btn-subtle full" type="button">Refresh monitoring</button>
       </section>
       <div class="offline-note"><span>●</span> Offline-ready · Changes save on this device</div>
@@ -189,7 +193,7 @@
     <details class="settings-section" open>
       <summary><h3>Display windows</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
       <div class="settings-section-content"><p class="muted">Open a separate output window for each connected screen. Your computer and graphics hardware determine the number of simultaneous displays.</p>
-      <label class="compact-label">Layout for next display<select id="displayOutputMode"><option value="inherit">Match main output (Free)</option><option value="full">Independent full-screen layout (Pro)</option><option value="lower-third">Independent transparent lower-thirds layout (Pro)</option><option value="confidence">Confidence monitor: current, next &amp; notes (Pro)</option></select></label><p id="displayLayoutStatus" class="muted">Additional displays normally mirror the main output. Independent layouts require ChurchFlow Pro.</p><button id="openAnother" class="btn btn-subtle">＋ Open another display</button></div>
+      <label class="compact-label">Layout for next display<select id="displayOutputMode"><option value="inherit">Match main output (Free)</option><option value="full">Independent full-screen layout (Pro)</option><option value="lower-third">Independent transparent lower-thirds layout (Pro)</option><option value="confidence">Confidence monitor: current, next &amp; notes (Pro)</option></select></label><p id="displayLayoutStatus" class="muted">Additional displays normally mirror the main output. Independent layouts require ChurchFlow Pro.</p><button id="openAnother" class="btn btn-subtle">＋ Open another display</button><section id="displayRoutingPanel" class="display-routing-panel" hidden><h4>Independent content routing</h4><p class="muted">Assign a different song, announcement or presentation to each screen. Screen navigation will not change the main audience output or other screens.</p><div id="displayRoutingList"></div></section></div>
     </details>
 
     <details class="settings-section">
@@ -349,6 +353,7 @@
     <div class="dialog-actions"><button id="cancelOnlineHymn" class="btn btn-subtle" type="button">Close</button><button id="importOnlineHymn" class="btn btn-subtle" type="button" disabled>Add to my library</button><button id="addOnlineHymnToService" class="btn btn-primary" type="button" disabled>Add to service</button></div>
   </dialog>
   <video id="backgroundVideo" muted loop playsinline hidden></video>
+  <script src="src/output-routing.js"></script>
   <script src="src/app.js"></script>
   <script src="src/pro-account.js"></script>
   <script src="src/pro-cloud-backup.js"></script>

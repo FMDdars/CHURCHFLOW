@@ -36,6 +36,7 @@ const presentationDocs = new Map();
 let ndiActive = false;
 let commandCentreAllowed = false;
 let commandCentreControllerRunning = false;
+let commandCentreControllerSessions = [];
 let backgroundImageCache = null;
 let backgroundVideoReadyUrl = null;
 let backgroundRefreshTimer = null;
@@ -67,8 +68,8 @@ function getLyricsStyle(item) {
 }
 function lyricsFont(style){return `${style.italic?'italic ':''}${style.bold?'700':'400'} ${style.fontSize}px "${style.fontFamily}"`;}
 
-function songSlideLayout(item) {
- const maxLines=Math.max(1,Math.min(8,Number(data.lyricsLinesPerSlide)||4)),lowerThird=data.outputMode==='lower-third',style=getLyricsStyle(item);
+function songSlideLayout(item, outputMode = data.outputMode) {
+ const maxLines=Math.max(1,Math.min(8,Number(data.lyricsLinesPerSlide)||4)),lowerThird=outputMode==='lower-third',style=getLyricsStyle(item);
  const measure=document.createElement('canvas').getContext('2d');measure.font=lyricsFont(style);const maxWidth=lowerThird?1720:1560;
  const normalizedBody=String(item?.body||'').replace(/\r\n?/g,'\n').replace(/[\u2028\u2029]/g,'\n');
  const lyricLines=normalizedBody.split('\n').filter(line=>!/^\s*(?:-{3,}|={3,}|\*{3,})\s*$/.test(line)).flatMap(line=>wrapCanvasText(measure,line.trim(),maxWidth)).map(line=>line.trim()).filter(Boolean);
@@ -76,10 +77,10 @@ function songSlideLayout(item) {
  return {pages:pages.length?pages:[[]],fontSize:style.fontSize,maxWidth,lowerThird};
 }
 
-function slides(item) {
+function slides(item, outputMode = data.outputMode) {
   if (item?.type === 'presentation') return Array.from({ length: Math.max(1, Number(item.slideCount) || 1) }, (_, index) => `Slide ${index + 1}`);
   if (item?.type === 'song') {
-    const layout = songSlideLayout(item);
+    const layout = songSlideLayout(item, outputMode);
     return layout.pages.map((lines) => lines.join('\n'));
   }
   return (item?.body || '').split(/\n---\n/g).map((part) => part.trim()).filter(Boolean);
@@ -474,6 +475,37 @@ function renderCommandCentre() {
   const activeDisplays = displayWindows.filter((display) => !display.closed);
   const responding = activeDisplays.filter((display) => display.__healthAckAt && Date.now() - display.__healthAckAt < 8000).length;
   const unresponsive = activeDisplays.length - responding;
+  const operatorList = $('#commandCentreOperatorList');
+  if (operatorList) {
+    operatorList.replaceChildren();
+    const roleNames = { admin: 'Administrator', operator: 'Operator', pastor: 'Pastor mode', viewer: 'Monitor only' };
+    $('#commandCentreOperators').textContent = commandCentreControllerRunning ? commandCentreControllerSessions.length + ' paired device' + (commandCentreControllerSessions.length === 1 ? '' : 's') : 'Controller off';
+    if (!commandCentreControllerSessions.length) {
+      const empty = document.createElement('p'); empty.className = 'muted'; empty.textContent = commandCentreControllerRunning ? 'No devices paired yet.' : 'Enable the LAN controller to pair operators.'; operatorList.append(empty);
+    } else commandCentreControllerSessions.forEach((session) => {
+      const row = document.createElement('div'); row.className = 'command-centre-activity-entry';
+      const title = document.createElement('strong'); title.textContent = session.name || 'Unnamed device';
+      const meta = document.createElement('small'); meta.textContent = (roleNames[session.role] || session.role) + ' · Active ' + new Date(session.lastSeenAt).toLocaleTimeString();
+      row.append(title, meta); operatorList.append(row);
+    });
+  }
+  const routeList = $('#commandCentreDisplayRoutes');
+  if (routeList) {
+    routeList.replaceChildren();
+    if (!activeDisplays.length) {
+      const empty = document.createElement('p'); empty.className = 'muted'; empty.textContent = 'No external screens are open.'; routeList.append(empty);
+    } else activeDisplays.forEach((display, index) => {
+      const row = document.createElement('div'); row.className = 'command-centre-activity-entry';
+      const routedItem = display.__churchflowRoutedItemId ? data.items.find((item) => item.id === display.__churchflowRoutedItemId) : null;
+      const titleText = display.__churchflowOutputRole === 'confidence' ? 'Confidence monitor' : routedItem ? String(routedItem.title || routedItem.originalName || 'Assigned item') : 'Follow main audience output';
+      const title = document.createElement('strong'); title.textContent = 'Display ' + (index + 1) + ' · ' + titleText;
+      const mode = display.__churchflowOutputMode || data.outputMode;
+      const slideCount = routedItem ? slides(routedItem, mode).length : 0;
+      const slideIndex = routedItem ? Math.min(display.__churchflowRoutedIndex || 0, Math.max(0, slideCount - 1)) : liveIndex;
+      const meta = document.createElement('small'); meta.textContent = display.__churchflowOutputRole === 'confidence' ? 'Operator-only confidence view' : (mode === 'lower-third' ? 'Transparent lower thirds' : 'Full-screen') + (routedItem ? ' · Slide ' + (slideIndex + 1) + ' of ' + slideCount : ' · Mirroring main slide ' + (liveIndex + 1));
+      row.append(title, meta); routeList.append(row);
+    });
+  }
   $('#commandCentreDisplays').textContent = activeDisplays.length
     ? responding + ' of ' + activeDisplays.length + ' display' + (activeDisplays.length === 1 ? '' : 's') + ' responding' + (unresponsive ? ' · ' + unresponsive + ' not responding' : '')
     : 'No external display window open';
@@ -528,6 +560,7 @@ async function refreshCommandCentre() {
   try {
     const status = await window.churchflowDesktop?.getWebControllerStatus?.();
     commandCentreControllerRunning = status?.running === true;
+    commandCentreControllerSessions = Array.isArray(status?.sessions) ? status.sessions : [];
   } catch { commandCentreControllerRunning = false; }
   renderCommandCentre();
 }
@@ -647,7 +680,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   }
 
   const isSong = item?.type === 'song';
-  const songLayout = isSong ? songSlideLayout(item) : null;
+  const songLayout = isSong ? songSlideLayout(item, outputMode) : null;
   const body = isSong ? (songLayout.pages[index] || []).join('\n') : (slides(item)[index] || '');
   if (item?.type !== 'presentation' && outputMode !== 'lower-third' && data.background?.url) {
     try {
@@ -850,6 +883,61 @@ async function confidenceDisplayPayload() {
   };
 }
 
+let displayRoutingAllowed = false;
+async function refreshDisplayRoutingControls() {
+  if (!displayRoutingAllowed) {
+    try {
+      const access = await window.churchflowDesktop?.checkProFeatureAccess?.('advanced-screen-layouts');
+      displayRoutingAllowed = access?.allowed === true;
+    } catch { displayRoutingAllowed = false; }
+  }
+  renderDisplayRoutingControls();
+}
+function renderDisplayRoutingControls() {
+  const panel = $('#displayRoutingPanel');
+  const list = $('#displayRoutingList');
+  if (!panel || !list) return;
+  displayWindows = displayWindows.filter((display) => !display.closed);
+  const routable = displayWindows.filter((display) => display.__churchflowOutputRole !== 'confidence');
+  panel.hidden = !displayRoutingAllowed || !routable.length;
+  list.replaceChildren();
+  if (!displayRoutingAllowed) return;
+  displayWindows.forEach((display, index) => {
+    const row = document.createElement('div'); row.className = 'display-routing-row';
+    const heading = document.createElement('strong'); heading.textContent = display.__churchflowOutputRole === 'confidence' ? 'Confidence monitor' : 'Display ' + (index + 1);
+    row.append(heading);
+    if (display.__churchflowOutputRole === 'confidence') {
+      const note = document.createElement('small'); note.textContent = 'Operator-only current/next slide and notes.'; row.append(note); list.append(row); return;
+    }
+    const itemSelect = document.createElement('select'); itemSelect.setAttribute('aria-label', 'Content assigned to display ' + (index + 1));
+    const follow = document.createElement('option'); follow.value = ''; follow.textContent = 'Follow main live output'; itemSelect.append(follow);
+    data.items.forEach((item) => { const option = document.createElement('option'); option.value = item.id; option.textContent = item.title || item.originalName || 'Untitled item'; itemSelect.append(option); });
+    itemSelect.value = display.__churchflowRoutedItemId || '';
+    itemSelect.addEventListener('change', () => {
+      display.__churchflowRoutedItemId = itemSelect.value || null;
+      display.__churchflowRoutedIndex = 0;
+      syncDisplayWindow(display).catch((error) => console.warn('Display route update failed:', error));
+      renderDisplayRoutingControls();
+    });
+    const modeSelect = document.createElement('select'); modeSelect.setAttribute('aria-label', 'Layout for display ' + (index + 1));
+    [['inherit','Follow main layout'],['full','Full-screen'],['lower-third','Transparent lower thirds']].forEach(([value,label]) => { const option = document.createElement('option'); option.value = value; option.textContent = label; modeSelect.append(option); });
+    modeSelect.value = display.__churchflowOutputMode || 'inherit';
+    modeSelect.addEventListener('change', () => {
+      display.__churchflowOutputMode = modeSelect.value === 'inherit' ? null : modeSelect.value;
+      syncDisplayWindow(display).catch((error) => console.warn('Display layout update failed:', error));
+    });
+    const assigned = display.__churchflowRoutedItemId ? data.items.find((item) => item.id === display.__churchflowRoutedItemId) : null;
+    const slideCount = assigned ? slides(assigned, display.__churchflowOutputMode || data.outputMode).length : 0;
+    const position = document.createElement('small'); position.textContent = assigned ? 'Assigned item · Slide ' + (Math.min(display.__churchflowRoutedIndex || 0, slideCount - 1) + 1) + ' of ' + slideCount : 'Mirroring main audience content';
+    const controls = document.createElement('div'); controls.className = 'display-routing-actions';
+    const previous = document.createElement('button'); previous.type = 'button'; previous.className = 'btn btn-subtle'; previous.textContent = '← Previous'; previous.disabled = !assigned || display.__churchflowRoutedIndex <= 0;
+    previous.addEventListener('click', () => { display.__churchflowRoutedIndex = Math.max(0, (display.__churchflowRoutedIndex || 0) - 1); syncDisplayWindow(display).catch(() => {}); renderDisplayRoutingControls(); });
+    const next = document.createElement('button'); next.type = 'button'; next.className = 'btn btn-subtle'; next.textContent = 'Next →'; next.disabled = !assigned || display.__churchflowRoutedIndex >= slideCount - 1;
+    next.addEventListener('click', () => { display.__churchflowRoutedIndex = Math.min(slideCount - 1, (display.__churchflowRoutedIndex || 0) + 1); syncDisplayWindow(display).catch(() => {}); renderDisplayRoutingControls(); });
+    controls.append(previous, next);
+    row.append(itemSelect, modeSelect, position, controls); list.append(row);
+  });
+}
 async function syncDisplayWindow(display) {
   if (!display || display.closed) return;
   if (display.__churchflowOutputRole === 'confidence') {
@@ -859,9 +947,9 @@ async function syncDisplayWindow(display) {
     } catch (error) { console.warn('Confidence monitor update failed:', error); }
     return;
   }
-  const mode = display.__churchflowOutputMode || data.outputMode;
-  const canvas = await createOutputCanvas(liveItem, liveIndex, liveBlank, mode);
-  const payload = liveBlank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
+  const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
+  const canvas = await createOutputCanvas(route.item, route.index, route.blank, route.mode);
+  const payload = route.blank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
   try { display.postMessage(payload, '*'); } catch (error) { console.warn('Display update failed:', error); }
 }
 
@@ -883,8 +971,12 @@ async function openDisplay() {
     }
   }
   display.__churchflowOutputRole = confidence ? 'confidence' : 'audience';
+  display.__churchflowDisplayId = (globalThis.crypto?.randomUUID?.() || String(Date.now()) + '-' + Math.random());
+  display.__churchflowRoutedItemId = null;
+  display.__churchflowRoutedIndex = 0;
   display.__churchflowOutputMode = requestedMode === 'inherit' || confidence ? null : requestedMode;
   displayWindows.push(display);
+  refreshDisplayRoutingControls().catch((error) => console.warn('Display routing controls unavailable:', error));
   $('#displayLayoutStatus').textContent = confidence
     ? 'Pro confidence monitor active: current slide, next slide, service position and notes.'
     : independent ? 'Pro layout active: ' + (display.__churchflowOutputMode === 'lower-third' ? 'transparent lower thirds' : 'full-screen') + ' on the new display.'
@@ -893,19 +985,21 @@ async function openDisplay() {
 }
 
 async function sendDisplays() {
+  const previousCount = displayWindows.length;
   displayWindows = displayWindows.filter((display) => !display.closed);
+  if (displayWindows.length !== previousCount) renderDisplayRoutingControls();
   if (!displayWindows.length && !ndiActive) return;
-  // NDI always follows the main audience output. Pro confidence monitors receive
-  // their own operator-only payload and never leak speaker notes to audience displays.
+  // NDI always follows the main audience output. Individual audience windows can
+  // render a separate selected item and slide without changing the main program.
   const mainCanvas = await createOutputCanvas(liveItem, liveIndex, liveBlank, data.outputMode);
   await Promise.all(displayWindows.map(async (display) => {
     if (display.__churchflowOutputRole === 'confidence') {
       try { display.postMessage(confidenceDisplayPayload(), '*'); } catch (error) { /* display may be closing */ }
       return;
     }
-    const mode = display.__churchflowOutputMode || data.outputMode;
-    const canvas = mode === data.outputMode ? mainCanvas : await createOutputCanvas(liveItem, liveIndex, liveBlank, mode);
-    const payload = liveBlank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
+    const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank, data.outputMode, (item) => slides(item).length);
+    const canvas = route.mode === data.outputMode && !route.independent ? mainCanvas : await createOutputCanvas(route.item, route.index, route.blank, route.mode);
+    const payload = route.blank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
     try { display.postMessage(payload, '*'); } catch (error) { /* display may be closing */ }
   }));
   if (ndiActive) await publishNdiFrame(mainCanvas);
