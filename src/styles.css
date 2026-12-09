@@ -505,3 +505,8 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .obs-control-panel input,.obs-control-panel select{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--border-soft);border-radius:8px;background:var(--surface);color:var(--text-primary);font:inherit}
 .obs-control-actions{display:flex;gap:6px;flex-wrap:wrap}
 .obs-control-actions button{flex:1;min-width:100px}
+
+.obs-rtmp-panel{display:grid;gap:8px;margin-top:10px;padding-top:12px;border-top:1px solid var(--border-soft)}
+.obs-rtmp-panel>strong{font-size:11px}
+.obs-rtmp-panel .compact-label{display:grid;gap:5px}
+.obs-rtmp-panel input{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--border-soft);border-radius:8px;background:var(--surface);color:var(--text-primary);font:inherit}
