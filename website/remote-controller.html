@@ -4,59 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#071426">
-  <meta name="description" content="Secure ChurchFlow Pro remote presentation controller.">
-  <title>ChurchFlow Pro Remote Controller</title>
+  <meta name="description" content="ChurchFlow Web Controller is available on your local church network.">
+  <title>ChurchFlow Web Controller · LAN only</title>
   <link rel="icon" type="image/svg+xml" href="assets/CHURCHFLOW%20MONOGRAM.svg">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="account.css">
-  <link rel="stylesheet" href="remote-controller.css">
-  <script src="config.js"></script>
-  <script type="module" src="remote-controller.js"></script>
 </head>
 <body class="account-page">
-  <main class="remote-shell">
+  <main class="account-shell">
     <a class="account-brand" href="./"><img src="assets/CHURCHFLOW%20MONOGRAM.svg" alt=""> <span>ChurchFlow</span></a>
-    <header class="remote-heading">
-      <div class="eyebrow">CHURCHFLOW PRO</div>
-      <h1>Remote <em>Controller</em></h1>
-      <p>Control an authorised ChurchFlow presentation over the internet. Your account must belong to the same active ChurchFlow team as the host computer.</p>
-    </header>
-    <div id="remoteNotice" class="account-notice" role="status" aria-live="polite">Connect to your ChurchFlow account to begin.</div>
-    <section id="remoteAuth" class="account-panel">
-      <h2>Sign in to your ChurchFlow account</h2>
-      <form id="remoteLogin" class="account-form">
-        <label for="remoteEmail">Email address</label>
-        <input id="remoteEmail" type="email" autocomplete="username" required>
-        <label for="remotePassword">Password</label>
-        <input id="remotePassword" type="password" autocomplete="current-password" required>
-        <button class="button button-primary" type="submit">Sign in</button>
-      </form>
-      <p class="muted">New to ChurchFlow? <a href="account.html">Create an account</a>, then ask your team administrator to invite you.</p>
+    <section class="account-panel">
+      <div class="eyebrow">CHURCHFLOW WEB CONTROLLER</div>
+      <h1>Local network access only</h1>
+      <p>The ChurchFlow Web Controller is designed to work on the same trusted Wi-Fi or wired LAN as the presentation computer. Internet-based remote control is not supported.</p>
+      <p>To connect a phone or tablet, open ChurchFlow on the presentation computer, go to <strong>Settings → Web Controller</strong>, enable the local controller, and scan its QR code while connected to the same church network.</p>
+      <p><a href="./">Return to ChurchFlow</a></p>
     </section>
-    <section id="remotePair" class="account-panel" hidden>
-      <h2>Pair with the church computer</h2>
-      <p class="muted">Enter the session pairing code displayed in ChurchFlow Pro on the host computer. The code expires with the host session and can pair up to ten authorised team members.</p>
-      <form id="remotePairForm" class="account-form">
-        <label for="remotePairCode">One-time pairing code</label>
-        <input id="remotePairCode" type="text" inputmode="text" autocomplete="off" minlength="32" maxlength="32" pattern="[a-fA-F0-9]{32}" required placeholder="32-character code">
-        <button class="button button-primary" type="submit">Pair this device</button>
-      </form>
-      <button id="remoteSignOut" class="button button-quiet" type="button">Sign out</button>
-    </section>
-    <section id="remoteControls" class="account-panel" hidden>
-      <div class="remote-control-header"><div><h2>Live presentation</h2><p id="remoteRole" class="muted">Authorised team operator</p></div><span class="state-pill ready">Paired</span></div>
-      <div class="remote-control-grid">
-        <button type="button" data-command="previous" class="button button-quiet">Previous</button>
-        <button type="button" data-command="next" class="button button-primary">Next</button>
-        <button type="button" data-command="go-live" class="button button-primary">Go live</button>
-        <button type="button" data-command="clear" class="button button-quiet">Clear output</button>
-        <button type="button" data-command="blackout" class="button button-quiet" data-admin-only>Black screen</button>
-      </div>
-      <p class="muted">Commands are sent through the authenticated ChurchFlow relay. The host computer remains in control and can end this session at any time.</p>
-      <button id="remoteEndSession" class="button button-quiet" type="button">Unpair this device</button>
-      <button id="remoteSignOutPaired" class="button button-quiet" type="button">Sign out</button>
-    </section>
-    <footer class="remote-footer">Keep your account secure. Only pair devices you trust.</footer>
   </main>
 </body>
 </html>
