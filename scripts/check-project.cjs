@@ -229,6 +229,10 @@ if (!html.includes('id="controllerRoleCodes"') || !html.includes('id="controller
 if (!html.includes('Control ChurchFlow from a phone or tablet over Wi-Fi') || !html.includes('same router')) problems.push('Web Controller settings must explain Wi-Fi phone access through the same router.');
 if (!appJs.includes('function getLyricsStyle(item)') || !appJs.includes('item.lyricsStyle = { ...(editingLyricsStyle')) problems.push('Song typography and position settings must be saved and rendered with the song.');
 if (!appJs.includes('startBackgroundRefreshLoop') || !appJs.includes('publishNdiFrame(frame)')) problems.push('Video backgrounds must refresh continuously for audience displays and NDI.');
+if (!html.includes('id="backgroundScheduleStart"') || !html.includes('id="backgroundScheduleEnd"') || !html.includes('id="addScheduledBackground"') || !html.includes('id="backgroundScheduleList"')) problems.push('Daily motion background scheduling controls are incomplete.');
+if (!appJs.includes('function scheduleWindowContains(') || !appJs.includes('function getActiveBackground(') || !appJs.includes('backgroundSchedule: []') || !appJs.includes("checkProFeatureAccess?.('motion-backgrounds')") || !appJs.includes('backgroundScheduleTimer = window.setInterval')) problems.push('Scheduled backgrounds must be Pro-gated, persisted locally, and activated automatically at their configured local times.');
+if (!appJs.includes('current >= from || current < until') || !appJs.includes('.slice(0, 20)')) problems.push('Scheduled background time windows must support overnight ranges and enforce the 20-entry limit.');
+
 
 if (!html.includes('id="splashMotion"') || !appJs.includes('}, 7000);')) problems.push('The branded motion splash must play for seven seconds with a fallback logo.');
 if (!html.includes('id="cameraInputSelect"') || !html.includes('id="cameraProgramOverlay"') || !appJs.includes('async function startCameraInput()') || !appJs.includes('function drawCameraOverlay(ctx)')) problems.push('ChurchFlow Pro camera inputs must be selectable and composited into production output.');
