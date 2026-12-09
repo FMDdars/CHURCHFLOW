@@ -121,7 +121,7 @@ The server independently verifies transactions and refunds with Flutterwave. A b
 
 The repository now contains more than the original entitlement registry. Current implementation foundations include:
 
-- Pro-gated AI slide design, scripture assistance using operator-supplied passage text, song assistance and consent-based live sermon captions. AI use requires a configured provider/API key; live captions require fresh microphone consent. Provider, microphone and audience-output runtime acceptance is still required.
+- Pro-gated AI slide design, scripture assistance using operator-supplied passage text, song assistance and consent-based live sermon captions. Each AI assistant request asks for confirmation that the selected action/model will be sent to OpenAI and may incur API charges. Live captions require fresh microphone consent and automatically stop after a selectable 5/10/15/30-minute session limit (10 minutes by default). This is a per-session guardrail, not a provider-wide spending cap; configure OpenAI account budgets and monitor usage. Provider, microphone and audience-output runtime acceptance is still required.
 - Multi-operator LAN Web Controller sessions with Administrator, Operator, Pastor and Monitor roles, server-side route/command permissions, expiry and revocation. The controller is LAN-only; the retired internet relay is not an active feature. Real multi-phone and role-permission acceptance is still required.
 - Independent per-display content routing, confidence monitor, slide transitions, service automation/scheduling, service history and recovery.
 - Standalone RTMP Studio using a separately supplied FFmpeg executable, Windows audio-device discovery, device refresh and diagnostics. OBS WebSocket control is a separate optional integration. Validate real capture/audio and playback against a test RTMP destination; do not treat a mock test as a live stream test.
@@ -130,7 +130,7 @@ The repository now contains more than the original entitlement registry. Current
 - Command Centre monitoring for service progress, displays, NDI/controller state, connected operators and screen assignments.
 - Encrypted cloud backup/restore with revision conflict handling.
 
-These are source/automated-validation claims, not a statement that every production service or physical device has passed acceptance. The separate Pro installer has passed packaging/private-upload runs, but must be refreshed from the latest merged `main` and tested on a clean Windows machine, including upgrade and updater recovery.
+These are source/automated-validation claims, not a statement that every production service or physical device has passed acceptance. The separate Pro installer has passed packaging/private-upload runs, but must be refreshed from the latest merged `main` and tested on a clean Windows machine, including upgrade and updater recovery. The repository now commits `package-lock.json`; Windows and Pro workflows use `npm ci` and fail on high/critical npm advisories. The current dependency audit has zero production advisories and zero high/critical findings overall; eleven moderate advisories remain in the Electron build-tool dependency tree and should be revisited when a stable upstream fix is available.
 
 Desktop Pro features must continue to require an active server entitlement and activated device in the main process/backend. Free's normal local presentation workflow must remain useful offline.
 
