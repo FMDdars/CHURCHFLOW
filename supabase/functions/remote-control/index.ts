@@ -209,10 +209,14 @@ Deno.serve(async (req) => {
   const { data: currentEntitlement } = currentTeam?.owner_user_id
     ? await admin.from("pro_entitlements").select("status,expires_at").eq("user_id", currentTeam.owner_user_id).maybeSingle()
     : { data: null };
-  if (!currentMembership || !active(currentEntitlement)) {
+  const controllerRoleStillAllowed = controller.role === "viewer" ||
+    (controller.role === "pastor" && ["owner","admin","operator","pastor"].includes(String(currentMembership?.role))) ||
+    (controller.role === "operator" && ["owner","admin","operator"].includes(String(currentMembership?.role))) ||
+    (controller.role === "admin" && ["owner","admin"].includes(String(currentMembership?.role)));
+  if (!currentMembership || !active(currentEntitlement) || !controllerRoleStillAllowed) {
     await admin.from("church_remote_session_controllers").update({ revoked_at: new Date().toISOString() })
       .eq("session_id", sessionId).eq("user_id", user.id);
-    return reply({ error: "Your team membership or Pro entitlement is no longer active." }, 403);
+    return reply({ error: "Your team membership, role or Pro entitlement is no longer active." }, 403);
   }
 
   if (action === "command") {
