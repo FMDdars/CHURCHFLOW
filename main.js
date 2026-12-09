@@ -1007,7 +1007,8 @@ async function stopRtmpStudio() {
   rtmpStudioState = { running: false, message: 'RTMP stream stopped.' };
   return getRtmpStudioStatus();
 }
-ipcMain.handle('churchflow:rtmp-studio-displays', async () => { await requireObsProAccess(); return getRtmpStudioDisplays(); });\nipcMain.handle('churchflow:rtmp-studio-audio-devices', async (_event, ffmpegPath) => { await requireObsProAccess(); return listRtmpStudioAudioDevices(String(ffmpegPath || '')); });
+ipcMain.handle('churchflow:rtmp-studio-displays', async () => { await requireObsProAccess(); return getRtmpStudioDisplays(); });
+ipcMain.handle('churchflow:rtmp-studio-audio-devices', async (_event, ffmpegPath) => { await requireObsProAccess(); return listRtmpStudioAudioDevices(String(ffmpegPath || '')); });
 ipcMain.handle('churchflow:rtmp-studio-choose-ffmpeg', async () => {
   await requireObsProAccess();
   const result = await dialog.showOpenDialog(mainWindow, { title: 'Choose FFmpeg', properties: ['openFile'], filters: [{ name: 'FFmpeg executable', extensions: ['exe'] }] });
