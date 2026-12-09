@@ -42,15 +42,23 @@ let backgroundVideoReadyUrl = null;
 let backgroundRefreshTimer = null;
 
 function defaultData() {
-  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 4, background: null, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', goLive: 'F5', blackout: 'b' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
+  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 4, transition: 'fade', transitionDuration: 320, background: null, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', goLive: 'F5', blackout: 'b' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
 }
 
 function load() {
   try {
     const stored = JSON.parse(localStorage.getItem('churchflow-data'));
     if (!stored || !Array.isArray(stored.items)) return defaultData();
-    return { ...defaultData(), ...stored, items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], camera: { ...defaultData().camera, ...(stored.camera || {}) }, shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
+    return { ...defaultData(), ...stored, transition: ['none','fade','slide-left','slide-right','zoom'].includes(stored.transition) ? stored.transition : 'fade', transitionDuration: Math.max(100, Math.min(1200, Number(stored.transitionDuration) || 320)), items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], camera: { ...defaultData().camera, ...(stored.camera || {}) }, shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
   } catch { return defaultData(); }
+}
+
+function getDisplayTransition(display, routeKey) {
+  const changed = display.__churchflowLastTransitionKey !== routeKey;
+  display.__churchflowLastTransitionKey = routeKey;
+  if (!changed) return null;
+  const selected = display.__churchflowTransition || data.transition || 'fade';
+  return { transition: ['none','fade','slide-left','slide-right','zoom'].includes(selected) ? selected : 'none', transitionDuration: Math.max(100, Math.min(1200, Number(data.transitionDuration) || 320)) };
 }
 
 function save() {
@@ -926,6 +934,10 @@ function renderDisplayRoutingControls() {
       display.__churchflowOutputMode = modeSelect.value === 'inherit' ? null : modeSelect.value;
       syncDisplayWindow(display).catch((error) => console.warn('Display layout update failed:', error));
     });
+    const transitionSelect = document.createElement('select'); transitionSelect.setAttribute('aria-label', 'Slide transition for display ' + (index + 1));
+    [['inherit','Use global transition'],['none','No transition'],['fade','Fade'],['slide-left','Slide left'],['slide-right','Slide right'],['zoom','Zoom']].forEach(([value,label]) => { const option = document.createElement('option'); option.value = value; option.textContent = label; transitionSelect.append(option); });
+    transitionSelect.value = display.__churchflowTransition || 'inherit';
+    transitionSelect.addEventListener('change', () => { display.__churchflowTransition = transitionSelect.value === 'inherit' ? null : transitionSelect.value; syncDisplayWindow(display).catch((error) => console.warn('Display transition update failed:', error)); });
     const assigned = display.__churchflowRoutedItemId ? data.items.find((item) => item.id === display.__churchflowRoutedItemId) : null;
     const slideCount = assigned ? slides(assigned, display.__churchflowOutputMode || data.outputMode).length : 0;
     const position = document.createElement('small'); position.textContent = assigned ? 'Assigned item · Slide ' + (Math.min(display.__churchflowRoutedIndex || 0, slideCount - 1) + 1) + ' of ' + slideCount : 'Mirroring main audience content';
@@ -935,7 +947,7 @@ function renderDisplayRoutingControls() {
     const next = document.createElement('button'); next.type = 'button'; next.className = 'btn btn-subtle'; next.textContent = 'Next →'; next.disabled = !assigned || display.__churchflowRoutedIndex >= slideCount - 1;
     next.addEventListener('click', () => { display.__churchflowRoutedIndex = Math.min(slideCount - 1, (display.__churchflowRoutedIndex || 0) + 1); syncDisplayWindow(display).catch(() => {}); renderDisplayRoutingControls(); });
     controls.append(previous, next);
-    row.append(itemSelect, modeSelect, position, controls); list.append(row);
+    row.append(itemSelect, modeSelect, transitionSelect, position, controls); list.append(row);
   });
 }
 async function syncDisplayWindow(display) {
@@ -949,7 +961,9 @@ async function syncDisplayWindow(display) {
   }
   const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
   const canvas = await createOutputCanvas(route.item, route.index, route.blank, route.mode);
-  const payload = route.blank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, transition: 'fade' };
+  const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
+  const transition = route.blank ? null : getDisplayTransition(display, routeKey);
+  const payload = route.blank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, ...(transition || {}) };
   try { display.postMessage(payload, '*'); } catch (error) { console.warn('Display update failed:', error); }
 }
 
@@ -999,7 +1013,9 @@ async function sendDisplays() {
     }
     const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank, data.outputMode, (item) => slides(item).length);
     const canvas = route.mode === data.outputMode && !route.independent ? mainCanvas : await createOutputCanvas(route.item, route.index, route.blank, route.mode);
-    const payload = route.blank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, transition: 'fade' };
+    const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
+    const transition = route.blank ? null : getDisplayTransition(display, routeKey);
+    const payload = route.blank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, ...(transition || {}) };
     try { display.postMessage(payload, '*'); } catch (error) { /* display may be closing */ }
   }));
   if (ndiActive) await publishNdiFrame(mainCanvas);
@@ -1513,6 +1529,11 @@ settingsDialog?.addEventListener('cancel', (event) => {
 $('#openAnother').onclick = openDisplay;
 $('#openCapture').onclick = openDisplay;
 
+$('#slideTransition').value = ['none','fade','slide-left','slide-right','zoom'].includes(data.transition) ? data.transition : 'fade';
+$('#slideTransitionDuration').value = String(Math.max(100, Math.min(1200, Number(data.transitionDuration) || 320)));
+$('#slideTransitionDurationValue').textContent = $('#slideTransitionDuration').value + ' ms';
+$('#slideTransition').onchange = async () => { data.transition = $('#slideTransition').value; save(); displayWindows.filter((display) => !display.closed && !display.__churchflowTransition).forEach((display) => { display.__churchflowLastTransitionKey = null; }); await sendDisplays(); };
+$('#slideTransitionDuration').oninput = () => { data.transitionDuration = Math.max(100, Math.min(1200, Number($('#slideTransitionDuration').value) || 320)); $('#slideTransitionDurationValue').textContent = data.transitionDuration + ' ms'; save(); };
 $('#outputMode').value = data.outputMode === 'lower-third' ? 'lower-third' : 'full';
 $('#lyricsLinesPerSlide').value = String(Math.max(1, Math.min(8, Number(data.lyricsLinesPerSlide) || 4)));
 $('#lyricsLinesPerSlide').onchange = async () => {

@@ -99,6 +99,8 @@
         image.alt = 'ChurchFlow presentation slide';
         image.src = data.dataUrl;
         const transition = ['fade', 'slide-left', 'slide-right', 'zoom'].includes(data.transition) ? data.transition : 'none';
+        const duration = Math.max(100, Math.min(1200, Number(data.transitionDuration) || 320));
+        image.style.transitionDuration = duration + 'ms';
         const motionAllowed = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (transition !== 'none' && motionAllowed) {
           image.className = 'presentation-frame transition-' + transition;
@@ -106,8 +108,9 @@
           requestAnimationFrame(() => { image.classList.remove('transition-' + transition); });
           previousImages.forEach((oldImage) => {
             oldImage.classList.add('presentation-frame');
+            oldImage.style.transitionDuration = duration + 'ms';
             oldImage.style.opacity = '0';
-            window.setTimeout(() => oldImage.remove(), 340);
+            window.setTimeout(() => oldImage.remove(), duration + 20);
           });
         } else {
           previousImages.forEach((oldImage) => oldImage.remove());

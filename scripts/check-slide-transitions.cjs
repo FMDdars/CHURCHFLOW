@@ -12,8 +12,14 @@ const required = [
   ['zoom transition styling', /transition-zoom/.test(display)],
   ['reduced-motion support', /prefers-reduced-motion:\s*reduce/.test(display) && /matchMedia\('\(prefers-reduced-motion: reduce\)'\)/.test(display)],
   ['transition allowlist', /\['fade', 'slide-left', 'slide-right', 'zoom'\]\.includes\(data\.transition\)/.test(display)],
-  ['display synchronization transition', /transition:\s*'fade'/.test(app)],
-  ['blank output clears prior frames', /data\.blank[\s\S]{0,220}querySelectorAll\('body > img'\)/.test(display)]
+  ['display synchronization uses route-change transitions', /\.\.\.\(transition \|\| \{\}\)/.test(app) && /getDisplayTransition\(display, routeKey\)/.test(app)],
+  ['blank output clears prior frames', /data\.blank[\s\S]{0,220}querySelectorAll\('body > img'\)/.test(display)],
+  ['transition preferences persisted', /transitionDuration/.test(app)],
+  ['per-display transition override', /__churchflowTransition/.test(app) && /transitionSelect/.test(app)],
+  ['global transition updates every inheriting display', /filter\(\(display\) => !display\.closed && !display\.__churchflowTransition\)/.test(app)],
+  ['duration clamped before display animation', /Math\.max\(100, Math\.min\(1200, Number\(data\.transitionDuration\)/.test(display)],
+  ['outgoing frame uses selected duration', /oldImage\.style\.transitionDuration = duration \+ 'ms'/.test(display) && /duration \+ 20/.test(display)],
+  ['transition controls available in settings', /id="slideTransition"/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8')) && /id="slideTransitionDuration"/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8'))]
 ];
 const failures = required.filter(([, passed]) => !passed).map(([name]) => name);
 if (failures.length) {
