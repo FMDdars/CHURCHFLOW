@@ -2167,7 +2167,7 @@ function publishWebControllerState() {
   selectedSlides:preview?slides(preview).slice(0,200).map((text)=>({text})):[],
   selectedSongBody:preview?.type==='song'?preview.body||'':'',selectedSongStyle:preview?.type==='song'?getLyricsStyle(preview):{},
   onlineResults:onlineResults.slice(0,40),onlineStatus:$('#onlineStatus')?.textContent||'',onlinePreview:loadedOnlineHymn?{title:loadedOnlineHymn.title,artist:loadedOnlineHymn.artist,body:loadedOnlineHymn.body,source:loadedOnlineHymn.source}:null,
-  liveTitle:liveItem?.title||'',liveIndex,liveBlank,livePreview:controllerPreviewDataUrl,
+  liveTitle:liveItem?.title||'',liveIndex,liveSlideCount:liveItem?slides(liveItem).length:0,liveBlank,livePreview:controllerPreviewDataUrl,
   items:data.items.map(item=>({id:item.id,title:item.title,type:item.type,slideCount:slides(item).length})),
   service:data.service,outputMode:data.outputMode,lines:data.lyricsLinesPerSlide,ndiActive
  }).catch(()=>{});
