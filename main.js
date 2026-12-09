@@ -673,7 +673,7 @@ function saveProAiConfig(value) {
   fs.writeFileSync(PRO_AI_CONFIG_PATH(),safeStorage.encryptString(JSON.stringify({apiKey,model,savedAt:new Date().toISOString()})),{mode:0o600});
 }
 async function requireAnyProAiAccess() {
-  for(const feature of ['ai-slide-designer','scripture-assistant','song-assistant']){const access=await checkProFeatureAccess(feature);if(access.allowed)return true;}
+  for(const feature of ['ai-slide-designer','scripture-assistant','song-assistant','ai-live-captions']){const access=await checkProFeatureAccess(feature);if(access.allowed)return true;}
   throw new Error('Sign in, activate this computer and use an active ChurchFlow Pro licence to configure AI assistants.');
 }
 ipcMain.handle('churchflow:pro-ai-get-config',async()=>{await requireAnyProAiAccess();const config=readProAiConfig();return {configured:Boolean(config),model:config?.model||'gpt-4o-mini'};});
@@ -695,6 +695,39 @@ ipcMain.handle('churchflow:pro-ai-run',async(_event,request)=>{
   if(!response.ok){const message=String(data?.error?.message||'').slice(0,300);if(response.status===401)throw new Error('OpenAI rejected this API key. Check the key in your provider settings.');if(response.status===429)throw new Error('The OpenAI account has reached a rate or usage limit. Check its billing and usage settings.');throw new Error(message||'The OpenAI request failed with HTTP '+response.status+'.');}
   const answer=data?.choices?.[0]?.message?.content;if(typeof answer!=='string'||!answer.trim())throw new Error('The AI provider returned no usable text.');
   return {text:answer.trim().slice(0,24000),model:config.model};
+});
+
+
+ipcMain.handle('churchflow:pro-ai-transcribe-audio', async (_event, request) => {
+  const access = await checkProFeatureAccess('ai-live-captions');
+  if (!access.allowed) throw new Error('Live sermon captions require an active ChurchFlow Pro licence and activated device.');
+  const config = readProAiConfig();
+  if (!config) throw new Error('Save your OpenAI API key in the AI assistants settings first.');
+  const mimeType = String(request?.mimeType || 'audio/webm').split(';')[0].toLowerCase();
+  const allowedMimeTypes = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-wav']);
+  if (!allowedMimeTypes.has(mimeType)) throw new Error('The microphone produced an unsupported audio format.');
+  let bytes;
+  try { bytes = Buffer.from(request?.bytes || []); } catch { throw new Error('The audio chunk could not be read.'); }
+  if (!bytes.length || bytes.length > 4 * 1024 * 1024) throw new Error('Audio chunks must be between 1 byte and 4 MB.');
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type: mimeType }), mimeType === 'audio/mp4' ? 'churchflow-caption.m4a' : mimeType === 'audio/ogg' ? 'churchflow-caption.ogg' : mimeType === 'audio/wav' || mimeType === 'audio/x-wav' ? 'churchflow-caption.wav' : mimeType === 'audio/mpeg' ? 'churchflow-caption.mp3' : 'churchflow-caption.webm');
+  form.append('model', 'whisper-1');
+  const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + config.apiKey },
+    body: form,
+    signal: AbortSignal.timeout(60000)
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    const message = String(data?.error?.message || '').slice(0, 240);
+    if (response.status === 401) throw new Error('OpenAI rejected the saved API key. Check your provider settings.');
+    if (response.status === 429) throw new Error('OpenAI has reached a rate or usage limit. Check your account usage and billing.');
+    throw new Error(message || 'OpenAI transcription failed with HTTP ' + response.status + '.');
+  }
+  const result = await response.json().catch(() => ({}));
+  const text = typeof result?.text === 'string' ? result.text.trim().slice(0, 6000) : '';
+  return { text };
 });
 
 ipcMain.handle('churchflow:pro-feature-access', async (_event, featureKey) => checkProFeatureAccess(featureKey));
@@ -1539,8 +1572,10 @@ if (!hasSingleInstanceLock) {
 app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
     const trustedAppWindow = Boolean(mainWindow && !mainWindow.isDestroyed() && webContents === mainWindow.webContents);
-    const cameraOnly = permission === 'media' && Array.isArray(details?.mediaTypes) && details.mediaTypes.includes('video') && !details.mediaTypes.includes('audio');
-    callback(trustedAppWindow && cameraOnly);
+    const mediaRequest = permission === 'media' && Array.isArray(details?.mediaTypes);
+    const cameraOnly = mediaRequest && details.mediaTypes.includes('video') && !details.mediaTypes.includes('audio');
+    const microphoneOnly = mediaRequest && details.mediaTypes.includes('audio') && !details.mediaTypes.includes('video');
+    callback(trustedAppWindow && (cameraOnly || microphoneOnly));
   });
   if (!hasSingleInstanceLock) return;
   createWindow();

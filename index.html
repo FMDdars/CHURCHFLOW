@@ -157,6 +157,17 @@
           <button id="proAiCopy" class="btn btn-subtle" type="button" disabled>Copy response</button>
           <p class="muted">The text you submit to an assistant is sent to OpenAI using your API key; OpenAI processes it under its own terms and usage may incur charges on your OpenAI account. Do not submit confidential pastoral, personal or sensitive information unless your church has approved that use. The scripture assistant works from passage text you provide. The song assistant helps identify songs and themes; it will not generate or reproduce full copyrighted song lyrics. Review all AI output before presenting it.</p>
         </div>
+        <div id="proLiveCaptionsPanel" class="pro-live-captions" hidden>
+          <h4>Live sermon captions · Pro</h4>
+          <p class="muted">Use your computer microphone to transcribe the speaker in short audio chunks. Captions stay in memory and are not saved to your library.</p>
+          <label class="caption-consent"><input id="captionConsent" type="checkbox"> I agree that microphone audio will be sent to OpenAI for transcription. OpenAI may process it under its terms and charge my API account. I have church approval to use this microphone and service.</label>
+          <div class="pro-account-actions"><button id="captionStart" class="btn btn-primary" type="button" disabled>Start microphone captions</button><button id="captionStop" class="btn btn-subtle" type="button" disabled>Stop captions</button></div>
+          <label class="caption-consent"><input id="captionShowOutput" type="checkbox"> Show the latest caption on audience displays and NDI</label>
+          <button id="captionClear" class="btn btn-subtle" type="button">Clear caption</button>
+          <p id="captionStatus" class="pro-account-notice" role="status">Checking ChurchFlow Pro access and OpenAI settings…</p>
+          <pre id="captionLatest" class="pro-ai-result" aria-live="polite">Recognised speech will appear here.</pre>
+          <p class="muted">Audio is sent directly from ChurchFlow to OpenAI for transcription. ChurchFlow does not save microphone audio to disk. Stop the microphone when captions are no longer needed.</p>
+        </div>
       </div></div>
     </details>
 
@@ -296,6 +307,7 @@
   <script src="src/pro-cloud-backup.js"></script>
   <script src="src/pro-media-sharing.js"></script>
   <script src="src/pro-ai-assistant.js"></script>
+  <script src="src/pro-live-captions.js"></script>
   <script src="src/service-history.js"></script>
   <script src="src/service-automation.js"></script>
 </body>

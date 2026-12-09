@@ -1,0 +1,129 @@
+'use strict';
+(() => {
+  const desktop = window.churchflowDesktop;
+  const $ = (id) => document.getElementById(id);
+  const panel = $('proLiveCaptionsPanel');
+  const consent = $('captionConsent');
+  const startButton = $('captionStart'), stopButton = $('captionStop');
+  const showOutput = $('captionShowOutput'), clearButton = $('captionClear');
+  const statusNode = $('captionStatus'), preview = $('captionLatest');
+  if (!desktop?.proAiTranscribeAudio || !panel || !consent || !startButton || !stopButton || !statusNode) return;
+  let allowed = false, configured = false, stream = null, recorder = null, busy = false;
+  let queue = [], processing = false, mimeType = 'audio/webm';
+
+  function status(message, error = false) {
+    statusNode.textContent = message;
+    statusNode.dataset.state = error ? 'error' : 'info';
+  }
+  function controls() {
+    startButton.disabled = !allowed || !configured || !consent.checked || Boolean(recorder);
+    stopButton.disabled = !recorder;
+    consent.disabled = Boolean(recorder);
+  }
+  async function refresh() {
+    try {
+      const access = await desktop.checkProFeatureAccess('ai-live-captions');
+      allowed = access?.allowed === true;
+      panel.hidden = !allowed;
+      if (!allowed) return;
+      const config = await desktop.proAiGetConfig();
+      configured = config?.configured === true;
+      status(configured
+        ? 'Ready. Consent is required each time you start microphone capture.'
+        : 'Save your OpenAI API key in AI assistants above before starting captions.');
+    } catch (error) {
+      allowed = false; panel.hidden = true;
+      status(error.message || 'Could not verify live-caption access.', true);
+    }
+    controls();
+  }
+  function enqueue(blob) {
+    if (!blob || !blob.size) return;
+    if (queue.length >= 4) {
+      queue.shift();
+      status('The transcription queue was full; the oldest waiting audio chunk was skipped.');
+    }
+    queue.push(blob);
+    processQueue();
+  }
+  async function processQueue() {
+    if (processing) return;
+    processing = true;
+    try {
+      while (queue.length) {
+        const blob = queue.shift();
+        try {
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          const result = await desktop.proAiTranscribeAudio(bytes, blob.type || mimeType);
+          const text = String(result?.text || '').trim();
+          if (text) {
+            preview.textContent = text;
+            window.churchflowLiveCaptions?.setText(text);
+            status('Live transcription is running. Audio chunks are sent directly to OpenAI and are not saved by ChurchFlow.');
+          }
+        } catch (error) {
+          status(error.message || 'Could not transcribe this audio chunk.', true);
+        }
+      }
+    } finally {
+      processing = false;
+      if (queue.length) processQueue();
+    }
+  }
+  async function start() {
+    if (!allowed || !configured || !consent.checked || recorder) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      status('Microphone recording is not available in this ChurchFlow runtime.', true);
+      return;
+    }
+    startButton.disabled = true;
+    status('Requesting microphone permission…');
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false
+      });
+      const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+      mimeType = preferred.find((type) => MediaRecorder.isTypeSupported(type)) || '';
+      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      mimeType = recorder.mimeType || mimeType || 'audio/webm';
+      recorder.addEventListener('dataavailable', (event) => enqueue(event.data));
+      recorder.addEventListener('error', (event) => status(event.error?.message || 'Microphone recording failed.', true));
+      recorder.addEventListener('stop', () => {
+        if (stream) stream.getTracks().forEach((track) => track.stop());
+        stream = null; recorder = null; controls();
+      });
+      recorder.start(5000);
+      status('Microphone active. ChurchFlow sends short audio chunks to OpenAI for transcription.');
+      controls();
+    } catch (error) {
+      if (stream) stream.getTracks().forEach((track) => track.stop());
+      stream = null; recorder = null;
+      status(error.message || 'Microphone permission was not granted.', true);
+      controls();
+    }
+  }
+  function stop() {
+    if (recorder && recorder.state !== 'inactive') {
+      status('Stopping microphone capture and finishing the final audio chunk…');
+      try { recorder.stop(); } catch { recorder = null; }
+    } else if (stream) {
+      stream.getTracks().forEach((track) => track.stop());
+      stream = null;
+    }
+    controls();
+  }
+  consent.addEventListener('change', controls);
+  showOutput.addEventListener('change', () => window.churchflowLiveCaptions?.setVisible(showOutput.checked));
+  startButton.addEventListener('click', start);
+  stopButton.addEventListener('click', stop);
+  clearButton.addEventListener('click', () => {
+    preview.textContent = 'Recognised speech will appear here.';
+    window.churchflowLiveCaptions?.clear();
+  });
+  window.addEventListener('beforeunload', () => {
+    stop();
+    window.churchflowLiveCaptions?.setVisible(false);
+  });
+  refresh();
+})();

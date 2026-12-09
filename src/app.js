@@ -29,6 +29,8 @@ let animatedBackgroundBusy = false;
 let backgroundRefreshUrl = '';
 let cameraStream = null;
 let cameraInputAllowed = false;
+let liveCaptionText = '';
+let liveCaptionVisible = false;
 let pdfjsPromise = null;
 const presentationDocs = new Map();
 let ndiActive = false;
@@ -553,6 +555,35 @@ function drawCameraOverlay(ctx) {
   ctx.restore();
 }
 
+function drawCaptionOverlay(ctx) {
+  const text = String(liveCaptionText || '').trim();
+  if (!liveCaptionVisible || !text) return;
+  ctx.save();
+  ctx.font = '600 44px Inter, Arial, sans-serif';
+  const lines = wrapCanvasText(ctx, text, 1600).slice(-2);
+  if (!lines.length) { ctx.restore(); return; }
+  const lineHeight = 56;
+  const height = lines.length * lineHeight + 34;
+  const top = 1080 - height - 54;
+  ctx.fillStyle = 'rgba(0,0,0,0.78)';
+  ctx.fillRect(120, top, 1680, height);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff';
+  lines.forEach((line, index) => ctx.fillText(line, 960, top + 17 + lineHeight * index + lineHeight / 2, 1600));
+  ctx.restore();
+}
+
+function refreshCaptionOutput() {
+  render();
+  sendDisplays().catch((error) => console.warn('Could not refresh live caption output:', error));
+}
+window.churchflowLiveCaptions = Object.freeze({
+  setText(value) { liveCaptionText = String(value || '').trim().slice(0, 1200); refreshCaptionOutput(); },
+  setVisible(value) { liveCaptionVisible = Boolean(value); refreshCaptionOutput(); },
+  clear() { liveCaptionText = ''; refreshCaptionOutput(); }
+});
+
 async function createOutputCanvas(item, index, blank = false, outputMode = data.outputMode) {
   const canvas = document.createElement('canvas'); canvas.width = 1920; canvas.height = 1080;
   // Keep alpha enabled so the lower-third overlay can be composited by vMix / NDI.
@@ -570,6 +601,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
     const left = (1920 - viewport.width) / 2; const top = (1080 - viewport.height) / 2;
     await page.render({ canvasContext: ctx, viewport, transform: [1, 0, 0, 1, left, top] }).promise;
     drawCameraOverlay(ctx);
+    drawCaptionOverlay(ctx);
     return canvas;
   }
 
@@ -602,7 +634,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
    const style=getLyricsStyle(item),lines=songLayout.pages[index]||[],lineHeight=style.fontSize*1.28;
    ctx.textAlign=style.textAlign;ctx.textBaseline='middle';ctx.fillStyle=style.fontColor;ctx.font=lyricsFont(style);
    let y=1080*style.verticalPosition/100-(lines.length*lineHeight)/2+lineHeight/2;const x=1920*style.horizontalPosition/100;
-   lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});return canvas;
+   lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});drawCaptionOverlay(ctx);return canvas;
   }
 
   if (!isSong) {
@@ -615,6 +647,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   const lines=isSong?(songLayout.pages[index]||[]):wrapCanvasText(ctx,body,1560).filter(line=>line.trim()).slice(0,Number(data.lyricsLinesPerSlide)||4);
   const lineHeight=Math.min(style.fontSize*1.28,760/Math.max(1,lines.length));let y=1080*style.verticalPosition/100-(lines.length*lineHeight)/2+lineHeight/2;const x=1920*style.horizontalPosition/100;
   lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});
+  drawCaptionOverlay(ctx);
   return canvas;
 }
 

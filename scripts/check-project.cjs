@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const requiredFiles = [
   'index.html', 'display.html', 'manifest.webmanifest', 'main.js', 'preload.js', 'NDI 6 Runtime.exe', 'build/ndi-runtime-installer.nsh',
-  'src/app.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/service-automation.js', 'src/service-history.js', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
+  'src/app.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/styles.css', 'assets/churchflow.ico', 'assets/churchflow.png',
   'native/ndi/binding.gyp', 'native/ndi/ndi_sender.cpp', 'native/ndi/include/README.md',
   'native/ndi/include/Processing.NDI.Lib.h', 'native/ndi/include/Processing.NDI.compat.h',
   'native/ndi/include/Processing.NDI.structs.h', 'native/ndi/include/Processing.NDI.Find.h',
@@ -37,7 +37,7 @@ for (const relative of requiredFiles) {
   if (!fs.existsSync(path.join(root, relative))) problems.push(`Missing required file: ${relative}`);
 }
 
-for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/service-automation.js', 'src/service-history.js']) {
+for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js']) {
   const file = path.join(root, relative);
   if (!fs.existsSync(file)) continue;
   try { new vm.Script(fs.readFileSync(file, 'utf8'), { filename: relative }); }
@@ -112,11 +112,18 @@ for (const feature of ['cloud-backup', 'team-accounts', 'advanced-screen-layouts
 }
 if (!mainJs.includes("ipcMain.handle('churchflow:pro-feature-access'") || !mainJs.includes("device.active !== true")) problems.push('Pro feature access must verify an active entitlement and activated device, and fail closed.');
 const proAiJs = fs.existsSync(path.join(root, 'src/pro-ai-assistant.js')) ? fs.readFileSync(path.join(root, 'src/pro-ai-assistant.js'), 'utf8') : '';
+const liveCaptionsJs = fs.existsSync(path.join(root, 'src/pro-live-captions.js')) ? fs.readFileSync(path.join(root, 'src/pro-live-captions.js'), 'utf8') : '';
 if (!html.includes('id="proAiApiKey"') || !html.includes('id="proAiAction"') || !html.includes('id="proAiRun"') || !html.includes('src/pro-ai-assistant.js')) problems.push('The ChurchFlow Pro AI assistant settings and actions are incomplete.');
 if (!mainJs.includes("ipcMain.handle('churchflow:pro-ai-save-config'") || !mainJs.includes('safeStorage.encryptString') || !mainJs.includes('config.apiKey') || !mainJs.includes('Authorization')) problems.push('ChurchFlow AI credentials must be encrypted in the Electron main process and used only by the main-process provider request.');
 if (!preloadJs.includes('proAiSaveConfig') || !preloadJs.includes('proAiRun')) problems.push('The secure ChurchFlow Pro AI bridge is missing.');
 for (const action of ['slides', 'scripture', 'song']) if (!mainJs.includes(action+':') || !html.includes('value="'+action+'"')) problems.push('The ChurchFlow Pro '+action+' assistant is not wired.');
 if (!mainJs.includes('Do not provide, complete, or reproduce copyrighted song lyrics') || !mainJs.includes('Do not invent verse wording')) problems.push('ChurchFlow AI assistants must preserve scripture-source accuracy and avoid reproducing copyrighted song lyrics.');
+if (!html.includes('id="proLiveCaptionsPanel"') || !html.includes('id="captionConsent"') || !html.includes('id="captionShowOutput"') || !html.includes('src/pro-live-captions.js')) problems.push('The opt-in Pro live sermon caption interface is incomplete.');
+if (!mainJs.includes("ipcMain.handle('churchflow:pro-ai-transcribe-audio'") || !mainJs.includes("checkProFeatureAccess('ai-live-captions')") || !mainJs.includes('https://api.openai.com/v1/audio/transcriptions') || !mainJs.includes('microphoneOnly')) problems.push('Live captions must use an explicitly requested microphone permission and a Pro-gated OpenAI transcription request.');
+if (!preloadJs.includes('proAiTranscribeAudio') || !liveCaptionsJs.includes('!consent.checked') || !liveCaptionsJs.includes('getUserMedia({') || !liveCaptionsJs.includes('recorder.start(5000)')) problems.push('Live captions must require explicit consent, use the microphone and transcribe short audio chunks through the secure bridge.');
+if (!appJs.includes('function drawCaptionOverlay(ctx)') || !appJs.includes('window.churchflowLiveCaptions') || !appJs.includes('sendDisplays().catch')) problems.push('Live captions must render on the audience canvas and refresh display/NDI output.');
+const captionHandler = mainJs.slice(mainJs.indexOf("ipcMain.handle('churchflow:pro-ai-transcribe-audio'"), mainJs.indexOf("ipcMain.handle('churchflow:pro-feature-access'"));
+if (captionHandler.includes('fs.writeFileSync') || captionHandler.includes('createWriteStream')) problems.push('Live microphone audio must not be written to local files.');
 
 if (!mainJs.includes('hasProAccess: entitlement?.active === true && deviceActive === true')) problems.push('Pro status must require both an active entitlement and an activated device.');
 if (!preloadJs.includes('checkProFeatureAccess')) problems.push('The secure Pro feature-access bridge is missing from preload.js.');
