@@ -1441,7 +1441,7 @@ ipcMain.handle('churchflow:search-lrc-red', async (_event, query) => {
   if (!response.ok) throw new Error(`lrc.red returned HTTP ${response.status}.`);
   const payload = await response.json();
   if (!Array.isArray(payload?.hits)) throw new Error('lrc.red returned an unexpected response.');
-  return payload.hits.slice(0, 30).filter((track) => /^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$/i.test(String(track.isrc || ''))).map((track) => {
+  return payload.hits.slice(0, 25).filter((track) => /^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$/i.test(String(track.isrc || ''))).map((track) => {
     const isrc = String(track.isrc).toUpperCase();
     return {
       id: isrc, isrc, number: '', title: String(track.title || 'Untitled track'),
@@ -1887,10 +1887,10 @@ function cloudRemoteSnapshot() {
     selectedTitle: controllerState.selectedTitle || '',
     selectedId: controllerState.selectedId || '',
     slideIndex: controllerState.slideIndex || 0,
-    items: (controllerState.items || []).slice(0, 15),
+    items: (controllerState.items || []).slice(0, 10),
     service: (controllerState.service || []).slice(0, 30),
-    selectedSlides: (controllerState.selectedSlides || []).slice(0, 8).map((slide) => ({ text: String(slide.text || '').slice(0, 200) })),
-    selectedSongBody: String(controllerState.selectedSongBody || '').slice(0, 2500),
+    selectedSlides: (controllerState.selectedSlides || []).slice(0, 6).map((slide) => ({ text: String(slide.text || '').slice(0, 160) })),
+    selectedSongBody: String(controllerState.selectedSongBody || '').slice(0, 1500),
     selectedSongStyle: controllerState.selectedSongStyle || {},
     onlineResults: (controllerState.onlineResults || []).slice(0, 8),
     onlineStatus: String(controllerState.onlineStatus || '').slice(0, 240),
