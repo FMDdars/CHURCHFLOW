@@ -1886,7 +1886,7 @@ function cloudRemoteSnapshot() {
   return {
     liveTitle: controllerState.liveTitle || '',
     liveIndex: controllerState.liveIndex || 0,
-    slideCount: controllerState.slideCount || 0,
+    slideCount: controllerState.liveSlideCount || controllerState.slideCount || 0,
     liveBlank: Boolean(controllerState.liveBlank),
     selectedTitle: controllerState.selectedTitle || '',
     selectedId: controllerState.selectedId || '',
