@@ -459,6 +459,18 @@ function renderCommandCentre() {
   $('#commandCentreLiveState').textContent = state;
   $('#commandCentreLiveItem').textContent = activeItem ? String(activeItem.title || activeItem.originalName || 'Untitled item') : 'No item on air';
   $('#commandCentreSlide').textContent = activeItem && !liveBlank ? `Slide ${Math.min(liveIndex + 1, slideTotal)} of ${slideTotal}` : '—';
+  const serviceIndex = activeItem ? data.service.indexOf(activeItem.id) : -1;
+  const serviceCount = data.service.length;
+  const progressCount = serviceIndex >= 0 ? serviceIndex + (liveBlank ? 0 : 1) : 0;
+  const nextId = serviceIndex >= 0 ? data.service[serviceIndex + 1] : data.service[0];
+  const nextItem = data.items.find((item) => item.id === nextId);
+  $('#commandCentreServiceProgress').textContent = serviceCount ? progressCount + ' of ' + serviceCount + ' items on air' : 'No prepared service';
+  $('#commandCentreNextItem').textContent = nextItem ? String(nextItem.title || nextItem.originalName || 'Untitled item') : 'End of service';
+  const progress = serviceCount ? Math.round((progressCount / serviceCount) * 100) : 0;
+  const progressBar = $('#commandCentreProgressBar');
+  if (progressBar) progressBar.style.width = progress + '%';
+  const prepareNext = $('#commandCentrePrepareNext');
+  if (prepareNext) prepareNext.disabled = !nextItem;
   const activeDisplays = displayWindows.filter((display) => !display.closed);
   const responding = activeDisplays.filter((display) => display.__healthAckAt && Date.now() - display.__healthAckAt < 8000).length;
   const unresponsive = activeDisplays.length - responding;
@@ -466,7 +478,23 @@ function renderCommandCentre() {
     ? responding + ' of ' + activeDisplays.length + ' display' + (activeDisplays.length === 1 ? '' : 's') + ' responding' + (unresponsive ? ' · ' + unresponsive + ' not responding' : '')
     : 'No external display window open';
   $('#commandCentreNdi').textContent = ndiActive ? 'Sending' : 'Stopped';
+  $('#commandCentreCamera').textContent = cameraStream ? (data.camera?.overlay ? 'Connected · on air' : 'Connected · overlay off') : 'Stopped';
   $('#commandCentreController').textContent = commandCentreControllerRunning ? 'Enabled on local network' : 'Disabled';
+  const timer = window.churchflowServiceAutomation?.getTimerStatus?.();
+  $('#commandCentreTimer').textContent = timer?.running ? (timer.remaining || 'Running') + (timer.item ? ' · ' + timer.item : '') : 'Stopped';
+  const activityList = $('#commandCentreActivity');
+  if (activityList) {
+    activityList.replaceChildren();
+    const activity = window.churchflowServiceAutomation?.getRecentActivity?.() || [];
+    if (!activity.length) {
+      const empty = document.createElement('p'); empty.className = 'muted'; empty.textContent = 'No recent operator activity recorded.'; activityList.append(empty);
+    } else activity.forEach((entry) => {
+      const row = document.createElement('div'); row.className = 'command-centre-activity-entry';
+      const title = document.createElement('strong'); title.textContent = entry.item || entry.action || 'Service activity';
+      const meta = document.createElement('small'); meta.textContent = [entry.action, entry.time].filter(Boolean).join(' · ');
+      row.append(title, meta); activityList.append(row);
+    });
+  }
   $('#commandCentreLivePill').textContent = liveBlank ? 'BLACK' : activeItem ? 'ON AIR' : 'STANDBY';
   $('#commandCentreLivePill').className = `state-pill ${liveBlank || activeItem ? 'ready' : 'pending'}`;
 }
@@ -503,6 +531,19 @@ async function refreshCommandCentre() {
   } catch { commandCentreControllerRunning = false; }
   renderCommandCentre();
 }
+function prepareNextServiceItem() {
+  const anchor = liveItem?.id || selected;
+  const index = data.service.indexOf(anchor);
+  const nextId = index >= 0 ? data.service[index + 1] : data.service[0];
+  if (!nextId) return;
+  selected = nextId;
+  slideIndex = 0;
+  render();
+}
+$('#commandCentrePrepareNext')?.addEventListener('click', prepareNextServiceItem);
+$('#commandCentreNextSlide')?.addEventListener('click', () => $('#nextSlide')?.click());
+$('#commandCentreGoLive')?.addEventListener('click', () => $('#goLive')?.click());
+$('#commandCentreBlackout')?.addEventListener('click', () => $('#blackout')?.click());
 $('#commandCentreRefresh')?.addEventListener('click', refreshCommandCentre);
 window.setInterval(refreshCommandCentre, 2500);
 
