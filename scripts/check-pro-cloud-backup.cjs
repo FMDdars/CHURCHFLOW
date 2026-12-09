@@ -1,3 +1,4 @@
+  ['A different signed-in account cannot reuse remembered backup credentials', main.includes('accountMismatch') && main.includes('different ChurchFlow account') && ui.includes('settings?.accountMismatch === true')],
 'use strict';
 
 const fs = require('node:fs');
@@ -10,11 +11,12 @@ const app = read('src/app.js');
 const ui = read('src/pro-cloud-backup.js');
 const html = read('index.html');
 const backend = read('supabase/functions/cloud-backup/index.ts');
+const deviceValidation = read('supabase/functions/validate-device/index.ts');
 const pkg = read('package.json');
 const autoStatusBlock = main.slice(main.indexOf("ipcMain.handle('churchflow:cloud-backup-auto-status'"), main.indexOf("ipcMain.handle('churchflow:cloud-backup-auto-configure'"));
 
 const checks = [
-  ['Automatic backup passphrase is encrypted with Electron safeStorage', main.includes('safeStorage.encryptString(password)') && main.includes('safeStorage.decryptString(fs.readFileSync(file))') && main.includes('churchflow-cloud-backup-passphrase.bin')],
+  ['Automatic backup passphrase is encrypted with Electron safeStorage and bound to the verified account', main.includes('safeStorage.encryptString(JSON.stringify({ accountId, passphrase: password }))') && main.includes('saved.accountId !== accountId') && main.includes('accountId: device.accountId || null') && deviceValidation.includes('accountId: authData.user.id') && main.includes('churchflow-cloud-backup-passphrase.bin')],
   ['Remembered passphrase file is written with owner-only permissions', main.includes('fs.writeFileSync(CLOUD_BACKUP_PASSPHRASE_PATH(), encrypted, { mode: 0o600 })')],
   ['Passphrase validation and safe-storage availability are required', main.includes('password.length < 12 || password.length > 256') && main.includes('safeStorage.isEncryptionAvailable()')],
   ['Auto-backup enable and save remain Pro-gated in the main process', main.includes("ipcMain.handle('churchflow:cloud-backup-auto-configure'") && main.includes("checkProFeatureAccess('cloud-backup')") && main.includes("ipcMain.handle('churchflow:cloud-backup-save'")],
