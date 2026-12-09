@@ -317,9 +317,20 @@
       <div class="settings-section-content"><div class="output-card">
         <div class="output-title"><strong>Image / video background</strong><span class="state-pill ready">Optional</span></div>
         <p class="muted">Choose an image or video to appear behind full-screen lyrics.</p>
-        <button id="chooseBackground" class="btn btn-subtle full" type="button">＋ Upload background</button>
-        <button id="removeBackground" class="btn btn-subtle full" type="button" hidden>Remove background</button>
-        <p id="backgroundStatus" class="muted">No custom background selected.</p>
+        <button id="chooseBackground" class="btn btn-subtle full" type="button">＋ Upload default background</button>
+        <button id="removeBackground" class="btn btn-subtle full" type="button" hidden>Remove default background</button>
+        <p id="backgroundStatus" class="muted">No default background selected.</p>
+        <div class="background-scheduler">
+          <h4>Daily background schedule · Pro</h4>
+          <p class="muted">Choose an image or looping video and the local times when it should appear. Overnight time ranges are supported. Schedules run on this computer and are saved locally.</p>
+          <div class="background-schedule-times">
+            <label class="compact-label">Start time<input id="backgroundScheduleStart" type="time" value="09:00"></label>
+            <label class="compact-label">End time<input id="backgroundScheduleEnd" type="time" value="10:00"></label>
+          </div>
+          <button id="addScheduledBackground" class="btn btn-subtle full" type="button">＋ Add scheduled image / video</button>
+          <p id="backgroundScheduleStatus" class="muted" aria-live="polite">Up to 20 daily schedule entries.</p>
+          <div id="backgroundScheduleList" class="background-schedule-list"></div>
+        </div>
       </div></div>
     </details>
 
