@@ -30,7 +30,7 @@ const allowedCommands: Record<string, Set<string>> = {
   viewer: new Set(),
 };
 const validCommand = (value: unknown): value is string =>
-  ["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings"].includes(String(value));
+  ["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save"].includes(String(value));
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -239,7 +239,7 @@ Deno.serve(async (req) => {
     return reply({ queued: true, commandId: inserted.id, issuedAt: inserted.issued_at, expiresAt: inserted.expires_at });
   }
 
-  if (action === "status") return reply({ connected: Boolean(session.host_last_seen_at && Date.now() - new Date(session.host_last_seen_at).getTime() < 15_000), role: controller.role, expiresAt: session.expires_at });
+  if (action === "status") {\n    const { data: latest } = await admin.from("church_remote_sessions").select("host_last_seen_at,host_state").eq("id", sessionId).maybeSingle();\n    return reply({ connected: Boolean(latest?.host_last_seen_at && Date.now() - new Date(latest.host_last_seen_at).getTime() < 15_000), role: controller.role, expiresAt: session.expires_at, hostState: latest?.host_state || {} });\n  }
 
   if (action === "revoke") {
     const { data: membership } = await admin.from("church_team_memberships")
