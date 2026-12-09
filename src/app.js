@@ -1867,14 +1867,14 @@ async function refreshWebControllerSettings() {
 }
 $('#enableWebController').onclick = async () => {
   const button = $('#enableWebController'); button.disabled = true;
-  try { await window.churchflowDesktop.startWebController(); await refreshWebControllerSettings();
-
-
-
-
- }
-  catch (error) { $('#controllerAddress').textContent = error.message || 'Could not start the Web Controller.'; }
-  finally { button.disabled = false; }
+  try {
+    await window.churchflowDesktop.startWebController();
+    await refreshWebControllerSettings();
+  } catch (error) {
+    $('#controllerAddress').textContent = error.message || 'Could not start the Web Controller.';
+  } finally {
+    button.disabled = false;
+  }
 };
 $('#copyControllerCode').onclick = async () => {
   const code = $('#controllerPairingCode').textContent;
