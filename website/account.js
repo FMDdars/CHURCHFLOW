@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { verifyDownloadPart } from "./download-integrity.mjs";
 
 const config = window.CHURCHFLOW_CONFIG || {};
 const configured = Boolean(config.supabaseUrl && config.supabaseAnonKey);
@@ -471,9 +472,11 @@ document.getElementById("downloadPro").addEventListener("click", async () => {
       if (!response.ok) throw new Error(`Download part ${index + 1} failed (HTTP ${response.status}). Please try again.`);
       const bytes = await response.arrayBuffer();
       if (bytes.byteLength !== part.size) throw new Error(`Download part ${index + 1} has an unexpected size. Please retry the download.`);
-      const digest = await crypto.subtle.digest("SHA-256", bytes);
-      const actualHash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
-      if (actualHash !== part.sha256) throw new Error(`Download part ${index + 1} failed its SHA-256 integrity check. Please retry the download.`);
+      try {
+        await verifyDownloadPart(bytes, { size: part.size, sha256: part.sha256 });
+      } catch (error) {
+        throw new Error(`Download part ${index + 1} failed integrity verification: ${error.message} Please retry the download.`);
+      }
       chunks.push(new Uint8Array(bytes));
     }
     button.textContent = "Preparing installer…";
