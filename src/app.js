@@ -1538,7 +1538,7 @@ $('#installUpdate').onclick = async () => {
       await window.churchflowDesktop.downloadUpdate();
     }
   } catch (error) {
-    showUpdateState({ status: updateReadyToInstall ? 'error' : 'download-error', message: error.message, version: updateState.version });
+    showUpdateState({ status: updateReadyToInstall ? 'error' : 'download-error', message: error.message });
   } finally { button.disabled = false; }
 };
 window.churchflowDesktop?.onUpdateStatus?.(showUpdateState);
