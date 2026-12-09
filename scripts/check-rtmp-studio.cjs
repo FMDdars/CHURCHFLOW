@@ -12,8 +12,10 @@ const required = [
   ['No shell execution', main.includes("spawn(config.ffmpegPath, args") && main.includes("shell: false")],
   ['Windows display capture', main.includes("'gdigrab'") && main.includes("'-offset_x'") && main.includes("'-video_size'")],
   ['Audio input support', main.includes("'-f', 'dshow'") && main.includes("'-c:a', 'aac'")],
+  ['FFmpeg capability preflight checks capture and encoders', main.includes('probeRtmpStudioEncoder') && main.includes('windowsDesktopCapture') && main.includes('h264Encoder') && main.includes('aacEncoder')],
+  ['Preflight runs before streaming and is exposed through IPC', main.includes('await probeRtmpStudioEncoder(config.ffmpegPath, config.audioDevice)') && main.includes('churchflow:rtmp-studio-preflight') && preload.includes('rtmpStudioPreflight')],
   ['Separate preload bridge', preload.includes('rtmpStudioStart') && preload.includes('rtmpStudioStop')],
-  ['Standalone studio UI', html.includes('id="rtmpStudioPanel"') && html.includes('src/rtmp-studio.js')],
+  ['Standalone studio UI', html.includes('id="rtmpStudioPanel"') && html.includes('src/rtmp-studio.js') && html.includes('id="rtmpStudioPreflight"')],
   ['No OBS dependency claim', html.includes('OBS Studio is not required')],
   ['Explicit operator start/stop', ui.includes("start.addEventListener('click'") && ui.includes("stop.addEventListener('click'")]
 ];
