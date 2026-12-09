@@ -212,7 +212,9 @@ try {
   const updaterSource = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
   const updaterUi = fs.readFileSync(path.join(root, 'src/app.js'), 'utf8');
   if (!updaterSource.includes('download-retrying') || !updaterSource.includes('download-error') || !updaterSource.includes('const delays = [0, 2000, 5000]')) problems.push('The desktop updater must retry interrupted downloads and expose a recoverable download error.');
-  if (!updaterSource.includes('Math.min(99, Math.floor((updateDownloadTransferred / updateDownloadTotal) * 100))')) problems.push('Updater progress must be based on transferred bytes and only reach 100% after integrity verification.');
+  if (!updaterSource.includes('Date.now() - updateLastProgressAt < 45000') || !updaterSource.includes('cancellationToken.cancel()') || !updaterSource.includes('new CancellationToken()') || !updaterSource.includes('downloadUpdate(cancellationToken)')) problems.push('The desktop updater must cancel and retry downloads that stall without progress.');
+  if (!updaterSource.includes('Math.min(99, Math.floor((updateDownloadTransferred / updateDownloadTotal) * 100))') && !updaterSource.includes('Math.min(99, Math.max(0, (updateDownloadTransferred / updateDownloadTotal) * 100))')) problems.push('Updater progress must be based on transferred bytes and only reach 100% after integrity verification.');
+  if (!updaterUi.includes('percent.toFixed(1)')) problems.push('Updater progress must show fractional percentages for large downloads instead of displaying 0% for the first transferred megabytes.');
   if (!updaterUi.includes('Retry download') || !updaterUi.includes('Update download interrupted') || !updaterUi.includes('Try again')) problems.push('The updater dialog must let operators retry failed downloads and update checks.');
   if (updaterUi.includes('version: updateState.version')) problems.push('Renderer updater error handling must not reference main-process-only state.');
 

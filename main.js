@@ -1,5 +1,5 @@
 const { app, BrowserWindow, ipcMain, shell, dialog, screen, safeStorage, session, net } = require('electron');
-const { autoUpdater } = require('electron-updater');
+const { autoUpdater, CancellationToken } = require('electron-updater');
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
@@ -53,6 +53,7 @@ let updateState = { status: 'idle' };
 let updateDownloadPercent = 0;
 let updateDownloadTransferred = 0;
 let updateDownloadTotal = 0;
+let updateLastProgressAt = 0;
 let updateDownloadPromise = null;
 
 function publishUpdateState(status, details = {}) {
@@ -75,6 +76,7 @@ autoUpdater.on('update-available', (info) => {
 });
 autoUpdater.on('update-not-available', (info) => publishUpdateState('current', { version: info.version }));
 autoUpdater.on('download-progress', (progress) => {
+  updateLastProgressAt = Date.now();
   // Keep the displayed percentage monotonic: differential downloads can report
   // per-file progress and otherwise make the UI jump backwards between files.
   updateDownloadTransferred = Math.max(0, Number(progress.transferred) || 0);
@@ -1146,12 +1148,32 @@ ipcMain.handle('churchflow:download-update', async () => {
       updateDownloadPercent = 0;
       updateDownloadTransferred = 0;
       updateDownloadTotal = 0;
+      updateLastProgressAt = Date.now();
       publishUpdateState('downloading', {
         version: targetVersion, attempt: attempt + 1, maxAttempts: delays.length,
         percent: 0, transferred: 0, total: 0
       });
       try {
-        await autoUpdater.downloadUpdate();
+        // electron-updater can leave a download pending indefinitely when a
+        // connection stalls without closing. Cancel and retry if no progress
+        // event arrives for 45 seconds; do not leave the UI stuck at 0%.
+        let stallWatchdog;
+        const cancellationToken = new CancellationToken();
+        const downloadPromise = autoUpdater.downloadUpdate(cancellationToken);
+        const stalledPromise = new Promise((resolve, reject) => {
+          stallWatchdog = setInterval(() => {
+            if (Date.now() - updateLastProgressAt < 45000) return;
+            clearInterval(stallWatchdog);
+            cancellationToken.cancel();
+            reject(new Error('The update download stopped receiving data for 45 seconds.'));
+          }, 5000);
+        });
+        try {
+          await Promise.race([downloadPromise, stalledPromise]);
+        } finally {
+          if (stallWatchdog) clearInterval(stallWatchdog);
+          cancellationToken.dispose?.();
+        }
         // electron-updater's update-downloaded event is emitted only after the
         // downloaded file passes its integrity check.
         return updateState;
