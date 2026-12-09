@@ -93,8 +93,13 @@ Deno.serve(async (req) => {
         selectedTitle: String(snapshot.selectedTitle || "").slice(0,160),
         selectedId: String(snapshot.selectedId || "").slice(0,100),
         slideIndex: Math.max(0,Math.min(10000,Number(snapshot.slideIndex)||0)),
-        items: Array.isArray(snapshot.items) ? snapshot.items.slice(0,200).map((item:any)=>({id:String(item.id||"").slice(0,100),title:String(item.title||"").slice(0,160),type:String(item.type||"song").slice(0,30),slideCount:Math.max(0,Number(item.slideCount)||0)})) : [],
-        service: Array.isArray(snapshot.service) ? snapshot.service.slice(0,100).map((id:any)=>String(id).slice(0,100)) : [],
+        items: Array.isArray(snapshot.items) ? snapshot.items.slice(0,30).map((item:any)=>({id:String(item.id||"").slice(0,100),title:String(item.title||"").slice(0,160),type:String(item.type||"song").slice(0,30),slideCount:Math.max(0,Number(item.slideCount)||0)})) : [],
+        selectedSlides: Array.isArray(snapshot.selectedSlides) ? snapshot.selectedSlides.slice(0,16).map((slide:any)=>({text:String(slide.text||"").slice(0,240)})) : [],
+        selectedSongBody: String(snapshot.selectedSongBody||"").slice(0,4500),
+        selectedSongStyle: snapshot.selectedSongStyle && typeof snapshot.selectedSongStyle === "object" ? snapshot.selectedSongStyle : {},
+        onlineResults: Array.isArray(snapshot.onlineResults) ? snapshot.onlineResults.slice(0,12).map((item:any)=>({id:String(item.id||"").slice(0,100),title:String(item.title||"").slice(0,160),artist:String(item.artist||"").slice(0,120),provider:String(item.provider||"").slice(0,40)})) : [],
+        onlineStatus: String(snapshot.onlineStatus||"").slice(0,240),
+        service: Array.isArray(snapshot.service) ? snapshot.service.slice(0,50).map((id:any)=>String(id).slice(0,100)) : [],
         outputMode: snapshot.outputMode === "lower-third" ? "lower-third" : "full",
         lines: Math.max(1,Math.min(8,Number(snapshot.lines)||4)),
         ndiActive: Boolean(snapshot.ndiActive),
@@ -258,6 +263,13 @@ Deno.serve(async (req) => {
   }
 
   if (action === "status") {\n    const { data: latest } = await admin.from("church_remote_sessions").select("host_last_seen_at,host_state").eq("id", sessionId).maybeSingle();\n    return reply({ connected: Boolean(latest?.host_last_seen_at && Date.now() - new Date(latest.host_last_seen_at).getTime() < 15_000), role: controller.role, expiresAt: session.expires_at, hostState: latest?.host_state || {} });\n  }
+
+  if (action === "unpair") {
+    const { error: unpairError } = await admin.from("church_remote_session_controllers")
+      .update({ revoked_at: new Date().toISOString() }).eq("session_id", sessionId).eq("user_id", user.id).is("revoked_at", null);
+    if (unpairError) return reply({ error: "Could not unpair this browser controller." }, 500);
+    return reply({ unpaired: true });
+  }
 
   if (action === "revoke") {
     const { data: membership } = await admin.from("church_team_memberships")
