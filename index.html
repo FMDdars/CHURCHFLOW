@@ -231,6 +231,15 @@
           <div class="obs-control-actions"><button id="obsStartStream" class="btn btn-primary" type="button" disabled>Start OBS stream</button><button id="obsStopStream" class="btn btn-subtle" type="button" disabled>Stop OBS stream</button></div>
           <p id="obsStatus" class="muted" role="status">Requires an active ChurchFlow Pro licence and an OBS WebSocket connection.</p>
           <p class="muted">The OBS password is encrypted in this computer's secure storage and is never returned to the interface. Stream controls require explicit operator action.</p>
+          <div class="obs-rtmp-panel">
+            <strong>RTMP destination · OBS encoder</strong>
+            <p class="muted">This uses OBS Studio as the encoder; it is not a standalone ChurchFlow encoder. For stream-key protection, configure RTMP through OBS running on this same computer.</p>
+            <label class="compact-label">RTMP server URL<input id="obsRtmpServer" type="url" maxlength="512" placeholder="rtmps://stream.example/live"></label>
+            <label class="compact-label">Stream key<input id="obsRtmpKey" type="password" maxlength="512" autocomplete="new-password" placeholder="Stream key"></label>
+            <div class="obs-control-actions"><button id="obsRtmpSave" class="btn btn-subtle" type="button">Save destination</button><button id="obsRtmpApply" class="btn btn-subtle" type="button">Apply to OBS</button></div>
+            <div class="obs-control-actions"><button id="obsRtmpStart" class="btn btn-primary" type="button">Start RTMP stream</button><button id="obsRtmpStop" class="btn btn-subtle" type="button">Stop RTMP stream</button></div>
+            <p id="obsRtmpStatus" class="muted" role="status">RTMP server and stream key are encrypted locally and are never returned to the interface.</p>
+          </div>
         </section>
       </div></div>
     </details>
