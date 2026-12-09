@@ -70,5 +70,5 @@ Deno.serve(async (req) => {
     return reply({ active: false, planId: null, expiresAt: null });
   }
   await admin.from("pro_device_activations").update({ last_seen_at: new Date().toISOString() }).eq("id", activation.id);
-  return reply({ active: true, planId: entitlement.plan_id, expiresAt: entitlement.expires_at, teamId });
+  return reply({ active: true, accountId: authData.user.id, planId: entitlement.plan_id, expiresAt: entitlement.expires_at, teamId });
 });
