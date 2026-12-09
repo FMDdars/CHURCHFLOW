@@ -6,7 +6,7 @@ on:
       - audit/dependency-report
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   audit:
@@ -42,3 +42,15 @@ jobs:
           }));
           console.log(JSON.stringify({ metadata: report.metadata?.vulnerabilities, vulnerabilities: entries }, null, 2));
           NODE
+      - name: Save reproducible npm lockfile on the audit branch
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "package-lock.json is already current."
+            exit 0
+          fi
+          git commit -m "Add reproducible npm dependency lockfile"
+          git push
