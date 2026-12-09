@@ -2,29 +2,28 @@
 
 This folder contains the ChurchFlow Pro account and service backend:
 
-- Supabase Auth for account registration, email verification, sign-in and password reset.
-- Private Postgres records for orders, entitlements, devices, refunds and encrypted cloud backups.
-- Flutterwave-only checkout with server-side transaction verification.
-- Signed, short-lived downloads from a private Supabase Storage bucket.
-- Payment and refund webhook verification with idempotent refund accounting.
-- Account-bound device activation, validation and deactivation.
-- Encrypted cloud-backup storage with active-Pro/device checks, an 8 MB payload limit and revision conflict detection.
+- Supabase Auth for registration, email verification, sign-in and password recovery.
+- Server-side Flutterwave checkout, transaction verification, refund verification and entitlement updates.
+- Device activation, validation, deactivation and active-Pro entitlement checks.
+- Private, short-lived signed downloads from the `pro-downloads` Storage bucket.
+- Encrypted cloud backup/restore, team accounts, shared media and shared service plans.
+- Team membership and role checks enforced in Edge Functions and database policies.
 
-The public website remains on GitHub Pages. GitHub Pages is static hosting; it does not store passwords, verify payments or activate licences. Those operations run in Supabase Edge Functions.
+The public website is hosted on GitHub Pages. It is static hosting; passwords, payment verification, licence issuance and private downloads are handled by Supabase.
 
 ## Production readiness
 
-**The Pro system is not ready for public paid sales yet.** Code and CI validation do not mean that production services, merchant settings, prices, installers or end-to-end payment flows are ready.
+**ChurchFlow Pro is not ready for public paid sales until the production acceptance steps below are completed.** Passing source checks and building an installer do not prove that the production Supabase project, merchant account, payment webhooks, private download flow or customer installation has been accepted.
 
-The payment processor account, business verification and payout accounts must be owned and managed by an eligible adult or authorised business owner. Start with Flutterwave test mode. Do not add live keys until the business owner has completed the provider's approval process.
+The payment processor account, business verification and payout accounts must be owned and managed by an eligible adult or authorised business owner. Start with Flutterwave test mode. Do not enable live keys until the business owner has completed the provider's approval process.
 
-A Nigerian business may be able to accept NGN and USD, but USD acceptance and settlement depend on merchant eligibility. Confirm current terms with Flutterwave before advertising USD checkout.
+A Nigerian business's ability to accept and settle NGN and USD depends on merchant eligibility and current Flutterwave terms. Confirm USD availability before advertising USD checkout.
 
 ## 1. Supabase project and migrations
 
-1. Use a Supabase project owned by the authorised project/business owner.
+1. Use the Supabase project owned by the authorised project/business owner.
 2. In Supabase Auth settings, allow the redirect URL `https://fmddars.github.io/CHURCHFLOW/account.html`.
-3. Apply all files in `migrations/` in timestamp order. The current migration series is:
+3. Apply every file in `migrations/` in timestamp order. The current migration series is:
 
    - `20261208000100_churchflow_pro.sql`
    - `20261208000200_flutterwave_device_licensing.sql`
@@ -32,10 +31,17 @@ A Nigerian business may be able to accept NGN and USD, but USD acceptance and se
    - `20261208000400_flutterwave_only.sql`
    - `20261208000500_flutterwave_refund_tracking.sql`
    - `20261208000600_pro_cloud_backups.sql`
+   - `20261208000700_pro_team_accounts.sql`
+   - `20261208000800_pro_team_media.sql`
+   - `20261208000900_pro_download_bucket_size.sql`
+   - `20261208001000_pro_remote_control.sql`
+   - `20261208001100_pro_pastor_role.sql`
+   - `20261208001200_pro_team_services.sql`
+   - `20261209000100_team_service_schedule_timezone.sql`
 
-4. The private-download migration creates the private Storage bucket `pro-downloads`.
-5. Build the separate Pro installer and upload that installer to the private bucket before enabling paid downloads. Never label the ordinary Free installer as Pro.
-6. Deploy all nine Edge Functions:
+4. The private-download migrations create and configure the private `pro-downloads` Storage bucket. Do not make it public.
+5. The separate ChurchFlow Pro installer is built by GitHub Actions and uploaded in private chunks when the authorised storage secret is configured. The current private manifest contract includes per-chunk SHA-256 and byte-size metadata. The account page verifies each chunk before assembling the installer. After merging download-integrity changes, build and upload a fresh Pro installer so the stored manifest matches that contract.
+6. Deploy all thirteen Edge Functions:
 
    - `get-pro-prices`
    - `create-flutterwave-checkout`
@@ -46,33 +52,37 @@ A Nigerian business may be able to accept NGN and USD, but USD acceptance and se
    - `deactivate-device`
    - `request-download`
    - `cloud-backup`
+   - `team-accounts`
+   - `team-media`
+   - `team-services`
+   - `remote-control` (retired endpoint; returns HTTP 410 to disable the old internet relay)
 
-### Windows deployment workflow
+### Controlled production deployment
 
-The repository includes a manually triggered GitHub Actions workflow, `.github/workflows/deploy-supabase.yml`. It applies pending migrations and deploys all nine functions from `main`. It requires the authorised project administrator's GitHub repository secrets `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`, and the explicit confirmation input `DEPLOY`.
+The repository includes `.github/workflows/deploy-supabase.yml`. It applies pending migrations and deploys all thirteen functions from `main`. It requires the authorised administrator's GitHub repository secrets `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`, and the explicit workflow input `DEPLOY`.
 
-The workflow does not configure Flutterwave secrets, choose prices, enable live payments, build the Pro installer, or upload it. Only an authorised project administrator should trigger production deployment after reviewing the changes.
+**Do not run this workflow without the authorised administrator's explicit approval.** This workflow changes the production database and Edge Functions. It does not configure Flutterwave secrets, approve prices, enable live payments or build/upload the Pro installer.
 
-The equivalent local helper is `scripts/deploy-supabase.ps1`; it requires the Supabase CLI login and database password of an authorised administrator.
+The local helper `scripts/deploy-supabase.ps1` deploys the same thirteen functions and applies migrations. Run it only from the repository root while authenticated as an authorised Supabase administrator.
 
 ## 2. Supabase secrets
 
-Set secrets in the Supabase project, never in website JavaScript or GitHub source:
+Configure secrets in the Supabase project, never in website JavaScript or Git:
 
-- `FLUTTERWAVE_SECRET_KEY`: Flutterwave test secret key initially.
-- `FLUTTERWAVE_WEBHOOK_SECRET_HASH`: secret hash configured in the Flutterwave dashboard.
+- `FLUTTERWAVE_SECRET_KEY`: use the Flutterwave test secret key initially.
+- `FLUTTERWAVE_WEBHOOK_SECRET_HASH`: the webhook secret hash configured in Flutterwave.
 - `CHURCHFLOW_PRO_MAX_DEVICES`: optional device limit (default 2; allowed range 1–10).
 - `CHURCHFLOW_SITE_ORIGIN`: `https://fmddars.github.io`
 - `CHURCHFLOW_SITE_URL`: `https://fmddars.github.io/CHURCHFLOW`
 - `CHURCHFLOW_PRO_DOWNLOAD_BUCKET`: `pro-downloads`
-- `CHURCHFLOW_PRO_DOWNLOAD_OBJECT`: exact object path of the Pro installer in the private bucket.
-- `CHURCHFLOW_PRO_PRICE_CATALOG`: approved price catalogue.
+- `CHURCHFLOW_PRO_DOWNLOAD_OBJECT`: `ChurchFlow-Pro-Setup-x64.exe` (or the exact configured object name).
+- `CHURCHFLOW_PRO_PRICE_CATALOG`: the business-approved price catalogue.
 
-Supabase service/secret keys remain server-side. Never put a service-role key, payment secret or webhook signing secret in `website/config.js`.
+Supabase service/secret keys and Flutterwave secrets must remain server-side. The browser's `website/config.js` contains only the Supabase project URL and publishable key. Never put a service-role key, payment secret or webhook signing secret in it.
 
 ### Price catalogue
 
-Prices use the smallest currency unit: kobo for NGN and cents for USD. An authorised business owner must approve every price before configuring it. Zero amounts and disabled plans are deliberate placeholders, not sale prices.
+Prices use the smallest currency unit: kobo for NGN and cents for USD. An authorised business owner must approve every amount and verify merchant currency support before enabling it. Zero amounts and disabled plans are placeholders, not sale prices.
 
 ```json
 {
@@ -89,40 +99,47 @@ Prices use the smallest currency unit: kobo for NGN and cents for USD. An author
 }
 ```
 
-ChurchFlow Pro currently uses one-time Flutterwave payments. Monthly and annual access periods are 30 and 365 days, respectively; customers renew manually. Do not describe this as recurring subscription billing.
+ChurchFlow Pro currently uses one-time Flutterwave payments. Monthly and annual access periods are 30 and 365 days; customers renew manually. Do not describe these as automatically recurring subscriptions.
 
 ## 3. Website and Flutterwave test setup
 
-The public account page is `website/account.html`. The browser config in `website/config.js` may contain only the Supabase project URL and publishable/anon key.
+The public account page is `website/account.html`. The public browser config is `website/config.js` and may contain only the Supabase URL and publishable/anon key.
 
-Before testing checkout:
+Before accepting payments:
 
-1. The authorised business owner configures the Flutterwave merchant account and verifies which currencies it can accept.
+1. The authorised business owner configures the Flutterwave merchant account and confirms NGN/USD acceptance and settlement.
 2. Add the Flutterwave test secret and webhook secret hash to Supabase.
 3. Configure the payment webhook URL as `https://owbmfwnkkcrkeaxetktc.supabase.co/functions/v1/flutterwave-webhook`.
-4. Configure the refund webhook URL as `https://owbmfwnkkcrkeaxetktc.supabase.co/functions/v1/flutterwave-refund-webhook` and enable V3 refund notifications in Flutterwave.
-5. Enable only approved test catalogue entries that the merchant account supports.
-6. Test purchases, webhook retries, account entitlement matching, device limits, expired access, signed-download expiry, partial refunds and full refunds.
+4. Configure the refund webhook URL as `https://owbmfwnkkcrkeaxetktc.supabase.co/functions/v1/flutterwave-refund-webhook` and enable V3 refund notifications.
+5. Configure only approved test catalogue entries supported by the merchant account.
+6. Test successful and failed purchases, webhook signature rejection, webhook retries/duplicate events, amount/currency mismatches, user/order matching, entitlement activation, expiry, device limits, signed-download expiry, partial refunds and full refunds.
+7. Confirm the website can retrieve the active entitlement, request a signed private download and verify every downloaded chunk.
 
-The server independently verifies transactions and refunds with Flutterwave. A browser success callback alone must never grant an entitlement.
+The server independently verifies transactions and refunds with Flutterwave. A browser success redirect must never grant a licence. Never fake a successful payment test or enable live checkout using unapproved prices.
 
-## 4. Desktop licensing and current feature boundaries
+## 4. Current ChurchFlow Pro implementation and acceptance boundaries
 
-- The desktop account panel supports sign-in, encrypted session storage using Electron `safeStorage`, entitlement lookup, and device activation/validation.
-- The main process exposes a feature-access check that requires an active entitlement and an activated device. The cloud-backup save and restore IPC handlers use this check.
-- The feature-key registry also reserves identifiers for team accounts, advanced screen layouts, service automation, media sharing and Command Centre. Those additional Pro product features are **not yet implemented or gated at their user-facing entry points**.
-- The separate Pro installer and its complete premium feature set have **not yet been built or uploaded** to the private bucket.
-- The website remains in setup mode until the production configuration and approved price catalogue are ready.
-- Device activation requires a valid signed-in user session and an active, unexpired entitlement. The default device cap is two.
-- The payment webhook records the verified Flutterwave transaction ID. Refund processing re-fetches the refund from Flutterwave, tracks partial refunds and deactivates only the entitlement sourced from a fully refunded order.
-- Do not use a public GitHub Release URL for a paid installer. Use the private bucket and short-lived signed download URL.
+The repository now contains more than the original entitlement registry. Current implementation foundations include:
 
-## 5. ChurchFlow Pro desktop cloud backup
+- Pro-gated AI slide design, scripture assistance using operator-supplied passage text, song assistance and consent-based live sermon captions. AI use requires a configured provider/API key; live captions require fresh microphone consent. Provider, microphone and audience-output runtime acceptance is still required.
+- Multi-operator LAN Web Controller sessions with Administrator, Operator, Pastor and Monitor roles, server-side route/command permissions, expiry and revocation. The controller is LAN-only; the retired internet relay is not an active feature. Real multi-phone and role-permission acceptance is still required.
+- Independent per-display content routing, confidence monitor, slide transitions, service automation/scheduling, service history and recovery.
+- Standalone RTMP Studio using a separately supplied FFmpeg executable, Windows audio-device discovery, device refresh and diagnostics. OBS WebSocket control is a separate optional integration. Validate real capture/audio and playback against a test RTMP destination; do not treat a mock test as a live stream test.
+- NDI sender/receiver diagnostics and camera compositing. A receiver connection count is diagnostic only; real NDI video decode/synchronisation and multi-monitor acceptance are still required.
+- Team accounts, membership/invitations/roles, shared media and shared service plans with timezone-aware scheduling.
+- Command Centre monitoring for service progress, displays, NDI/controller state, connected operators and screen assignments.
+- Encrypted cloud backup/restore with revision conflict handling.
 
-The desktop settings panel now provides manual encrypted backup and restore for the local ChurchFlow library. The archive includes saved `churchflow-data` library data, imported PowerPoint/PDF source files and generated PDFs, and imported background media.
+These are source/automated-validation claims, not a statement that every production service or physical device has passed acceptance. The separate Pro installer has passed packaging/private-upload runs, but must be refreshed from the latest merged `main` and tested on a clean Windows machine, including upgrade and updater recovery.
+
+Desktop Pro features must continue to require an active server entitlement and activated device in the main process/backend. Free's normal local presentation workflow must remain useful offline.
+
+## 5. Desktop cloud backup
+
+The desktop settings panel provides manual encrypted backup and restore for the local ChurchFlow library. The archive includes saved `churchflow-data` library data, imported PowerPoint/PDF source files and generated PDFs, and imported background media.
 
 The desktop encrypts the archive locally with AES-256-GCM and a passphrase-derived key before sending it to the authenticated `cloud-backup` Edge Function. The passphrase is not stored or sent to the server. Users must keep it safe to restore on another computer.
 
-Cloud backup is limited to an 8 MB encrypted payload. Saves use revision checks; a conflict is reported rather than silently replacing a newer cloud backup. Restore requires explicit confirmation before replacing the current local library.
+Cloud backup is limited to an 8 MB encrypted payload. Saves use revision checks; conflicts are reported rather than silently replacing newer cloud data. Restore requires explicit confirmation before replacing the current local library.
 
-**The cloud-backup migration and Edge Function must be deployed to Supabase before the desktop controls can work against production.** The feature has passed repository Windows CI validation, but a real cross-device Supabase backup/restore test has not yet been completed.
+**The cloud-backup migration and Edge Function must be deployed to Supabase before these controls can work against production.** Repository Windows CI validation is not a substitute for a real cross-device backup/restore test.
