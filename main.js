@@ -1862,6 +1862,143 @@ let controllerState = { connected: false, updatedAt: 0 };
 const CONTROLLER_PORT = 47821;
 const CONTROLLER_COMMANDS = new Set(['previous', 'next', 'go-live', 'blackout', 'clear']);
 const CONTROLLER_ROLES = ['admin', 'operator', 'pastor', 'viewer'];
+const CLOUD_REMOTE_SESSION_PATH = () => path.join(app.getPath('userData'), 'churchflow-cloud-remote-session.bin');
+let cloudRemoteTimer = null;
+let cloudRemoteBusy = false;
+let cloudRemoteHost = null;
+function readCloudRemoteHost() {
+  if (!safeStorage.isEncryptionAvailable()) return null;
+  try { return JSON.parse(safeStorage.decryptString(fs.readFileSync(CLOUD_REMOTE_SESSION_PATH()))); } catch { return null; }
+}
+function writeCloudRemoteHost(value) {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows secure storage is unavailable. Internet control cannot safely store its host token.');
+  fs.mkdirSync(path.dirname(CLOUD_REMOTE_SESSION_PATH()), { recursive: true });
+  fs.writeFileSync(CLOUD_REMOTE_SESSION_PATH(), safeStorage.encryptString(JSON.stringify(value)), { mode: 0o600 });
+}
+function clearCloudRemoteHost() {
+  try { fs.rmSync(CLOUD_REMOTE_SESSION_PATH(), { force: true }); } catch { /* already removed */ }
+}
+function cloudRemoteSnapshot() {
+  return {
+    liveTitle: controllerState.liveTitle || '',
+    liveIndex: controllerState.liveIndex || 0,
+    slideCount: controllerState.slideCount || 0,
+    liveBlank: Boolean(controllerState.liveBlank),
+    selectedTitle: controllerState.selectedTitle || '',
+    selectedId: controllerState.selectedId || '',
+    slideIndex: controllerState.slideIndex || 0,
+    items: (controllerState.items || []).slice(0, 200),
+    service: (controllerState.service || []).slice(0, 100),
+    outputMode: controllerState.outputMode || 'full',
+    lines: controllerState.lines || 4,
+    ndiActive: Boolean(controllerState.ndiActive),
+    updatedAt: controllerState.updatedAt || Date.now()
+  };
+}
+async function cloudRemoteHostRequest(action, body = {}) {
+  if (!cloudRemoteHost?.hostToken) throw new Error('Internet controller host is not registered.');
+  const response = await fetch(proConfig.supabaseUrl.replace(/\/$/, '') + '/functions/v1/remote-control', {
+    method: 'POST',
+    headers: { apikey: proConfig.supabaseAnonKey, 'Content-Type': 'application/json', 'x-churchflow-host-token': cloudRemoteHost.hostToken },
+    body: JSON.stringify({ action, ...body }),
+    signal: AbortSignal.timeout(12000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'Internet controller relay request failed.');
+  return data;
+}
+async function executeCloudRemoteCommand(command) {
+  const payload = command?.payload && typeof command.payload === 'object' ? command.payload : {};
+  const allowed = new Set(['previous','next','go-live','blackout','clear','select','service-add','service-reorder','settings','select-slide','go-live-slide','open-display','choose-background','start-ndi','stop-ndi','import-powerpoint','online-search','online-select','online-add','song-save']);
+  if (!allowed.has(command?.command)) return { accepted: false, error: 'Unsupported command.' };
+  if (!mainWindow || mainWindow.isDestroyed()) return { accepted: false, error: 'ChurchFlow is not ready.' };
+  let event;
+  switch (command.command) {
+    case 'previous': case 'next': case 'go-live': case 'blackout': case 'clear':
+      event = command.command; break;
+    case 'select':
+      event = { type: 'select', id: String(payload.id || '').slice(0, 100) }; break;
+    case 'service-add':
+      event = { type: 'service-add', id: String(payload.id || '').slice(0, 100) }; break;
+    case 'service-reorder':
+      if (!Array.isArray(payload.ids) || payload.ids.length > 200) return { accepted: false, error: 'Invalid service order.' };
+      event = { type: 'service-reorder', ids: payload.ids.map((id) => String(id).slice(0, 100)) }; break;
+    case 'settings':
+      if (!['full','lower-third'].includes(payload.outputMode) || !Number.isInteger(payload.lines) || payload.lines < 1 || payload.lines > 8) return { accepted: false, error: 'Invalid output settings.' };
+      event = { type: 'settings', outputMode: payload.outputMode, lines: payload.lines }; break;
+    case 'select-slide': case 'go-live-slide':
+      if (!Number.isInteger(payload.index) || payload.index < 0 || payload.index > 199) return { accepted: false, error: 'Invalid slide index.' };
+      event = { type: command.command, index: payload.index }; break;
+    case 'open-display': case 'choose-background': case 'start-ndi': case 'stop-ndi': case 'import-powerpoint':
+      event = { type: 'click', id: ({'open-display':'openDisplay','choose-background':'chooseBackground','start-ndi':'startNdi','stop-ndi':'stopNdi','import-powerpoint':'importPowerPoint'})[command.command] }; break;
+    case 'online-search':
+      event = { type: 'online-search', query: String(payload.query || '').slice(0, 100) }; break;
+    case 'online-select':
+      event = { type: 'online-select', id: String(payload.id || '').slice(0, 100), provider: String(payload.provider || '').slice(0, 40) }; break;
+    case 'online-add':
+      event = { type: 'online-add' }; break;
+    case 'song-save':
+      event = { type: 'song-save', id: String(payload.id || '').slice(0, 100), title: String(payload.title || '').slice(0, 120), body: String(payload.body || '').slice(0, 100000), lyricsStyle: payload.lyricsStyle && typeof payload.lyricsStyle === 'object' ? payload.lyricsStyle : {} }; break;
+  }
+  mainWindow.webContents.send('churchflow:controller-command', event);
+  return { accepted: true };
+}
+async function pollCloudRemoteHost() {
+  if (cloudRemoteBusy || !cloudRemoteHost?.hostToken) return;
+  cloudRemoteBusy = true;
+  try {
+    const result = await cloudRemoteHostRequest('host-poll', { state: cloudRemoteSnapshot() });
+    for (const command of result.commands || []) {
+      let outcome;
+      try { outcome = await executeCloudRemoteCommand(command); }
+      catch (error) { outcome = { accepted: false, error: String(error?.message || error).slice(0, 240) }; }
+      await cloudRemoteHostRequest('host-ack', { commandId: command.id, result: outcome || { accepted: false } });
+    }
+    cloudRemoteHost.lastSeenAt = Date.now();
+  } catch (error) {
+    if (/expired or been revoked|Host authentication required|presentation host/i.test(error.message || '')) {
+      cloudRemoteHost = null; clearCloudRemoteHost();
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('churchflow:cloud-controller-status', { running: false, error: 'The cloud host session expired or was revoked. Enable internet control again.' });
+    } else console.warn('Cloud Web Controller polling failed:', error.message);
+  } finally { cloudRemoteBusy = false; }
+}
+function startCloudRemotePolling() {
+  if (cloudRemoteTimer) clearInterval(cloudRemoteTimer);
+  cloudRemoteTimer = setInterval(pollCloudRemoteHost, 2500);
+  pollCloudRemoteHost().catch(() => {});
+}
+async function startCloudRemoteHost() {
+  if (cloudRemoteHost?.hostToken) return cloudRemoteStatus();
+  const access = await checkProFeatureAccess('remote-operator-management');
+  if (!access.allowed) throw new Error('Internet control requires an active ChurchFlow Pro licence and an activated team computer.');
+  const registration = await proFunction('remote-control', { action: 'host-register', deviceId: getProDeviceId() });
+  if (!registration.hostToken || !registration.sessionId || !registration.pairingCode) throw new Error('The cloud relay returned an incomplete host registration.');
+  cloudRemoteHost = { hostToken: registration.hostToken, sessionId: registration.sessionId, expiresAt: registration.expiresAt, pairingCode: registration.pairingCode, pairingExpiresAt: registration.pairingExpiresAt };
+  writeCloudRemoteHost(cloudRemoteHost);
+  startCloudRemotePolling();
+  return cloudRemoteStatus();
+}
+async function stopCloudRemoteHost() {
+  const saved = cloudRemoteHost || readCloudRemoteHost();
+  if (saved?.hostToken) {
+    cloudRemoteHost = saved;
+    try { await cloudRemoteHostRequest('host-unregister'); } catch (error) { console.warn('Cloud host unregister failed:', error.message); }
+  }
+  if (cloudRemoteTimer) clearInterval(cloudRemoteTimer);
+  cloudRemoteTimer = null; cloudRemoteBusy = false; cloudRemoteHost = null; clearCloudRemoteHost();
+  return cloudRemoteStatus();
+}
+function cloudRemoteStatus() {
+  const saved = cloudRemoteHost || readCloudRemoteHost();
+  return { running: Boolean(saved?.hostToken), sessionId: saved?.sessionId || null, pairingCode: saved?.pairingCode || null, pairingExpiresAt: saved?.pairingExpiresAt || null, expiresAt: saved?.expiresAt || null, lastSeenAt: saved?.lastSeenAt || null };
+}
+async function resumeCloudRemoteHost() {
+  const saved = readCloudRemoteHost();
+  if (!saved?.hostToken || !saved?.sessionId || new Date(saved.expiresAt || 0).getTime() <= Date.now()) { clearCloudRemoteHost(); return; }
+  cloudRemoteHost = saved;
+  startCloudRemotePolling();
+}
+
 function controllerSessionSummaries() {
   const now = Date.now();
   for (const [token, session] of controllerSessions) if (now - session.lastSeenAt > CONTROLLER_SESSION_TTL_MS) controllerSessions.delete(token);
@@ -2120,6 +2257,10 @@ function stopControllerServer() {
 }
 
 ipcMain.handle('churchflow:controller-start', startControllerServer);
+ipcMain.handle('churchflow:cloud-controller-start', startCloudRemoteHost);
+ipcMain.handle('churchflow:cloud-controller-stop', stopCloudRemoteHost);
+ipcMain.handle('churchflow:cloud-controller-status', () => cloudRemoteStatus());
+
 ipcMain.handle('churchflow:controller-stop', stopControllerServer);
 ipcMain.handle('churchflow:controller-status', () => controllerStatusPayload(controllerServers.length > 0));
 ipcMain.handle('churchflow:controller-revoke-session', (_event, sessionId) => {
@@ -2176,6 +2317,7 @@ app.whenReady().then(() => {
   });
   if (!hasSingleInstanceLock) return;
   createWindow();
+  resumeCloudRemoteHost().catch((error) => console.warn('Could not resume cloud controller host:', error.message));
   if (app.isPackaged) {
     setTimeout(() => autoUpdater.checkForUpdates().catch((error) => publishUpdateState('error', { message: error.message })), 5000);
   }
@@ -2187,6 +2329,7 @@ app.on('before-quit', () => {
   obsClient = null;
   if (rtmpStudioProcess) { try { rtmpStudioProcess.kill(); } catch { /* exiting */ } rtmpStudioProcess = null; }
   stopControllerServer();
+  if (cloudRemoteTimer) clearInterval(cloudRemoteTimer);
   if (ndiTimer) clearInterval(ndiTimer);
   if (ndiNative) { try { ndiNative.close(); } catch { /* exiting */ } }
 });
