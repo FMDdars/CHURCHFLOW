@@ -19,7 +19,7 @@ const requiredFiles = [
   'native/ndi/include/Processing.NDI.FrameSync.h', 'native/ndi/include/Processing.NDI.DynamicLoad.h',
   'native/ndi/include/Processing.NDI.Lib.cplusplus.h',
   '.github/workflows/windows-installer.yml',
-  'website/account.html', 'website/account.js', 'website/account.css', 'website/remote-controller.html',
+  'website/account.html', 'website/account.js', 'website/account.css', 'website/download-integrity.mjs', 'scripts/check-download-integrity.cjs', 'scripts/check-runtime-dependencies.cjs', 'website/remote-controller.html',
   'supabase/functions/team-accounts/index.ts', 'supabase/migrations/20261208000700_pro_team_accounts.sql',
   'supabase/functions/team-media/index.ts', 'supabase/migrations/20261208000800_pro_team_media.sql', 'supabase/functions/team-services/index.ts', 'supabase/migrations/20261208001200_pro_team_services.sql', 'supabase/migrations/20261209000100_team_service_schedule_timezone.sql'
 ];
@@ -57,8 +57,39 @@ const accountHtml = fs.existsSync(path.join(root, 'website/account.html')) ? fs.
 const accountJs = fs.existsSync(path.join(root, 'website/account.js')) ? fs.readFileSync(path.join(root, 'website/account.js'), 'utf8') : '';
 const teamFunction = fs.existsSync(path.join(root, 'supabase/functions/team-accounts/index.ts')) ? fs.readFileSync(path.join(root, 'supabase/functions/team-accounts/index.ts'), 'utf8') : '';
 const teamMigration = fs.existsSync(path.join(root, 'supabase/migrations/20261208000700_pro_team_accounts.sql')) ? fs.readFileSync(path.join(root, 'supabase/migrations/20261208000700_pro_team_accounts.sql'), 'utf8') : '';
+const proDownloadFunction = fs.readFileSync(path.join(root, 'supabase/functions/request-download/index.ts'), 'utf8');
+const proDownloadWorkflow = fs.readFileSync(path.join(root, '.github/workflows/build-pro-installer.yml'), 'utf8');
+
+const packageLock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
+const expectedLockedVersions = { 'adm-zip': '0.6.1', 'pdfjs-dist': '6.5.438', 'electron-builder': '26.18.1', 'node-gyp': '13.2.0', 'node-addon-api': '8.9.2', 'tar': '8.1.5' };
+for (const [name, version] of Object.entries(expectedLockedVersions)) {
+  if (packageLock.packages?.[`node_modules/${name}`]?.version !== version) problems.push(`The npm lockfile must pin ${name} to ${version}.`);
+}
+for (const workflowPath of ['.github/workflows/validate-windows-pr.yml', '.github/workflows/windows-installer.yml', '.github/workflows/build-pro-installer.yml']) {
+  const workflow = fs.readFileSync(path.join(root, workflowPath), 'utf8');
+  if (!workflow.includes('run: npm ci')) problems.push(`The ${workflowPath} workflow must use npm ci and the committed lockfile.`);
+}
+const supabaseDeployHelper = fs.readFileSync(path.join(root, 'scripts/deploy-supabase.ps1'), 'utf8');
+const supabaseDeployWorkflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-supabase.yml'), 'utf8');
+const supabaseReadme = fs.readFileSync(path.join(root, 'supabase/README.md'), 'utf8');
+const requiredEdgeFunctions = ['get-pro-prices', 'create-flutterwave-checkout', 'flutterwave-webhook', 'flutterwave-refund-webhook', 'activate-device', 'validate-device', 'deactivate-device', 'request-download', 'cloud-backup', 'team-accounts', 'team-media', 'team-services', 'remote-control'];
+for (const name of requiredEdgeFunctions) {
+  if (!supabaseDeployHelper.includes(`"${name}"`) || !supabaseDeployWorkflow.includes(name) || !supabaseReadme.includes(`\`${name}\``)) problems.push(`Supabase deployment documentation and helpers must include ${name}.`);
+}
+const requiredMigrations = ['20261208000700_pro_team_accounts.sql', '20261208000800_pro_team_media.sql', '20261208000900_pro_download_bucket_size.sql', '20261208001000_pro_remote_control.sql', '20261208001100_pro_pastor_role.sql', '20261208001200_pro_team_services.sql', '20261209000100_team_service_schedule_timezone.sql'];
+for (const name of requiredMigrations) if (!supabaseReadme.includes(name)) problems.push(`Supabase production documentation is missing migration ${name}.`);
+if (!supabaseDeployHelper.includes('Read-Host') || !supabaseDeployHelper.includes('DEPLOY') || !supabaseDeployWorkflow.includes("inputs.confirm_deployment == 'DEPLOY'")) problems.push('Production Supabase deployment must require explicit DEPLOY confirmation.');
+
+if (!proDownloadWorkflow.includes('Get-FileHash -LiteralPath $partPath -Algorithm SHA256') || !proDownloadWorkflow.includes('sha256 = $partHash') || !proDownloadWorkflow.includes('size = $read')) problems.push('Private Pro installer builds must publish a SHA-256 digest and byte size for every uploaded chunk.');
+if (!proDownloadFunction.includes('part.sha256') || !proDownloadFunction.includes('manifestBytes !== manifest.totalBytes') || !proDownloadFunction.includes('part.size') || !proDownloadFunction.includes('part.path')) problems.push('The private Pro download API must validate chunk hashes, sizes, safe object paths and total manifest size.');
+const downloadIntegrityHelper = fs.readFileSync(path.join(root, 'website/download-integrity.mjs'), 'utf8');
+if (!accountJs.includes('verifyDownloadPart(bytes') || !downloadIntegrityHelper.includes('crypto.subtle.digest("SHA-256"') || !downloadIntegrityHelper.includes('bytes.byteLength !== expected.size') || !downloadIntegrityHelper.includes('actualHash !== expected.sha256.toLowerCase()')) problems.push('The Pro account download must verify every chunk size and SHA-256 digest before assembling the installer.');
+if (!fs.readFileSync(path.join(root, 'package.json'), 'utf8').includes('check-download-integrity.cjs')) problems.push('The Pro installer integrity tests must run as part of npm check.');
+
 try {
-  const accountSyntax = accountJs.replace(/^import\s+\{\s*createClient\s*\}\s+from\s+[^;]+;\s*/m, 'const createClient = () => {};');
+  const accountSyntax = accountJs
+    .replace(/^import\s+\{\s*createClient\s*\}\s+from\s+[^;]+;\s*/m, 'const createClient = () => {};')
+    .replace(/import\s+\{\s*verifyDownloadPart\s*\}\s+from\s+[^;]+;\s*/, '');
   new vm.Script(accountSyntax, { filename: 'website/account.js' });
 } catch (error) { problems.push(`website/account.js syntax error: ${error.message}`); }
 for (const id of ['createTeamForm', 'teamInviteForm', 'teamMembers', 'teamInvitations']) {

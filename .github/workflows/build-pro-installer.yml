@@ -38,7 +38,10 @@ jobs:
         with:
           node-version: 24
       - name: Install dependencies
-        run: npm install
+        run: npm ci
+
+      - name: Reject high or critical dependency advisories
+        run: npm audit --audit-level=high
       - name: Build Electron-compatible NDI native addon
         run: node_modules/.bin/node-gyp.cmd rebuild --directory native/ndi --arch=x64 --target=45.2.3 --dist-url=https://electronjs.org/headers
       - name: Validate ChurchFlow project
@@ -85,7 +88,7 @@ jobs:
           $chunkBytes = [int]$env:PRO_CHUNK_BYTES
           $inputStream = [System.IO.File]::OpenRead($installer)
           $buffer = New-Object byte[] $chunkBytes
-          $parts = [System.Collections.Generic.List[string]]::new()
+          $parts = [System.Collections.Generic.List[object]]::new()
           $index = 0
           try {
             while (($read = $inputStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
@@ -98,7 +101,8 @@ jobs:
               $status = & curl.exe --silent --show-error --output upload-response.txt --write-out "%{http_code}" --request POST $uri --header "Authorization: Bearer $env:SUPABASE_SERVICE_ROLE_KEY" --header "apikey: $env:SUPABASE_SERVICE_ROLE_KEY" --header "x-upsert: true" --header "Content-Type: application/octet-stream" --data-binary "@$partPath"
               $responseBody = if (Test-Path upload-response.txt) { Get-Content upload-response.txt -Raw } else { "(empty response)" }
               if ($LASTEXITCODE -ne 0 -or $status -notin @("200", "201")) { throw "Private Pro part $index upload failed (HTTP $status): $responseBody" }
-              $parts.Add($objectPath)
+              $partHash = (Get-FileHash -LiteralPath $partPath -Algorithm SHA256).Hash.ToLowerInvariant()
+              $parts.Add(@{ path = $objectPath; sha256 = $partHash; size = $read })
               Remove-Item $partPath -Force
               Write-Host "Uploaded private installer part $index ($read bytes)."
               $index++
