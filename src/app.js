@@ -979,6 +979,7 @@ async function searchOnline(queryOverride = '') {
         sourceStatus.push(`${names[index]}: ${titleArtistMatches.length}`);
       } else sourceStatus.push(`${names[index]}: ${String(entry.reason?.message || 'connection failed').slice(0, 100)}`);
     });
+    const onlineMatchCount = results.length;
     const localMatches = data.items.filter((item) => item.type === 'song' && onlineMetadataMatchesQuery(item, query))
       .slice(0, 20)
       .map((item) => ({ id: item.id, title: item.title, artist: 'Saved on this computer', body: item.body, source: item.source || 'Local library', provider: 'local', sourceUrl: 'https://docs.openlyrics.org/' }));
@@ -996,7 +997,15 @@ async function searchOnline(queryOverride = '') {
     }
     if (requestId !== onlineSearchRequest) return;
     onlineResults = results;
-    $('#onlineStatus').textContent = results.length ? `${results.length} matches across sources · ${sourceStatus.join(' · ')}. Choose a result to preview its lyrics.` : `No title/artist matches were found. Provider status: ${sourceStatus.join(' · ') || 'No sources responded.'}`;
+    const allProvidersFailed = settled.every((entry) => entry.status === 'rejected');
+    const localSummary = localMatches.length ? ` · ${localMatches.length} saved locally` : '';
+    if (allProvidersFailed) {
+      $('#onlineStatus').textContent = `Online lyrics catalogues could not be reached. ${sourceStatus.join(' · ')}${localSummary}. Check this computer's internet connection and try again.`;
+    } else if (!onlineMatchCount) {
+      $('#onlineStatus').textContent = `No online title/artist matches were found. ${sourceStatus.join(' · ')}${localSummary}.`;
+    } else {
+      $('#onlineStatus').textContent = `${onlineMatchCount} online matches${localSummary} · ${sourceStatus.join(' · ')}. Choose a result to preview its lyrics.`;
+    }
     publishWebControllerState();
     renderOnlineResults();
   } catch (error) {
