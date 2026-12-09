@@ -66,6 +66,7 @@ function getDisplayTransition(display, routeKey) {
 
 function save() {
   localStorage.setItem('churchflow-data', JSON.stringify(data));
+  window.dispatchEvent(new CustomEvent('churchflow:data-saved'));
   $('#saveStatus').textContent = 'Saved locally';
 }
 
