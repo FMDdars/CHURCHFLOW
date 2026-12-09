@@ -668,9 +668,10 @@ window.churchflowLiveCaptions = Object.freeze({
 });
 
 let brandingLogoCache = null;
+let churchBrandingEntitled = false;
 async function drawChurchBranding(ctx, item) {
   const branding = data.branding || {};
-  if (item?.type !== 'slide' || !branding.showOnAnnouncements) return;
+  if (!churchBrandingEntitled || item?.type !== 'slide' || !branding.showOnAnnouncements) return;
   const churchName = String(branding.churchName || '').trim().slice(0, 80);
   const logoUrl = typeof branding.logoDataUrl === 'string' && branding.logoDataUrl.startsWith('data:image/') ? branding.logoDataUrl : '';
   if (!churchName && !logoUrl) return;
@@ -1665,9 +1666,17 @@ async function refreshChurchBrandingAccess() {
   if (!panel) return;
   try {
     const access = await window.churchflowDesktop?.checkProFeatureAccess?.('church-branding');
-    panel.hidden = access?.allowed !== true;
+    churchBrandingEntitled = access?.allowed === true;
+    panel.hidden = !churchBrandingEntitled;
+    if (!churchBrandingEntitled && data.branding?.showOnAnnouncements) {
+      render();
+      sendDisplays().catch((error) => console.warn('Could not clear unlicensed church branding from audience displays:', error));
+    }
   } catch {
+    churchBrandingEntitled = false;
     panel.hidden = true;
+    render();
+    sendDisplays().catch((error) => console.warn('Could not clear unlicensed church branding from audience displays:', error));
   }
 }
 function saveChurchBranding() {
