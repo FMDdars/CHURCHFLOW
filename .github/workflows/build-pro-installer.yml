@@ -83,7 +83,7 @@ jobs:
             $version = $Matches[1]
             $releaseCommit = gh api "repos/$env:GITHUB_REPOSITORY/commits/$tag" --jq .sha
             if ($LASTEXITCODE -ne 0 -or $releaseCommit.Trim() -ne "${{ github.sha }}") {
-              throw "Manual Pro builds must run from the exact published Standard release commit ($releaseCommit)."
+              throw "Manual Pro builds must be dispatched from the exact published Standard release commit ($releaseCommit)."
             }
           }
           npm version $version --no-git-tag-version
