@@ -1624,7 +1624,30 @@ async function startControllerServer() {
       if (pathname !== '/api/pair' && !controllerAccess.canAccessRoute(controllerSession.role, pathname)) {
         return controllerJson(response, 403, { error: 'Your assigned ' + controllerAccess.ROLE_NAMES[controllerSession.role] + ' role does not have permission for this action.' });
       }
-      if (request.method === 'GET' && pathname === '/api/state') return controllerJson(response, 200, { ...controllerState, controllerRole: controllerSession.role, controllerName: controllerSession.name });
+      if (request.method === 'GET' && pathname === '/api/state') {
+        const privileged = controllerSession.role === 'admin' || controllerSession.role === 'operator';
+        const monitor = controllerSession.role === 'viewer';
+        const state = {
+          liveTitle: controllerState.liveTitle,
+          liveIndex: controllerState.liveIndex,
+          slideCount: controllerState.slideCount,
+          liveBlank: controllerState.liveBlank,
+          livePreview: controllerState.livePreview,
+          controllerRole: controllerSession.role,
+          controllerName: controllerSession.name,
+          ...(monitor ? {} : {
+            selectedTitle: controllerState.selectedTitle,
+            selectedId: controllerState.selectedId,
+            slideIndex: controllerState.slideIndex
+          }),
+          ...(privileged ? {
+            onlineResults: controllerState.onlineResults,
+            onlineStatus: controllerState.onlineStatus,
+            onlinePreview: controllerState.onlinePreview
+          } : {})
+        };
+        return controllerJson(response, 200, state);
+      }
       if (request.method === 'GET' && pathname === '/api/library') {
         const items = controllerSession.role === 'pastor'
           ? (controllerState.items || []).filter((item) => item.id === controllerState.selectedId)
