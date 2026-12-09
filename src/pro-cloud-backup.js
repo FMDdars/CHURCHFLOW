@@ -196,7 +196,7 @@
       const snapshot = readSnapshot();
       const result = await desktop.cloudBackupSave({ passphrase: passphraseValid() ? passphrase.value : undefined, data: snapshot.data });
       lastBackupSnapshot = snapshot.raw;
-      await rememberSyncedSnapshot(snapshot.raw);
+      await rememberSyncedSnapshot(snapshot.raw, result.accountId || currentAccountId);
       autoPaused = false;
       show('Backup saved securely. Cloud revision ' + result.revision + '. Keep your passphrase safe; ChurchFlow cannot recover it.');
     } catch (error) {
