@@ -129,7 +129,9 @@ async function connectWithCode(code,role,name){
 }
 $('#connect').onclick=()=>connectWithCode($('#pairCode').value.trim(),$('#operatorRole').value,$('#operatorName').value.trim());
 const pairingQuery=new URLSearchParams(location.search),qrCode=pairingQuery.get('code'),qrRole=pairingQuery.get('role');
-if(qrCode){$('#pairCode').value=qrCode;if(['admin','operator','pastor','viewer'].includes(qrRole))$('#operatorRole').value=qrRole;}
+const allowedRoles=new Set((pairingQuery.get('roles')||'operator').split(',').filter(role=>['admin','operator','pastor','viewer'].includes(role)));
+$('#operatorRole').querySelectorAll('option').forEach(option=>{if(!allowedRoles.has(option.value))option.remove();});
+if(qrCode){$('#pairCode').value=qrCode;if(allowedRoles.has(qrRole))$('#operatorRole').value=qrRole;}
 document.querySelectorAll('[data-command]').forEach(button=>button.addEventListener('click',async()=>{
  button.disabled=true;try{await api('/api/command',{method:'POST',body:JSON.stringify({command:button.dataset.command})});await refresh();}
  catch(e){$('#pairError').textContent=e.message;}finally{button.disabled=false;}
