@@ -116,6 +116,14 @@ class ObsWebSocketClient {
   async stopStream() { await this.request('StopStream'); return this.getStreamStatus(); }
   async getScenes() { const result = await this.request('GetSceneList'); return { scenes: Array.isArray(result.scenes) ? result.scenes : [], currentProgramSceneName: result.currentProgramSceneName || '' }; }
   async setScene(sceneName) { await this.request('SetCurrentProgramScene', { sceneName: String(sceneName || '') }); return this.getScenes(); }
+  async setStreamServiceSettings(server, key) {
+    await this.request('SetStreamServiceSettings', {
+      streamServiceType: 'rtmp_custom',
+      streamServiceSettings: { server: String(server), key: String(key), use_auth: false },
+      save: true
+    });
+    return { configured: true };
+  }
   disconnect() {
     this.identified = false;
     if (this.socket) {
@@ -130,6 +138,15 @@ class ObsWebSocketClient {
   }
 }
 
+function validateRtmpServerUrl(value) {
+  try {
+    const url = new URL(String(value || '').trim());
+    if (!['rtmp:', 'rtmps:'].includes(url.protocol) || !url.hostname || url.username || url.password || url.search || url.hash) return null;
+    if (url.port && (!Number.isInteger(Number(url.port)) || Number(url.port) < 1 || Number(url.port) > 65535)) return null;
+    return url.toString();
+  } catch { return null; }
+}
+
 function isPrivateIPv4(host) {
   if (host === 'localhost') return true;
   const parts = String(host || '').split('.');
@@ -138,4 +155,4 @@ function isPrivateIPv4(host) {
   return a === 10 || a === 127 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
 }
 
-module.exports = { ObsWebSocketClient, makeAuthentication, isPrivateIPv4 };
+module.exports = { ObsWebSocketClient, makeAuthentication, isPrivateIPv4, validateRtmpServerUrl };
