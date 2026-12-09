@@ -138,6 +138,20 @@
           <p id="teamMediaStatus" class="pro-account-notice" aria-live="polite">Sign in, activate this computer and use a ChurchFlow Pro team account.</p>
           <div id="teamMediaList" class="team-media-list" aria-live="polite"></div>
         </div>
+        <div class="pro-ai-tools">
+          <h4>ChurchFlow AI assistants · Pro</h4>
+          <p class="muted">Configure your own OpenAI API key. ChurchFlow encrypts it using this computer's secure storage; it is never sent to ChurchFlow servers or returned to the interface.</p>
+          <label class="compact-label">OpenAI API key<input id="proAiApiKey" type="password" autocomplete="new-password" maxlength="512" placeholder="Paste your API key here"></label>
+          <label class="compact-label">Model<input id="proAiModel" type="text" maxlength="80" value="gpt-4o-mini" autocomplete="off"></label>
+          <div class="pro-account-actions"><button id="proAiSave" class="btn btn-primary" type="button" disabled>Save encrypted key</button><button id="proAiClear" class="btn btn-subtle" type="button" disabled>Remove key</button></div>
+          <label class="compact-label">Assistant<select id="proAiAction"><option value="slides">AI slide designer</option><option value="scripture">Scripture assistant</option><option value="song">Song assistant</option></select></label>
+          <label class="compact-label">What do you need help with?<textarea id="proAiContext" rows="4" maxlength="12000" placeholder="Describe the sermon theme, provide the scripture passage text, or describe the song you are trying to identify."></textarea></label>
+          <button id="proAiRun" class="btn btn-primary full" type="button" disabled>Run AI assistant</button>
+          <p id="proAiStatus" class="pro-account-notice" aria-live="polite">Checking ChurchFlow Pro access…</p>
+          <pre id="proAiResult" class="pro-ai-result" aria-live="polite">Your AI assistant response will appear here.</pre>
+          <button id="proAiCopy" class="btn btn-subtle" type="button" disabled>Copy response</button>
+          <p class="muted">The scripture assistant works from passage text you provide. The song assistant helps identify songs and themes; it will not generate or reproduce full copyrighted song lyrics. Review all AI output before presenting it.</p>
+        </div>
       </div></div>
     </details>
 
@@ -285,6 +299,7 @@
   <script src="src/pro-account.js"></script>
   <script src="src/pro-cloud-backup.js"></script>
   <script src="src/pro-media-sharing.js"></script>
+  <script src="src/pro-ai-assistant.js"></script>
   <script src="src/service-automation.js"></script>
 </body>
 </html>
