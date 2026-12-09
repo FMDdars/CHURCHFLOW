@@ -13,7 +13,8 @@ verify_jwt = true
 verify_jwt = false
 
 [functions.remote-control]
-verify_jwt = true
+# The function verifies user JWTs itself; host polling uses a separate hashed host token.
+verify_jwt = false
 
 [functions.team-services]
 verify_jwt = true
