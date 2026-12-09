@@ -122,7 +122,7 @@
   };
 
   const runAutoBackup = async () => {
-    if (!autoEnabled || autoPaused || !proReady || autoBusy) return;
+    if (!autoEnabled || autoPaused || !proReady || autoBusy || syncCheckBusy) return;
     if (await maybeSyncRemote() || autoPaused) return;
     let snapshot;
     try { snapshot = readSnapshot(); }
