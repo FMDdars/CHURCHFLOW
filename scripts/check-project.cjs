@@ -78,6 +78,7 @@ if (!teamServicesMigration.includes('schedule_timezone') || !teamServicesMigrati
 if (!appJs.includes('TEAM_SERVICE_CACHE_KEY') || !appJs.includes('readCachedTeamServicePlans') || !appJs.includes('Offline: showing saved plans')) problems.push('Shared service plans must show a clearly labelled offline cached read-only view.');
 if (!appJs.includes('zonedDateTimeToIso') || !appJs.includes('formatTeamSchedule') || !appJs.includes('expectedUpdatedAt')) problems.push('Shared service plan scheduling must use explicit time zones and optimistic concurrency.');
 if (!html.includes('id="teamServiceTimezone"') || !html.includes('id="teamServiceCancelEdit"')) problems.push('Shared service plan editing and time-zone controls are missing.');
+if (!appJs.includes('editingTeamServiceOrder') || !appJs.includes('teamServiceUseCurrentOrder')) problems.push('Editing a scheduled plan must preserve its saved service order unless the operator explicitly replaces it.');
 
 const mediaFunction = fs.existsSync(path.join(root, 'supabase/functions/team-media/index.ts')) ? fs.readFileSync(path.join(root, 'supabase/functions/team-media/index.ts'), 'utf8') : '';
 const mediaMigration = fs.existsSync(path.join(root, 'supabase/migrations/20261208000800_pro_team_media.sql')) ? fs.readFileSync(path.join(root, 'supabase/migrations/20261208000800_pro_team_media.sql'), 'utf8') : '';

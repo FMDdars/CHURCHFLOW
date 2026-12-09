@@ -477,6 +477,7 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .team-service-plan-form{display:grid;gap:8px}
 .team-service-plan-form label{display:grid;gap:4px;color:var(--text-subtle);font-size:10px}
 .team-service-plan-form input,.team-service-plan-form textarea{width:100%;min-width:0;padding:8px;border:1px solid var(--border-soft);border-radius:7px;background:var(--panel);color:var(--text-primary);font:inherit;font-size:11px}
+.team-service-plan-order-option{display:flex!important;grid-template-columns:auto minmax(0,1fr)!important;align-items:flex-start;gap:7px!important;line-height:1.4}.team-service-plan-order-option input{width:auto!important;min-width:0;flex:0 0 auto;margin-top:2px}
 .team-service-plan-list{display:grid;gap:7px}
 .team-service-plan{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px;border:1px solid var(--border-soft);border-radius:8px}
 .team-service-plan strong{font-size:11px;overflow-wrap:anywhere}
