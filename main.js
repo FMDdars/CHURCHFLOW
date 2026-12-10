@@ -2274,7 +2274,7 @@ async function startControllerServer() {
     controllerPairCodes = null;
     throw new Error(`Could not open the Web Controller on port ${CONTROLLER_PORT} on any detected private LAN address. ${bindFailures.join(' · ')}`);
   }
-  controllerServers = listeners;
+  controllerServers = listeners.map((server) => server);
   return controllerStatusPayload(true);
 }
 function stopControllerServer() {
