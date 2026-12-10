@@ -1274,11 +1274,13 @@ async function searchOnline(queryOverride = '') {
     const allProvidersFailed = settled.every((entry) => entry.status === 'rejected');
     const localSummary = localMatches.length ? ` · ${localMatches.length} saved locally` : '';
     if (allProvidersFailed) {
-      $('#onlineStatus').textContent = `Online lyrics catalogues could not be reached. ${sourceStatus.join(' · ')}${localSummary}. Check this computer's internet connection and try again.`;
+      const unavailable = names.join(', ');
+      $('#onlineStatus').textContent = `Online lyrics are temporarily unavailable (${unavailable}).${localSummary} Your saved songs are still available. Check this computer’s internet connection, DNS or firewall settings, then try Search again.`;
     } else if (!onlineMatchCount) {
-      $('#onlineStatus').textContent = `No online title/artist matches were found. ${sourceStatus.join(' · ')}${localSummary}.`;
+      const providerSummary = sourceStatus.map((status) => /: 0$/.test(status) ? status : `${status.split(':')[0]}: unavailable`).join(' · ');
+      $('#onlineStatus').textContent = `No online title/artist matches were found.${localSummary} ${providerSummary}.`;
     } else {
-      $('#onlineStatus').textContent = `${onlineMatchCount} online matches${localSummary} · ${sourceStatus.join(' · ')}. Choose a result to preview its lyrics.`;
+      $('#onlineStatus').textContent = `${onlineMatchCount} online matches${localSummary} · ${sourceStatus.filter((status) => !/unavailable|failed|Could not connect/i.test(status)).join(' · ')}. Choose a result to preview its lyrics.`;
     }
     publishWebControllerState();
     renderOnlineResults();
@@ -1658,6 +1660,16 @@ $('#lyricsLinesPerSlide').onchange = async () => {
   if (liveItem) liveIndex = Math.min(liveIndex, slides(liveItem).length - 1);
   save(); render(); await sendDisplays();
 };
+async function configureBackgroundSchedulerEdition() {
+  const scheduler = document.querySelector('.background-scheduler');
+  if (!scheduler) return;
+  try {
+    const edition = await window.churchflowDesktop?.getEdition?.();
+    scheduler.hidden = edition !== 'pro';
+  } catch {
+    scheduler.hidden = true;
+  }
+}
 function refreshBackgroundControls() {
   const background = data.background;
   const schedule = Array.isArray(data.backgroundSchedule) ? data.backgroundSchedule : [];
@@ -1692,12 +1704,14 @@ $('#chooseBackground').onclick = async () => {
     if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
     if (background.type === 'video') {
       video.src = background.url; video.loop = true; video.muted = true; video.playsInline = true;
+      video.preload = 'auto';
       await video.play().catch(() => {});
-      if (backgroundRefreshTimer) clearInterval(backgroundRefreshTimer);
-      backgroundRefreshTimer = setInterval(() => {
-        if (liveItem && !liveBlank && data.background?.type === 'video') sendDisplays().catch(console.warn);
-      }, 1000 / 24);
-    } else if (backgroundRefreshTimer) { clearInterval(backgroundRefreshTimer); backgroundRefreshTimer = null; }
+    } else if (backgroundRefreshTimer) {
+      clearInterval(backgroundRefreshTimer); backgroundRefreshTimer = null;
+    }
+    // Sample the continuously playing video from one output loop. A second
+    // sendDisplays timer can repeatedly rebuild the frame on slide navigation.
+    startBackgroundRefreshLoop();
     save(); refreshBackgroundControls(); render(); await sendDisplays();
   } catch (error) { alert(error.message || 'Could not import that background.'); }
 };
@@ -1734,6 +1748,7 @@ $('#removeBackground').onclick = async () => {
   save(); refreshBackgroundControls(); render(); await sendDisplays();
 };
 refreshBackgroundControls();
+configureBackgroundSchedulerEdition();
 refreshScheduledBackground(true).catch(console.warn);
 if (backgroundScheduleTimer) clearInterval(backgroundScheduleTimer);
 backgroundScheduleTimer = window.setInterval(() => refreshScheduledBackground(false).catch(console.warn), 15000);

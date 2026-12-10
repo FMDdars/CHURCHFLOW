@@ -79,7 +79,7 @@
         <section id="inlineSongEditor" class="inline-song-editor" aria-label="Edit selected song" hidden>
           <div class="inline-editor-heading"><div><h3>Edit selected song</h3><p class="muted">Changes stay in draft until you save.</p></div><button id="closeInlineSongEditor" class="icon-btn" type="button" aria-label="Close song editor">×</button></div>
           <label class="inline-editor-label">Song title<input id="inlineSongTitle" type="text" maxlength="100" autocomplete="off"></label>
-          <label class="inline-editor-label">Lyrics<textarea id="inlineSongBody" rows="7" spellcheck="true"></textarea></label>
+          <h4 class="lyrics-style-heading">Lyrics font style &amp; placement</h4>
           <div class="lyrics-style-editor" aria-label="Lyrics typography and position">
             <label>Font<select id="lyricsFontFamily"><option>Arial</option><option>Inter</option><option>Georgia</option><option>Verdana</option><option>Tahoma</option><option>Trebuchet MS</option></select></label>
             <label>Size <output id="lyricsFontSizeValue">62 px</output><input id="lyricsFontSize" type="range" min="28" max="100" value="62"></label>
@@ -90,6 +90,7 @@
             <label class="lyrics-style-check"><input id="lyricsBold" type="checkbox"> Bold</label>
             <label class="lyrics-style-check"><input id="lyricsItalic" type="checkbox"> Italic</label>
           </div>
+          <label class="inline-editor-label">Lyrics<textarea id="inlineSongBody" rows="7" spellcheck="true"></textarea></label>
           <div class="inline-editor-actions"><button id="cancelInlineSongEdit" class="btn btn-subtle" type="button">Cancel</button><button id="saveInlineSongEdit" class="btn btn-primary" type="button">Save changes</button></div>
         </section>
       </div>
@@ -333,7 +334,7 @@
         <button id="chooseBackground" class="btn btn-subtle full" type="button">＋ Upload default background</button>
         <button id="removeBackground" class="btn btn-subtle full" type="button" hidden>Remove default background</button>
         <p id="backgroundStatus" class="muted">No default background selected.</p>
-        <div class="background-scheduler">
+        <div class="background-scheduler" hidden>
           <h4>Daily background schedule · Pro</h4>
           <p class="muted">Choose an image or looping video and the local times when it should appear. Overnight time ranges are supported. Schedules run on this computer and are saved locally.</p>
           <div class="background-schedule-times">

@@ -90,5 +90,6 @@
   },
   "overrides": {
     "tar": "^8.1.5"
-  }
+  },
+  "churchflowEdition": "standard"
 }

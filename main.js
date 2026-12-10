@@ -1259,6 +1259,7 @@ ipcMain.handle('churchflow:pro-activate-device', async () => {
 ipcMain.handle('churchflow:pro-validate-device', async () => proFunction('validate-device', { deviceId: getProDeviceId() }));
 
 ipcMain.handle('churchflow:app-version', () => app.getVersion());
+ipcMain.handle('churchflow:app-edition', () => require('./package.json').churchflowEdition === 'pro' ? 'pro' : 'standard');
 ipcMain.handle('churchflow:update-state', () => updateState);
 ipcMain.handle('churchflow:check-for-updates', async () => {
   if (!app.isPackaged) return { status: 'development', message: 'Updates are checked in the installed application.' };
@@ -1986,7 +1987,13 @@ function startCloudRemotePolling() {
 async function startCloudRemoteHost() {
   if (cloudRemoteHost?.hostToken) return cloudRemoteStatus();
   const access = await checkProFeatureAccess('remote-operator-management');
-  if (!access.allowed) throw new Error('Internet control requires an active ChurchFlow Pro licence and an activated team computer.');
+  if (!access.allowed) {
+    const reason = access.reason || 'licence-unavailable';
+    if (reason === 'device-not-activated') throw new Error('This computer is not activated for ChurchFlow Pro. Sign in with the Pro account, then choose “Activate this computer” in Settings → ChurchFlow account & Pro licence.');
+    if (reason === 'verification-unavailable') throw new Error('ChurchFlow could not verify this computer’s Pro licence. Check your internet connection and try again. ' + String(access.message || ''));
+    if (reason === 'not-configured') throw new Error('ChurchFlow Pro account services are not configured in this installation. Install the latest official ChurchFlow build or contact support.');
+    throw new Error('Internet control is locked until this computer has a verified, active ChurchFlow Pro licence and device activation. Open Settings → ChurchFlow account & Pro licence to check your account.');
+  }
   const registration = await proFunction('remote-control', { action: 'host-register', deviceId: getProDeviceId() });
   if (!registration.hostToken || !registration.sessionId || !registration.pairingCode) throw new Error('The cloud relay returned an incomplete host registration.');
   cloudRemoteHost = { hostToken: registration.hostToken, sessionId: registration.sessionId, expiresAt: registration.expiresAt, pairingCode: registration.pairingCode, pairingExpiresAt: registration.pairingExpiresAt };

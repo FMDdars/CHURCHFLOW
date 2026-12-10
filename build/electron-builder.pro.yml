@@ -3,6 +3,8 @@
 # server-validated entitlement rather than a client-side installer flag.
 appId: org.churchflow.presentation
 productName: ChurchFlow
+extraMetadata:
+  churchflowEdition: pro
 asar: true
 asarUnpack:
   - native/ndi/build/Release/**/*.node
