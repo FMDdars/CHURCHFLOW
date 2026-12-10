@@ -128,12 +128,13 @@ document.getElementById("adminLoginForm").addEventListener("submit", async (even
   event.preventDefault();
   const button = event.currentTarget.querySelector("button[type=submit]");
   button.disabled = true; message(loginMessage, "Verifying administrator access…");
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: document.getElementById("adminEmail").value.trim(),
-    password: document.getElementById("adminPassword").value,
-  });
+  const email = document.getElementById("adminEmail").value.trim().toLowerCase();
+  const username = document.getElementById("adminUsername").value.trim().toLowerCase();
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password: document.getElementById("adminPassword").value });
   try {
     if (error) throw error;
+    const accountUsername = String(data.user?.user_metadata?.username || "").trim().toLowerCase();
+    if (!accountUsername || accountUsername !== username) throw new Error("The email and username do not match an authorised administrator account.");
     await loadDashboard();
   } catch (err) {
     await supabase.auth.signOut();
