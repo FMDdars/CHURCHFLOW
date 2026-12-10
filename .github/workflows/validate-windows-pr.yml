@@ -36,6 +36,15 @@ jobs:
       - name: Build Windows installer and portable package without publishing
         run: npm run dist:win
 
+      - name: Smoke-test clean install, application startup and same-version reinstall
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "dist/*Setup*.exe" -File | Select-Object -First 1
+          if (-not $installer) { throw "The Windows setup executable was not produced." }
+          ./scripts/smoke-test-windows-installer.ps1 `
+            -InstallerPath $installer.FullName `
+            -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Smoke-Install")
+
       - name: Upload Windows build artifacts
         uses: actions/upload-artifact@v6
         with:
