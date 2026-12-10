@@ -23,6 +23,31 @@ function showNotice(message, kind = "info") {
   notice.hidden = !message;
 }
 
+async function getFunctionErrorMessage(error, data, fallback) {
+  if (typeof data?.error === "string" && data.error.trim()) return data.error.trim();
+
+  // Supabase FunctionsHttpError keeps the non-2xx Response on error.context.
+  // Read a clone so diagnostics do not consume a response another handler may need.
+  const response = error?.context;
+  if (response && typeof response.clone === "function") {
+    try {
+      const payload = await response.clone().json();
+      if (typeof payload?.error === "string" && payload.error.trim()) return payload.error.trim();
+      if (typeof payload?.message === "string" && payload.message.trim()) return payload.message.trim();
+    } catch {
+      // Fall through to a safe status-based message; never expose raw response bodies.
+    }
+    if (response.status === 401) return "Your sign-in session has expired. Please sign in again, then retry.";
+    if (response.status === 403) return "Your account is not permitted to perform this action.";
+    if (response.status === 503) return "This ChurchFlow service is temporarily unavailable or is still being configured.";
+  }
+
+  if (error?.name === "FunctionsHttpError" && response?.status) {
+    return fallback + " (server returned HTTP " + response.status + ").";
+  }
+  return error?.message || fallback;
+}
+
 function setBusy(form, busy) {
   const button = form.querySelector('button[type="submit"]');
   if (!button) return;
@@ -107,14 +132,18 @@ function renderPlans() {
 
 async function beginCheckout(planId, currency) {
   showNotice("Preparing secure Flutterwave checkout…");
-  const { data, error } = await supabase.functions.invoke("create-flutterwave-checkout", {
-    body: { planId, currency }
-  });
-  if (error || !data?.authorizationUrl) {
-    showNotice(data?.error || error?.message || "Checkout could not be started. Please try again.", "error");
-    return;
+  try {
+    const { data, error } = await supabase.functions.invoke("create-flutterwave-checkout", {
+      body: { planId, currency }
+    });
+    if (error || !data?.authorizationUrl) {
+      showNotice(await getFunctionErrorMessage(error, data, "Checkout could not be started. Please try again."), "error");
+      return;
+    }
+    window.location.assign(data.authorizationUrl);
+  } catch (error) {
+    showNotice(await getFunctionErrorMessage(error, null, "Checkout could not be started. Please try again."), "error");
   }
-  window.location.assign(data.authorizationUrl);
 }
 
 function renderEntitlement() {
