@@ -17,6 +17,7 @@ verify_jwt = true
 verify_jwt = false
 
 [functions.flutterwave-refund-webhook]
+# Flutterwave authenticates this public webhook with the verif-hash header.
 verify_jwt = false
 
 [functions.remote-control]
