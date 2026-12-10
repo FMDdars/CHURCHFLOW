@@ -29,7 +29,7 @@ function renderAccounts() {
   if (!rows.length) {
     const tr = document.createElement("tr");
     const td = node("td", "No matching accounts found.");
-    td.colSpan = 6; tr.append(td); body.append(tr);
+    td.colSpan = 7; tr.append(td); body.append(tr);
   }
   for (const account of rows) {
     const tr = document.createElement("tr");
@@ -37,6 +37,14 @@ function renderAccounts() {
     identity.append(node("strong", account.name || "ChurchFlow account"), node("small", account.email || "Email unavailable"));
     tr.append(identity, node("td", date(account.createdAt)), node("td", date(account.lastSignInAt)));
     tr.append(node("td", account.accountType, "status-pill"), node("td", account.licenceStatus), node("td", account.plan || "—"));
+    const actions = document.createElement("td");
+    if (snapshot?.permissions?.manageAdminRoles === true) {
+      const manage = node("button", "Manage", "account-manage-button");
+      manage.type = "button";
+      manage.addEventListener("click", () => openAccountModal(account.id));
+      actions.append(manage);
+    } else actions.textContent = "—";
+    tr.append(actions);
     body.append(tr);
   }
   document.getElementById("accountCount").textContent = rows.length + " account(s) shown.";
@@ -102,6 +110,91 @@ function renderDashboard(data) {
     }
   }
 }
+
+async function invokeAdmin(body) {
+  const { data, error } = await supabase.functions.invoke("churchflow-admin", { body });
+  if (!error && !data?.error) return data;
+  let detail = data?.error || error?.message || "The administration request failed.";
+  const context = error?.context;
+  if (context && typeof context.json === "function") {
+    try {
+      const payload = await context.clone().json();
+      if (payload?.error) detail = payload.error;
+    } catch {
+      try {
+        const raw = await context.clone().text();
+        if (raw) detail = raw.slice(0, 600);
+      } catch {}
+    }
+  }
+  throw new Error(detail);
+}
+function openAccountModal(userId) {
+  const account = snapshot?.accounts?.find((item) => item.id === userId);
+  if (!account) return;
+  window.currentManagedAccountId = userId;
+  document.getElementById("accountModalTitle").textContent = account.name || "Manage account";
+  document.getElementById("accountModalIdentity").textContent = account.email || "Email hidden by administrator permissions";
+  document.getElementById("modalAccountActionForm").reset();
+  document.getElementById("modalGrantProForm").reset();
+  const status = document.getElementById("accountModalStatus");
+  message(status, account.emailVerified ? "Verified account" : "Email is not verified; complimentary Pro cannot be granted.");
+  document.getElementById("modalGrantProForm").querySelector("button[type=submit]").disabled = !account.emailVerified;
+  document.getElementById("accountManageModal").hidden = false;
+  document.getElementById("closeAccountModal").focus();
+}
+function closeAccountModal() {
+  document.getElementById("accountManageModal").hidden = true;
+  window.currentManagedAccountId = null;
+}
+document.getElementById("closeAccountModal").addEventListener("click", closeAccountModal);
+document.getElementById("accountManageModal").addEventListener("click", (event) => {
+  if (event.target.id === "accountManageModal") closeAccountModal();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !document.getElementById("accountManageModal").hidden) closeAccountModal();
+});
+document.getElementById("modalAccountActionForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget, button = form.querySelector("button[type=submit]");
+  const action = document.getElementById("modalAccountAction").value;
+  const reason = document.getElementById("modalAccountReason").value.trim();
+  const durationHours = Number(document.getElementById("modalBanDuration").value);
+  if (!window.currentManagedAccountId || !reason) return message(document.getElementById("accountModalStatus"), "Select an account and enter a reason.", true);
+  if (action === "temporary-ban" && (!Number.isInteger(durationHours) || durationHours < 1 || durationHours > 8760)) return message(document.getElementById("accountModalStatus"), "Temporary ban duration must be 1–8,760 hours.", true);
+  if (!confirm(action === "restore" ? "Email the account holder and restore access?" : "Email the account holder first, then apply this restriction?")) return;
+  button.disabled = true;
+  message(document.getElementById("accountModalStatus"), "Processing account action…");
+  try {
+    const result = await invokeAdmin({
+      action: action === "temporary-ban" || action === "permanent-ban" ? "ban-account" : action === "suspend" ? "suspend-account" : "restore-account",
+      kind: action === "temporary-ban" ? "temporary" : action === "permanent-ban" ? "permanent" : "",
+      durationHours, userId: window.currentManagedAccountId, reason
+    });
+    message(document.getElementById("accountModalStatus"), "Email accepted and account action completed: " + result.status + ".");
+    await loadDashboard();
+  } catch (error) {
+    message(document.getElementById("accountModalStatus"), error.message, true);
+  } finally { button.disabled = false; }
+});
+document.getElementById("modalGrantProForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget, button = form.querySelector("button[type=submit]");
+  const reason = document.getElementById("modalProReason").value.trim();
+  const durationDays = Number(document.getElementById("modalProDuration").value);
+  if (!window.currentManagedAccountId || !reason || !Number.isInteger(durationDays) || durationDays < 0 || durationDays > 3650) return message(document.getElementById("accountModalStatus"), "Enter a valid duration and reason.", true);
+  if (!confirm("Grant complimentary ChurchFlow Pro and email the beneficiary?")) return;
+  button.disabled = true;
+  message(document.getElementById("accountModalStatus"), "Granting Pro access and sending beneficiary email…");
+  try {
+    const result = await invokeAdmin({ action: "grant-pro-access", userId: window.currentManagedAccountId, reason, durationDays });
+    message(document.getElementById("accountModalStatus"), result.warning || ("Pro access granted. Email accepted" + (result.expiresAt ? "; expires " + date(result.expiresAt) + "." : " with no scheduled expiry.")));
+    await loadDashboard();
+  } catch (error) {
+    message(document.getElementById("accountModalStatus"), error.message, true);
+  } finally { button.disabled = false; }
+});
+
 async function loadDashboard() {
   const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: { action: "dashboard" } });
   if (error || data?.error) throw new Error(data?.error || error?.message || "Could not load administration data.");
