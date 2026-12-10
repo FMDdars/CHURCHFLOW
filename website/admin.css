@@ -13,3 +13,6 @@
 #adminPasswordReset label{display:block;margin-top:8px;color:#b8c8da;font-size:12px;font-weight:700}
 #adminPasswordReset input{width:100%;background:#07182b;border:1px solid #355474;border-radius:7px;color:#f4f8ff;padding:13px;font:13px var(--font)}
 #adminPasswordReset button{width:100%;margin-top:14px}
+
+/* Use the official ChurchFlow wordmark in the private admin header. */
+.admin-brand{gap:12px;min-width:0}.admin-brand-logo{display:block;width:clamp(150px,18vw,205px);height:48px;object-fit:contain;object-position:left center}.admin-brand-caption{display:block;color:#7f9ab9;font:700 8px var(--font);letter-spacing:1.8px;white-space:nowrap}@media(max-width:520px){.admin-brand-logo{width:132px;height:40px}.admin-brand-caption{font-size:7px;letter-spacing:1px}}
