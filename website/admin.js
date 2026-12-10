@@ -63,6 +63,13 @@ function renderDashboard(data) {
     }
     if (!rows.children.length) { const tr = document.createElement("tr"); const td = node("td", "No active devices."); td.colSpan = 4; tr.append(td); rows.append(tr); }
   }
+  const managementSection = document.getElementById("accountManagementSection");
+  managementSection.hidden = !data.permissions.manageAdminRoles;
+  if (data.permissions.manageAdminRoles) {
+    const managed = document.getElementById("managedAccount");
+    managed.replaceChildren(new Option("Choose account…", ""));
+    for (const account of data.accounts) managed.add(new Option((account.name || account.email) + " · " + account.email, account.id));
+  }
   const roleSection = document.getElementById("roleSection");
   roleSection.hidden = !data.permissions.manageAdminRoles;
   if (data.permissions.manageAdminRoles) {
@@ -140,4 +147,50 @@ document.getElementById("assignRoleForm").addEventListener("submit", async (even
   } catch (error) { message(notice, error.message, true); }
   finally { button.disabled = false; }
 });
-start().catch((error) => message(loginMessage, error.message, true));
+
+document.getElementById("createAccountForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  button.disabled = true;
+  try {
+    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: {
+      action: "create-account",
+      email: document.getElementById("newAccountEmail").value.trim(),
+      reason: document.getElementById("newAccountReason").value.trim(),
+    }});
+    if (error || data?.error) throw new Error(data?.error || error?.message || "Invitation failed.");
+    form.reset();
+    message(notice, "Account invitation sent successfully.");
+    await loadDashboard();
+  } catch (error) { message(notice, error.message, true); }
+  finally { button.disabled = false; }
+});
+document.getElementById("accountActionForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const action = document.getElementById("accountAction").value;
+  const reason = document.getElementById("accountActionReason").value.trim();
+  if (!reason) { message(notice, "A reason is required before this action.", true); return; }
+  if ((action === "temporary-ban" || action === "permanent-ban" || action === "suspend") &&
+      !confirm("ChurchFlow will email the affected account with this reason before applying the restriction. Continue?")) return;
+  button.disabled = true;
+  try {
+    const payload = {
+      action: action === "temporary-ban" || action === "permanent-ban" ? "ban-account" :
+        action === "suspend" ? "suspend-account" : "restore-account",
+      kind: action === "temporary-ban" ? "temporary" : action === "permanent-ban" ? "permanent" : "",
+      durationHours: Number(document.getElementById("banDuration").value),
+      userId: document.getElementById("managedAccount").value,
+      reason,
+    };
+    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: payload });
+    if (error || data?.error) throw new Error(data?.error || error?.message || "Account action failed.");
+    form.reset();
+    message(notice, "Notice email sent and account action recorded: " + data.status + ".");
+    await loadDashboard();
+  } catch (error) { message(notice, error.message, true); }
+  finally { button.disabled = false; }
+});
+\nstart().catch((error) => message(loginMessage, error.message, true));
