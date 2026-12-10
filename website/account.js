@@ -90,6 +90,7 @@ function renderPlans() {
     { id: "annual", title: "Annual Pro", note: "365 days of ChurchFlow Pro access.", featured: true },
     { id: "lifetime", title: "Lifetime Pro", note: "One payment for permanent Pro access." }
   ];
+  if (!planGrid) throw new Error("The account page is missing its plan list container. Please refresh the website.");
   planGrid.replaceChildren();
 
   for (const plan of definitions) {
@@ -224,6 +225,7 @@ async function loadDashboard() {
 
 function renderDevices(devices) {
   const list = document.getElementById("deviceList");
+  if (!list) throw new Error("The account page is missing its activated-devices container. Please refresh the website.");
   list.replaceChildren();
   if (!devices.length) {
     const empty = document.createElement("p");
@@ -292,6 +294,7 @@ function renderTeam(teamState) {
   createForm.hidden = true;
   manage.hidden = team.role === "operator";
   const members = document.getElementById("teamMembers");
+  if (!members) { showNotice("Team member information is temporarily unavailable. The rest of your account remains accessible.", "warning"); return; }
   members.replaceChildren();
   for (const member of teamState.members || []) {
     const row = document.createElement("div");
@@ -334,6 +337,7 @@ function renderTeam(teamState) {
   }
   if (!teamState.members?.length) members.textContent = "No members yet.";
   const invitations = document.getElementById("teamInvitations");
+  if (!invitations) return;
   invitations.replaceChildren();
   const pending = (teamState.invitations || []).filter((item) => !item.accepted_at && !item.revoked_at && new Date(item.expires_at).getTime() > Date.now());
   for (const invite of pending) {
@@ -401,6 +405,7 @@ document.getElementById("teamInviteForm").addEventListener("submit", async (even
       email: document.getElementById("teamInviteEmail").value.trim(),
       role: document.getElementById("teamInviteRole").value
     });
+    if (!box) throw new Error("The invitation link panel is unavailable. Please refresh the account page.");
     box.replaceChildren();
     const message = document.createElement("p");
     message.textContent = "Invitation link for " + result.email + " (expires " + new Date(result.expiresAt).toLocaleDateString() + "):";
@@ -605,7 +610,7 @@ async function start() {
     });
 
   } catch (error) {
-    showNotice("Could not connect to the account service: " + error.message, "error");
+    showNotice("Your account dashboard could not finish loading: " + error.message + " Please refresh the page. If this continues, contact ChurchFlow support.", "error");
   }
 }
 
