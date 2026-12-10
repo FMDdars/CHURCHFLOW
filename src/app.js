@@ -2167,7 +2167,7 @@ function publishWebControllerState() {
   selectedSlides:preview?slides(preview).slice(0,200).map((text)=>({text})):[],
   selectedSongBody:preview?.type==='song'?preview.body||'':'',selectedSongStyle:preview?.type==='song'?getLyricsStyle(preview):{},
   onlineResults:onlineResults.slice(0,40),onlineStatus:$('#onlineStatus')?.textContent||'',onlinePreview:loadedOnlineHymn?{title:loadedOnlineHymn.title,artist:loadedOnlineHymn.artist,body:loadedOnlineHymn.body,source:loadedOnlineHymn.source}:null,
-  liveTitle:liveItem?.title||'',liveIndex,liveBlank,livePreview:controllerPreviewDataUrl,
+  liveTitle:liveItem?.title||'',liveIndex,liveSlideCount:liveItem?slides(liveItem).length:0,liveBlank,livePreview:controllerPreviewDataUrl,
   items:data.items.map(item=>({id:item.id,title:item.title,type:item.type,slideCount:slides(item).length})),
   service:data.service,outputMode:data.outputMode,lines:data.lyricsLinesPerSlide,ndiActive
  }).catch(()=>{});
@@ -2519,6 +2519,44 @@ $('#disableWebController').onclick = async () => {
 };
 refreshWebControllerSettings();
 window.setInterval(() => { if (!$('#settingsDialog')?.open) return; refreshWebControllerSettings().catch(() => {}); }, 5000);
+
+async function refreshCloudControllerSettings() {
+  const state = await window.churchflowDesktop?.getCloudWebControllerStatus?.().catch(() => ({ running: false }));
+  const enabled = Boolean(state?.running);
+  $('#cloudControllerPill').textContent = enabled ? 'On' : 'Off';
+  $('#cloudControllerPill').className = 'state-pill ' + (enabled ? 'ready' : 'pending');
+  $('#enableCloudController').hidden = enabled;
+  $('#disableCloudController').hidden = !enabled;
+  $('#cloudControllerPairing').hidden = !enabled;
+  $('#cloudControllerCode').textContent = state?.pairingCode || '••••••••';
+  if (enabled) {
+    const expiry = state.pairingExpiresAt ? new Date(state.pairingExpiresAt).toLocaleTimeString() : 'unknown';
+    $('#cloudControllerStatus').textContent = 'Secure cloud host is running. Pairing code expires at ' + expiry + '. Host session expires ' + (state.expiresAt ? new Date(state.expiresAt).toLocaleString() : 'after 24 hours') + '.';
+  } else $('#cloudControllerStatus').textContent = state?.error || 'Internet control is disabled.';
+}
+$('#enableCloudController').onclick = async () => {
+  const button = $('#enableCloudController'); button.disabled = true;
+  $('#cloudControllerStatus').textContent = 'Registering this Pro computer with the secure cloud relay…';
+  try { await window.churchflowDesktop.startCloudWebController(); await refreshCloudControllerSettings(); }
+  catch (error) { $('#cloudControllerStatus').textContent = error.message || 'Could not enable internet control.'; }
+  finally { button.disabled = false; }
+};
+$('#disableCloudController').onclick = async () => {
+  const button = $('#disableCloudController'); button.disabled = true;
+  try { await window.churchflowDesktop.stopCloudWebController(); await refreshCloudControllerSettings(); }
+  catch (error) { $('#cloudControllerStatus').textContent = error.message || 'Could not disable internet control.'; }
+  finally { button.disabled = false; }
+};
+$('#copyCloudControllerCode').onclick = async () => {
+  const code = $('#cloudControllerCode').textContent;
+  if (/^[a-f0-9]{8}$/i.test(code)) { await navigator.clipboard.writeText(code); $('#copyCloudControllerCode').textContent = 'Copied'; }
+};
+window.churchflowDesktop?.onCloudWebControllerStatus?.((state) => {
+  if (state?.error) $('#cloudControllerStatus').textContent = state.error;
+  refreshCloudControllerSettings().catch(() => {});
+});
+refreshCloudControllerSettings();
+
 
 
 // The appearance preference is stored separately from presentation content.

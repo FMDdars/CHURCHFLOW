@@ -77,6 +77,15 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   getPresentationPdf: (presentationId) => ipcRenderer.invoke('churchflow:get-presentation-pdf', presentationId),
   deletePresentation: (presentationId) => ipcRenderer.invoke('churchflow:delete-presentation', presentationId),
   startWebController: () => ipcRenderer.invoke('churchflow:controller-start'),
+  startCloudWebController: () => ipcRenderer.invoke('churchflow:cloud-controller-start'),
+  stopCloudWebController: () => ipcRenderer.invoke('churchflow:cloud-controller-stop'),
+  getCloudWebControllerStatus: () => ipcRenderer.invoke('churchflow:cloud-controller-status'),
+  onCloudWebControllerStatus: (callback) => {
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('churchflow:cloud-controller-status', listener);
+    return () => ipcRenderer.removeListener('churchflow:cloud-controller-status', listener);
+  },
+
   stopWebController: () => ipcRenderer.invoke('churchflow:controller-stop'),
   revokeWebControllerSession: (sessionId) => ipcRenderer.invoke('churchflow:controller-revoke-session', sessionId),
   getWebControllerStatus: () => ipcRenderer.invoke('churchflow:controller-status'),
