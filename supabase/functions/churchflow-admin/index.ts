@@ -168,7 +168,7 @@ Deno.serve(async (req) => {
   }
 
   if (action === "support-list") {
-    if (role === "OPERATOR" && !permissions.viewAccounts) return reply({ error: "You are not authorised to review support submissions." }, 403);
+    if (role === "OPERATOR" || !permissions.viewContactDetails) return reply({ error: "Only administrators with customer-contact access can review support submissions." }, 403);
     const { data: tickets, error } = await admin.from("churchflow_support_tickets")
       .select("id,reference,type,subject,message,name,email,status,priority,admin_response,created_at,updated_at")
       .order("created_at", { ascending: false }).limit(500);
