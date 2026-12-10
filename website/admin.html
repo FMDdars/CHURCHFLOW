@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#071426">
   <title>ChurchFlow Private Administration</title>
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="admin.css?v=admin-workspace-20261211b">
+  <link rel="stylesheet" href="admin.css?v=admin-support-centre-20261211b">
   <script src="config.js"></script>
   <script type="module" src="admin.js?v=admin-workspace-20261211"></script>
 </head>
@@ -56,6 +56,7 @@
           <button class="admin-nav-item" type="button" data-admin-view="account-tools" data-requires="manageAdminRoles"><span class="admin-nav-icon">⚙</span>Account controls</button>
           <button class="admin-nav-item" type="button" data-admin-view="devices" data-requires="viewDeviceDetails"><span class="admin-nav-icon">▣</span>Devices</button>
           <button class="admin-nav-item" type="button" data-admin-view="admins" data-requires="manageAdminRoles"><span class="admin-nav-icon">♧</span>Administrator access</button>
+          <button class="admin-nav-item" type="button" data-admin-view="support"><span class="admin-nav-icon">✉</span>Support centre</button>
           <div class="admin-sidebar-note"><span class="admin-sidebar-dot"></span>Secure administration</div>
         </aside>
         <div class="admin-main">
@@ -117,6 +118,7 @@
               <div class="admin-table-wrap"><table><thead><tr><th>ACCOUNT</th><th>DEVICE</th><th>ACTIVATED</th><th>LAST SEEN</th></tr></thead><tbody id="deviceRows"></tbody></table></div>
             </section>
           </section>
+          <section class="admin-view" data-admin-panel="support"><section class="admin-section"><div class="admin-section-head"><div><div class="eyebrow">CUSTOMER FEEDBACK</div><h2>Support centre</h2><p class="admin-section-subtitle">Review suggestions, problem reports and support requests from the public website.</p></div><button id="refreshSupport" class="button button-quiet" type="button">Refresh</button></div><div class="support-admin-filters"><input id="supportSearch" type="search" placeholder="Search reference, subject or email…" aria-label="Search support submissions"><select id="supportStatusFilter" aria-label="Filter by status"><option value="all">All statuses</option><option value="new">New</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select><select id="supportTypeFilter" aria-label="Filter by type"><option value="all">All types</option><option value="suggestion">Suggestions</option><option value="bug">Bug reports</option><option value="support">Support requests</option><option value="other">Other feedback</option></select></div><div class="support-admin-layout"><div class="support-admin-list" id="supportTicketList" aria-live="polite">Loading submissions…</div><article class="support-admin-detail" id="supportTicketDetail"><p>Select a submission to review its details and respond.</p></article></div></section></section>
           <section class="admin-view" data-admin-panel="admins">
             <section id="roleSection" class="admin-section" hidden>
               <div class="admin-view-heading"><div><div class="eyebrow">ACCESS GOVERNANCE</div><h2>Administrator access</h2><p>Invite administrators, adjust permissions and review current access.</p></div></div>
