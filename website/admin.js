@@ -76,6 +76,10 @@ function renderDashboard(data) {
       grantProAccount.add(new Option((account.name || account.email) + " · " + account.email, account.id));
     }
   }
+  document.querySelectorAll("[data-requires]").forEach((button) => {
+    const permission = button.dataset.requires;
+    button.hidden = data.permissions?.[permission] !== true;
+  });
   const roleSection = document.getElementById("roleSection");
   roleSection.hidden = !data.permissions.manageAdminRoles;
   if (data.permissions.manageAdminRoles) {
