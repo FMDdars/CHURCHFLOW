@@ -17,6 +17,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
 
+  try {
+
   const authorization = req.headers.get("Authorization");
   const url = Deno.env.get("SUPABASE_URL");
   const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
@@ -232,9 +234,19 @@ Deno.serve(async (req) => {
     const expiryText = expiresAt ? "This restriction is scheduled to expire on " + expiresAt + " (UTC)." : status === "permanently_banned" ? "This restriction has no automatic expiry. Contact ChurchFlow support to request a review." : "Contact ChurchFlow support if you believe this action was made in error.";
     const subject = "ChurchFlow account notice: " + actionLabel;
     const html = "<p>Hello,</p><p>This is to inform you that action has been taken on your ChurchFlow account: <strong>" + actionLabel + "</strong>.</p><p><strong>Reason provided:</strong></p><p>" + safeReason.replace(/&/g,"&amp;").replace(/\n/g,"<br>") + "</p><p>" + expiryText + "</p><p>Your account data and payment records are retained. If you believe this action is incorrect, contact ChurchFlow support.</p><p>ChurchFlow Support</p>";
-    const mail = await fetch("https://api.resend.com/emails", { method: "POST", headers: { "Authorization": "Bearer " + resendKey, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [target.user.email], subject, html }) });
-    if (!mail.ok) return reply({ error: "The account notice could not be sent. No account restriction was applied. Please retry after email service is restored." }, 502);
-    const mailResult = await mail.json();
+    let mail: Response;
+    try {
+      mail = await fetch("https://api.resend.com/emails", { method: "POST", headers: { "Authorization": "Bearer " + resendKey, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [target.user.email], subject, html }) });
+    } catch (error) {
+      console.error("Account notice email request failed:", error);
+      return reply({ error: "The account notice email service could not be reached. No account restriction was applied." }, 502);
+    }
+    if (!mail.ok) {
+      const providerError = await mail.text().catch(() => "");
+      console.error("Account notice email rejected:", mail.status, providerError.slice(0, 1200));
+      return reply({ error: "The account notice email was rejected by the email provider (HTTP " + mail.status + "). No account restriction was applied. Check the verified sender domain and Resend logs." }, 502);
+    }
+    const mailResult = await mail.json().catch(() => ({}));
     const banDuration = status === "active" ? "none" : status === "temporarily_banned" ? durationHours + "h" : "876000h";
     const { error: authUpdateError } = await admin.auth.admin.updateUserById(targetUserId, { ban_duration: banDuration });
     if (authUpdateError) return reply({ error: "Notice email was accepted, but the account restriction could not be applied. Contact support and quote the email delivery ID." }, 502);
@@ -306,10 +318,12 @@ Deno.serve(async (req) => {
       mail = new Response(null, { status: 502 });
     }
     if (!mail.ok) {
+      const providerError = await mail.text().catch(() => "");
+      console.error("Complimentary Pro email rejected:", mail.status, providerError.slice(0, 1200));
       // Roll back only the entitlement write made by this action; preserve any prior paid state.
       if (previous) await admin.from("pro_entitlements").upsert({ ...previous, user_id: targetUserId, updated_at: nowIso }, { onConflict: "user_id" });
       else await admin.from("pro_entitlements").delete().eq("user_id", targetUserId);
-      return reply({ error: "The beneficiary email could not be sent, so the complimentary Pro grant was rolled back." }, 502);
+      return reply({ error: "The beneficiary email was rejected by the email provider (HTTP " + mail.status + "); the complimentary Pro grant was rolled back. Check the verified sender domain and Resend logs." }, 502);
     }
     const mailResult = await mail.json().catch(() => ({}));
     const durationHours = durationDays === 0 ? null : durationDays * 24;
@@ -402,4 +416,9 @@ Deno.serve(async (req) => {
     result.adminRoles = roleUsers;
   }
   return reply(result);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error("churchflow-admin request failed:", detail);
+    return reply({ error: "ChurchFlow administration could not complete this request. Check the Edge Function logs for the server-side error." }, 500);
+  }
 });
