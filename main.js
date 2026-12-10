@@ -1259,6 +1259,7 @@ ipcMain.handle('churchflow:pro-activate-device', async () => {
 ipcMain.handle('churchflow:pro-validate-device', async () => proFunction('validate-device', { deviceId: getProDeviceId() }));
 
 ipcMain.handle('churchflow:app-version', () => app.getVersion());
+ipcMain.handle('churchflow:app-edition', () => require('./package.json').churchflowEdition === 'pro' ? 'pro' : 'standard');
 ipcMain.handle('churchflow:update-state', () => updateState);
 ipcMain.handle('churchflow:check-for-updates', async () => {
   if (!app.isPackaged) return { status: 'development', message: 'Updates are checked in the installed application.' };
