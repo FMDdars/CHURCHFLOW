@@ -2252,22 +2252,29 @@ async function startControllerServer() {
       controllerJson(response, 400, { error: error.message || 'Invalid request.' });
     }
   });
-  // Bind once to all IPv4 interfaces so Windows can accept connections arriving
-  // through whichever active LAN adapter the tablet and computer share. The QR
-  // code still advertises a private LAN address above; wildcard binding is not
-  // itself exposed as a URL.
-  const server = createControllerServer();
-  try {
-    await new Promise((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(CONTROLLER_PORT, '0.0.0.0', resolve);
-    });
-    controllerServers = [server];
-  } catch (error) {
-    try { server.close(); } catch { /* listener did not start */ }
-    controllerPairCodes = null;
-    throw new Error(`Could not open the Web Controller on port ${CONTROLLER_PORT}: ${error.message}`);
+  // Bind only to detected private LAN addresses. Skip adapters that Windows
+  // cannot bind (for example, stale VPN or disconnected interface addresses),
+  // while keeping the controller off public and unrelated network interfaces.
+  const listeners = [];
+  const bindFailures = [];
+  for (const address of addresses) {
+    const server = createControllerServer();
+    try {
+      await new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(CONTROLLER_PORT, address, resolve);
+      });
+      listeners.push(server);
+    } catch (error) {
+      try { server.close(); } catch { /* listener did not start */ }
+      bindFailures.push(`${address}: ${error.message}`);
+    }
   }
+  if (!listeners.length) {
+    controllerPairCodes = null;
+    throw new Error(`Could not open the Web Controller on port ${CONTROLLER_PORT} on any detected private LAN address. ${bindFailures.join(' · ')}`);
+  }
+  controllerServers = listeners;
   return controllerStatusPayload(true);
 }
 function stopControllerServer() {
