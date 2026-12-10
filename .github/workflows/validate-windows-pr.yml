@@ -40,47 +40,11 @@ jobs:
         run: |
           $releases = gh release list --repo "$env:GITHUB_REPOSITORY" --limit 50 --exclude-drafts --json tagName,isPrerelease,publishedAt | ConvertFrom-Json
           $previous = $releases |
-            Where-Object { -not $_.isPrerelease -and $_.tagName -match '^v0[.]9[.][0-9]+      - name: Smoke-test clean install, application startup and same-version reinstall
-        shell: pwsh
-        run: |
-          $installer = Get-ChildItem "dist/*Setup*.exe" -File | Select-Object -First 1
-          if (-not $installer) { throw "The Windows setup executable was not produced." }
-          ./scripts/smoke-test-windows-installer.ps1 `
-            -InstallerPath $installer.FullName `
-            -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Smoke-Install") `n            -PreviousInstallerPath $env:PREVIOUS_CHURCHFLOW_INSTALLER
-
-      - name: Upload Windows build artifacts
-        uses: actions/upload-artifact@v6
-        with:
-          name: ChurchFlow-preview-build
-          path: |
-            dist/*Setup*.exe
-            dist/*Portable*.exe
-          if-no-files-found: error
-          retention-days: 14
- } |
+            Where-Object { -not $_.isPrerelease -and $_.tagName -match '^v0[.]9[.][0-9]+$' } |
             Sort-Object publishedAt -Descending |
             Select-Object -First 1
           if (-not $previous) { throw "No published ChurchFlow 0.9.x release is available for upgrade testing." }
-          $previous.tagName -match '^v0[.]9[.]([0-9]+)      - name: Smoke-test clean install, application startup and same-version reinstall
-        shell: pwsh
-        run: |
-          $installer = Get-ChildItem "dist/*Setup*.exe" -File | Select-Object -First 1
-          if (-not $installer) { throw "The Windows setup executable was not produced." }
-          ./scripts/smoke-test-windows-installer.ps1 `
-            -InstallerPath $installer.FullName `
-            -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Smoke-Install")
-
-      - name: Upload Windows build artifacts
-        uses: actions/upload-artifact@v6
-        with:
-          name: ChurchFlow-preview-build
-          path: |
-            dist/*Setup*.exe
-            dist/*Portable*.exe
-          if-no-files-found: error
-          retention-days: 14
- | Out-Null
+          $previous.tagName -match '^v0[.]9[.]([0-9]+)$' | Out-Null
           $nextVersion = "0.9.$([int]$Matches[1] + 1)"
           npm version $nextVersion --no-git-tag-version
           if ($LASTEXITCODE -ne 0) { throw "Could not set the upgrade-test candidate version $nextVersion." }
@@ -103,7 +67,8 @@ jobs:
           if (-not $installer) { throw "The Windows setup executable was not produced." }
           ./scripts/smoke-test-windows-installer.ps1 `
             -InstallerPath $installer.FullName `
-            -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Smoke-Install")
+            -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Smoke-Install") `
+            -PreviousInstallerPath $env:PREVIOUS_CHURCHFLOW_INSTALLER
 
       - name: Upload Windows build artifacts
         uses: actions/upload-artifact@v6
