@@ -189,18 +189,27 @@ Deno.serve(async (req) => {
     const { error: updateError } = await admin.from("churchflow_support_tickets").update({ status, priority, admin_response: responseText || null, updated_at: new Date().toISOString() }).eq("id",ticketId);
     if (updateError) return reply({ error: "Support submission could not be updated." }, 500);
     let emailSent = false;
+    let emailError: string | null = null;
     if (responseText) {
       const resendKey = Deno.env.get("RESEND_API_KEY");
       const from = Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL");
-      if (resendKey && from) {
+      if (!resendKey || !from) {
+        emailError = "Email delivery is not configured. Add RESEND_API_KEY and CHURCHFLOW_ADMIN_FROM_EMAIL to the Supabase Edge Function secrets.";
+      } else {
         const escapeHtml = (value: string) => value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g,"<br>");
         try {
           const mail = await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+resendKey,"Content-Type":"application/json"},body:JSON.stringify({from,to:[ticket.email],subject:"ChurchFlow Support · "+ticket.reference,html:"<p>Hello,</p><p>"+escapeHtml(responseText)+"</p><p><strong>Reference:</strong> "+ticket.reference+"</p><p>ChurchFlow Support</p>"})});
-          emailSent = mail.ok;
-        } catch { emailSent = false; }
+          if (mail.ok) emailSent = true;
+          else {
+            const providerError = await mail.text();
+            emailError = "The support update was saved, but Resend rejected the email (HTTP "+mail.status+"). "+providerError.slice(0,300);
+          }
+        } catch (error) {
+          emailError = "The support update was saved, but email delivery failed: "+(error instanceof Error ? error.message : String(error));
+        }
       }
     }
-    return reply({ updated:true, emailSent });
+    return reply({ updated:true, emailSent, emailError });
   }
   if (action === "create-account" || action === "ban-account" || action === "suspend-account" || action === "restore-account") {
     if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can manage accounts." }, 403);
