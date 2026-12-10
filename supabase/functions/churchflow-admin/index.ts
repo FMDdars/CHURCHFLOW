@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || "https://fmddars.github.io";
+const siteUrl = (Deno.env.get("CHURCHFLOW_SITE_URL") || "https://fmddars.github.io/CHURCHFLOW").replace(/\/+$/, "");
+const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || new URL(siteUrl).origin;
 const cors = {
   "Access-Control-Allow-Origin": origin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -57,7 +58,7 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return reply({ error: "Invalid request." }, 400); }
   const action = String(body.action || "dashboard");
 
-  if (action === "invite-admin" || action === "set-admin-access" || action === "set-role") {
+  if (action === "invite-admin" || action === "grant-admin-access" || action === "set-admin-access" || action === "set-role") {
     if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can manage administrator access." }, 403);
     const reason = String(body.reason || "").trim();
     if (!reason || reason.length > 2000) return reply({ error: "A reason is required for every administrator access change." }, 400);
@@ -68,7 +69,7 @@ Deno.serve(async (req) => {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["CONTROLLER", "OPERATOR"].includes(nextRole)) {
         return reply({ error: "Enter a valid email and choose CONTROLLER or OPERATOR." }, 400);
       }
-      const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: origin + "/admin.html" });
+      const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: siteUrl + "/admin.html" });
       if (inviteError || !invited?.user) return reply({ error: inviteError?.message || "Administrator invitation could not be sent." }, 502);
       const requested = body.permissions && typeof body.permissions === "object" ? body.permissions as Record<string, unknown> : {};
       const nextPermissions = {
@@ -87,6 +88,36 @@ Deno.serve(async (req) => {
       });
       if (auditError) return reply({ error: "Administrator invitation and access were created, but audit recording failed. Contact support." }, 500);
       return reply({ invited: true, email, role: nextRole });
+    }
+
+    if (action === "grant-admin-access") {
+      const targetUserId = String(body.userId || "");
+      const nextRole = String(body.role || "") as AdminRole;
+      if (!/^[0-9a-f-]{36}$/i.test(targetUserId) || !["CONTROLLER", "OPERATOR"].includes(nextRole)) {
+        return reply({ error: "Choose a verified account and CONTROLLER or OPERATOR role." }, 400);
+      }
+      if (targetUserId === authData.user.id) return reply({ error: "You cannot change your own PRO CONTROLLER access." }, 409);
+      const { data: target, error: targetError } = await admin.auth.admin.getUserById(targetUserId);
+      if (targetError || !target?.user?.email_confirmed_at) return reply({ error: "The selected account must exist and have a verified email." }, 404);
+      const { data: existingRole } = await admin.from("churchflow_admin_roles").select("role").eq("user_id", targetUserId).maybeSingle();
+      if (existingRole) return reply({ error: "This account already has administrator access. Use Edit administrator access instead." }, 409);
+      const requested = body.permissions && typeof body.permissions === "object" ? body.permissions as Record<string, unknown> : {};
+      const nextPermissions = {
+        viewAccounts: true,
+        viewContactDetails: requested.viewContactDetails === true,
+        viewDeviceDetails: requested.viewDeviceDetails === true,
+      };
+      const { error: grantError } = await admin.from("churchflow_admin_roles").insert({
+        user_id: targetUserId, role: nextRole, permissions: nextPermissions,
+        updated_by: authData.user.id,
+      });
+      if (grantError) return reply({ error: "Administrator access could not be assigned." }, 500);
+      const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({
+        actor_user_id: authData.user.id, affected_user_id: targetUserId,
+        action: "grant-admin-access", reason, new_status: nextRole,
+      });
+      if (auditError) return reply({ error: "Administrator access was assigned, but audit recording failed. Contact support." }, 500);
+      return reply({ granted: true, email: target.user.email, role: nextRole, permissions: nextPermissions });
     }
 
     const targetUserId = String(body.userId || "");
@@ -146,7 +177,7 @@ Deno.serve(async (req) => {
     if (action === "create-account") {
       const email = String(body.email || "").trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "Enter a valid email address." }, 400);
-      const { data: invited, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: origin + "/account.html" });
+      const { data: invited, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: siteUrl + "/account.html" });
       if (error || !invited?.user) return reply({ error: error?.message || "The account invitation could not be sent." }, 502);
       const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({ actor_user_id: authData.user.id, affected_user_id: invited.user.id, action: "create-account-invitation", reason, new_status: "invited" });
       if (auditError) return reply({ error: "Invitation was sent, but audit recording failed. Contact support before retrying." }, 500);

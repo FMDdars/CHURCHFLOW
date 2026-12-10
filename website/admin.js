@@ -81,6 +81,12 @@ function renderDashboard(data) {
     const list = document.getElementById("adminRoleList"); list.replaceChildren();
     const editor = document.getElementById("editAdminAccount");
     editor.replaceChildren(new Option("Choose administrator…", ""));
+    const grantSelect = document.getElementById("grantAdminAccount");
+    grantSelect.replaceChildren(new Option("Choose account…", ""));
+    const existingAdminIds = new Set((data.adminRoles || []).map((item) => item.userId));
+    for (const account of data.accounts.filter((item) => item.emailVerified && !existingAdminIds.has(item.id))) {
+      grantSelect.add(new Option((account.name || account.email) + " · " + account.email, account.id));
+    }
     for (const adminRole of data.adminRoles || []) {
       const item = document.createElement("div"); item.className = "admin-role-item";
       const access = adminRole.permissions || {};
@@ -154,6 +160,24 @@ document.getElementById("inviteAdminForm").addEventListener("submit", async (eve
     }});
     if (error || data?.error) throw new Error(data?.error || error?.message || "Administrator invitation failed.");
     form.reset(); message(notice, "Administrator invitation sent and access assigned."); await loadDashboard();
+  } catch (err) { message(notice, err.message, true); }
+  finally { button.disabled = false; }
+});
+
+document.getElementById("grantExistingAdminForm").addEventListener("submit", async (event) => {
+  event.preventDefault(); const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const reason = document.getElementById("grantAdminReason").value.trim();
+  const userId = document.getElementById("grantAdminAccount").value;
+  if (!userId || !reason) { message(notice, "Choose a verified account and enter a reason.", true); return; }
+  button.disabled = true;
+  try {
+    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: {
+      action: "grant-admin-access", userId, role: document.getElementById("grantAdminRole").value, reason,
+      permissions: { viewContactDetails: document.getElementById("grantViewContact").checked, viewDeviceDetails: document.getElementById("grantViewDevices").checked },
+    }});
+    if (error || data?.error) throw new Error(data?.error || error?.message || "Administrator access could not be granted.");
+    form.reset(); message(notice, "Administrator access granted to the existing account."); await loadDashboard();
   } catch (err) { message(notice, err.message, true); }
   finally { button.disabled = false; }
 });

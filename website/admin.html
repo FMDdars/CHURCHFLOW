@@ -91,6 +91,15 @@
             <label for="inviteAdminReason">Reason for granting access</label><textarea id="inviteAdminReason" required maxlength="2000" rows="3"></textarea>
             <button class="button button-primary" type="submit">Send administrator invitation</button>
           </form>
+          <form id="grantExistingAdminForm" class="admin-role-form">
+            <h3>Grant access to an existing account</h3>
+            <label for="grantAdminAccount">Verified customer account</label><select id="grantAdminAccount" required><option value="">Choose account…</option></select>
+            <label for="grantAdminRole">Administrator role</label><select id="grantAdminRole"><option value="CONTROLLER">CONTROLLER</option><option value="OPERATOR">OPERATOR</option></select>
+            <label><input id="grantViewContact" type="checkbox"> View customer email addresses</label>
+            <label><input id="grantViewDevices" type="checkbox"> View active device details</label>
+            <label for="grantAdminReason">Reason for granting access</label><textarea id="grantAdminReason" required maxlength="2000" rows="3"></textarea>
+            <button class="button button-primary" type="submit">Grant administrator access</button>
+          </form>
           <form id="editAdminForm" class="admin-role-form">
             <h3>Edit administrator access</h3>
             <label for="editAdminAccount">Administrator</label><select id="editAdminAccount" required><option value="">Choose administrator…</option></select>
