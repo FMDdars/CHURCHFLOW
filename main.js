@@ -1867,6 +1867,8 @@ const CLOUD_REMOTE_SESSION_PATH = () => path.join(app.getPath('userData'), 'chur
 let cloudRemoteTimer = null;
 let cloudRemoteBusy = false;
 let cloudRemoteHost = null;
+let cloudRemoteQrDataUrl = null;
+const CLOUD_REMOTE_CONTROLLER_URL = 'https://fmddars.github.io/CHURCHFLOW/remote-controller.html';
 function readCloudRemoteHost() {
   if (!safeStorage.isEncryptionAvailable()) return null;
   try { return JSON.parse(safeStorage.decryptString(fs.readFileSync(CLOUD_REMOTE_SESSION_PATH()))); } catch { return null; }
@@ -1997,6 +1999,8 @@ async function startCloudRemoteHost() {
   const registration = await proFunction('remote-control', { action: 'host-register', deviceId: getProDeviceId() });
   if (!registration.hostToken || !registration.sessionId || !registration.pairingCode) throw new Error('The cloud relay returned an incomplete host registration.');
   cloudRemoteHost = { hostToken: registration.hostToken, sessionId: registration.sessionId, expiresAt: registration.expiresAt, pairingCode: registration.pairingCode, pairingExpiresAt: registration.pairingExpiresAt };
+  const controllerUrl = new URL(CLOUD_REMOTE_CONTROLLER_URL); controllerUrl.searchParams.set('code', registration.pairingCode);
+  cloudRemoteQrDataUrl = await QRCode.toDataURL(controllerUrl.toString(), { errorCorrectionLevel: 'M', margin: 1, width: 240 });
   writeCloudRemoteHost(cloudRemoteHost);
   startCloudRemotePolling();
   return cloudRemoteStatus();
@@ -2008,17 +2012,18 @@ async function stopCloudRemoteHost() {
     try { await cloudRemoteHostRequest('host-unregister'); } catch (error) { console.warn('Cloud host unregister failed:', error.message); }
   }
   if (cloudRemoteTimer) clearInterval(cloudRemoteTimer);
-  cloudRemoteTimer = null; cloudRemoteBusy = false; cloudRemoteHost = null; clearCloudRemoteHost();
+  cloudRemoteTimer = null; cloudRemoteBusy = false; cloudRemoteHost = null; cloudRemoteQrDataUrl = null; clearCloudRemoteHost();
   return cloudRemoteStatus();
 }
 function cloudRemoteStatus() {
   const saved = cloudRemoteHost || readCloudRemoteHost();
-  return { running: Boolean(saved?.hostToken), sessionId: saved?.sessionId || null, pairingCode: saved?.pairingCode || null, pairingExpiresAt: saved?.pairingExpiresAt || null, expiresAt: saved?.expiresAt || null, lastSeenAt: saved?.lastSeenAt || null };
+  return { running: Boolean(saved?.hostToken), sessionId: saved?.sessionId || null, pairingCode: saved?.pairingCode || null, pairingExpiresAt: saved?.pairingExpiresAt || null, expiresAt: saved?.expiresAt || null, lastSeenAt: saved?.lastSeenAt || null, qrDataUrl: cloudRemoteQrDataUrl };
 }
 async function resumeCloudRemoteHost() {
   const saved = readCloudRemoteHost();
   if (!saved?.hostToken || !saved?.sessionId || new Date(saved.expiresAt || 0).getTime() <= Date.now()) { clearCloudRemoteHost(); return; }
   cloudRemoteHost = saved;
+  if (saved.pairingCode) { const url = new URL(CLOUD_REMOTE_CONTROLLER_URL); url.searchParams.set('code', saved.pairingCode); cloudRemoteQrDataUrl = await QRCode.toDataURL(url.toString(), { errorCorrectionLevel: 'M', margin: 1, width: 240 }); }
   startCloudRemotePolling();
 }
 

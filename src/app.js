@@ -2543,6 +2543,8 @@ async function refreshCloudControllerSettings() {
   $('#enableCloudController').hidden = enabled;
   $('#disableCloudController').hidden = !enabled;
   $('#cloudControllerPairing').hidden = !enabled;
+  $('#cloudControllerQrCode').hidden = !enabled || !state?.qrDataUrl;
+  if (state?.qrDataUrl) $('#cloudControllerQrCode').src = state.qrDataUrl;
   $('#cloudControllerCode').textContent = state?.pairingCode || '••••••••';
   if (enabled) {
     const expiry = state.pairingExpiresAt ? new Date(state.pairingExpiresAt).toLocaleTimeString() : 'unknown';
