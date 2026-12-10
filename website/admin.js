@@ -481,9 +481,13 @@ let supportTickets=[];
 let selectedSupportId=null;
 async function loadSupportTickets(){
  const list=document.getElementById("supportTicketList");list.textContent="Loading submissions…";
- const {data,error}=await supabase.functions.invoke("churchflow-admin",{body:{action:"support-list"}});
- if(error||data?.error){list.textContent=data?.error||error?.message||"Could not load support submissions.";return;}
- supportTickets=data.tickets||[];renderSupportTickets();
+ try {
+  const data=await invokeAdmin({action:"support-list"});
+  supportTickets=data.tickets||[];renderSupportTickets();
+ } catch(error) {
+  list.textContent=error.message||"Could not load support submissions.";
+  console.error("ChurchFlow Support Centre load failed:",error);
+ }
 }
 function renderSupportTickets(){
  const list=document.getElementById("supportTicketList");list.replaceChildren();
