@@ -66,15 +66,7 @@ Deno.serve(async (req) => {
   if (!url || !service || !secret) return new Response("Refund webhook is not configured", { status: 503 });
 
   const admin = createClient(url, service, { auth: { persistSession: false } });
-  const eventKey = "flutterwave:refund:" + refundId;
-  let claim: "claimed" | "processed" | "busy";
-  try {
-    claim = await claimWebhookEvent(admin, eventKey, "flutterwave.refund", refundId);
-  } catch {
-    return new Response("Could not claim refund event", { status: 500 });
-  }
-  if (claim === "processed") return new Response("Already processed", { status: 200 });
-  if (claim === "busy") return new Response("Refund event is already processing; retry later", { status: 503 });
+  let eventKey = "";
 
   try {
     // Never trust refund amounts or statuses from the webhook body alone.
@@ -83,7 +75,7 @@ Deno.serve(async (req) => {
     });
     const verification = await verifyResponse.json();
     const refund = verification?.data || verification;
-    if (!verifyResponse.ok || (verification?.status && verification.status !== "success" && !refund?.id)) {
+    if (!verifyResponse.ok || verification?.status !== "success" || !refund?.id) {
       throw new Error("Flutterwave refund verification failed.");
     }
 
@@ -91,9 +83,16 @@ Deno.serve(async (req) => {
     const transactionId = String(refund?.transaction_id || refund?.TransactionId || refund?.tx_id || "");
     const status = String(refund?.status || "").toLowerCase();
     const amount = Number(refund?.amount_refunded ?? refund?.AmountRefunded);
-    if (verifiedId !== refundId || !transactionId || !Number.isFinite(amount) || amount <= 0) {
+    if (verifiedId !== refundId || !transactionId || !status || !Number.isFinite(amount) || amount <= 0) {
       throw new Error("Verified refund details are incomplete.");
     }
+
+    // A single refund can move from initiated to completed (or failed). Deduplicate
+    // each verified status transition separately so a later update is not discarded.
+    eventKey = "flutterwave:refund:" + refundId + ":" + status;
+    const claim = await claimWebhookEvent(admin, eventKey, "flutterwave.refund." + status, refundId);
+    if (claim === "processed") return new Response("Already processed", { status: 200 });
+    if (claim === "busy") return new Response("Refund event is already processing; retry later", { status: 503 });
 
     const { data: order, error: orderError } = await admin.from("pro_orders").select("id,user_id,amount_minor,status")
       .eq("provider", "flutterwave").eq("provider_transaction_id", transactionId).maybeSingle();
@@ -149,9 +148,11 @@ Deno.serve(async (req) => {
     }).eq("event_key", eventKey);
     return new Response("OK", { status: 200 });
   } catch (error) {
-    await admin.from("pro_payment_events").update({
-      status: "failed", error_message: String(error).slice(0, 500),
-    }).eq("event_key", eventKey);
+    if (eventKey) {
+      await admin.from("pro_payment_events").update({
+        status: "failed", error_message: String(error).slice(0, 500),
+      }).eq("event_key", eventKey);
+    }
     return new Response("Refund processing failed", { status: 500 });
   }
 });
