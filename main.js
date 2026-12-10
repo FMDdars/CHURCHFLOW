@@ -2252,18 +2252,29 @@ async function startControllerServer() {
       controllerJson(response, 400, { error: error.message || 'Invalid request.' });
     }
   });
-  const listeners = addresses.map((address) => ({ address, server: createControllerServer() }));
-  try {
-    await Promise.all(listeners.map(({ address, server }) => new Promise((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(CONTROLLER_PORT, address, resolve);
-    })));
-    controllerServers = listeners.map((entry) => entry.server);
-  } catch (error) {
-    for (const { server } of listeners) { try { server.close(); } catch { /* listener did not start */ } }
-    controllerPairCodes = null;
-    throw new Error(`Could not open the Web Controller on every detected Wi-Fi/LAN address: ${error.message}`);
+  // Bind only to detected private LAN addresses. Skip adapters that Windows
+  // cannot bind (for example, stale VPN or disconnected interface addresses),
+  // while keeping the controller off public and unrelated network interfaces.
+  const listeners = [];
+  const bindFailures = [];
+  for (const address of addresses) {
+    const server = createControllerServer();
+    try {
+      await new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(CONTROLLER_PORT, address, resolve);
+      });
+      listeners.push(server);
+    } catch (error) {
+      try { server.close(); } catch { /* listener did not start */ }
+      bindFailures.push(`${address}: ${error.message}`);
+    }
   }
+  if (!listeners.length) {
+    controllerPairCodes = null;
+    throw new Error(`Could not open the Web Controller on port ${CONTROLLER_PORT} on any detected private LAN address. ${bindFailures.join(' · ')}`);
+  }
+  controllerServers = listeners.map((server) => server);
   return controllerStatusPayload(true);
 }
 function stopControllerServer() {
