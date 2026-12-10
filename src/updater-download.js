@@ -6,6 +6,7 @@ async function runDownloadWithRetry(options) {
     CancellationToken,
     publishState,
     onAttemptStart = () => {},
+    getLastProgressAt,
     targetVersion,
     delays = [0, 2000, 5000],
     stallTimeoutMs = 45000,
@@ -23,6 +24,7 @@ async function runDownloadWithRetry(options) {
 
   let lastError;
   let lastProgressAt = now();
+  const readLastProgressAt = typeof getLastProgressAt === 'function' ? getLastProgressAt : () => lastProgressAt;
 
   for (let attempt = 0; attempt < delays.length; attempt += 1) {
     if (delays[attempt] > 0) await sleep(delays[attempt]);
@@ -44,7 +46,7 @@ async function runDownloadWithRetry(options) {
       const downloadPromise = Promise.resolve().then(() => downloadUpdate(cancellationToken));
       const stalledPromise = new Promise((resolve, reject) => {
         watchdog = setIntervalFn(() => {
-          if (now() - lastProgressAt < stallTimeoutMs) return;
+          if (now() - readLastProgressAt() < stallTimeoutMs) return;
           clearIntervalFn(watchdog);
           watchdog = null;
           cancellationToken.cancel();
