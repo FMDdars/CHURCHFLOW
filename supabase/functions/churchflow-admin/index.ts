@@ -33,39 +33,108 @@ Deno.serve(async (req) => {
 
   const admin = createClient(url, service, { auth: { persistSession: false } });
   const { data: access, error: accessError } = await admin.from("churchflow_admin_roles")
-    .select("role").eq("user_id", authData.user.id).maybeSingle();
+    .select("role,permissions").eq("user_id", authData.user.id).maybeSingle();
   if (accessError) return reply({ error: "Administrator access could not be verified." }, 503);
   if (!access || !validRoles.includes(access.role as AdminRole)) {
     return reply({ error: "This account is not authorised to access ChurchFlow administration." }, 403);
   }
   const role = access.role as AdminRole;
+  const roleDefaults = role === "PRO_CONTROLLER"
+    ? { viewAccounts: true, viewContactDetails: true, viewDeviceDetails: true, manageAdminRoles: true }
+    : role === "CONTROLLER"
+      ? { viewAccounts: true, viewContactDetails: true, viewDeviceDetails: true, manageAdminRoles: false }
+      : { viewAccounts: true, viewContactDetails: false, viewDeviceDetails: false, manageAdminRoles: false };
+  const savedPermissions = access.permissions && typeof access.permissions === "object" && !Array.isArray(access.permissions) ? access.permissions as Record<string, unknown> : {};
+  const permissions = {
+    viewAccounts: typeof savedPermissions.viewAccounts === "boolean" ? savedPermissions.viewAccounts : roleDefaults.viewAccounts,
+    viewContactDetails: typeof savedPermissions.viewContactDetails === "boolean" ? savedPermissions.viewContactDetails : roleDefaults.viewContactDetails,
+    viewDeviceDetails: typeof savedPermissions.viewDeviceDetails === "boolean" ? savedPermissions.viewDeviceDetails : roleDefaults.viewDeviceDetails,
+    manageAdminRoles: role === "PRO_CONTROLLER",
+  };
+  if (!permissions.viewAccounts) return reply({ error: "Your administrator role does not include account-directory access." }, 403);
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return reply({ error: "Invalid request." }, 400); }
   const action = String(body.action || "dashboard");
 
-  if (action === "set-role") {
-    if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can manage administrator roles." }, 403);
-    const targetUserId = String(body.userId || "");
-    const nextRole = String(body.role || "") as AdminRole;
-    if (!/^[0-9a-f-]{36}$/i.test(targetUserId) || !validRoles.includes(nextRole)) {
-      return reply({ error: "Choose a valid account and administrator role." }, 400);
-    }
-    if (targetUserId === authData.user.id && nextRole !== "PRO_CONTROLLER") {
-      return reply({ error: "You cannot remove your own highest-level access here." }, 409);
-    }
-    if (nextRole === "PRO_CONTROLLER") {
-      return reply({ error: "A PRO CONTROLLER can only be appointed by the project owner through the secure Supabase SQL process." }, 403);
-    }
-    const { data: target } = await admin.auth.admin.getUserById(targetUserId);
-    if (!target?.user || !target.user.email_confirmed_at) return reply({ error: "The selected account must exist and have a verified email." }, 404);
-    const { error } = await admin.from("churchflow_admin_roles").upsert({
-      user_id: targetUserId, role: nextRole, updated_at: new Date().toISOString(),
-    }, { onConflict: "user_id" });
-    if (error) return reply({ error: "The administrator role could not be saved." }, 500);
-    return reply({ updated: true });
-  }
+  if (action === "invite-admin" || action === "set-admin-access" || action === "set-role") {
+    if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can manage administrator access." }, 403);
+    const reason = String(body.reason || "").trim();
+    if (!reason || reason.length > 2000) return reply({ error: "A reason is required for every administrator access change." }, 400);
 
+    if (action === "invite-admin") {
+      const email = String(body.email || "").trim().toLowerCase();
+      const nextRole = String(body.role || "") as AdminRole;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["CONTROLLER", "OPERATOR"].includes(nextRole)) {
+        return reply({ error: "Enter a valid email and choose CONTROLLER or OPERATOR." }, 400);
+      }
+      const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: origin + "/admin.html" });
+      if (inviteError || !invited?.user) return reply({ error: inviteError?.message || "Administrator invitation could not be sent." }, 502);
+      const requested = body.permissions && typeof body.permissions === "object" ? body.permissions as Record<string, unknown> : {};
+      const nextPermissions = {
+        viewAccounts: requested.viewAccounts !== false,
+        viewContactDetails: requested.viewContactDetails === true,
+        viewDeviceDetails: requested.viewDeviceDetails === true,
+      };
+      const { error: roleError } = await admin.from("churchflow_admin_roles").upsert({
+        user_id: invited.user.id, role: nextRole, permissions: nextPermissions,
+        updated_by: authData.user.id, updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id" });
+      if (roleError) return reply({ error: "The invitation was sent, but administrator access could not be assigned. Review the invitation before retrying." }, 500);
+      const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({
+        actor_user_id: authData.user.id, affected_user_id: invited.user.id,
+        action: "invite-admin", reason, new_status: nextRole,
+      });
+      if (auditError) return reply({ error: "Administrator invitation and access were created, but audit recording failed. Contact support." }, 500);
+      return reply({ invited: true, email, role: nextRole });
+    }
+
+    const targetUserId = String(body.userId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(targetUserId)) return reply({ error: "Choose a valid administrator account." }, 400);
+    if (targetUserId === authData.user.id) return reply({ error: "You cannot change or revoke your own PRO CONTROLLER access." }, 409);
+    const { data: existing, error: existingError } = await admin.from("churchflow_admin_roles")
+      .select("role,permissions").eq("user_id", targetUserId).maybeSingle();
+    if (existingError || !existing) return reply({ error: "The selected account is not an administrator." }, 404);
+    if (existing.role === "PRO_CONTROLLER") return reply({ error: "PRO CONTROLLER access cannot be changed or revoked from this dashboard." }, 403);
+    const { data: target } = await admin.auth.admin.getUserById(targetUserId);
+    if (!target?.user) return reply({ error: "The administrator account could not be verified." }, 404);
+
+    if (body.operation === "revoke") {
+      const { error: deleteError } = await admin.from("churchflow_admin_roles").delete().eq("user_id", targetUserId);
+      if (deleteError) return reply({ error: "Administrator access could not be revoked." }, 500);
+      const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({
+        actor_user_id: authData.user.id, affected_user_id: targetUserId,
+        action: "revoke-admin-access", reason, previous_status: existing.role, new_status: "revoked",
+      });
+      if (auditError) return reply({ error: "Access was revoked, but audit recording failed. Contact support." }, 500);
+      return reply({ updated: true, revoked: true });
+    }
+
+    const nextRole = String(body.role || existing.role) as AdminRole;
+    if (!["CONTROLLER", "OPERATOR"].includes(nextRole)) return reply({ error: "Choose CONTROLLER or OPERATOR. PRO CONTROLLER is owner-appointed." }, 400);
+    const requested = body.permissions && typeof body.permissions === "object" ? body.permissions as Record<string, unknown> : {};
+    for (const key of ["viewAccounts", "viewContactDetails", "viewDeviceDetails"]) {
+      if (typeof requested[key] !== "boolean") return reply({ error: "Choose all three read permissions explicitly." }, 400);
+    }
+    const nextPermissions = {
+      viewAccounts: requested.viewAccounts,
+      viewContactDetails: requested.viewContactDetails,
+      viewDeviceDetails: requested.viewDeviceDetails,
+    };
+    if (!nextPermissions.viewAccounts) return reply({ error: "At least account-directory access is required for an administrator." }, 400);
+    const { error: updateError } = await admin.from("churchflow_admin_roles").update({
+      role: nextRole, permissions: nextPermissions, updated_by: authData.user.id,
+      updated_at: new Date().toISOString(),
+    }).eq("user_id", targetUserId);
+    if (updateError) return reply({ error: "Administrator permissions could not be saved." }, 500);
+    const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({
+      actor_user_id: authData.user.id, affected_user_id: targetUserId,
+      action: "update-admin-access", reason, previous_status: existing.role,
+      new_status: nextRole,
+    });
+    if (auditError) return reply({ error: "Permissions were updated, but audit recording failed. Contact support." }, 500);
+    return reply({ updated: true, role: nextRole, permissions: nextPermissions });
+  }
 
   if (action === "create-account" || action === "ban-account" || action === "suspend-account" || action === "restore-account") {
     if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can manage accounts." }, 403);
@@ -149,7 +218,7 @@ Deno.serve(async (req) => {
       plan: activePro ? entitlement.plan_id : null,
       expiresAt: entitlement?.expires_at || null,
     };
-    if (role === "OPERATOR") {
+    if (!permissions.viewContactDetails) {
       const email = String(user.email || "");
       const parts = email.split("@");
       return { ...profile, email: parts.length === 2 ? parts[0].slice(0, 1) + "•••@" + parts[1] : "Hidden" };
@@ -170,12 +239,9 @@ Deno.serve(async (req) => {
   };
 
   const result: Record<string, unknown> = { role, permissions: {
-    viewAccounts: true,
-    viewContactDetails: role !== "OPERATOR",
-    viewDeviceDetails: role !== "OPERATOR",
-    manageAdminRoles: role === "PRO_CONTROLLER",
+    ...permissions,
   }, summary, accounts };
-  if (role !== "OPERATOR") {
+  if (permissions.viewDeviceDetails) {
     const { data: devices, error: detailsError } = await admin.from("pro_device_activations")
       .select("user_id,device_name,status,activated_at,last_seen_at")
       .eq("status", "active").order("last_seen_at", { ascending: false }).limit(500);
@@ -185,7 +251,7 @@ Deno.serve(async (req) => {
   if (role === "PRO_CONTROLLER") {
     const roleUsers = await Promise.all((adminRoles || []).map(async (entry) => {
       const { data } = await admin.auth.admin.getUserById(entry.user_id);
-      return { userId: entry.user_id, email: data?.user?.email || "", role: entry.role, createdAt: entry.created_at };
+      return { userId: entry.user_id, email: data?.user?.email || "", role: entry.role, permissions: entry.permissions || {}, createdAt: entry.created_at };
     }));
     result.adminRoles = roleUsers;
   }
