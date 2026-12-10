@@ -473,7 +473,7 @@ async function checkProFeatureAccess(featureKey) {
   if (!proConfigured()) return { allowed: false, reason: 'not-configured' };
   try {
     const device = await proFunction('validate-device', { deviceId: getProDeviceId() });
-    if (device.active !== true) return { allowed: false, reason: 'device-not-activated' };
+    if (device.active !== true) return { allowed: false, reason: 'device-not-activated', message: device.error || 'This computer is not activated for ChurchFlow Pro. Sign in to the Pro account, then activate this computer in Account settings.' };
     return { allowed: true, feature: key, planId: device.planId, teamId: device.teamId || null, accountId: device.accountId || null };
   } catch (error) {
     // Fail closed: an unavailable licensing service must never unlock a Pro feature.
