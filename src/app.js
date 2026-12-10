@@ -1653,7 +1653,7 @@ $('#slideTransitionDuration').oninput = () => { data.transitionDuration = Math.m
 $('#outputMode').value = data.outputMode === 'lower-third' ? 'lower-third' : 'full';
 $('#lyricsLinesPerSlide').value = String(Math.max(1, Math.min(8, Number(data.lyricsLinesPerSlide) || 2)));
 $('#lyricsLinesPerSlide').onchange = async () => {
-  data.lyricsLinesPerSlide = Math.max(1, Math.min(8, Number($('#lyricsLinesPerSlide').value) || 4));
+  data.lyricsLinesPerSlide = Math.max(1, Math.min(8, Number($('#lyricsLinesPerSlide').value) || 2));
   if (current()) slideIndex = Math.min(slideIndex, slides(current()).length - 1);
   if (liveItem) liveIndex = Math.min(liveIndex, slides(liveItem).length - 1);
   save(); render(); await sendDisplays();
