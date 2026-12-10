@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   getVersion: () => ipcRenderer.invoke('churchflow:app-version'),
+  getEdition: () => ipcRenderer.invoke('churchflow:app-edition'),
   getUpdateState: () => ipcRenderer.invoke('churchflow:update-state'),
   checkForUpdates: () => ipcRenderer.invoke('churchflow:check-for-updates'),
   downloadUpdate: () => ipcRenderer.invoke('churchflow:download-update'),
