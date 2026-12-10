@@ -212,6 +212,88 @@ Deno.serve(async (req) => {
     return reply({ updated: true, emailSent: true, emailDeliveryId: mailResult.id || null, status, expiresAt });
   }
 
+
+  if (action === "grant-pro-access") {
+    if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can grant complimentary Pro access." }, 403);
+    const targetUserId = String(body.userId || "");
+    const reason = String(body.reason || "").trim();
+    const durationDays = Number(body.durationDays);
+    if (!/^[0-9a-f-]{36}$/i.test(targetUserId)) return reply({ error: "Choose a valid customer account." }, 400);
+    if (targetUserId === authData.user.id) return reply({ error: "Choose the beneficiary account; self-grants are not available here." }, 409);
+    if (!reason || reason.length > 2000) return reply({ error: "A reason is required for every complimentary Pro grant." }, 400);
+    if (!Number.isInteger(durationDays) || durationDays < 0 || durationDays > 3650) return reply({ error: "Choose 0 for lifetime access or a whole number from 1 to 3,650 days." }, 400);
+    const { data: target, error: targetError } = await admin.auth.admin.getUserById(targetUserId);
+    if (targetError || !target?.user?.email || !target.user.email_confirmed_at) {
+      return reply({ error: "The beneficiary must have an existing account with a verified email address." }, 404);
+    }
+    const from = Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
+    const resendKey = Deno.env.get("RESEND_API_KEY");
+    if (!from || !resendKey) return reply({ error: "Pro grant email is not configured. Set RESEND_API_KEY and CHURCHFLOW_ADMIN_FROM_EMAIL before granting access." }, 503);
+
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const requestedExpiry = durationDays === 0 ? null : new Date(now.getTime() + durationDays * 86400000).toISOString();
+    const { data: previous, error: previousError } = await admin.from("pro_entitlements")
+      .select("plan_id,status,starts_at,expires_at,provider_subscription_code,source_order_id")
+      .eq("user_id", targetUserId).maybeSingle();
+    if (previousError) return reply({ error: "The beneficiary's current Pro entitlement could not be checked." }, 503);
+
+    const previousActive = previous?.status === "active" && (!previous.expires_at || new Date(previous.expires_at).getTime() > now.getTime());
+    let finalExpiry = requestedExpiry;
+    if (previousActive && (!previous.expires_at || !requestedExpiry)) finalExpiry = null;
+    else if (previousActive && previous.expires_at && requestedExpiry &&
+      new Date(previous.expires_at).getTime() > new Date(requestedExpiry).getTime()) finalExpiry = previous.expires_at;
+    const nextPlan = previousActive ? previous.plan_id : (durationDays === 0 ? "lifetime" : "monthly");
+    const nextEntitlement = {
+      user_id: targetUserId,
+      plan_id: nextPlan,
+      status: "active",
+      starts_at: previousActive ? previous.starts_at : nowIso,
+      expires_at: finalExpiry,
+      provider_subscription_code: previousActive ? previous.provider_subscription_code : null,
+      source_order_id: previousActive ? previous.source_order_id : null,
+      updated_at: nowIso,
+    };
+    const { error: entitlementError } = await admin.from("pro_entitlements").upsert(nextEntitlement, { onConflict: "user_id" });
+    if (entitlementError) return reply({ error: "Complimentary Pro access could not be applied." }, 500);
+
+    const expiryLabel = finalExpiry ? "until " + new Date(finalExpiry).toUTCString() : "with no scheduled expiry";
+    const safeReason = reason.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+    const html = "<p>Hello,</p><p>ChurchFlow Pro access has been granted to your account by the ChurchFlow administration team.</p><p><strong>Access:</strong> " +
+      (finalExpiry ? "Complimentary Pro access " + expiryLabel : "Complimentary Pro access with no scheduled expiry") +
+      "</p><p><strong>Reason:</strong></p><p>" + safeReason + "</p><p>You can sign in with your existing ChurchFlow account to use the Pro features included with your licence.</p><p>ChurchFlow Support</p>";
+    let mail: Response;
+    try {
+      mail = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + resendKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ from, to: [target.user.email], subject: "ChurchFlow Pro access has been granted", html }),
+      });
+    } catch {
+      mail = new Response(null, { status: 502 });
+    }
+    if (!mail.ok) {
+      // Roll back only the entitlement write made by this action; preserve any prior paid state.
+      if (previous) await admin.from("pro_entitlements").upsert({ ...previous, user_id: targetUserId, updated_at: nowIso }, { onConflict: "user_id" });
+      else await admin.from("pro_entitlements").delete().eq("user_id", targetUserId);
+      return reply({ error: "The beneficiary email could not be sent, so the complimentary Pro grant was rolled back." }, 502);
+    }
+    const mailResult = await mail.json().catch(() => ({}));
+    const durationHours = durationDays === 0 ? null : durationDays * 24;
+    const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({
+      actor_user_id: authData.user.id,
+      affected_user_id: targetUserId,
+      action: "grant-complimentary-pro",
+      reason,
+      duration_hours: durationHours,
+      previous_status: previous?.status || "none",
+      new_status: "active",
+      email_delivery_id: mailResult.id || null,
+    });
+    if (auditError) return reply({ granted: true, emailSent: true, warning: "Pro access and email were completed, but the audit entry could not be saved. Contact support.", expiresAt: finalExpiry }, 200);
+    return reply({ granted: true, emailSent: true, email: target.user.email, expiresAt: finalExpiry, durationDays });
+  }
+
   if (action !== "dashboard") return reply({ error: "Unsupported administration action." }, 400);
 
   const [{ data: entitlements, error: entitlementError }, { count: deviceCount, error: deviceError }, { data: adminRoles, error: rolesError }] = await Promise.all([

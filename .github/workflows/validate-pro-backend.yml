@@ -69,4 +69,5 @@ jobs:
           deno check supabase/functions/team-media/index.ts
           deno check supabase/functions/team-services/index.ts
           deno check supabase/functions/remote-control/index.ts
+          # Includes PRO_CONTROLLER account controls and complimentary Pro grant handling.
           deno check supabase/functions/churchflow-admin/index.ts

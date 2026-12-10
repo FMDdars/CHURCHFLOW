@@ -71,6 +71,14 @@
             <label for="accountActionReason">Reason (required)</label><textarea id="accountActionReason" required maxlength="2000" rows="4"></textarea>
             <button class="button button-primary" type="submit">Send notice and apply action</button>
           </form>
+          <form id="grantProAccessForm" class="admin-role-form">
+            <h3>Grant complimentary Pro access</h3>
+            <label for="grantProAccount">Beneficiary account</label><select id="grantProAccount" required><option value="">Choose account…</option></select>
+            <label for="grantProDuration">Access duration (days; 0 = no scheduled expiry)</label><input id="grantProDuration" type="number" min="0" max="3650" step="1" value="30" required>
+            <label for="grantProReason">Reason for granting Pro access</label><textarea id="grantProReason" required maxlength="2000" rows="4"></textarea>
+            <button class="button button-primary" type="submit">Grant Pro access and email beneficiary</button>
+            <p class="admin-footnote">Only PRO CONTROLLER can use this action. Grants are audited. Existing longer active access is preserved; payment records are not changed.</p>
+          </form>
         </div>
       </section>
       <section id="deviceSection" class="admin-section" hidden>

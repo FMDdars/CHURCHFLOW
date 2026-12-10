@@ -69,6 +69,11 @@ function renderDashboard(data) {
     const managed = document.getElementById("managedAccount");
     managed.replaceChildren(new Option("Choose account…", ""));
     for (const account of data.accounts) managed.add(new Option((account.name || account.email) + " · " + account.email, account.id));
+    const grantProAccount = document.getElementById("grantProAccount");
+    grantProAccount.replaceChildren(new Option("Choose account…", ""));
+    for (const account of data.accounts.filter((item) => item.emailVerified)) {
+      grantProAccount.add(new Option((account.name || account.email) + " · " + account.email, account.id));
+    }
   }
   const roleSection = document.getElementById("roleSection");
   roleSection.hidden = !data.permissions.manageAdminRoles;
@@ -219,6 +224,30 @@ document.getElementById("revokeAdminAccess").addEventListener("click", async () 
     if (error || data?.error) throw new Error(data?.error || error?.message || "Administrator access could not be revoked.");
     document.getElementById("editAdminForm").reset(); message(notice, "Administrator access revoked."); await loadDashboard();
   } catch (err) { message(notice, err.message, true); }
+  finally { button.disabled = false; }
+});
+
+document.getElementById("grantProAccessForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const userId = document.getElementById("grantProAccount").value;
+  const reason = document.getElementById("grantProReason").value.trim();
+  const durationDays = Number(document.getElementById("grantProDuration").value);
+  if (!userId || !reason || !Number.isInteger(durationDays) || durationDays < 0 || durationDays > 3650) {
+    message(notice, "Choose a verified beneficiary, a valid duration, and enter a reason.", true); return;
+  }
+  if (!confirm("Grant complimentary ChurchFlow Pro access and send an email to the beneficiary?")) return;
+  button.disabled = true;
+  try {
+    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: {
+      action: "grant-pro-access", userId, reason, durationDays,
+    }});
+    if (error || data?.error) throw new Error(data?.error || error?.message || "Pro access could not be granted.");
+    form.reset();
+    message(notice, data.warning || ("Complimentary Pro access granted. Beneficiary email sent" + (data.expiresAt ? "; access expires " + date(data.expiresAt) + "." : " with no scheduled expiry.")));
+    await loadDashboard();
+  } catch (error) { message(notice, error.message, true); }
   finally { button.disabled = false; }
 });
 
