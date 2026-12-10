@@ -1,5 +1,9 @@
 project_id = "churchflow"
 
+[functions.churchflow-admin]
+# The handler validates the access token and checks the private role allowlist.
+verify_jwt = false
+
 [functions.create-flutterwave-checkout]
 verify_jwt = true
 
@@ -13,11 +17,9 @@ verify_jwt = true
 verify_jwt = false
 
 [functions.flutterwave-refund-webhook]
-# Flutterwave authenticates this public webhook with the verif-hash header.
 verify_jwt = false
 
 [functions.remote-control]
-# The function verifies user JWTs itself; host polling uses a separate hashed host token.
 verify_jwt = false
 
 [functions.team-services]
