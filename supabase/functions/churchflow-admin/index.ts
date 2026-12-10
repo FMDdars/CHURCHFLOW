@@ -167,6 +167,39 @@ Deno.serve(async (req) => {
     return reply({ updated: true, role: nextRole, permissions: nextPermissions });
   }
 
+  if (action === "support-list") {
+    if (role === "OPERATOR" && !permissions.viewAccounts) return reply({ error: "You are not authorised to review support submissions." }, 403);
+    const { data: tickets, error } = await admin.from("churchflow_support_tickets")
+      .select("id,reference,type,subject,message,name,email,status,priority,admin_response,created_at,updated_at")
+      .order("created_at", { ascending: false }).limit(500);
+    if (error) return reply({ error: "Support submissions could not be loaded." }, 503);
+    return reply({ tickets: tickets || [] });
+  }
+  if (action === "support-update") {
+    if (role !== "PRO_CONTROLLER" && role !== "CONTROLLER") return reply({ error: "Only a CONTROLLER or PRO CONTROLLER can update support submissions." }, 403);
+    const ticketId = String(body.ticketId || "");
+    const status = String(body.status || "");
+    const priority = String(body.priority || "");
+    const responseText = String(body.response || "").trim();
+    if (!/^[0-9a-f-]{36}$/i.test(ticketId) || !["new","in_progress","resolved","closed"].includes(status) || !["low","normal","high","urgent"].includes(priority) || responseText.length > 5000) return reply({ error: "Check the support update fields." }, 400);
+    const { data: ticket, error: ticketError } = await admin.from("churchflow_support_tickets").select("id,email,reference,subject").eq("id",ticketId).maybeSingle();
+    if (ticketError || !ticket) return reply({ error: "Support submission not found." }, 404);
+    const { error: updateError } = await admin.from("churchflow_support_tickets").update({ status, priority, admin_response: responseText || null, updated_at: new Date().toISOString() }).eq("id",ticketId);
+    if (updateError) return reply({ error: "Support submission could not be updated." }, 500);
+    let emailSent = false;
+    if (responseText) {
+      const resendKey = Deno.env.get("RESEND_API_KEY");
+      const from = Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL");
+      if (resendKey && from) {
+        const escapeHtml = (value: string) => value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g,"<br>");
+        try {
+          const mail = await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+resendKey,"Content-Type":"application/json"},body:JSON.stringify({from,to:[ticket.email],subject:"ChurchFlow Support · "+ticket.reference,html:"<p>Hello,</p><p>"+escapeHtml(responseText)+"</p><p><strong>Reference:</strong> "+ticket.reference+"</p><p>ChurchFlow Support</p>"})});
+          emailSent = mail.ok;
+        } catch { emailSent = false; }
+      }
+    }
+    return reply({ updated:true, emailSent });
+  }
   if (action === "create-account" || action === "ban-account" || action === "suspend-account" || action === "restore-account") {
     if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can manage accounts." }, 403);
     const targetUserId = String(body.userId || "");
