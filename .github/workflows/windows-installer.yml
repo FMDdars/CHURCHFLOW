@@ -141,7 +141,10 @@ jobs:
             throw "Could not retrieve published GitHub releases after five attempts. $releaseQueryError"
           }
           $previous = $releases |
-            Where-Object { -not $_.isPrerelease -and $_.tagName -match '^v0[.]9[.][0-9]+          if (-not $previous) { throw "No published ChurchFlow 0.9.x release is available for upgrade testing." }
+            Where-Object { -not $_.isPrerelease -and $_.tagName -match '^v0[.]9[.][0-9]+$' } |
+            Sort-Object publishedAt -Descending |
+            Select-Object -First 1
+          if (-not $previous) { throw "No published ChurchFlow 0.9.x release is available for upgrade testing." }
           $previous.tagName -match '^v0[.]9[.]([0-9]+)$' | Out-Null
           $previousPatch = [int]$Matches[1]
           if ([int]${{ github.run_number }} -le $previousPatch) {
