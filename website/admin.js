@@ -139,20 +139,6 @@ document.getElementById("accountSearch").addEventListener("input", (event) => {
       .some((value) => String(value || "").toLowerCase().includes(query)));
   renderAccounts();
 });
-document.getElementById("assignRoleForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const button = event.currentTarget.querySelector("button[type=submit]"); button.disabled = true;
-  try {
-    const { data, error } = await supabase.functions.invoke("churchflow-admin", {
-      body: { action: "set-role", userId: document.getElementById("roleAccount").value, role: document.getElementById("roleChoice").value },
-    });
-    if (error || data?.error) throw new Error(data?.error || error?.message || "Role update failed.");
-    message(notice, "Administrator role updated.");
-    await loadDashboard();
-  } catch (error) { message(notice, error.message, true); }
-  finally { button.disabled = false; }
-});
-
 document.getElementById("inviteAdminForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
