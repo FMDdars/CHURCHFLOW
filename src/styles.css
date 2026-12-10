@@ -573,3 +573,6 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 
 /* Keep song typography controls clearly labelled in the inline editor. */
 .lyrics-style-heading{grid-column:1/-1;margin:4px 0 0;color:var(--text-primary);font-size:12px;font-weight:700}
+
+/* Splash screen is intentionally video-only: no static logo or loading overlay. */
+.splash-screen{gap:0}.splash-motion{z-index:1;display:block;object-fit:contain}.splash-screen p,.splash-screen .splash-loader,.splash-logo{display:none!important}
