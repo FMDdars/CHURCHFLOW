@@ -20,9 +20,6 @@ verify_jwt = false
 # Flutterwave authenticates this public webhook with the verif-hash header.
 verify_jwt = false
 
-[functions.remote-control]
-verify_jwt = false
-
 [functions.team-services]
 verify_jwt = true
 

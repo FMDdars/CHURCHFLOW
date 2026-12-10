@@ -22,7 +22,7 @@ A Nigerian business's ability to accept and settle NGN and USD depends on mercha
 ## 1. Supabase project and migrations
 
 1. Use the Supabase project owned by the authorised project/business owner.
-2. In Supabase Auth settings, allow these redirect URLs: `https://fmddars.github.io/CHURCHFLOW/account.html` and `https://fmddars.github.io/CHURCHFLOW/remote-controller.html`. The account and Internet Controller signup flows return verified users to the page where signup began.
+2. In Supabase Auth settings, allow these redirect URLs: `https://fmddars.github.io/CHURCHFLOW/account.html`. The account signup flow returns verified users to the account page.
 3. Apply every file in `migrations/` in timestamp order. The current migration series is:
 
    - `20261208000100_churchflow_pro.sql`
@@ -45,7 +45,7 @@ A Nigerian business's ability to accept and settle NGN and USD depends on mercha
 
 4. The private-download migrations create and configure the private `pro-downloads` Storage bucket. Do not make it public.
 5. The separate ChurchFlow Pro installer is built by GitHub Actions and uploaded in private chunks when the authorised storage secret is configured. The current private manifest contract includes per-chunk SHA-256 and byte-size metadata. The account page verifies each chunk before assembling the installer. After merging download-integrity changes, build and upload a fresh Pro installer so the stored manifest matches that contract.
-6. Deploy all fifteen Edge Functions:
+6. Deploy all fourteen Edge Functions:
 
    - `get-pro-prices`
    - `create-flutterwave-checkout`
@@ -59,13 +59,12 @@ A Nigerian business's ability to accept and settle NGN and USD depends on mercha
    - `team-accounts`
    - `team-media`
    - `team-services`
-   - `remote-control` (authenticated HTTPS cloud relay for the integrated desktop host and browser controller; production deployment and device acceptance remain required)
    - `churchflow-admin` (protected administration API, account controls, audit access and Support Centre inbox management)
    - `support-intake` (public Support Centre submission endpoint; server-side validation and private ticket insertion)
 
 ### Controlled production deployment
 
-The repository includes `.github/workflows/deploy-supabase.yml`. It applies pending migrations and deploys all fifteen functions from `main`. It requires the authorised administrator's GitHub repository secrets `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`, and the explicit workflow input `DEPLOY`.
+The repository includes `.github/workflows/deploy-supabase.yml`. It applies pending migrations and deploys all fourteen functions from `main`. It requires the authorised administrator's GitHub repository secrets `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`, and the explicit workflow input `DEPLOY`.
 
 **Do not run this workflow without the authorised administrator's explicit approval.** This workflow changes the production database and Edge Functions. It does not configure Flutterwave secrets, approve prices, enable live payments or build/upload the Pro installer.
 
@@ -140,7 +139,7 @@ The server independently verifies transactions and refunds with Flutterwave. A b
 The repository now contains more than the original entitlement registry. Current implementation foundations include:
 
 - Pro-gated AI slide design, scripture assistance using operator-supplied passage text, song assistance and consent-based live sermon captions. Each AI assistant request asks for confirmation that the selected action/model will be sent to OpenAI and may incur API charges. Live captions require fresh microphone consent and automatically stop after a selectable 5/10/15/30-minute session limit (10 minutes by default). This is a per-session guardrail, not a provider-wide spending cap; configure OpenAI account budgets and monitor usage. Provider, microphone and audience-output runtime acceptance is still required.
-- Multi-operator LAN Web Controller sessions with Administrator, Operator, Pastor and Monitor roles, server-side route/command permissions, expiry and revocation. The Supabase HTTPS relay and both client sides are now implemented in the repository: the Electron desktop host registers activated Pro devices, stores its host token with Electron `safeStorage`, polls and acknowledges commands; the browser controller signs in, pairs with a one-time code and submits role-checked commands. The settings UI includes explicit enable/disable controls and pairing-code display. Internet control is not production-ready until the migration and Edge Functions are deployed and real multi-device acceptance is completed.
+- Multi-operator LAN Web Controller sessions with Administrator, Operator, Pastor and Monitor roles, server-side route/command permissions, expiry and revocation. The controller is restricted to private LAN interfaces and devices on the same trusted router. Internet-based remote control is intentionally disabled and is not part of this release.
 - Independent per-display content routing, confidence monitor, slide transitions, service automation/scheduling, service history and recovery.
 - Standalone RTMP Studio using a separately supplied FFmpeg executable, Windows audio-device discovery, device refresh and diagnostics. OBS WebSocket control is a separate optional integration. Validate real capture/audio and playback against a test RTMP destination; do not treat a mock test as a live stream test.
 - NDI sender/receiver diagnostics and camera compositing. A receiver connection count is diagnostic only; real NDI video decode/synchronisation and multi-monitor acceptance are still required.
@@ -165,10 +164,6 @@ Cloud backup is limited to an 8 MB encrypted payload. Saves use revision checks;
 **The cloud-backup migration and Edge Function must be deployed to Supabase before these controls can work against production.** Repository Windows CI validation is not a substitute for a real cross-device backup/restore test.
 
 
-## 6. Secure internet Web Controller relay — staged implementation
+## 6. Web Controller scope
 
-The remote-control Edge Function is designed as a cloud relay over Supabase HTTPS. Its gateway setting disables automatic JWT enforcement only because the desktop host polls using a separate high-entropy host token; the function itself still calls Supabase Auth getUser() for every browser/account operation. Host tokens are returned only at registration and the database stores only SHA-256 digests. Pairing codes are single-use and expire after ten minutes. Host sessions expire after 24 hours, queued commands expire after 30 seconds, and team roles are checked server-side for every command. Host polling, acknowledgements, revocation and status are supported by the relay API.
-
-The desktop and browser client integration is present in `main.js`, `preload.js`, `src/app.js`, `website/remote-controller.js` and the cloud-controller settings UI in `index.html`. The desktop host registers an activated Pro device, encrypts its host token with Electron `safeStorage`, polls for commands, acknowledges results and publishes a limited presentation-state snapshot. The browser controller uses Supabase Auth, one-time pairing, role selection, status refresh and command submission. Migration `20261209000400_cloud_remote_controller_clients.sql` adds the host-state snapshot required by the browser interface.
-
-The existing LAN controller remains available over private-network HTTP. Do not expose its local port to the internet. Internet access must use HTTPS through Supabase; do not disable TLS. The cloud client integration is implemented in source, but internet control must not be advertised as active until an authorised administrator deploys all pending migrations and Edge Functions through the guarded workflow and completes real multi-device acceptance.
+ChurchFlow's supported Web Controller for this release is LAN-only. The desktop binds only to detected private IPv4 addresses; phones and tablets must connect to the same trusted church router. The internet relay is intentionally disabled in the desktop UI and IPC bridge, its Supabase Edge Function is excluded from production deployment, and any previously saved host session is revoked on startup. Historical remote-control database migrations remain in the migration history but are not used by the LAN controller.
