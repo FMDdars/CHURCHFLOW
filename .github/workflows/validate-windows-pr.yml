@@ -33,6 +33,66 @@ jobs:
       - name: Run project validation
         run: npm run check
 
+      - name: Download the latest published ChurchFlow installer for upgrade testing
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $releases = gh release list --repo "$env:GITHUB_REPOSITORY" --limit 50 --exclude-drafts --json tagName,isPrerelease,publishedAt | ConvertFrom-Json
+          $previous = $releases |
+            Where-Object { -not $_.isPrerelease -and $_.tagName -match '^v0[.]9[.][0-9]+      - name: Smoke-test clean install, application startup and same-version reinstall
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "dist/*Setup*.exe" -File | Select-Object -First 1
+          if (-not $installer) { throw "The Windows setup executable was not produced." }
+          ./scripts/smoke-test-windows-installer.ps1 `
+            -InstallerPath $installer.FullName `
+            -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Smoke-Install") `n            -PreviousInstallerPath $env:PREVIOUS_CHURCHFLOW_INSTALLER
+
+      - name: Upload Windows build artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: ChurchFlow-preview-build
+          path: |
+            dist/*Setup*.exe
+            dist/*Portable*.exe
+          if-no-files-found: error
+          retention-days: 14
+ } |
+            Sort-Object publishedAt -Descending |
+            Select-Object -First 1
+          if (-not $previous) { throw "No published ChurchFlow 0.9.x release is available for upgrade testing." }
+          $previous.tagName -match '^v0[.]9[.]([0-9]+)      - name: Smoke-test clean install, application startup and same-version reinstall
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "dist/*Setup*.exe" -File | Select-Object -First 1
+          if (-not $installer) { throw "The Windows setup executable was not produced." }
+          ./scripts/smoke-test-windows-installer.ps1 `
+            -InstallerPath $installer.FullName `
+            -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Smoke-Install")
+
+      - name: Upload Windows build artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: ChurchFlow-preview-build
+          path: |
+            dist/*Setup*.exe
+            dist/*Portable*.exe
+          if-no-files-found: error
+          retention-days: 14
+ | Out-Null
+          $nextVersion = "0.9.$([int]$Matches[1] + 1)"
+          npm version $nextVersion --no-git-tag-version
+          if ($LASTEXITCODE -ne 0) { throw "Could not set the upgrade-test candidate version $nextVersion." }
+          $downloadDirectory = Join-Path $env:RUNNER_TEMP "ChurchFlow-Previous-Release"
+          New-Item -ItemType Directory -Path $downloadDirectory -Force | Out-Null
+          gh release download $previous.tagName --repo "$env:GITHUB_REPOSITORY" --pattern "ChurchFlow-Setup-*-x64.exe" --dir $downloadDirectory
+          if ($LASTEXITCODE -ne 0) { throw "Could not download previous ChurchFlow release $($previous.tagName)." }
+          $previousInstaller = Get-ChildItem $downloadDirectory -Filter "ChurchFlow-Setup-*-x64.exe" -File | Select-Object -First 1
+          if (-not $previousInstaller) { throw "The previous release installer asset is missing." }
+          "PREVIOUS_CHURCHFLOW_INSTALLER=$($previousInstaller.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "Upgrade smoke test: $($previous.tagName) -> $nextVersion" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
       - name: Build Windows installer and portable package without publishing
         run: npm run dist:win
 
