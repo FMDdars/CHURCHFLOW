@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || "https://fmddars.github.io";
+const siteUrl = (Deno.env.get("CHURCHFLOW_SITE_URL") || "https://fmddars.github.io/CHURCHFLOW").replace(/\\/+$/, "");
+const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || new URL(siteUrl).origin;
 const cors = {
   "Access-Control-Allow-Origin": origin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -68,7 +69,7 @@ Deno.serve(async (req) => {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["CONTROLLER", "OPERATOR"].includes(nextRole)) {
         return reply({ error: "Enter a valid email and choose CONTROLLER or OPERATOR." }, 400);
       }
-      const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: origin + "/admin.html" });
+      const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: siteUrl + "/admin.html" });
       if (inviteError || !invited?.user) return reply({ error: inviteError?.message || "Administrator invitation could not be sent." }, 502);
       const requested = body.permissions && typeof body.permissions === "object" ? body.permissions as Record<string, unknown> : {};
       const nextPermissions = {
@@ -146,7 +147,7 @@ Deno.serve(async (req) => {
     if (action === "create-account") {
       const email = String(body.email || "").trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "Enter a valid email address." }, 400);
-      const { data: invited, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: origin + "/account.html" });
+      const { data: invited, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: siteUrl + "/account.html" });
       if (error || !invited?.user) return reply({ error: error?.message || "The account invitation could not be sent." }, 502);
       const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({ actor_user_id: authData.user.id, affected_user_id: invited.user.id, action: "create-account-invitation", reason, new_status: "invited" });
       if (auditError) return reply({ error: "Invitation was sent, but audit recording failed. Contact support before retrying." }, 500);
