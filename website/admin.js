@@ -153,6 +153,65 @@ document.getElementById("assignRoleForm").addEventListener("submit", async (even
   finally { button.disabled = false; }
 });
 
+document.getElementById("inviteAdminForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const reason = document.getElementById("inviteAdminReason").value.trim();
+  if (!reason) { message(notice, "A reason is required to invite an administrator.", true); return; }
+  button.disabled = true;
+  try {
+    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: {
+      action: "invite-admin", email: document.getElementById("inviteAdminEmail").value.trim(),
+      role: document.getElementById("inviteAdminRole").value, reason,
+      permissions: { viewAccounts: true, viewContactDetails: document.getElementById("inviteViewContact").checked, viewDeviceDetails: document.getElementById("inviteViewDevices").checked },
+    }});
+    if (error || data?.error) throw new Error(data?.error || error?.message || "Administrator invitation failed.");
+    form.reset(); message(notice, "Administrator invitation sent and access assigned."); await loadDashboard();
+  } catch (err) { message(notice, err.message, true); }
+  finally { button.disabled = false; }
+});
+
+document.getElementById("editAdminAccount").addEventListener("change", (event) => {
+  const entry = (snapshot?.adminRoles || []).find((item) => item.userId === event.target.value);
+  if (!entry) return;
+  document.getElementById("editAdminRole").value = entry.role;
+  document.getElementById("editViewContact").checked = entry.permissions?.viewContactDetails === true;
+  document.getElementById("editViewDevices").checked = entry.permissions?.viewDeviceDetails === true;
+});
+
+document.getElementById("editAdminForm").addEventListener("submit", async (event) => {
+  event.preventDefault(); const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const reason = document.getElementById("editAdminReason").value.trim();
+  const userId = document.getElementById("editAdminAccount").value;
+  if (!userId || !reason) { message(notice, "Choose an administrator and enter a reason.", true); return; }
+  button.disabled = true;
+  try {
+    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: {
+      action: "set-admin-access", operation: "update", userId, role: document.getElementById("editAdminRole").value, reason,
+      permissions: { viewAccounts: true, viewContactDetails: document.getElementById("editViewContact").checked, viewDeviceDetails: document.getElementById("editViewDevices").checked },
+    }});
+    if (error || data?.error) throw new Error(data?.error || error?.message || "Administrator access update failed.");
+    form.reset(); message(notice, "Administrator role and permissions updated."); await loadDashboard();
+  } catch (err) { message(notice, err.message, true); }
+  finally { button.disabled = false; }
+});
+
+document.getElementById("revokeAdminAccess").addEventListener("click", async () => {
+  const userId = document.getElementById("editAdminAccount").value;
+  const reason = document.getElementById("editAdminReason").value.trim();
+  if (!userId || !reason) { message(notice, "Choose an administrator and enter a reason for revocation.", true); return; }
+  if (!confirm("This immediately removes this administrator’s ChurchFlow admin access. Continue?")) return;
+  const button = document.getElementById("revokeAdminAccess"); button.disabled = true;
+  try {
+    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: { action: "set-admin-access", operation: "revoke", userId, reason }});
+    if (error || data?.error) throw new Error(data?.error || error?.message || "Administrator access could not be revoked.");
+    document.getElementById("editAdminForm").reset(); message(notice, "Administrator access revoked."); await loadDashboard();
+  } catch (err) { message(notice, err.message, true); }
+  finally { button.disabled = false; }
+});
+
 document.getElementById("createAccountForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
