@@ -74,3 +74,10 @@ The migration `20261210000300_admin_fine_grained_permissions.sql` adds the per-a
 A PRO CONTROLLER may also grant CONTROLLER or OPERATOR access to an existing verified customer account from the **Grant access to an existing account** form. This does not send a duplicate invitation; it attaches an administrator role to the selected existing account. It requires a reason and creates an audit entry. Existing administrators are excluded from that picker and are managed through the edit/revoke form.
 
 Set `CHURCHFLOW_SITE_URL` to the full GitHub Pages project URL (`https://fmddars.github.io/CHURCHFLOW`) so Supabase Auth invitation links return to the correct `/admin.html` or `/account.html` route. `CHURCHFLOW_SITE_ORIGIN` remains the origin-only CORS allowlist value (`https://fmddars.github.io`). The corresponding redirect URLs must also be allowed in Supabase Authentication URL configuration.
+
+
+## Complimentary Pro access grants
+
+A PRO CONTROLLER can grant complimentary Pro access to any existing customer account with a verified email address. The grant form accepts a reason and a duration in whole days (1–3,650), or `0` for access with no scheduled expiry. The beneficiary receives an email describing the grant, duration and reason. If the email service rejects the message, the entitlement change is rolled back. Every successful grant is recorded in the append-only administrator audit log with the actor, beneficiary, reason, duration and email delivery ID.
+
+The action is server-side restricted to `PRO_CONTROLLER`. It preserves an existing longer active entitlement, does not create a fake order, and does not alter payment, refund, or Flutterwave records. Configure `RESEND_API_KEY` and `CHURCHFLOW_ADMIN_FROM_EMAIL` using a verified sender before using this feature.
