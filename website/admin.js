@@ -196,8 +196,7 @@ document.getElementById("modalGrantProForm").addEventListener("submit", async (e
 });
 
 async function loadDashboard() {
-  const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: { action: "dashboard" } });
-  if (error || data?.error) throw new Error(data?.error || error?.message || "Could not load administration data.");
+  const data = await invokeAdmin({ action: "dashboard" });
   root.hidden = false; loginPanel.hidden = true;
   renderDashboard(data);
   message(notice, "");
