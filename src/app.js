@@ -1274,11 +1274,13 @@ async function searchOnline(queryOverride = '') {
     const allProvidersFailed = settled.every((entry) => entry.status === 'rejected');
     const localSummary = localMatches.length ? ` · ${localMatches.length} saved locally` : '';
     if (allProvidersFailed) {
-      $('#onlineStatus').textContent = `Online lyrics catalogues could not be reached. ${sourceStatus.join(' · ')}${localSummary}. Check this computer's internet connection and try again.`;
+      const unavailable = names.join(', ');
+      $('#onlineStatus').textContent = `Online lyrics are temporarily unavailable (${unavailable}).${localSummary} Your saved songs are still available. Check this computer’s internet connection, DNS or firewall settings, then try Search again.`;
     } else if (!onlineMatchCount) {
-      $('#onlineStatus').textContent = `No online title/artist matches were found. ${sourceStatus.join(' · ')}${localSummary}.`;
+      const providerSummary = sourceStatus.map((status) => status.replace(/:.*$/, (detail) => detail.includes('unavailable') ? ': unavailable' : detail)).join(' · ');
+      $('#onlineStatus').textContent = `No online title/artist matches were found.${localSummary} ${providerSummary}.`;
     } else {
-      $('#onlineStatus').textContent = `${onlineMatchCount} online matches${localSummary} · ${sourceStatus.join(' · ')}. Choose a result to preview its lyrics.`;
+      $('#onlineStatus').textContent = `${onlineMatchCount} online matches${localSummary} · ${sourceStatus.filter((status) => !/unavailable|failed|Could not connect/i.test(status)).join(' · ')}. Choose a result to preview its lyrics.`;
     }
     publishWebControllerState();
     renderOnlineResults();
