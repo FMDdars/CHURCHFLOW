@@ -112,10 +112,6 @@ async function start() {
   supabase = createClient(config.supabaseUrl, config.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   });
-  const { data } = await supabase.auth.getSession();
-  if (data.session?.user) {
-    try { await loadDashboard(); } catch (error) { message(loginMessage, error.message, true); }
-  }
   supabase.auth.onAuthStateChange((event, session) => {
     if (event === "PASSWORD_RECOVERY") {
       passwordRecoveryActive = true;
@@ -127,6 +123,10 @@ async function start() {
     }
     if (!session && !passwordRecoveryActive) { root.hidden = true; loginPanel.hidden = false; }
   });
+  const { data } = await supabase.auth.getSession();
+  if (data.session?.user && !passwordRecoveryActive) {
+    try { await loadDashboard(); } catch (error) { message(loginMessage, error.message, true); }
+  }
 }
 document.getElementById("adminLoginForm").addEventListener("submit", async (event) => {
   event.preventDefault();
