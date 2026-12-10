@@ -61,11 +61,24 @@ Deno.serve(async (req) => {
     await admin.from("pro_orders").update({ status: "failed" }).eq("id", order.id);
     return reply({ error: "Flutterwave could not be reached. Please try again." }, 502);
   }
-  const result = await response.json();
-  if (!response.ok || result?.status !== "success" || !result?.data?.link) {
-    await admin.from("pro_orders").update({ status: "failed" }).eq("id", order.id);
-    return reply({ error: result?.message || "Could not start Flutterwave checkout." }, 502);
+  let result: any;
+  try {
+    result = await response.json();
+  } catch {
+    await admin.from("pro_orders").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", order.id).eq("status", "pending");
+    return reply({ error: "Flutterwave returned an invalid response. Please try again." }, 502);
   }
-  await admin.from("pro_orders").update({ authorization_url: result.data.link }).eq("id", order.id);
+  if (!response.ok || result?.status !== "success" || typeof result?.data?.link !== "string" ||
+      !/^https:\/\//i.test(result.data.link)) {
+    await admin.from("pro_orders").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", order.id).eq("status", "pending");
+    return reply({ error: "Flutterwave could not start checkout. Please try again later." }, 502);
+  }
+  const { error: checkoutUrlError } = await admin.from("pro_orders")
+    .update({ authorization_url: result.data.link, updated_at: new Date().toISOString() })
+    .eq("id", order.id).eq("status", "pending");
+  if (checkoutUrlError) {
+    // The order remains pending and can still be reconciled by its verified webhook.
+    return reply({ error: "Checkout was created but ChurchFlow could not save its checkout details. Please contact support before retrying." }, 503);
+  }
   return reply({ authorizationUrl: result.data.link, reference: txRef, provider: "flutterwave" });
 });
