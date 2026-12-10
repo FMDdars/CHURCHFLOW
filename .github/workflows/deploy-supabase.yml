@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_deployment:
-        description: "Type DEPLOY to apply database migrations and deploy all thirteen Edge Functions"
+        description: "Type DEPLOY to apply database migrations and deploy all fourteen Edge Functions"
         required: true
         type: string
 
@@ -46,10 +46,10 @@ jobs:
           set -euo pipefail
           npx --yes supabase@latest functions delete create-checkout --project-ref "$PROJECT_REF" --yes || true
           npx --yes supabase@latest functions delete paystack-webhook --project-ref "$PROJECT_REF" --yes || true
-          functions=(get-pro-prices create-flutterwave-checkout flutterwave-webhook flutterwave-refund-webhook activate-device validate-device deactivate-device request-download cloud-backup team-accounts team-media team-services remote-control)
+          functions=(get-pro-prices create-flutterwave-checkout flutterwave-webhook flutterwave-refund-webhook activate-device validate-device deactivate-device request-download cloud-backup team-accounts team-media team-services remote-control churchflow-admin)
           for function_name in "${functions[@]}"; do
             echo "Deploying ${function_name}..."
             npx --yes supabase@latest functions deploy "${function_name}" --project-ref "$PROJECT_REF" --yes
           done
       - name: Deployment summary
-        run: echo "Database migrations and all thirteen ChurchFlow Pro Edge Functions were deployed. Flutterwave secrets, approved prices, and the private Pro installer still require separate configuration."
+        run: echo "Database migrations and all fourteen ChurchFlow Pro Edge Functions were deployed. Flutterwave secrets, approved prices, and the private Pro installer still require separate configuration."

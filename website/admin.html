@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#071426">
+  <title>ChurchFlow Private Administration</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="admin.css">
+  <script src="config.js"></script>
+  <script type="module" src="admin.js"></script>
+</head>
+<body class="admin-page">
+  <main class="admin-shell">
+    <header class="admin-topbar">
+      <a class="admin-brand" href="./"><span class="admin-mark">CF</span><span>ChurchFlow <small>PRIVATE ADMINISTRATION</small></span></a>
+      <span class="admin-private"><i></i> RESTRICTED ACCESS</span>
+    </header>
+    <section id="adminLogin" class="admin-login">
+      <div class="eyebrow">CHURCHFLOW INTERNAL</div>
+      <h1>Administration<br><em>access portal.</em></h1>
+      <p>This area is restricted to authorised ChurchFlow administrators. A verified account and assigned administrator role are required.</p>
+      <form id="adminLoginForm" class="admin-login-form">
+        <label for="adminEmail">Administrator email</label>
+        <input id="adminEmail" type="email" autocomplete="username" required>
+        <label for="adminPassword">Password</label>
+        <input id="adminPassword" type="password" autocomplete="current-password" required>
+        <button class="button button-primary" type="submit">Secure sign in <span>→</span></button>
+      </form>
+      <p id="adminLoginMessage" class="admin-message" role="status" aria-live="polite"></p>
+      <a class="admin-back" href="./">← Return to ChurchFlow</a>
+    </section>
+    <section id="adminDashboard" hidden>
+      <div class="admin-heading">
+        <div><div class="eyebrow">PLATFORM OVERVIEW</div><h1>Control centre</h1><p>ChurchFlow account and licence activity.</p></div>
+        <div class="admin-user"><span id="adminRoleBadge" class="role-badge"></span><button id="adminSignOut" class="button button-quiet" type="button">Sign out</button></div>
+      </div>
+      <p id="adminNotice" class="admin-message" role="status" aria-live="polite"></p>
+      <div class="admin-stats">
+        <article><span>ALL ACCOUNTS</span><strong id="statAccounts">—</strong><small>Registered accounts</small></article>
+        <article><span>ACTIVE PRO</span><strong id="statPro">—</strong><small>Current Pro licences</small></article>
+        <article><span>STANDARD</span><strong id="statStandard">—</strong><small>Without active Pro</small></article>
+        <article><span>NEW · 30 DAYS</span><strong id="statNew">—</strong><small>Recently created accounts</small></article>
+        <article><span>VERIFIED</span><strong id="statVerified">—</strong><small>Email-confirmed accounts</small></article>
+        <article><span>ACTIVE DEVICES</span><strong id="statDevices">—</strong><small>Pro device activations</small></article>
+      </div>
+      <section class="admin-section">
+        <div class="admin-section-head"><div><div class="eyebrow">ACCOUNT DIRECTORY</div><h2>All accounts</h2></div><input id="accountSearch" type="search" placeholder="Search accounts…" aria-label="Search accounts"></div>
+        <div class="admin-table-wrap"><table><thead><tr><th>ACCOUNT</th><th>CREATED</th><th>LAST SIGN-IN</th><th>TYPE</th><th>LICENCE</th><th>PLAN</th></tr></thead><tbody id="accountRows"><tr><td colspan="6">Loading accounts…</td></tr></tbody></table></div>
+        <p id="accountCount" class="admin-footnote"></p>
+      </section>
+      <section id="deviceSection" class="admin-section" hidden>
+        <div class="admin-section-head"><div><div class="eyebrow">LICENCE ACTIVITY</div><h2>Active devices</h2></div></div>
+        <div class="admin-table-wrap"><table><thead><tr><th>ACCOUNT</th><th>DEVICE</th><th>ACTIVATED</th><th>LAST SEEN</th></tr></thead><tbody id="deviceRows"></tbody></table></div>
+      </section>
+      <section id="roleSection" class="admin-section" hidden>
+        <div class="admin-section-head"><div><div class="eyebrow">ACCESS GOVERNANCE</div><h2>Administrator roles</h2></div></div>
+        <p class="admin-footnote">Only PRO CONTROLLER can appoint CONTROLLER or OPERATOR. A new PRO CONTROLLER must be appointed by the project owner through the secure database process.</p>
+        <div class="admin-role-grid">
+          <form id="assignRoleForm" class="admin-role-form">
+            <label for="roleAccount">Verified account</label><select id="roleAccount" required><option value="">Choose account…</option></select>
+            <label for="roleChoice">Access level</label><select id="roleChoice"><option value="CONTROLLER">CONTROLLER</option><option value="OPERATOR">OPERATOR</option></select>
+            <button class="button button-primary" type="submit">Assign role</button>
+          </form>
+          <div id="adminRoleList" class="admin-role-list"></div>
+        </div>
+      </section>
+      <footer class="admin-footer">ChurchFlow private administration · All access is role-checked by the server.</footer>
+    </section>
+  </main>
+</body>
+</html>

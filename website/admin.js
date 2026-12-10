@@ -1,0 +1,143 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const config = window.CHURCHFLOW_CONFIG || {};
+const root = document.getElementById("adminDashboard");
+const loginPanel = document.getElementById("adminLogin");
+const loginMessage = document.getElementById("adminLoginMessage");
+const notice = document.getElementById("adminNotice");
+let supabase = null;
+let snapshot = null;
+let filteredAccounts = [];
+
+function message(element, text, error = false) {
+  element.textContent = text || "";
+  element.dataset.kind = error ? "error" : "info";
+}
+function date(value) {
+  return value ? new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "—";
+}
+function node(tag, text, className) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+function renderAccounts() {
+  const body = document.getElementById("accountRows");
+  body.replaceChildren();
+  const rows = filteredAccounts;
+  if (!rows.length) {
+    const tr = document.createElement("tr");
+    const td = node("td", "No matching accounts found.");
+    td.colSpan = 6; tr.append(td); body.append(tr);
+  }
+  for (const account of rows) {
+    const tr = document.createElement("tr");
+    const identity = document.createElement("td");
+    identity.append(node("strong", account.name || "ChurchFlow account"), node("small", account.email || "Email unavailable"));
+    tr.append(identity, node("td", date(account.createdAt)), node("td", date(account.lastSignInAt)));
+    tr.append(node("td", account.accountType, "status-pill"), node("td", account.licenceStatus), node("td", account.plan || "—"));
+    body.append(tr);
+  }
+  document.getElementById("accountCount").textContent = rows.length + " account(s) shown.";
+}
+function renderDashboard(data) {
+  snapshot = data;
+  document.getElementById("adminRoleBadge").textContent = data.role.replace("_", " ");
+  document.getElementById("statAccounts").textContent = data.summary.totalAccounts.toLocaleString();
+  document.getElementById("statPro").textContent = data.summary.activeProAccounts.toLocaleString();
+  document.getElementById("statStandard").textContent = data.summary.standardAccounts.toLocaleString();
+  document.getElementById("statNew").textContent = data.summary.newAccounts30Days.toLocaleString();
+  document.getElementById("statVerified").textContent = data.summary.verifiedAccounts.toLocaleString();
+  document.getElementById("statDevices").textContent = data.summary.activeDevices.toLocaleString();
+  filteredAccounts = data.accounts;
+  renderAccounts();
+  document.getElementById("deviceSection").hidden = !data.permissions.viewDeviceDetails;
+  if (data.permissions.viewDeviceDetails) {
+    const rows = document.getElementById("deviceRows"); rows.replaceChildren();
+    const emailById = new Map(data.accounts.map((a) => [a.id, a.email]));
+    for (const device of data.devices || []) {
+      const tr = document.createElement("tr");
+      tr.append(node("td", emailById.get(device.user_id) || "Account"), node("td", device.device_name),
+        node("td", date(device.activated_at)), node("td", date(device.last_seen_at)));
+      rows.append(tr);
+    }
+    if (!rows.children.length) { const tr = document.createElement("tr"); const td = node("td", "No active devices."); td.colSpan = 4; tr.append(td); rows.append(tr); }
+  }
+  const roleSection = document.getElementById("roleSection");
+  roleSection.hidden = !data.permissions.manageAdminRoles;
+  if (data.permissions.manageAdminRoles) {
+    const select = document.getElementById("roleAccount");
+    select.replaceChildren(new Option("Choose account…", ""));
+    for (const account of data.accounts.filter((a) => a.emailVerified)) {
+      select.add(new Option((account.name || account.email) + " · " + account.email, account.id));
+    }
+    const list = document.getElementById("adminRoleList"); list.replaceChildren();
+    for (const adminRole of data.adminRoles || []) {
+      const item = document.createElement("div"); item.className = "admin-role-item";
+      item.append(node("strong", adminRole.email), node("span", adminRole.role.replace("_", " ")));
+      list.append(item);
+    }
+  }
+}
+async function loadDashboard() {
+  const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: { action: "dashboard" } });
+  if (error || data?.error) throw new Error(data?.error || error?.message || "Could not load administration data.");
+  root.hidden = false; loginPanel.hidden = true;
+  renderDashboard(data);
+  message(notice, "");
+}
+async function start() {
+  if (!config.supabaseUrl || !config.supabaseAnonKey) {
+    message(loginMessage, "Administration service is not configured.", true); return;
+  }
+  supabase = createClient(config.supabaseUrl, config.supabaseAnonKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  });
+  const { data } = await supabase.auth.getSession();
+  if (data.session?.user) {
+    try { await loadDashboard(); } catch (error) { message(loginMessage, error.message, true); }
+  }
+  supabase.auth.onAuthStateChange((_event, session) => {
+    if (!session) { root.hidden = true; loginPanel.hidden = false; }
+  });
+}
+document.getElementById("adminLoginForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector("button[type=submit]");
+  button.disabled = true; message(loginMessage, "Verifying administrator access…");
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: document.getElementById("adminEmail").value.trim(),
+    password: document.getElementById("adminPassword").value,
+  });
+  try {
+    if (error) throw error;
+    await loadDashboard();
+  } catch (err) {
+    await supabase.auth.signOut();
+    message(loginMessage, err.message || "This account is not authorised.", true);
+  } finally { button.disabled = false; }
+});
+document.getElementById("adminSignOut").addEventListener("click", async () => {
+  await supabase.auth.signOut(); snapshot = null; root.hidden = true; loginPanel.hidden = false;
+});
+document.getElementById("accountSearch").addEventListener("input", (event) => {
+  const query = event.target.value.trim().toLowerCase();
+  filteredAccounts = (snapshot?.accounts || []).filter((account) =>
+    [account.name, account.email, account.accountType, account.licenceStatus, account.plan]
+      .some((value) => String(value || "").toLowerCase().includes(query)));
+  renderAccounts();
+});
+document.getElementById("assignRoleForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector("button[type=submit]"); button.disabled = true;
+  try {
+    const { data, error } = await supabase.functions.invoke("churchflow-admin", {
+      body: { action: "set-role", userId: document.getElementById("roleAccount").value, role: document.getElementById("roleChoice").value },
+    });
+    if (error || data?.error) throw new Error(data?.error || error?.message || "Role update failed.");
+    message(notice, "Administrator role updated.");
+    await loadDashboard();
+  } catch (error) { message(notice, error.message, true); }
+  finally { button.disabled = false; }
+});
+start().catch((error) => message(loginMessage, error.message, true));
