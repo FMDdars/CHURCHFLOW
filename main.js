@@ -1311,6 +1311,7 @@ ipcMain.handle('churchflow:download-update', async () => {
       updateDownloadTotal = 0;
       updateLastProgressAt = Date.now();
     },
+    getLastProgressAt: () => updateLastProgressAt,
     // Progress events refresh this timestamp while a download is active.
     now: Date.now,
     stallTimeoutMs: 45000,
