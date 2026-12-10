@@ -1277,7 +1277,7 @@ async function searchOnline(queryOverride = '') {
       const unavailable = names.join(', ');
       $('#onlineStatus').textContent = `Online lyrics are temporarily unavailable (${unavailable}).${localSummary} Your saved songs are still available. Check this computer’s internet connection, DNS or firewall settings, then try Search again.`;
     } else if (!onlineMatchCount) {
-      const providerSummary = sourceStatus.map((status) => status.replace(/:.*$/, (detail) => detail.includes('unavailable') ? ': unavailable' : detail)).join(' · ');
+      const providerSummary = sourceStatus.map((status) => /: 0$/.test(status) ? status : `${status.split(':')[0]}: unavailable`).join(' · ');
       $('#onlineStatus').textContent = `No online title/artist matches were found.${localSummary} ${providerSummary}.`;
     } else {
       $('#onlineStatus').textContent = `${onlineMatchCount} online matches${localSummary} · ${sourceStatus.filter((status) => !/unavailable|failed|Could not connect/i.test(status)).join(' · ')}. Choose a result to preview its lyrics.`;
