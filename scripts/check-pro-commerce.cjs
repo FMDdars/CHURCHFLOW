@@ -11,6 +11,7 @@ const checkout = read('supabase/functions/create-flutterwave-checkout/index.ts')
 const prices = read('supabase/functions/get-pro-prices/index.ts');
 const webhook = read('supabase/functions/flutterwave-webhook/index.ts');
 const refund = read('supabase/functions/flutterwave-refund-webhook/index.ts');
+const supabaseConfig = read('supabase/config.toml');
 const download = read('supabase/functions/request-download/index.ts');
 
 const checks = [
@@ -28,6 +29,7 @@ const checks = [
   ['Payment webhook verifies the signature using constant-time comparison', webhook.includes('verif-hash') && webhook.includes('safeEqual(expectedHash, receivedHash)')],
   ['Payment webhook verifies transaction with Flutterwave before entitlement changes', webhook.includes('/v3/transactions/') && webhook.includes('transaction.status !== "successful"') && webhook.includes('paidMinor !== Number(order.amount_minor)') && webhook.includes('transaction.currency !== order.currency')],
   ['Payment webhook handles duplicate and in-flight events idempotently', webhook.includes('claimWebhookEvent') && webhook.includes('Already processed') && webhook.includes('Webhook event is already processing')],
+  ['Refund webhook is publicly reachable for Flutterwave and verifies its own signature', /\[functions\.flutterwave-refund-webhook\]\s+# Flutterwave authenticates this public webhook with the verif-hash header\.\s+verify_jwt = false/.test(supabaseConfig) && refund.includes('verif-hash') && refund.includes('safeEqual(expectedHash, receivedHash)')],
   ['Refund webhook verifies signature and refund details before updating licence state', refund.includes('verif-hash') && refund.includes('safeEqual(expectedHash, receivedHash)') && refund.includes('/v3/refunds/') && refund.includes('verifiedId !== refundId')],
   ['Refund webhook keeps plain completed pending until disbursement and recognises completed-* final statuses', refund.includes('status.startsWith("completed-")') && refund.includes('status === "completed" || status === "initiated" || status === "pending"') && refund.includes('isCompletedRefundStatus(status)')],
   ['Full refunds revoke only the entitlement issued by the refunded order', refund.includes('source_order_id", order.id') && refund.includes('status: "inactive"')],
