@@ -38,3 +38,21 @@ Do not put service-role keys, Flutterwave secrets, passwords, or admin credentia
 ## Data scope
 
 The dashboard reads account creation/sign-in metadata from Supabase Auth, Pro licence state from `pro_entitlements`, and active device summaries from `pro_device_activations`. It does not expose payment history, transaction references, card details, webhook secrets, or service-role credentials.
+
+## PRO CONTROLLER account management
+
+The PRO CONTROLLER account-management panel supports:
+- Creating accounts through Supabase Auth email invitations; administrators never choose or store customer passwords.
+- Temporary account bans (1 hour to 365 days), permanent account bans, account suspension, and restoring account access.
+- A mandatory reason for every action. Ban/suspension notices are sent to the affected account's registered email before the Auth restriction is applied. If the email provider rejects the notice, the restriction is not applied.
+- Append-only audit entries recording the administrator, affected account, action, reason, duration, status and email provider delivery ID. Account and financial records are retained.
+
+### Required account-notice email configuration
+
+Configure these Supabase Edge Function secrets before enabling account restrictions:
+- `RESEND_API_KEY`: Resend API key for the verified sender domain.
+- `CHURCHFLOW_ADMIN_FROM_EMAIL`: verified sender, e.g. `ChurchFlow Support <support@your-verified-domain.example>`.
+
+The sender domain must be verified with Resend. Do not put either value in website JavaScript, repository files, or chat. Deploy the new migration and redeploy `churchflow-admin` after merging. The invitation action uses Supabase Auth's configured email provider; configure its SMTP/email templates separately.
+
+A permanent ban is represented in ChurchFlow as an indefinite administrative status and is enforced at Supabase Auth with a long-duration ban. A PRO CONTROLLER must explicitly restore the account to reverse it. Temporary bans use a bounded duration and Auth expiry. The audit table has no application update/delete grants.
