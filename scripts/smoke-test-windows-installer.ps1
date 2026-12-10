@@ -2,17 +2,19 @@ param(
   [Parameter(Mandatory = $true)]
   [string]$InstallerPath,
   [Parameter(Mandatory = $true)]
-  [string]$InstallDirectory
+  [string]$InstallDirectory,
+  [string]$PreviousInstallerPath
 )
 
 $ErrorActionPreference = "Stop"
 $installer = (Resolve-Path -LiteralPath $InstallerPath).Path
+$previousInstaller = if ([string]::IsNullOrWhiteSpace($PreviousInstallerPath)) { $null } else { (Resolve-Path -LiteralPath $PreviousInstallerPath).Path }
 $target = [System.IO.Path]::GetFullPath($InstallDirectory)
 $exe = Join-Path $target "ChurchFlow.exe"
 
-function Invoke-Installer {
-  Write-Host "Running installer silently into $target"
-  $process = Start-Process -FilePath $installer -ArgumentList @("/S", "/D=$target") -Wait -PassThru
+function Invoke-Installer([string]$PackagePath) {
+  Write-Host "Running installer silently: $PackagePath"
+  $process = Start-Process -FilePath $PackagePath -ArgumentList @("/S", "/D=$target") -Wait -PassThru
   if ($process.ExitCode -ne 0) {
     throw "ChurchFlow installer exited with code $($process.ExitCode)."
   }
@@ -46,14 +48,20 @@ if (Test-Path -LiteralPath $target) {
 }
 New-Item -ItemType Directory -Path $target -Force | Out-Null
 
-# First pass verifies a clean, unattended installation.
-Invoke-Installer
-Test-AppLaunch
-
-# Second pass verifies the installer can be safely re-applied over the
-# existing installation without losing the executable or startup capability.
-Invoke-Installer
-Test-AppLaunch
-
-"Windows installer clean-install and same-version reinstall smoke tests passed." |
-  Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+if ($previousInstaller) {
+  # Install and launch the last published release, then upgrade it in place.
+  Invoke-Installer $previousInstaller
+  Test-AppLaunch
+  Invoke-Installer $installer
+  Test-AppLaunch
+  "Windows installer clean-install and previous-release upgrade smoke tests passed." |
+    Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+} else {
+  # Fallback path retains clean-install and same-version reinstall coverage.
+  Invoke-Installer $installer
+  Test-AppLaunch
+  Invoke-Installer $installer
+  Test-AppLaunch
+  "Windows installer clean-install and same-version reinstall smoke tests passed." |
+    Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+}
