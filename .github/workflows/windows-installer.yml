@@ -112,12 +112,38 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Download previous published ChurchFlow release for upgrade testing
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $releases = gh release list --repo "$env:GITHUB_REPOSITORY" --limit 50 --exclude-drafts --json tagName,isPrerelease,publishedAt | ConvertFrom-Json
+          $previous = $releases |
+            Where-Object { -not $_.isPrerelease -and $_.tagName -match '^v0[.]9[.][0-9]+$' } |
+            Sort-Object publishedAt -Descending |
+            Select-Object -First 1
+          if (-not $previous) { throw "No published ChurchFlow 0.9.x release is available for upgrade testing." }
+          $previous.tagName -match '^v0[.]9[.]([0-9]+)$' | Out-Null
+          $previousPatch = [int]$Matches[1]
+          if ([int]${{ github.run_number }} -le $previousPatch) {
+            throw "This candidate release number must be newer than the latest published release $($previous.tagName)."
+          }
+          $downloadDirectory = Join-Path $env:RUNNER_TEMP "ChurchFlow-Previous-Release"
+          New-Item -ItemType Directory -Path $downloadDirectory -Force | Out-Null
+          gh release download $previous.tagName --repo "$env:GITHUB_REPOSITORY" --pattern "ChurchFlow-Setup-*-x64.exe" --dir $downloadDirectory
+          if ($LASTEXITCODE -ne 0) { throw "Could not download previous ChurchFlow release $($previous.tagName)." }
+          $previousInstaller = Get-ChildItem $downloadDirectory -Filter "ChurchFlow-Setup-*-x64.exe" -File | Select-Object -First 1
+          if (-not $previousInstaller) { throw "The previous release installer asset is missing." }
+          "PREVIOUS_CHURCHFLOW_INSTALLER=$($previousInstaller.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "Upgrade smoke test: $($previous.tagName) -> v0.9.${{ github.run_number }}" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
       - name: Smoke-test clean install, application startup and same-version reinstall
         shell: pwsh
         run: |
           ./scripts/smoke-test-windows-installer.ps1 `
             -InstallerPath "dist/ChurchFlow-Setup-0.9.${{ github.run_number }}-x64.exe" `
-            -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Smoke-Install")
+            -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Smoke-Install") `
+            -PreviousInstallerPath $env:PREVIOUS_CHURCHFLOW_INSTALLER
 
       - name: Verify Authenticode signatures on Windows packages
         shell: pwsh
