@@ -115,6 +115,12 @@ jobs:
 
       - name: Build Pro installer and portable executable
         run: npx electron-builder --win nsis portable --x64 --publish never --config build/electron-builder.pro.yml
+      - name: Smoke-test clean Pro install, application startup and same-version reinstall
+        shell: pwsh
+        run: |
+          ./scripts/smoke-test-windows-installer.ps1 `
+            -InstallerPath "dist-pro/ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe" `
+            -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Pro-Smoke-Install")
       - name: Verify Authenticode signatures on Pro packages
         shell: pwsh
         env:

@@ -112,6 +112,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Smoke-test clean install, application startup and same-version reinstall
+        shell: pwsh
+        run: |
+          ./scripts/smoke-test-windows-installer.ps1 `
+            -InstallerPath "dist/ChurchFlow-Setup-0.9.${{ github.run_number }}-x64.exe" `
+            -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Smoke-Install")
+
       - name: Verify Authenticode signatures on Windows packages
         shell: pwsh
         env:
