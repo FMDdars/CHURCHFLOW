@@ -7,10 +7,10 @@ function safeEqual(a: string, b: string) {
   return mismatch === 0;
 }
 
-// Flutterwave V3 uses both the plain "completed" status and
-// payment-method-specific values such as "completed-mpgs".
+// Flutterwave documents plain "completed" as initiated and pending disbursement.
+// Only payment-method-specific completed-* statuses represent a completed refund.
 function isCompletedRefundStatus(status: string) {
-  return status === "completed" || status.startsWith("completed-");
+  return status.startsWith("completed-");
 }
 
 async function claimWebhookEvent(admin: any, eventKey: string, eventType: string, reference: string): Promise<"claimed" | "processed" | "busy"> {
@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
     const amountMinor = Math.round(amount * 100);
     const countedStatus = isCompletedRefundStatus(status)
       ? "completed"
-      : status === "initiated" || status === "pending"
+      : status === "completed" || status === "initiated" || status === "pending"
       ? "initiated"
       : status === "failed"
       ? "failed"
