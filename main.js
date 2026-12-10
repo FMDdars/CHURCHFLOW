@@ -97,6 +97,34 @@ autoUpdater.on('error', (error) => {
   else publishUpdateState('error', { message });
 });
 
+let updateCheckPromise = null;
+async function checkForUpdatesWithRetry() {
+  if (updateCheckPromise) return updateCheckPromise;
+  updateCheckPromise = (async () => {
+    const delays = [0, 2000, 5000];
+    let lastError;
+    for (let attempt = 0; attempt < delays.length; attempt++) {
+      if (delays[attempt]) await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+      publishUpdateState('checking', {
+        attempt: attempt + 1,
+        maxAttempts: delays.length,
+        message: attempt ? 'The update service did not respond. Retrying…' : 'Checking for updates…'
+      });
+      try {
+        return await autoUpdater.checkForUpdates();
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError || new Error('The update check failed. Please try again.');
+  })();
+  try {
+    return await updateCheckPromise;
+  } finally {
+    updateCheckPromise = null;
+  }
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1480,
@@ -1263,8 +1291,7 @@ ipcMain.handle('churchflow:app-edition', () => require('./package.json').churchf
 ipcMain.handle('churchflow:update-state', () => updateState);
 ipcMain.handle('churchflow:check-for-updates', async () => {
   if (!app.isPackaged) return { status: 'development', message: 'Updates are checked in the installed application.' };
-  publishUpdateState('checking');
-  try { await autoUpdater.checkForUpdates(); return updateState; }
+  try { await checkForUpdatesWithRetry(); return updateState; }
   catch (error) { publishUpdateState('error', { message: error.message }); return updateState; }
 });
 ipcMain.handle('churchflow:download-update', async () => {
@@ -2360,7 +2387,7 @@ app.whenReady().then(() => {
     resumeCloudRemoteHost().catch((error) => console.warn('Could not resume cloud controller host:', error.message));
   });
   if (app.isPackaged) {
-    setTimeout(() => autoUpdater.checkForUpdates().catch((error) => publishUpdateState('error', { message: error.message })), 5000);
+    setTimeout(() => checkForUpdatesWithRetry().catch((error) => publishUpdateState('error', { message: error.message })), 5000);
   }
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
