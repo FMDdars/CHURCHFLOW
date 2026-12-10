@@ -7,6 +7,7 @@ const notice = document.getElementById("adminNotice");
 let supabase = null;
 let snapshot = null;
 let filteredAccounts = [];
+let passwordRecoveryActive = false;
 
 function message(element, text, error = false) {
   element.textContent = text || "";
@@ -115,8 +116,16 @@ async function start() {
   if (data.session?.user) {
     try { await loadDashboard(); } catch (error) { message(loginMessage, error.message, true); }
   }
-  supabase.auth.onAuthStateChange((_event, session) => {
-    if (!session) { root.hidden = true; loginPanel.hidden = false; }
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY") {
+      passwordRecoveryActive = true;
+      root.hidden = true;
+      loginPanel.hidden = false;
+      document.getElementById("adminLoginForm").hidden = true;
+      document.getElementById("adminPasswordReset").hidden = false;
+      message(loginMessage, "Choose a new password for your administrator account.");
+    }
+    if (!session && !passwordRecoveryActive) { root.hidden = true; loginPanel.hidden = false; }
   });
 }
 document.getElementById("adminLoginForm").addEventListener("submit", async (event) => {
@@ -136,6 +145,54 @@ document.getElementById("adminLoginForm").addEventListener("submit", async (even
     message(loginMessage, err.message || "This account is not authorised.", true);
   } finally { button.disabled = false; }
 });
+document.getElementById("adminForgotPassword").addEventListener("click", async () => {
+  if (!supabase) return;
+  const email = document.getElementById("adminEmail").value.trim().toLowerCase();
+  if (!email) {
+    message(loginMessage, "Enter your administrator email address first.", true);
+    document.getElementById("adminEmail").focus();
+    return;
+  }
+  const button = document.getElementById("adminForgotPassword");
+  button.disabled = true;
+  message(loginMessage, "Requesting password recovery…");
+  try {
+    const redirectTo = new URL("./admin.html", window.location.href).href;
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    if (error) throw error;
+    message(loginMessage, "If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.");
+  } catch (error) {
+    message(loginMessage, error.message || "Password recovery could not be requested. Please try again later.", true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById("adminSavePassword").addEventListener("click", async () => {
+  const password = document.getElementById("adminNewPassword").value;
+  const confirmation = document.getElementById("adminConfirmPassword").value;
+  if (password.length < 8) return message(loginMessage, "Use a password with at least 8 characters.", true);
+  if (password !== confirmation) return message(loginMessage, "The passwords do not match.", true);
+  const button = document.getElementById("adminSavePassword");
+  button.disabled = true;
+  try {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+    await supabase.auth.signOut();
+    passwordRecoveryActive = false;
+    document.getElementById("adminPasswordReset").hidden = true;
+    document.getElementById("adminLoginForm").hidden = false;
+    document.getElementById("adminLoginForm").reset();
+    document.getElementById("adminNewPassword").value = "";
+    document.getElementById("adminConfirmPassword").value = "";
+    message(loginMessage, "Your password has been updated. Sign in with your new password.");
+  } catch (error) {
+    message(loginMessage, error.message || "Your password could not be updated.", true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById("adminSignOut").addEventListener("click", async () => {
   await supabase.auth.signOut(); snapshot = null; root.hidden = true; loginPanel.hidden = false;
 });
