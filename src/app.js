@@ -1658,6 +1658,16 @@ $('#lyricsLinesPerSlide').onchange = async () => {
   if (liveItem) liveIndex = Math.min(liveIndex, slides(liveItem).length - 1);
   save(); render(); await sendDisplays();
 };
+async function configureBackgroundSchedulerEdition() {
+  const scheduler = document.querySelector('.background-scheduler');
+  if (!scheduler) return;
+  try {
+    const edition = await window.churchflowDesktop?.getEdition?.();
+    scheduler.hidden = edition !== 'pro';
+  } catch {
+    scheduler.hidden = true;
+  }
+}
 function refreshBackgroundControls() {
   const background = data.background;
   const schedule = Array.isArray(data.backgroundSchedule) ? data.backgroundSchedule : [];
@@ -1692,12 +1702,14 @@ $('#chooseBackground').onclick = async () => {
     if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
     if (background.type === 'video') {
       video.src = background.url; video.loop = true; video.muted = true; video.playsInline = true;
+      video.preload = 'auto';
       await video.play().catch(() => {});
-      if (backgroundRefreshTimer) clearInterval(backgroundRefreshTimer);
-      backgroundRefreshTimer = setInterval(() => {
-        if (liveItem && !liveBlank && data.background?.type === 'video') sendDisplays().catch(console.warn);
-      }, 1000 / 24);
-    } else if (backgroundRefreshTimer) { clearInterval(backgroundRefreshTimer); backgroundRefreshTimer = null; }
+    } else if (backgroundRefreshTimer) {
+      clearInterval(backgroundRefreshTimer); backgroundRefreshTimer = null;
+    }
+    // Sample the continuously playing video from one output loop. A second
+    // sendDisplays timer can repeatedly rebuild the frame on slide navigation.
+    startBackgroundRefreshLoop();
     save(); refreshBackgroundControls(); render(); await sendDisplays();
   } catch (error) { alert(error.message || 'Could not import that background.'); }
 };
@@ -1734,6 +1746,7 @@ $('#removeBackground').onclick = async () => {
   save(); refreshBackgroundControls(); render(); await sendDisplays();
 };
 refreshBackgroundControls();
+configureBackgroundSchedulerEdition();
 refreshScheduledBackground(true).catch(console.warn);
 if (backgroundScheduleTimer) clearInterval(backgroundScheduleTimer);
 backgroundScheduleTimer = window.setInterval(() => refreshScheduledBackground(false).catch(console.warn), 15000);
