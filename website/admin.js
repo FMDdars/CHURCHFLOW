@@ -79,10 +79,15 @@ function renderDashboard(data) {
       select.add(new Option((account.name || account.email) + " · " + account.email, account.id));
     }
     const list = document.getElementById("adminRoleList"); list.replaceChildren();
+    const editor = document.getElementById("editAdminAccount");
+    editor.replaceChildren(new Option("Choose administrator…", ""));
     for (const adminRole of data.adminRoles || []) {
       const item = document.createElement("div"); item.className = "admin-role-item";
-      item.append(node("strong", adminRole.email), node("span", adminRole.role.replace("_", " ")));
+      const access = adminRole.permissions || {};
+      const summary = [access.viewContactDetails ? "Contact details" : "", access.viewDeviceDetails ? "Device details" : ""].filter(Boolean).join(" · ") || "Directory only";
+      item.append(node("strong", adminRole.email), node("span", adminRole.role.replace("_", " ") + " · " + summary));
       list.append(item);
+      if (adminRole.role !== "PRO_CONTROLLER") editor.add(new Option(adminRole.email + " · " + adminRole.role, adminRole.userId));
     }
   }
 }
