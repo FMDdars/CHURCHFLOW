@@ -78,11 +78,6 @@ function renderDashboard(data) {
   const roleSection = document.getElementById("roleSection");
   roleSection.hidden = !data.permissions.manageAdminRoles;
   if (data.permissions.manageAdminRoles) {
-    const select = document.getElementById("roleAccount");
-    select.replaceChildren(new Option("Choose account…", ""));
-    for (const account of data.accounts.filter((a) => a.emailVerified)) {
-      select.add(new Option((account.name || account.email) + " · " + account.email, account.id));
-    }
     const list = document.getElementById("adminRoleList"); list.replaceChildren();
     const editor = document.getElementById("editAdminAccount");
     editor.replaceChildren(new Option("Choose administrator…", ""));
