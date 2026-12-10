@@ -473,7 +473,7 @@ async function checkProFeatureAccess(featureKey) {
   if (!proConfigured()) return { allowed: false, reason: 'not-configured' };
   try {
     const device = await proFunction('validate-device', { deviceId: getProDeviceId() });
-    if (device.active !== true) return { allowed: false, reason: 'device-not-activated' };
+    if (device.active !== true) return { allowed: false, reason: 'device-not-activated', message: device.error || 'This computer is not activated for ChurchFlow Pro. Sign in to the Pro account, then activate this computer in Account settings.' };
     return { allowed: true, feature: key, planId: device.planId, teamId: device.teamId || null, accountId: device.accountId || null };
   } catch (error) {
     // Fail closed: an unavailable licensing service must never unlock a Pro feature.
@@ -1986,7 +1986,15 @@ function startCloudRemotePolling() {
 async function startCloudRemoteHost() {
   if (cloudRemoteHost?.hostToken) return cloudRemoteStatus();
   const access = await checkProFeatureAccess('remote-operator-management');
-  if (!access.allowed) throw new Error('Internet control requires an active ChurchFlow Pro licence and an activated team computer.');
+  if (!access.allowed) {
+    const messages = {
+      'not-configured': 'ChurchFlow Pro account services are not configured in this installation. Install the current Pro build and try again.',
+      'device-not-activated': 'This computer is not activated for ChurchFlow Pro. Open Account settings, sign in to the account that owns the Pro licence or team subscription, and activate this computer.',
+      'verification-unavailable': 'ChurchFlow could not verify your Pro licence with the cloud service. Check your internet connection, sign in again, and retry.'
+    };
+    const detail = access.reason === 'verification-unavailable' && access.message ? ` Details: ${access.message}` : '';
+    throw new Error((access.message && access.reason !== 'verification-unavailable' ? access.message : messages[access.reason] || 'ChurchFlow could not verify Pro access for this computer.') + detail);
+  }
   const registration = await proFunction('remote-control', { action: 'host-register', deviceId: getProDeviceId() });
   if (!registration.hostToken || !registration.sessionId || !registration.pairingCode) throw new Error('The cloud relay returned an incomplete host registration.');
   cloudRemoteHost = { hostToken: registration.hostToken, sessionId: registration.sessionId, expiresAt: registration.expiresAt, pairingCode: registration.pairingCode, pairingExpiresAt: registration.pairingExpiresAt };
