@@ -4,7 +4,7 @@ The administration portal is published at:
 
 `https://fmddars.github.io/CHURCHFLOW/admin.html`
 
-The page is intentionally not linked from the public navigation and carries `noindex,nofollow,noarchive` metadata. The GitHub Pages host serves static files publicly, so the HTML itself is not a private file; **all account data and every administrative operation are protected by the server-side allowlist in the `churchflow-admin` Edge Function**. A guessed URL or a normal ChurchFlow customer account does not grant access.
+The page is intentionally not linked from the public navigation and carries `noindex,nofollow,noarchive` metadata. Sign-in requires the administrator email, matching username stored in Auth user metadata, and the Auth password. The GitHub Pages host serves static files publicly, so the HTML itself is not a private file; **all account data and every administrative operation are protected by the server-side allowlist in the `churchflow-admin` Edge Function**. A guessed URL or a normal ChurchFlow customer account does not grant access.
 
 ## Access levels
 
@@ -19,9 +19,14 @@ A `PRO_CONTROLLER` cannot promote another account to `PRO_CONTROLLER` from the b
 1. Merge the feature PR to `main`.
 2. Run the **Deploy ChurchFlow Pro backend** GitHub Actions workflow on `main`, entering the required confirmation value `DEPLOY`. This applies the new migration and deploys the `churchflow-admin` Edge Function together with the existing functions.
 3. In Supabase Authentication, ensure the intended first administrator account exists and has a verified email address.
-4. In Supabase SQL Editor, run the following statement after replacing the email placeholder with that verified account's email:
+4. Set the owner username on that verified account in Supabase SQL Editor, then assign the PRO_CONTROLLER role. Use the exact username that will be entered at sign-in. Do not set or store a password in SQL; the account owner sets it through Supabase Auth privately:
 
 ```sql
+update auth.users
+set raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('username', 'OWNER_USERNAME_HERE')
+where lower(email) = lower('OWNER_EMAIL_HERE')
+  and email_confirmed_at is not null;
+
 insert into public.churchflow_admin_roles (user_id, role)
 select id, 'PRO_CONTROLLER'
 from auth.users
