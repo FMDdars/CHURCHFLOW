@@ -299,7 +299,18 @@
         <p id="controllerRemoteStatus" class="muted">Wi-Fi access: connect your phone or tablet to the same router as the ChurchFlow computer. The computer may be connected by Wi-Fi or Ethernet.</p>
 
         <div class="divider"></div>
-        <p class="muted"><strong>LAN-only controller:</strong> connect the phone or tablet to the same trusted church Wi-Fi router as this computer. Internet-based remote control is not included in this release.</p>
+        <div class="output-title"><strong>Internet controller · Pro</strong><span id="cloudControllerPill" class="state-pill pending">Off</span></div>
+        <p class="muted">Control this presentation computer from anywhere using the secure ChurchFlow cloud relay. Internet traffic uses HTTPS; this does not expose the local Wi-Fi controller port to the internet.</p>
+        <button id="enableCloudController" class="btn btn-primary full" type="button">Enable internet control</button>
+        <button id="disableCloudController" class="btn btn-subtle full" type="button" hidden>Disable internet control</button>
+        <p id="cloudControllerStatus" class="muted" role="status">Internet control is disabled.</p>
+        <div id="cloudControllerPairing" class="controller-pairing" hidden>
+          <div class="controller-pair-details"><strong>Internet Controller QR</strong><span class="muted">Works over the internet · sign in or create an account after scanning</span></div>
+          <img id="cloudControllerQrCode" class="controller-qr" alt="Internet controller QR code" hidden>
+          <div class="controller-pair-details"><span class="muted">One-time cloud pairing code · expires in 10 minutes</span><strong id="cloudControllerCode">••••••••</strong><button id="copyCloudControllerCode" class="btn btn-subtle" type="button">Copy code</button></div>
+          <p class="muted">Scan the Internet Controller QR code to open the secure controller with this one-time code filled in. Create or sign in to your ChurchFlow account, then pair the device. The code can be used once.</p>
+          <a href="https://fmddars.github.io/CHURCHFLOW/remote-controller.html" target="_blank" rel="noreferrer">Open secure Internet Controller ↗</a>
+        </div>
 
       </div></div>
     </details>
