@@ -7,9 +7,9 @@
   <meta name="theme-color" content="#071426">
   <title>ChurchFlow Private Administration</title>
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="admin.css?v=admin-login-username-20261210">
   <script src="config.js"></script>
-  <script type="module" src="admin.js"></script>
+  <script type="module" src="admin.js?v=admin-login-username-20261210"></script>
 </head>
 <body class="admin-page">
   <main class="admin-shell">
@@ -24,8 +24,8 @@
       <form id="adminLoginForm" class="admin-login-form">
         <label for="adminEmail">Administrator email</label>
         <input id="adminEmail" type="email" autocomplete="username" required>
-        <label for="adminUsername">Administrator username</label>
-        <input id="adminUsername" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="64" pattern="[A-Za-z0-9._-]{3,64}" title="Use 3–64 letters, numbers, dots, underscores or hyphens.">
+        <label for="adminUsername" style="display:block!important;visibility:visible!important">Administrator username</label>
+        <input id="adminUsername" name="username" type="text" placeholder="Enter your administrator username" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="64" pattern="[A-Za-z0-9._-]{3,64}" title="Use 3–64 letters, numbers, dots, underscores or hyphens." aria-label="Administrator username" style="display:block!important;visibility:visible!important;width:100%!important;min-height:48px!important">
         <label for="adminPassword">Password</label>
         <input id="adminPassword" type="password" autocomplete="current-password" required>
         <button class="button button-primary" type="submit">Secure sign in <span>→</span></button>
