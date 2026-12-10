@@ -63,6 +63,13 @@ function renderDashboard(data) {
     }
     if (!rows.children.length) { const tr = document.createElement("tr"); const td = node("td", "No active devices."); td.colSpan = 4; tr.append(td); rows.append(tr); }
   }
+  const managementSection = document.getElementById("accountManagementSection");
+  managementSection.hidden = !data.permissions.manageAdminRoles;
+  if (data.permissions.manageAdminRoles) {
+    const managed = document.getElementById("managedAccount");
+    managed.replaceChildren(new Option("Choose account…", ""));
+    for (const account of data.accounts) managed.add(new Option((account.name || account.email) + " · " + account.email, account.id));
+  }
   const roleSection = document.getElementById("roleSection");
   roleSection.hidden = !data.permissions.manageAdminRoles;
   if (data.permissions.manageAdminRoles) {
@@ -72,10 +79,15 @@ function renderDashboard(data) {
       select.add(new Option((account.name || account.email) + " · " + account.email, account.id));
     }
     const list = document.getElementById("adminRoleList"); list.replaceChildren();
+    const editor = document.getElementById("editAdminAccount");
+    editor.replaceChildren(new Option("Choose administrator…", ""));
     for (const adminRole of data.adminRoles || []) {
       const item = document.createElement("div"); item.className = "admin-role-item";
-      item.append(node("strong", adminRole.email), node("span", adminRole.role.replace("_", " ")));
+      const access = adminRole.permissions || {};
+      const summary = [access.viewContactDetails ? "Contact details" : "", access.viewDeviceDetails ? "Device details" : ""].filter(Boolean).join(" · ") || "Directory only";
+      item.append(node("strong", adminRole.email), node("span", adminRole.role.replace("_", " ") + " · " + summary));
       list.append(item);
+      if (adminRole.role !== "PRO_CONTROLLER") editor.add(new Option(adminRole.email + " · " + adminRole.role, adminRole.userId));
     }
   }
 }
@@ -127,17 +139,109 @@ document.getElementById("accountSearch").addEventListener("input", (event) => {
       .some((value) => String(value || "").toLowerCase().includes(query)));
   renderAccounts();
 });
-document.getElementById("assignRoleForm").addEventListener("submit", async (event) => {
+document.getElementById("inviteAdminForm").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const button = event.currentTarget.querySelector("button[type=submit]"); button.disabled = true;
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const reason = document.getElementById("inviteAdminReason").value.trim();
+  if (!reason) { message(notice, "A reason is required to invite an administrator.", true); return; }
+  button.disabled = true;
   try {
-    const { data, error } = await supabase.functions.invoke("churchflow-admin", {
-      body: { action: "set-role", userId: document.getElementById("roleAccount").value, role: document.getElementById("roleChoice").value },
-    });
-    if (error || data?.error) throw new Error(data?.error || error?.message || "Role update failed.");
-    message(notice, "Administrator role updated.");
+    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: {
+      action: "invite-admin", email: document.getElementById("inviteAdminEmail").value.trim(),
+      role: document.getElementById("inviteAdminRole").value, reason,
+      permissions: { viewAccounts: true, viewContactDetails: document.getElementById("inviteViewContact").checked, viewDeviceDetails: document.getElementById("inviteViewDevices").checked },
+    }});
+    if (error || data?.error) throw new Error(data?.error || error?.message || "Administrator invitation failed.");
+    form.reset(); message(notice, "Administrator invitation sent and access assigned."); await loadDashboard();
+  } catch (err) { message(notice, err.message, true); }
+  finally { button.disabled = false; }
+});
+
+document.getElementById("editAdminAccount").addEventListener("change", (event) => {
+  const entry = (snapshot?.adminRoles || []).find((item) => item.userId === event.target.value);
+  if (!entry) return;
+  document.getElementById("editAdminRole").value = entry.role;
+  document.getElementById("editViewContact").checked = entry.permissions?.viewContactDetails === true;
+  document.getElementById("editViewDevices").checked = entry.permissions?.viewDeviceDetails === true;
+});
+
+document.getElementById("editAdminForm").addEventListener("submit", async (event) => {
+  event.preventDefault(); const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const reason = document.getElementById("editAdminReason").value.trim();
+  const userId = document.getElementById("editAdminAccount").value;
+  if (!userId || !reason) { message(notice, "Choose an administrator and enter a reason.", true); return; }
+  button.disabled = true;
+  try {
+    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: {
+      action: "set-admin-access", operation: "update", userId, role: document.getElementById("editAdminRole").value, reason,
+      permissions: { viewAccounts: true, viewContactDetails: document.getElementById("editViewContact").checked, viewDeviceDetails: document.getElementById("editViewDevices").checked },
+    }});
+    if (error || data?.error) throw new Error(data?.error || error?.message || "Administrator access update failed.");
+    form.reset(); message(notice, "Administrator role and permissions updated."); await loadDashboard();
+  } catch (err) { message(notice, err.message, true); }
+  finally { button.disabled = false; }
+});
+
+document.getElementById("revokeAdminAccess").addEventListener("click", async () => {
+  const userId = document.getElementById("editAdminAccount").value;
+  const reason = document.getElementById("editAdminReason").value.trim();
+  if (!userId || !reason) { message(notice, "Choose an administrator and enter a reason for revocation.", true); return; }
+  if (!confirm("This immediately removes this administrator’s ChurchFlow admin access. Continue?")) return;
+  const button = document.getElementById("revokeAdminAccess"); button.disabled = true;
+  try {
+    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: { action: "set-admin-access", operation: "revoke", userId, reason }});
+    if (error || data?.error) throw new Error(data?.error || error?.message || "Administrator access could not be revoked.");
+    document.getElementById("editAdminForm").reset(); message(notice, "Administrator access revoked."); await loadDashboard();
+  } catch (err) { message(notice, err.message, true); }
+  finally { button.disabled = false; }
+});
+
+document.getElementById("createAccountForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  button.disabled = true;
+  try {
+    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: {
+      action: "create-account",
+      email: document.getElementById("newAccountEmail").value.trim(),
+      reason: document.getElementById("newAccountReason").value.trim(),
+    }});
+    if (error || data?.error) throw new Error(data?.error || error?.message || "Invitation failed.");
+    form.reset();
+    message(notice, "Account invitation sent successfully.");
     await loadDashboard();
   } catch (error) { message(notice, error.message, true); }
   finally { button.disabled = false; }
 });
+document.getElementById("accountActionForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const action = document.getElementById("accountAction").value;
+  const reason = document.getElementById("accountActionReason").value.trim();
+  if (!reason) { message(notice, "A reason is required before this action.", true); return; }
+  if ((action === "temporary-ban" || action === "permanent-ban" || action === "suspend") &&
+      !confirm("ChurchFlow will email the affected account with this reason before applying the restriction. Continue?")) return;
+  button.disabled = true;
+  try {
+    const payload = {
+      action: action === "temporary-ban" || action === "permanent-ban" ? "ban-account" :
+        action === "suspend" ? "suspend-account" : "restore-account",
+      kind: action === "temporary-ban" ? "temporary" : action === "permanent-ban" ? "permanent" : "",
+      durationHours: Number(document.getElementById("banDuration").value),
+      userId: document.getElementById("managedAccount").value,
+      reason,
+    };
+    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: payload });
+    if (error || data?.error) throw new Error(data?.error || error?.message || "Account action failed.");
+    form.reset();
+    message(notice, "Notice email sent and account action recorded: " + data.status + ".");
+    await loadDashboard();
+  } catch (error) { message(notice, error.message, true); }
+  finally { button.disabled = false; }
+});
+
 start().catch((error) => message(loginMessage, error.message, true));

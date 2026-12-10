@@ -50,20 +50,59 @@
         <div class="admin-table-wrap"><table><thead><tr><th>ACCOUNT</th><th>CREATED</th><th>LAST SIGN-IN</th><th>TYPE</th><th>LICENCE</th><th>PLAN</th></tr></thead><tbody id="accountRows"><tr><td colspan="6">Loading accounts…</td></tr></tbody></table></div>
         <p id="accountCount" class="admin-footnote"></p>
       </section>
+      <section id="accountManagementSection" class="admin-section" hidden>
+        <div class="eyebrow">PRO CONTROLLER ONLY</div><h2>Account management</h2>
+        <p class="admin-footnote">Every restriction requires a reason. ChurchFlow emails the affected account before applying a ban or suspension. If email delivery fails, the restriction is not applied.</p>
+        <div class="admin-role-grid">
+          <form id="createAccountForm" class="admin-role-form">
+            <h3>Create account invitation</h3>
+            <label for="newAccountEmail">Account email</label><input id="newAccountEmail" type="email" required maxlength="254">
+            <label for="newAccountReason">Invitation reason / note</label><textarea id="newAccountReason" required maxlength="2000" rows="3"></textarea>
+            <button class="button button-primary" type="submit">Send account invitation</button>
+          </form>
+          <form id="accountActionForm" class="admin-role-form">
+            <h3>Ban, suspend or restore account</h3>
+            <label for="managedAccount">Account</label><select id="managedAccount" required><option value="">Choose account…</option></select>
+            <label for="accountAction">Action</label><select id="accountAction" required>
+              <option value="temporary-ban">Temporary ban</option><option value="permanent-ban">Permanent ban</option>
+              <option value="suspend">Suspend account</option><option value="restore">Restore account access</option>
+            </select>
+            <label for="banDuration">Temporary ban duration (hours)</label><input id="banDuration" type="number" min="1" max="8760" value="24">
+            <label for="accountActionReason">Reason (required)</label><textarea id="accountActionReason" required maxlength="2000" rows="4"></textarea>
+            <button class="button button-primary" type="submit">Send notice and apply action</button>
+          </form>
+        </div>
+      </section>
       <section id="deviceSection" class="admin-section" hidden>
         <div class="admin-section-head"><div><div class="eyebrow">LICENCE ACTIVITY</div><h2>Active devices</h2></div></div>
         <div class="admin-table-wrap"><table><thead><tr><th>ACCOUNT</th><th>DEVICE</th><th>ACTIVATED</th><th>LAST SEEN</th></tr></thead><tbody id="deviceRows"></tbody></table></div>
       </section>
       <section id="roleSection" class="admin-section" hidden>
-        <div class="admin-section-head"><div><div class="eyebrow">ACCESS GOVERNANCE</div><h2>Administrator roles</h2></div></div>
-        <p class="admin-footnote">Only PRO CONTROLLER can appoint CONTROLLER or OPERATOR. A new PRO CONTROLLER must be appointed by the project owner through the secure database process.</p>
+        <div class="admin-section-head"><div><div class="eyebrow">ACCESS GOVERNANCE</div><h2>Administrator management</h2></div></div>
+        <p class="admin-footnote">PRO CONTROLLER can invite CONTROLLER and OPERATOR administrators, customise their read access, change their role or revoke their access. PRO CONTROLLER appointments remain owner-controlled and cannot be granted or edited here. Every change requires a reason and is audited.</p>
         <div class="admin-role-grid">
-          <form id="assignRoleForm" class="admin-role-form">
-            <label for="roleAccount">Verified account</label><select id="roleAccount" required><option value="">Choose account…</option></select>
-            <label for="roleChoice">Access level</label><select id="roleChoice"><option value="CONTROLLER">CONTROLLER</option><option value="OPERATOR">OPERATOR</option></select>
-            <button class="button button-primary" type="submit">Assign role</button>
+          <form id="inviteAdminForm" class="admin-role-form">
+            <h3>Invite an administrator</h3>
+            <label for="inviteAdminEmail">Email address</label><input id="inviteAdminEmail" type="email" required maxlength="254">
+            <label for="inviteAdminRole">Administrator role</label><select id="inviteAdminRole"><option value="CONTROLLER">CONTROLLER</option><option value="OPERATOR">OPERATOR</option></select>
+            <label><input id="inviteViewAccounts" type="checkbox" checked disabled> View account directory (required)</label>
+            <label><input id="inviteViewContact" type="checkbox"> View customer email addresses</label>
+            <label><input id="inviteViewDevices" type="checkbox"> View active device details</label>
+            <label for="inviteAdminReason">Reason for granting access</label><textarea id="inviteAdminReason" required maxlength="2000" rows="3"></textarea>
+            <button class="button button-primary" type="submit">Send administrator invitation</button>
           </form>
-          <div id="adminRoleList" class="admin-role-list"></div>
+          <form id="editAdminForm" class="admin-role-form">
+            <h3>Edit administrator access</h3>
+            <label for="editAdminAccount">Administrator</label><select id="editAdminAccount" required><option value="">Choose administrator…</option></select>
+            <label for="editAdminRole">Role</label><select id="editAdminRole"><option value="CONTROLLER">CONTROLLER</option><option value="OPERATOR">OPERATOR</option></select>
+            <label><input id="editViewAccounts" type="checkbox" checked disabled> View account directory (required)</label>
+            <label><input id="editViewContact" type="checkbox"> View customer email addresses</label>
+            <label><input id="editViewDevices" type="checkbox"> View active device details</label>
+            <label for="editAdminReason">Reason for changing access</label><textarea id="editAdminReason" required maxlength="2000" rows="3"></textarea>
+            <button class="button button-primary" type="submit">Save administrator access</button>
+            <button class="button button-quiet" id="revokeAdminAccess" type="button">Revoke administrator access</button>
+          </form>
+          <div><h3>Current administrators</h3><div id="adminRoleList" class="admin-role-list"></div></div>
         </div>
       </section>
       <footer class="admin-footer">ChurchFlow private administration · All access is role-checked by the server.</footer>
