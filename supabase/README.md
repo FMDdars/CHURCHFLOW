@@ -87,20 +87,32 @@ Supabase service/secret keys and Flutterwave secrets must remain server-side. Th
 
 Prices use the smallest currency unit: kobo for NGN and cents for USD. An authorised business owner must approve every amount and verify merchant currency support before enabling it. Zero amounts and disabled plans are placeholders, not sale prices.
 
+The approved ChurchFlow Pro price schedule is:
+
+| Plan | NGN | USD |
+|---|---:|---:|
+| Monthly | ₦4,500 | $6.99 |
+| Annual | ₦45,000 | $69.99 |
+| Lifetime | ₦125,000 | $179.00 |
+
+Use this exact JSON as the value of the Supabase Edge Function secret `CHURCHFLOW_PRO_PRICE_CATALOG`. Amounts are stored in kobo/cents:
+
 ```json
 {
   "NGN": {
-    "monthly": { "amountMinor": 0, "displayPrice": "Set approved NGN monthly price", "flutterwaveEnabled": false },
-    "annual": { "amountMinor": 0, "displayPrice": "Set approved NGN annual price", "flutterwaveEnabled": false },
-    "lifetime": { "amountMinor": 0, "displayPrice": "Set approved NGN lifetime price", "flutterwaveEnabled": false }
+    "monthly": { "amountMinor": 450000, "displayPrice": "₦4,500", "flutterwaveEnabled": false },
+    "annual": { "amountMinor": 4500000, "displayPrice": "₦45,000", "flutterwaveEnabled": false },
+    "lifetime": { "amountMinor": 12500000, "displayPrice": "₦125,000", "flutterwaveEnabled": false }
   },
   "USD": {
-    "monthly": { "amountMinor": 0, "displayPrice": "Set approved USD monthly price", "flutterwaveEnabled": false },
-    "annual": { "amountMinor": 0, "displayPrice": "Set approved USD annual price", "flutterwaveEnabled": false },
-    "lifetime": { "amountMinor": 0, "displayPrice": "Set approved USD lifetime price", "flutterwaveEnabled": false }
+    "monthly": { "amountMinor": 699, "displayPrice": "$6.99", "flutterwaveEnabled": false },
+    "annual": { "amountMinor": 6999, "displayPrice": "$69.99", "flutterwaveEnabled": false },
+    "lifetime": { "amountMinor": 17900, "displayPrice": "$179.00", "flutterwaveEnabled": false }
   }
 }
 ```
+
+Keep `flutterwaveEnabled` false until the authorised merchant administrator has confirmed that the Flutterwave account can accept and settle the corresponding currency and completed test-mode checkout and webhook verification. Enable each plan/currency pair only after those checks. The displayed prices are approved, but this does not itself activate live payments.
 
 ChurchFlow Pro currently uses one-time Flutterwave payments. Monthly and annual access periods are 30 and 365 days; customers renew manually. Do not describe these as automatically recurring subscriptions.
 
