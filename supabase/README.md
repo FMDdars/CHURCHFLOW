@@ -40,6 +40,7 @@ A Nigerian business's ability to accept and settle NGN and USD depends on mercha
    - `20261209000100_team_service_schedule_timezone.sql`
    - `20261209000200_atomic_pro_device_activation.sql`
    - `20261209000300_secure_remote_control_relay.sql`
+   - `20261209000400_cloud_remote_controller_clients.sql`
 
 4. The private-download migrations create and configure the private `pro-downloads` Storage bucket. Do not make it public.
 5. The separate ChurchFlow Pro installer is built by GitHub Actions and uploaded in private chunks when the authorised storage secret is configured. The current private manifest contract includes per-chunk SHA-256 and byte-size metadata. The account page verifies each chunk before assembling the installer. After merging download-integrity changes, build and upload a fresh Pro installer so the stored manifest matches that contract.
@@ -57,7 +58,7 @@ A Nigerian business's ability to accept and settle NGN and USD depends on mercha
    - `team-accounts`
    - `team-media`
    - `team-services`
-   - `remote-control` (authenticated HTTPS cloud relay; host and browser client integration remains a separate acceptance step)
+   - `remote-control` (authenticated HTTPS cloud relay for the integrated desktop host and browser controller; production deployment and device acceptance remain required)
 
 ### Controlled production deployment
 
@@ -124,7 +125,7 @@ The server independently verifies transactions and refunds with Flutterwave. A b
 The repository now contains more than the original entitlement registry. Current implementation foundations include:
 
 - Pro-gated AI slide design, scripture assistance using operator-supplied passage text, song assistance and consent-based live sermon captions. Each AI assistant request asks for confirmation that the selected action/model will be sent to OpenAI and may incur API charges. Live captions require fresh microphone consent and automatically stop after a selectable 5/10/15/30-minute session limit (10 minutes by default). This is a per-session guardrail, not a provider-wide spending cap; configure OpenAI account budgets and monitor usage. Provider, microphone and audience-output runtime acceptance is still required.
-- Multi-operator LAN Web Controller sessions with Administrator, Operator, Pastor and Monitor roles, server-side route/command permissions, expiry and revocation. A secure Supabase relay backend is being added for authenticated remote sessions, hashed host credentials, one-time pairing codes, short-lived commands and revocation. The desktop host agent and browser cloud-controller UI are not yet connected, so internet control is not enabled until those clients are implemented and tested.
+- Multi-operator LAN Web Controller sessions with Administrator, Operator, Pastor and Monitor roles, server-side route/command permissions, expiry and revocation. The Supabase HTTPS relay and both client sides are now implemented in the repository: the Electron desktop host registers activated Pro devices, stores its host token with Electron `safeStorage`, polls and acknowledges commands; the browser controller signs in, pairs with a one-time code and submits role-checked commands. The settings UI includes explicit enable/disable controls and pairing-code display. Internet control is not production-ready until the migration and Edge Functions are deployed and real multi-device acceptance is completed.
 - Independent per-display content routing, confidence monitor, slide transitions, service automation/scheduling, service history and recovery.
 - Standalone RTMP Studio using a separately supplied FFmpeg executable, Windows audio-device discovery, device refresh and diagnostics. OBS WebSocket control is a separate optional integration. Validate real capture/audio and playback against a test RTMP destination; do not treat a mock test as a live stream test.
 - NDI sender/receiver diagnostics and camera compositing. A receiver connection count is diagnostic only; real NDI video decode/synchronisation and multi-monitor acceptance are still required.
@@ -153,6 +154,6 @@ Cloud backup is limited to an 8 MB encrypted payload. Saves use revision checks;
 
 The remote-control Edge Function is designed as a cloud relay over Supabase HTTPS. Its gateway setting disables automatic JWT enforcement only because the desktop host polls using a separate high-entropy host token; the function itself still calls Supabase Auth getUser() for every browser/account operation. Host tokens are returned only at registration and the database stores only SHA-256 digests. Pairing codes are single-use and expire after ten minutes. Host sessions expire after 24 hours, queued commands expire after 30 seconds, and team roles are checked server-side for every command. Host polling, acknowledgements, revocation and status are supported by the relay API.
 
-The desktop application and browser controller have NOT yet been wired to this cloud relay. The existing LAN controller remains available over private-network HTTP. Do not expose its local port to the internet. Internet access must use HTTPS through Supabase; do not disable TLS.
+The desktop and browser client integration is present in `main.js`, `preload.js`, `src/app.js`, `website/remote-controller.js` and the cloud-controller settings UI in `index.html`. The desktop host registers an activated Pro device, encrypts its host token with Electron `safeStorage`, polls for commands, acknowledges results and publishes a limited presentation-state snapshot. The browser controller uses Supabase Auth, one-time pairing, role selection, status refresh and command submission. Migration `20261209000400_cloud_remote_controller_clients.sql` adds the host-state snapshot required by the browser interface.
 
-After the relay changes are merged, an authorised administrator must deploy the migration and Edge Function using the controlled deployment workflow. Then a follow-up client integration must register the activated desktop host, store its host token using Electron safeStorage, poll/ack commands, and add authenticated pairing and command submission to the browser controller. Only after that client integration and real multi-device acceptance should internet control be advertised as active.
+The existing LAN controller remains available over private-network HTTP. Do not expose its local port to the internet. Internet access must use HTTPS through Supabase; do not disable TLS. The cloud client integration is implemented in source, but internet control must not be advertised as active until an authorised administrator deploys all pending migrations and Edge Functions through the guarded workflow and completes real multi-device acceptance.
