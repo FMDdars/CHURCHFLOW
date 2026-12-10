@@ -187,7 +187,7 @@ Deno.serve(async (req) => {
     admin.from("pro_entitlements").select("user_id,plan_id,status,starts_at,expires_at,updated_at"),
     admin.from("pro_device_activations").select("id", { count: "exact", head: true }).eq("status", "active"),
     role === "PRO_CONTROLLER"
-      ? admin.from("churchflow_admin_roles").select("user_id,role,created_at")
+      ? admin.from("churchflow_admin_roles").select("user_id,role,permissions,created_at")
       : Promise.resolve({ data: [], error: null }),
   ]);
   if (entitlementError || deviceError || rolesError) return reply({ error: "Account overview data could not be loaded." }, 503);
