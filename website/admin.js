@@ -119,9 +119,14 @@ async function start() {
       loginPanel.hidden = false;
       document.getElementById("adminLoginForm").hidden = true;
       document.getElementById("adminPasswordReset").hidden = false;
-      message(loginMessage, "Choose a new password for your administrator account.");
+      message(loginMessage, "Email verified. You can now set a new password for your administrator account.");
     }
     if (!session && !passwordRecoveryActive) { root.hidden = true; loginPanel.hidden = false; }
+    if (event === "SIGNED_OUT" && passwordRecoveryActive) {
+      passwordRecoveryActive = false;
+      document.getElementById("adminPasswordReset").hidden = true;
+      document.getElementById("adminLoginForm").hidden = false;
+    }
   });
   const { data } = await supabase.auth.getSession();
   if (data.session?.user && !passwordRecoveryActive) {
