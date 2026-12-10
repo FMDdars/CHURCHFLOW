@@ -814,7 +814,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   }
   const style=isSong?getLyricsStyle(item):{fontFamily:'Arial',fontSize:62,fontColor:'#ffffff',textAlign:'center',verticalPosition:50,horizontalPosition:50,bold:false,italic:false};
   ctx.textAlign=style.textAlign;ctx.textBaseline='middle';ctx.fillStyle=style.fontColor;ctx.font=lyricsFont(style);
-  const lines=isSong?(songLayout.pages[index]||[]):wrapCanvasText(ctx,body,1560).filter(line=>line.trim()).slice(0,Number(data.lyricsLinesPerSlide)||4);
+  const lines=isSong?(songLayout.pages[index]||[]):wrapCanvasText(ctx,body,1560).filter(line=>line.trim()).slice(0,Number(data.lyricsLinesPerSlide)||2);
   const lineHeight=Math.min(style.fontSize*1.28,760/Math.max(1,lines.length));let y=1080*style.verticalPosition/100-(lines.length*lineHeight)/2+lineHeight/2;const x=1920*style.horizontalPosition/100;
   lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});
   await drawChurchBranding(ctx, item);
