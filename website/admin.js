@@ -382,3 +382,41 @@ function activateAdminView(viewName) {
 document.querySelectorAll("[data-admin-view]").forEach((button) => {
   button.addEventListener("click", () => activateAdminView(button.dataset.adminView));
 });
+
+
+// Support Centre: all content is rendered with textContent to avoid interpreting public submissions as HTML.
+let supportTickets=[];
+let selectedSupportId=null;
+async function loadSupportTickets(){
+ const list=document.getElementById("supportTicketList");list.textContent="Loading submissions…";
+ const {data,error}=await supabase.functions.invoke("churchflow-admin",{body:{action:"support-list"}});
+ if(error||data?.error){list.textContent=data?.error||error?.message||"Could not load support submissions.";return;}
+ supportTickets=data.tickets||[];renderSupportTickets();
+}
+function renderSupportTickets(){
+ const list=document.getElementById("supportTicketList");list.replaceChildren();
+ const query=(document.getElementById("supportSearch")?.value||"").trim().toLowerCase();
+ const state=document.getElementById("supportStatusFilter")?.value||"all";
+ const type=document.getElementById("supportTypeFilter")?.value||"all";
+ const rows=supportTickets.filter(t=>(state==="all"||t.status===state)&&(type==="all"||t.type===type)&&[t.reference,t.subject,t.email,t.name].some(v=>String(v||"").toLowerCase().includes(query)));
+ if(!rows.length){list.textContent="No submissions match these filters.";return;}
+ for(const ticket of rows){const b=node("button","", "support-ticket-item"+(ticket.id===selectedSupportId?" is-selected":""));b.type="button";const head=node("strong",ticket.subject);const meta=node("small",ticket.reference+" · "+ticket.type+" · "+date(ticket.created_at));const stateNode=node("span",ticket.status.replace("_"," "),"support-status status-"+ticket.status);b.append(head,meta,stateNode);b.addEventListener("click",()=>{selectedSupportId=ticket.id;renderSupportTickets();renderSupportDetail(ticket);});list.append(b);}
+ if(selectedSupportId&&!rows.some(t=>t.id===selectedSupportId))selectedSupportId=null;
+ if(!selectedSupportId&&rows.length){selectedSupportId=rows[0].id;renderSupportTickets();renderSupportDetail(rows[0]);}
+}
+function renderSupportDetail(t){
+ const detail=document.getElementById("supportTicketDetail");detail.replaceChildren();
+ const add=(tag,text,cls)=>detail.append(node(tag,text,cls));
+ add("div",t.reference,"eyebrow");add("h3",t.subject);add("p",(t.name||"Visitor")+" · "+t.email,"support-ticket-byline");add("p",t.type+" · Submitted "+date(t.created_at),"support-ticket-byline");add("p",t.message,"support-ticket-message");
+ const form=document.createElement("form");form.className="support-response-form";
+ const statusLabel=node("label","Status");const statusSelect=document.createElement("select");statusSelect.id="ticketStatus";for(const s of ["new","in_progress","resolved","closed"])statusSelect.add(new Option(s.replace("_"," "),s));statusSelect.value=t.status;
+ const priorityLabel=node("label","Priority");const priority=document.createElement("select");priority.id="ticketPriority";for(const p of ["low","normal","high","urgent"])priority.add(new Option(p,p));priority.value=t.priority||"normal";
+ const responseLabel=node("label","Response to visitor");const response=document.createElement("textarea");response.id="ticketResponse";response.rows=5;response.maxLength=5000;response.value=t.admin_response||"";response.placeholder="Write a helpful response. It will be emailed to the visitor when saved.";
+ const save=document.createElement("button");save.className="button button-primary";save.type="submit";save.textContent="Save update and email response";
+ form.append(statusLabel,statusSelect,priorityLabel,priority,responseLabel,response,save);form.addEventListener("submit",async e=>{e.preventDefault();save.disabled=true;message(notice,"Saving support update…");try{const {data,error}=await supabase.functions.invoke("churchflow-admin",{body:{action:"support-update",ticketId:t.id,status:statusSelect.value,priority:priority.value,response:response.value.trim()}});if(error||data?.error)throw new Error(data?.error||error?.message||"Could not update submission.");message(notice,data.emailSent?"Support update saved and response emailed.":"Support update saved. No response email was sent.");await loadSupportTickets();const fresh=supportTickets.find(x=>x.id===t.id);if(fresh)renderSupportDetail(fresh);}catch(err){message(notice,err.message,true);}finally{save.disabled=false;}});
+ detail.append(form);
+}
+for(const id of ["supportSearch","supportStatusFilter","supportTypeFilter"])document.getElementById(id)?.addEventListener(id==="supportSearch"?"input":"change",renderSupportTickets);
+document.getElementById("refreshSupport")?.addEventListener("click",loadSupportTickets);
+const originalActivateAdminView=activateAdminView;
+activateAdminView=function(viewName){originalActivateAdminView(viewName);if(viewName==="support")loadSupportTickets();};
