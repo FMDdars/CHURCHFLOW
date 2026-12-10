@@ -2,3 +2,14 @@
 .admin-role-form h3{font:700 16px var(--display);margin:0 0 8px}.admin-role-form input,.admin-role-form textarea,.admin-role-form select{width:100%;background:#07182b;border:1px solid #29415d;border-radius:7px;color:#f4f8ff;padding:12px;font:13px var(--font);resize:vertical}.admin-role-form textarea{line-height:1.6}.admin-role-form button:disabled{opacity:.55;cursor:wait}.admin-role-grid{align-items:start}
 
 .admin-role-form label:has(input[type=checkbox]){display:flex;align-items:center;gap:10px;font-weight:500}.admin-role-form input[type=checkbox]{width:auto;min-width:16px;height:16px;margin:0;accent-color:#78adf3}.admin-role-form button[type=button]{background:transparent;border:1px solid #536b85;color:#d5e2f1}.admin-role-grid>div h3{font:700 16px var(--display);margin:0 0 12px}
+
+/* Keep hidden recovery UI hidden despite component display rules. */
+.admin-page [hidden]{display:none!important}
+.admin-login-form .admin-forgot-password{width:auto;justify-self:end;align-self:center;margin:2px 0 0;padding:8px 0;background:transparent!important;border:0!important;box-shadow:none!important;color:#9bc7ff!important;font:600 13px var(--font);text-decoration:underline;text-underline-offset:4px;cursor:pointer;opacity:1}
+.admin-login-form .admin-forgot-password:hover{color:#fff!important;text-decoration-thickness:2px}
+.admin-login-form .admin-forgot-password:focus-visible{outline:2px solid #80b5ff;outline-offset:4px;border-radius:3px}
+#adminPasswordReset{margin-top:22px;padding:22px;border:1px solid #294b70;border-radius:10px;background:#102945}
+#adminPasswordReset h2{margin:0 0 8px;color:#f4f8ff;font:700 21px var(--display)}
+#adminPasswordReset label{display:block;margin-top:8px;color:#b8c8da;font-size:12px;font-weight:700}
+#adminPasswordReset input{width:100%;background:#07182b;border:1px solid #355474;border-radius:7px;color:#f4f8ff;padding:13px;font:13px var(--font)}
+#adminPasswordReset button{width:100%;margin-top:14px}
