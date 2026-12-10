@@ -109,8 +109,14 @@ function renderPlans() {
     action.type = "button";
     action.textContent = "Choose plan";
     action.disabled = !price || !price.flutterwaveEnabled;
-    action.addEventListener("click", () => beginCheckout(plan.id, currency));
+    action.dataset.planId = plan.id;
     if (price && !price.flutterwaveEnabled) action.textContent = "Unavailable with Flutterwave";
+    const checkoutStatus = document.createElement("p");
+    checkoutStatus.className = "plan-checkout-status";
+    checkoutStatus.setAttribute("role", "status");
+    checkoutStatus.setAttribute("aria-live", "polite");
+    checkoutStatus.hidden = true;
+    action.addEventListener("click", () => beginCheckout(plan.id, currency, action, checkoutStatus));
     card.append(heading, amount, description);
     if (price && plan.id !== "lifetime") {
       const renewal = document.createElement("p");
@@ -118,7 +124,7 @@ function renderPlans() {
       renewal.textContent = "Renew manually when this access period ends.";
       card.append(renewal);
     }
-    card.append(action);
+    card.append(action, checkoutStatus);
     planGrid.append(card);
   }
 
@@ -130,19 +136,45 @@ function renderPlans() {
   }
 }
 
-async function beginCheckout(planId, currency) {
+async function beginCheckout(planId, currency, button, statusElement) {
+  if (!supabase) {
+    const message = "The account service is not ready. Refresh the page and sign in again.";
+    showNotice(message, "error");
+    statusElement.textContent = message;
+    statusElement.hidden = false;
+    return;
+  }
+
+  // Show progress beside the selected plan as well as in the page-level notice,
+  // which may be outside the user's current scroll position.
+  const originalText = button.textContent;
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  button.textContent = "Connecting…";
+  statusElement.textContent = "Preparing secure Flutterwave checkout…";
+  statusElement.hidden = false;
   showNotice("Preparing secure Flutterwave checkout…");
+
   try {
     const { data, error } = await supabase.functions.invoke("create-flutterwave-checkout", {
       body: { planId, currency }
     });
     if (error || !data?.authorizationUrl) {
-      showNotice(await getFunctionErrorMessage(error, data, "Checkout could not be started. Please try again."), "error");
+      const message = await getFunctionErrorMessage(error, data, "Checkout could not be started. Please try again.");
+      statusElement.textContent = message;
+      showNotice(message, "error");
       return;
     }
+    statusElement.textContent = "Secure checkout is ready. Opening Flutterwave…";
     window.location.assign(data.authorizationUrl);
   } catch (error) {
-    showNotice(await getFunctionErrorMessage(error, null, "Checkout could not be started. Please try again."), "error");
+    const message = await getFunctionErrorMessage(error, null, "Checkout could not be started. Please try again.");
+    statusElement.textContent = message;
+    showNotice(message, "error");
+  } finally {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+    button.textContent = originalText;
   }
 }
 
