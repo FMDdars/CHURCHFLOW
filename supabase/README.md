@@ -22,7 +22,7 @@ A Nigerian business's ability to accept and settle NGN and USD depends on mercha
 ## 1. Supabase project and migrations
 
 1. Use the Supabase project owned by the authorised project/business owner.
-2. In Supabase Auth settings, allow the redirect URL `https://fmddars.github.io/CHURCHFLOW/account.html`.
+2. In Supabase Auth settings, allow these redirect URLs: `https://fmddars.github.io/CHURCHFLOW/account.html` and `https://fmddars.github.io/CHURCHFLOW/remote-controller.html`. The account and Internet Controller signup flows return verified users to the page where signup began.
 3. Apply every file in `migrations/` in timestamp order. The current migration series is:
 
    - `20261208000100_churchflow_pro.sql`
