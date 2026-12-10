@@ -193,4 +193,5 @@ document.getElementById("accountActionForm").addEventListener("submit", async (e
   } catch (error) { message(notice, error.message, true); }
   finally { button.disabled = false; }
 });
-\nstart().catch((error) => message(loginMessage, error.message, true));
+
+start().catch((error) => message(loginMessage, error.message, true));
