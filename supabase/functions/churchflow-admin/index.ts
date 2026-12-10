@@ -78,11 +78,11 @@ Deno.serve(async (req) => {
   if (entitlementError || deviceError || rolesError) return reply({ error: "Account overview data could not be loaded." }, 503);
 
   const entitlementsByUser = new Map((entitlements || []).map((item) => [item.user_id, item]));
-  const users: Array<Record<string, unknown>> = [];
+  const users: Array<{ id: string; email?: string; created_at: string; last_sign_in_at?: string | null; email_confirmed_at?: string | null; user_metadata?: { full_name?: unknown; name?: unknown } }> = [];
   for (let page = 1; page <= 20; page += 1) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) return reply({ error: "The account directory could not be loaded." }, 503);
-    users.push(...(data?.users || []));
+    users.push(...((data?.users || []) as unknown as typeof users));
     if (!data?.users || data.users.length < 1000) break;
   }
 
