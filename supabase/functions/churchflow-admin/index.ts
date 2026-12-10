@@ -4,7 +4,7 @@ const siteUrl = (Deno.env.get("CHURCHFLOW_SITE_URL") || "https://fmddars.github.
 const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || new URL(siteUrl).origin;
 const cors = {
   "Access-Control-Allow-Origin": origin,
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-api-version, x-requested-with",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {

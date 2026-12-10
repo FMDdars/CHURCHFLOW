@@ -24,6 +24,8 @@
       <form id="adminLoginForm" class="admin-login-form">
         <label for="adminEmail">Administrator email</label>
         <input id="adminEmail" type="email" autocomplete="username" required>
+        <label for="adminUsername">Administrator username</label>
+        <input id="adminUsername" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="64" pattern="[A-Za-z0-9._-]{3,64}" title="Use 3–64 letters, numbers, dots, underscores or hyphens.">
         <label for="adminPassword">Password</label>
         <input id="adminPassword" type="password" autocomplete="current-password" required>
         <button class="button button-primary" type="submit">Secure sign in <span>→</span></button>
