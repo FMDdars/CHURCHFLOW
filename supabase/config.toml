@@ -25,3 +25,7 @@ verify_jwt = false
 
 [functions.team-services]
 verify_jwt = true
+
+[functions.support-intake]
+# Public form submissions are validated and inserted server-side; visitors cannot read tickets.
+verify_jwt = false
