@@ -145,7 +145,7 @@ Deno.serve(async (req) => {
     if (!reason || reason.length > 2000) return reply({ error: "Enter a reason (up to 2,000 characters) before continuing." }, 400);
     if (action === "create-account") {
       const email = String(body.email || "").trim().toLowerCase();
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return reply({ error: "Enter a valid email address." }, 400);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "Enter a valid email address." }, 400);
       const { data: invited, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: origin + "/account.html" });
       if (error || !invited?.user) return reply({ error: error?.message || "The account invitation could not be sent." }, 502);
       const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({ actor_user_id: authData.user.id, affected_user_id: invited.user.id, action: "create-account-invitation", reason, new_status: "invited" });
