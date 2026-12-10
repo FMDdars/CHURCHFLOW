@@ -14,6 +14,7 @@ const execFileAsync = promisify(execFile);
 const proConfig = require('./src/pro-config.js');
 const { ObsWebSocketClient, isPrivateIPv4, validateRtmpServerUrl } = require('./src/obs-websocket-client.js');
 const controllerAccess = require('./src/controller-access.js');
+const { runDownloadWithRetry } = require('./src/updater-download.js');
 
 // Stable feature identifiers shared by the desktop's Pro feature gates.
 const PRO_FEATURE_KEYS = new Set([
@@ -1299,58 +1300,23 @@ ipcMain.handle('churchflow:download-update', async () => {
   if (updateDownloadPromise) return updateDownloadPromise;
   const targetVersion = updateState.version;
   if (!targetVersion) throw new Error('Check for updates before downloading.');
-  updateDownloadPromise = (async () => {
-    const delays = [0, 2000, 5000];
-    let lastError;
-    for (let attempt = 0; attempt < delays.length; attempt++) {
-      if (delays[attempt]) await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+  updateDownloadPromise = runDownloadWithRetry({
+    downloadUpdate: (cancellationToken) => autoUpdater.downloadUpdate(cancellationToken),
+    CancellationToken,
+    targetVersion,
+    publishState: publishUpdateState,
+    onAttemptStart: () => {
       updateDownloadPercent = 0;
       updateDownloadTransferred = 0;
       updateDownloadTotal = 0;
       updateLastProgressAt = Date.now();
-      publishUpdateState('downloading', {
-        version: targetVersion, attempt: attempt + 1, maxAttempts: delays.length,
-        percent: 0, transferred: 0, total: 0
-      });
-      try {
-        // electron-updater can leave a download pending indefinitely when a
-        // connection stalls without closing. Cancel and retry if no progress
-        // event arrives for 45 seconds; do not leave the UI stuck at 0%.
-        let stallWatchdog;
-        const cancellationToken = new CancellationToken();
-        const downloadPromise = autoUpdater.downloadUpdate(cancellationToken);
-        const stalledPromise = new Promise((resolve, reject) => {
-          stallWatchdog = setInterval(() => {
-            if (Date.now() - updateLastProgressAt < 45000) return;
-            clearInterval(stallWatchdog);
-            cancellationToken.cancel();
-            reject(new Error('The update download stopped receiving data for 45 seconds.'));
-          }, 5000);
-        });
-        try {
-          await Promise.race([downloadPromise, stalledPromise]);
-        } finally {
-          if (stallWatchdog) clearInterval(stallWatchdog);
-          cancellationToken.dispose?.();
-        }
-        // electron-updater's update-downloaded event is emitted only after the
-        // downloaded file passes its integrity check.
-        return updateState;
-      } catch (error) {
-        lastError = error;
-        if (attempt === delays.length - 1) break;
-        publishUpdateState('download-retrying', {
-          version: targetVersion, attempt: attempt + 1, maxAttempts: delays.length,
-          message: error?.message || 'The connection was interrupted. Retrying…'
-        });
-      }
-    }
-    publishUpdateState('download-error', {
-      version: targetVersion,
-      message: lastError?.message || 'The download was interrupted. Check your connection and retry.'
-    });
-    throw lastError || new Error('The update download failed.');
-  })().finally(() => { updateDownloadPromise = null; });
+    },
+    getLastProgressAt: () => updateLastProgressAt,
+    // Progress events refresh this timestamp while a download is active.
+    now: Date.now,
+    stallTimeoutMs: 45000,
+    watchdogIntervalMs: 5000
+  }).then(() => updateState).finally(() => { updateDownloadPromise = null; });
   return updateDownloadPromise;
 });
 ipcMain.handle('churchflow:install-update', () => {
