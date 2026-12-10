@@ -16,7 +16,9 @@ $Functions = @(
   "team-accounts",
   "team-media",
   "team-services",
-  "remote-control"
+  "remote-control",
+  "churchflow-admin",
+  "support-intake"
 )
 
 function Invoke-Supabase {
@@ -27,7 +29,7 @@ function Invoke-Supabase {
 }
 
 Write-Host "ChurchFlow Pro deployment for project $ProjectRef" -ForegroundColor Cyan
-Write-Host "This will apply pending database migrations and deploy thirteen Edge Functions."
+Write-Host "This will apply pending database migrations and deploy fifteen Edge Functions."
 Write-Host "It does NOT configure payment secrets or enable paid plans."
 Write-Host ""
 $Confirmation = Read-Host "Type DEPLOY to confirm production database and Edge Function changes"
