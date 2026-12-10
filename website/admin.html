@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="admin.css?v=admin-login-username-20261210">
   <script src="config.js"></script>
-  <script type="module" src="admin.js?v=admin-dashboard-fix-20261210"></script>
+  <script type="module" src="admin.js?v=admin-forgot-password-20261210"></script>
 </head>
 <body class="admin-page">
   <main class="admin-shell">
@@ -29,8 +29,17 @@
         <label for="adminPassword">Password</label>
         <input id="adminPassword" type="password" autocomplete="current-password" required>
         <button class="button button-primary" type="submit">Secure sign in <span>→</span></button>
+        <button id="adminForgotPassword" class="admin-back admin-forgot-password" type="button">Forgot password?</button>
       </form>
       <p id="adminLoginMessage" class="admin-message" role="status" aria-live="polite"></p>
+      <section id="adminPasswordReset" class="admin-role-form" hidden>
+        <h2>Set a new password</h2>
+        <label for="adminNewPassword">New password</label>
+        <input id="adminNewPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <label for="adminConfirmPassword">Confirm new password</label>
+        <input id="adminConfirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <button id="adminSavePassword" class="button button-primary" type="button">Save new password</button>
+      </section>
       <a class="admin-back" href="./">← Return to ChurchFlow</a>
     </section>
     <section id="adminDashboard" hidden>
