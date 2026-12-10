@@ -7,13 +7,11 @@ function safeEqual(a: string, b: string) {
   return mismatch === 0;
 }
 
-const completedStatuses = new Set([
-  "completed-bank-transfer",
-  "completed-momo",
-  "completed-mpgs",
-  "completed-offline",
-  "completed-preauth",
-]);
+// Flutterwave V3 uses both the plain "completed" status and
+// payment-method-specific values such as "completed-mpgs".
+function isCompletedRefundStatus(status: string) {
+  return status === "completed" || status.startsWith("completed-");
+}
 
 async function claimWebhookEvent(admin: any, eventKey: string, eventType: string, reference: string): Promise<"claimed" | "processed" | "busy"> {
   const now = new Date();
@@ -102,7 +100,13 @@ Deno.serve(async (req) => {
     if (orderError || !order) throw new Error("The original ChurchFlow Pro payment was not found.");
 
     const amountMinor = Math.round(amount * 100);
-    const countedStatus = completedStatuses.has(status) ? "completed" : status === "completed" ? "initiated" : status === "failed" ? "failed" : "processing";
+    const countedStatus = isCompletedRefundStatus(status)
+      ? "completed"
+      : status === "initiated" || status === "pending"
+      ? "initiated"
+      : status === "failed"
+      ? "failed"
+      : "processing";
     const { error: refundUpsertError } = await admin.from("pro_refunds").upsert({
       provider_refund_id: refundId,
       order_id: order.id,
