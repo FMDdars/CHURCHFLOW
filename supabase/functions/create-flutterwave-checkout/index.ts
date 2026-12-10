@@ -74,7 +74,7 @@ Deno.serve(async (req) => {
     // Keep provider diagnostics out of secrets/logs; Flutterwave's message is safe to
     // surface after length/control-character filtering and makes configuration errors actionable.
     const providerMessage = String(result?.message || result?.data?.message || "")
-      .replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 180);
+      .replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 180);
     console.error("Flutterwave checkout rejected", {
       httpStatus: response.status,
       providerStatus: String(result?.status || "unknown").slice(0, 24),
