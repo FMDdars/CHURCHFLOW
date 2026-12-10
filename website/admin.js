@@ -356,3 +356,25 @@ document.getElementById("accountActionForm").addEventListener("submit", async (e
 });
 
 start().catch((error) => message(loginMessage, error.message, true));
+
+
+// Dashboard workspace navigation: keep all existing permission checks and actions intact.
+function activateAdminView(viewName) {
+  const available = Array.from(document.querySelectorAll("[data-admin-panel]"))
+    .find((panel) => panel.dataset.adminPanel === viewName && !panel.hidden);
+  if (!available) return;
+  document.querySelectorAll("[data-admin-panel]").forEach((panel) => {
+    panel.classList.toggle("is-active", panel.dataset.adminPanel === viewName);
+  });
+  document.querySelectorAll("[data-admin-view]").forEach((button) => {
+    const active = button.dataset.adminView === viewName;
+    button.classList.toggle("is-active", active);
+    if (button.matches("button")) button.setAttribute("aria-current", active ? "page" : "false");
+  });
+  const titles = { overview: "Platform overview", accounts: "Account directory", "account-tools": "Account controls", devices: "Active devices", admins: "Administrator access" };
+  const heading = document.querySelector(".admin-heading h1");
+  if (heading) heading.textContent = titles[viewName] || "Control centre";
+}
+document.querySelectorAll("[data-admin-view]").forEach((button) => {
+  button.addEventListener("click", () => activateAdminView(button.dataset.adminView));
+});
