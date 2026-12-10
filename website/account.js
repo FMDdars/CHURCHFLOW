@@ -172,14 +172,12 @@ async function loadDashboard() {
     "Welcome, " + (currentUser.user_metadata?.full_name || currentUser.email.split("@")[0]);
   document.getElementById("accountEmail").textContent = currentUser.email;
 
-  const [{ data: entitlementData, error: entitlementError }, { data: orders, error: ordersError }, { data: devices, error: devicesError }] = await Promise.all([
+  const [{ data: entitlementData, error: entitlementError }, { data: devices, error: devicesError }] = await Promise.all([
     supabase.from("pro_entitlements").select("plan_id,status,starts_at,expires_at").maybeSingle(),
-    supabase.from("pro_orders").select("plan_id,currency,amount_minor,status,provider,created_at").order("created_at", { ascending: false }).limit(10),
     supabase.from("pro_device_activations").select("device_id,device_name,status,activated_at,last_seen_at").order("activated_at", { ascending: false })
   ]);
 
   if (entitlementError) throw entitlementError;
-  if (ordersError) throw ordersError;
   if (devicesError) throw devicesError;
   entitlement = entitlementData;
   const teamState = await loadTeamState();
@@ -187,7 +185,6 @@ async function loadDashboard() {
     entitlement = { plan_id: teamState.team.planId, status: "active", expires_at: teamState.team.expiresAt, team_id: teamState.team.id };
   }
   renderEntitlement();
-  renderOrders(orders || []);
   renderDevices(devices || []);
   renderTeam(teamState);
   await loadPrices();
@@ -232,29 +229,6 @@ function renderDevices(devices) {
     list.append(row);
   }
 }
-
-function renderOrders(orders) {
-  const history = document.getElementById("orderHistory");
-  history.replaceChildren();
-  if (!orders.length) {
-    const empty = document.createElement("p");
-    empty.className = "muted";
-    empty.textContent = "No payments yet.";
-    history.append(empty);
-    return;
-  }
-  for (const order of orders) {
-    const row = document.createElement("div");
-    row.className = "order-row";
-    const left = document.createElement("span");
-    left.textContent = order.plan_id + " · " + new Date(order.created_at).toLocaleDateString();
-    const right = document.createElement("span");
-    right.textContent = formatPrice(order.currency, order.amount_minor) + " · " + order.status + " · " + (order.provider || "flutterwave");
-    row.append(left, right);
-    history.append(row);
-  }
-}
-
 
 async function teamRequest(action, extra = {}) {
   const { data, error } = await supabase.functions.invoke("team-accounts", { body: { action, ...extra } });
