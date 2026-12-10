@@ -1980,7 +1980,6 @@ function startCloudRemotePolling() {
   pollCloudRemoteHost().catch(() => {});
 }
 async function startCloudRemoteHost() {
-  throw new Error('Internet-based remote control is disabled. Use the LAN Web Controller on the same trusted router.');
   const access = await checkProFeatureAccess('remote-operator-management');
   if (!access.allowed) {
     const reason = access.reason || 'licence-unavailable';
@@ -2289,6 +2288,9 @@ function stopControllerServer() {
 }
 
 ipcMain.handle('churchflow:controller-start', startControllerServer);
+ipcMain.handle('churchflow:cloud-controller-start', startCloudRemoteHost);
+ipcMain.handle('churchflow:cloud-controller-stop', stopCloudRemoteHost);
+ipcMain.handle('churchflow:cloud-controller-status', () => cloudRemoteStatus());
 ipcMain.handle('churchflow:controller-stop', stopControllerServer);
 ipcMain.handle('churchflow:controller-status', () => controllerStatusPayload(controllerServers.length > 0));
 ipcMain.handle('churchflow:controller-revoke-session', (_event, sessionId) => {
@@ -2346,7 +2348,7 @@ app.whenReady().then(() => {
   if (!hasSingleInstanceLock) return;
   createWindow();
   if (mainWindow) mainWindow.webContents.once('did-finish-load', () => {
-    stopCloudRemoteHost().catch((error) => console.warn('Could not revoke legacy cloud controller session:', error.message));
+    resumeCloudRemoteHost().catch((error) => console.warn('Could not resume cloud controller host:', error.message));
   });
   if (app.isPackaged) {
     setTimeout(() => checkForUpdatesWithRetry().catch((error) => publishUpdateState('error', { message: error.message })), 5000);
