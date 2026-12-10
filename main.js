@@ -2252,17 +2252,21 @@ async function startControllerServer() {
       controllerJson(response, 400, { error: error.message || 'Invalid request.' });
     }
   });
-  const listeners = addresses.map((address) => ({ address, server: createControllerServer() }));
+  // Bind once to all IPv4 interfaces so Windows can accept connections arriving
+  // through whichever active LAN adapter the tablet and computer share. The QR
+  // code still advertises a private LAN address above; wildcard binding is not
+  // itself exposed as a URL.
+  const server = createControllerServer();
   try {
-    await Promise.all(listeners.map(({ address, server }) => new Promise((resolve, reject) => {
+    await new Promise((resolve, reject) => {
       server.once('error', reject);
-      server.listen(CONTROLLER_PORT, address, resolve);
-    })));
-    controllerServers = listeners.map((entry) => entry.server);
+      server.listen(CONTROLLER_PORT, '0.0.0.0', resolve);
+    });
+    controllerServers = [server];
   } catch (error) {
-    for (const { server } of listeners) { try { server.close(); } catch { /* listener did not start */ } }
+    try { server.close(); } catch { /* listener did not start */ }
     controllerPairCodes = null;
-    throw new Error(`Could not open the Web Controller on every detected Wi-Fi/LAN address: ${error.message}`);
+    throw new Error(`Could not open the Web Controller on port ${CONTROLLER_PORT}: ${error.message}`);
   }
   return controllerStatusPayload(true);
 }
