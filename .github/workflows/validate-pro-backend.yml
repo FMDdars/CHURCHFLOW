@@ -20,7 +20,7 @@ on:
       - "website/account.html"
       - "website/account.js"
       - "website/account.css"
-      - "website/website/admin.html"
+      - "website/admin.html"
       - "website/admin.js"
       - "website/admin.css"
       - "website/config.js"
