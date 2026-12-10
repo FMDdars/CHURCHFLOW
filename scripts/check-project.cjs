@@ -19,7 +19,7 @@ const requiredFiles = [
   'native/ndi/include/Processing.NDI.FrameSync.h', 'native/ndi/include/Processing.NDI.DynamicLoad.h',
   'native/ndi/include/Processing.NDI.Lib.cplusplus.h',
   '.github/workflows/windows-installer.yml',
-  'website/account.html', 'website/account.js', 'website/account.css', 'website/download-integrity.mjs', 'scripts/check-download-integrity.cjs', 'scripts/check-runtime-dependencies.cjs', 'website/remote-controller.html', 'website/remote-controller.js', 'supabase/migrations/20261209000400_cloud_remote_controller_clients.sql',
+  'website/account.html', 'website/account.js', 'website/account.css', 'website/support.html', 'website/support.js', 'website/support.css', 'website/download-integrity.mjs', 'scripts/check-download-integrity.cjs', 'scripts/check-runtime-dependencies.cjs', 'website/remote-controller.html', 'website/remote-controller.js', 'supabase/migrations/20261209000400_cloud_remote_controller_clients.sql',
   'supabase/functions/team-accounts/index.ts', 'supabase/migrations/20261208000700_pro_team_accounts.sql',
   'supabase/functions/team-media/index.ts', 'supabase/migrations/20261208000800_pro_team_media.sql', 'supabase/functions/team-services/index.ts', 'supabase/migrations/20261208001200_pro_team_services.sql', 'supabase/migrations/20261209000100_team_service_schedule_timezone.sql', 'supabase/migrations/20261209000200_atomic_pro_device_activation.sql'
 ];
@@ -72,12 +72,19 @@ for (const workflowPath of ['.github/workflows/validate-windows-pr.yml', '.githu
 const supabaseDeployHelper = fs.readFileSync(path.join(root, 'scripts/deploy-supabase.ps1'), 'utf8');
 const supabaseDeployWorkflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-supabase.yml'), 'utf8');
 const supabaseReadme = fs.readFileSync(path.join(root, 'supabase/README.md'), 'utf8');
-const requiredEdgeFunctions = ['get-pro-prices', 'create-flutterwave-checkout', 'flutterwave-webhook', 'flutterwave-refund-webhook', 'activate-device', 'validate-device', 'deactivate-device', 'request-download', 'cloud-backup', 'team-accounts', 'team-media', 'team-services', 'remote-control'];
+const requiredEdgeFunctions = ['get-pro-prices', 'create-flutterwave-checkout', 'flutterwave-webhook', 'flutterwave-refund-webhook', 'activate-device', 'validate-device', 'deactivate-device', 'request-download', 'cloud-backup', 'team-accounts', 'team-media', 'team-services', 'remote-control', 'churchflow-admin', 'support-intake'];
 for (const name of requiredEdgeFunctions) {
   if (!supabaseDeployHelper.includes(`"${name}"`) || !supabaseDeployWorkflow.includes(name) || !supabaseReadme.includes(`\`${name}\``)) problems.push(`Supabase deployment documentation and helpers must include ${name}.`);
 }
-const requiredMigrations = ['20261209000200_atomic_pro_device_activation.sql', '20261208000700_pro_team_accounts.sql', '20261208000800_pro_team_media.sql', '20261208000900_pro_download_bucket_size.sql', '20261208001000_pro_remote_control.sql', '20261208001100_pro_pastor_role.sql', '20261208001200_pro_team_services.sql', '20261209000100_team_service_schedule_timezone.sql'];
+const requiredMigrations = ['20261209000200_atomic_pro_device_activation.sql', '20261211000100_churchflow_support_tickets.sql', '20261208000700_pro_team_accounts.sql', '20261208000800_pro_team_media.sql', '20261208000900_pro_download_bucket_size.sql', '20261208001000_pro_remote_control.sql', '20261208001100_pro_pastor_role.sql', '20261208001200_pro_team_services.sql', '20261209000100_team_service_schedule_timezone.sql'];
 for (const name of requiredMigrations) if (!supabaseReadme.includes(name)) problems.push(`Supabase production documentation is missing migration ${name}.`);
+if (!supabaseDeployWorkflow.includes('support-intake') || !supabaseDeployWorkflow.includes('churchflow-admin')) problems.push('The guarded production deployment workflow must deploy the Support Centre and administration Edge Functions.');
+const supportFunction = fs.readFileSync(path.join(root, 'supabase/functions/support-intake/index.ts'), 'utf8');
+const adminFunction = fs.readFileSync(path.join(root, 'supabase/functions/churchflow-admin/index.ts'), 'utf8');
+const supportPage = fs.readFileSync(path.join(root, 'website/support.js'), 'utf8');
+if (!supportFunction.includes('churchflow_support_tickets') || !supportFunction.includes('SUPABASE_SERVICE_ROLE_KEY') || !supportFunction.includes('Access-Control-Allow-Origin')) problems.push('The public Support Centre intake must write tickets server-side and enforce its configured browser origin.');
+if (!adminFunction.includes('support-list') || !adminFunction.includes('support-update') || !adminFunction.includes('churchflow_support_tickets')) problems.push('The protected admin API must expose the Support Centre inbox and ticket update actions.');
+if (!supportPage.includes('support-intake') || !supportPage.includes('supabaseAnonKey')) problems.push('The public Support Centre page must invoke the configured Supabase intake endpoint.');
 if (!supabaseDeployHelper.includes('Read-Host') || !supabaseDeployHelper.includes('DEPLOY') || !supabaseDeployWorkflow.includes("inputs.confirm_deployment == 'DEPLOY'")) problems.push('Production Supabase deployment must require explicit DEPLOY confirmation.');
 
 if (!proDownloadWorkflow.includes('Get-FileHash -LiteralPath $partPath -Algorithm SHA256') || !proDownloadWorkflow.includes('sha256 = $partHash') || !proDownloadWorkflow.includes('size = $read')) problems.push('Private Pro installer builds must publish a SHA-256 digest and byte size for every uploaded chunk.');
