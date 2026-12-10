@@ -56,3 +56,17 @@ Configure these Supabase Edge Function secrets before enabling account restricti
 The sender domain must be verified with Resend. Do not put either value in website JavaScript, repository files, or chat. Deploy the new migration and redeploy `churchflow-admin` after merging. The invitation action uses Supabase Auth's configured email provider; configure its SMTP/email templates separately.
 
 A permanent ban is represented in ChurchFlow as an indefinite administrative status and is enforced at Supabase Auth with a long-duration ban. A PRO CONTROLLER must explicitly restore the account to reverse it. Temporary bans use a bounded duration and Auth expiry. The audit table has no application update/delete grants.
+
+## Administrator team management
+
+A signed-in PRO CONTROLLER can manage the day-to-day administration team from the **Administrator management** panel:
+
+- Invite a new CONTROLLER or OPERATOR by email. The invited person sets their own password through the Supabase Auth invitation flow.
+- Change an administrator between CONTROLLER and OPERATOR.
+- Set individual read permissions for the account directory, customer email/contact details, and active device details.
+- Revoke an administrator's access immediately. Re-adding them requires a new invitation or a new role assignment by a PRO CONTROLLER.
+- Every invitation, role change, permission change and revocation requires a reason and is written to the append-only administrator audit log.
+
+The permissions that can be customised are read-only scopes. They cannot grant PRO CONTROLLER, manage-administrator privileges, account bans, subscription controls, or any other privileged mutation. Those remain exclusive to PRO CONTROLLER. A PRO CONTROLLER cannot edit or revoke their own access, and browser-based actions cannot appoint another PRO CONTROLLER. The trusted project owner remains responsible for initial and additional PRO CONTROLLER appointments through the secure database process.
+
+The migration `20261210000300_admin_fine_grained_permissions.sql` adds the per-administrator permission overrides. Apply all admin migrations in timestamp order before deploying the updated Edge Function and website.
