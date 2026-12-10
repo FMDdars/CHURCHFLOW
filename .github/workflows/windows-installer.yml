@@ -81,12 +81,64 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Prepare Windows code-signing certificate when configured
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_BASE64 }}
+          WINDOWS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_BASE64)) {
+            Write-Warning "No Windows signing certificate is configured. The build will remain unsigned and may continue to trigger Microsoft Defender SmartScreen reputation warnings."
+            "Windows code signing: NOT CONFIGURED (unsigned build; SmartScreen warning may remain)." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            exit 0
+          }
+          try {
+            $certificateBytes = [Convert]::FromBase64String($env:WINDOWS_SIGNING_CERTIFICATE_BASE64)
+            if ($certificateBytes.Length -lt 1024) { throw "The signing certificate file is unexpectedly small." }
+            $certificatePath = Join-Path $env:RUNNER_TEMP "churchflow-windows-signing.p12"
+            [System.IO.File]::WriteAllBytes($certificatePath, $certificateBytes)
+            "CSC_LINK=$certificatePath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            "CSC_KEY_PASSWORD=$env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            "Windows code signing: certificate loaded; installer and portable output will be signature-verified." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            Remove-Variable certificateBytes
+          } catch {
+            throw "Could not prepare the Windows signing certificate. Check the repository signing secrets and PFX/P12 encoding. $($_.Exception.Message)"
+          }
+
       # Build locally first. Uploading with gh explicitly ensures latest.yml is
       # attached to the exact release that the GitHub updater checks.
       - name: Build Windows installer and portable app
         run: npm run dist:win
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify Authenticode signatures on Windows packages
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_BASE64 }}
+        run: |
+          $packages = @(
+            "dist/ChurchFlow-Setup-0.9.${{ github.run_number }}-x64.exe",
+            "dist/ChurchFlow-Portable-0.9.${{ github.run_number }}-x64.exe"
+          )
+          if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_BASE64)) {
+            foreach ($package in $packages) {
+              $signature = Get-AuthenticodeSignature -LiteralPath $package
+              if ($signature.Status -ne [System.Management.Automation.SignatureStatus]::Valid) {
+                throw "Authenticode signature verification failed for $package (status: $($signature.Status))."
+              }
+              if (-not $signature.SignerCertificate) { throw "No signer certificate was found for $package." }
+              Write-Host "$package is signed by $($signature.SignerCertificate.Subject)."
+            }
+            "Windows package signatures: VALID (installer and portable executable)." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          } else {
+            foreach ($package in $packages) {
+              $signature = Get-AuthenticodeSignature -LiteralPath $package
+              if ($signature.Status -eq [System.Management.Automation.SignatureStatus]::Valid) { continue }
+              Write-Warning "$package is unsigned. SmartScreen reputation warnings may appear."
+            }
+            "Windows package signatures: NOT VERIFIED (no certificate configured). SmartScreen warning may remain." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
 
       - name: Generate updater metadata and verify both Windows packages
         shell: pwsh
