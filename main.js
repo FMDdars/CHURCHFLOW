@@ -521,10 +521,10 @@ async function getProAccessToken() {
 async function proFunction(name, body) {
   const token = await getProAccessToken();
   if (!token) throw new Error('Sign in to your ChurchFlow account first.');
-  const response = await fetch(proConfig.supabaseUrl.replace(/\/$/, '') + '/functions/v1/' + name, {
+  const response = await fetchProServiceResponse(proConfig.supabaseUrl.replace(/\/$/, '') + '/functions/v1/' + name, {
     method: 'POST', headers: { apikey: proConfig.supabaseAnonKey, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(20000)
-  });
+    body: JSON.stringify(body)
+  }, 20000);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || data.message || 'ChurchFlow Pro service request failed.');
   return data;
@@ -532,9 +532,9 @@ async function proFunction(name, body) {
 async function proEntitlement() {
   const token = await getProAccessToken();
   if (!token) return null;
-  const response = await fetch(proConfig.supabaseUrl.replace(/\/$/, '') + '/rest/v1/pro_entitlements?select=plan_id,status,expires_at', {
-    headers: { apikey: proConfig.supabaseAnonKey, Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(15000)
-  });
+  const response = await fetchProServiceResponse(proConfig.supabaseUrl.replace(/\/$/, '') + '/rest/v1/pro_entitlements?select=plan_id,status,expires_at', {
+    headers: { apikey: proConfig.supabaseAnonKey, Authorization: 'Bearer ' + token }
+  }, 15000);
   if (!response.ok) throw new Error('Could not check your ChurchFlow Pro entitlement.');
   const rows = await response.json();
   const item = Array.isArray(rows) ? rows[0] : null;
