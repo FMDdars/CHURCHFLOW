@@ -14,6 +14,7 @@ let supabase = null;
 let currentUser = null;
 let prices = {};
 let entitlement = null;
+let accountPresenceTimer = null;
 
 document.getElementById("accountYear").textContent = String(new Date().getFullYear());
 const invitationTokenFromUrl = new URLSearchParams(window.location.search).get("teamInvite") || "";
@@ -21,6 +22,23 @@ if (/^[A-Za-z0-9_-]{32,160}$/.test(invitationTokenFromUrl)) {
   sessionStorage.setItem("churchflow.pending-team-invite", invitationTokenFromUrl);
 }
 
+function stopAccountPresence() {
+  if (accountPresenceTimer) clearInterval(accountPresenceTimer);
+  accountPresenceTimer = null;
+}
+async function sendAccountPresence() {
+  if (!supabase || !currentUser || document.visibilityState !== "visible") return;
+  try { await supabase.functions.invoke("validate-device", { body: { action: "heartbeat", client: "web" } }); } catch { /* Presence is best-effort and never blocks account access. */ }
+}
+function startAccountPresence(user) {
+  currentUser = user;
+  stopAccountPresence();
+  sendAccountPresence();
+  accountPresenceTimer = setInterval(sendAccountPresence, 45000);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && currentUser) sendAccountPresence();
+});
 function formatAccountDate(value) {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "date unavailable";
@@ -576,6 +594,7 @@ document.getElementById("forgotPassword").addEventListener("click", async () => 
 });
 
 document.getElementById("signOut").addEventListener("click", async () => {
+  stopAccountPresence();
   await supabase.auth.signOut();
   currentUser = null;
   entitlement = null;
@@ -648,10 +667,13 @@ async function start() {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
     const { data } = await supabase.auth.getSession();
-    if (data.session?.user) await showDashboard(data.session.user);
+    if (data.session?.user) { await showDashboard(data.session.user); startAccountPresence(data.session.user); }
     else showNotice("Create an account or sign in to manage your ChurchFlow Pro licence.");
     supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user && dashboardPanel.hidden) showDashboard(session.user).catch((error) => showNotice(error.message, "error"));
+      if (session?.user) {
+        startAccountPresence(session.user);
+        if (dashboardPanel.hidden) showDashboard(session.user).catch((error) => showNotice(error.message, "error"));
+      } else { stopAccountPresence(); currentUser = null; }
     });
 
   } catch (error) {
