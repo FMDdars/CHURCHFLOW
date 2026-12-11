@@ -8,6 +8,7 @@ const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 const checks = [
+  ['Command Centre opens as a dedicated full-screen operator view', html.includes('id="commandCentreExpand"') && fs.readFileSync(path.join(root, 'src/pro-hub.js'), 'utf8').includes('setCommandCentreExpanded(true)') && fs.readFileSync(path.join(root, 'src/styles.css'), 'utf8').includes('.command-centre-panel.is-expanded')],
   ['Command Centre panel and live status controls exist', html.includes('id="commandCentrePanel"') && html.includes('id="commandCentreLiveState"') && html.includes('id="commandCentreLiveItem"') && html.includes('id="commandCentreSlide"')],
   ['Service progress and next-item preparation are wired', html.includes('id="commandCentreServiceProgress"') && html.includes('id="commandCentreNextItem"') && html.includes('id="commandCentrePrepareNext"') && app.includes("addEventListener('click', prepareNextServiceItem)")],
   ['Live controls are wired to the presentation actions', html.includes('id="commandCentreNextSlide"') && html.includes('id="commandCentreGoLive"') && html.includes('id="commandCentreBlackout"') && app.includes("$('#commandCentreNextSlide')?.addEventListener") && app.includes("$('#commandCentreGoLive')?.addEventListener") && app.includes("$('#commandCentreBlackout')?.addEventListener")],
