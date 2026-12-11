@@ -2549,19 +2549,8 @@ $('#disableWebController').onclick = async () => {
 refreshWebControllerSettings();
 window.setInterval(() => { if (!$('#settingsDialog')?.open) return; refreshWebControllerSettings().catch(() => {}); }, 5000);
 
- }
-  catch (error) { $('#cloudControllerStatus').textContent = error.message || 'Could not disable internet control.'; }
-  finally { button.disabled = false; }
-};
-$('#copyCloudControllerCode').onclick = async () => {
-  const code = $('#cloudControllerCode').textContent;
-  if (/^[a-f0-9]{8}$/i.test(code)) { await navigator.clipboard.writeText(code); $('#copyCloudControllerCode').textContent = 'Copied'; }
-};
-window.churchflowDesktop?.onCloudWebControllerStatus?.((state) => {
-  if (state?.error) $('#cloudControllerStatus').textContent = state.error;
-  refreshCloudControllerSettings().catch(() => {});
-});
-refreshCloudControllerSettings();
+
+
 
 
 
