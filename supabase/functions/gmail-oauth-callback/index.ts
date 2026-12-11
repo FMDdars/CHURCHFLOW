@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
     }
     if (!tokens.refresh_token) return html("Google did not return a refresh token. Revoke the ChurchFlow grant in your Google Account permissions, then start authorization again.", 502);
 
-    const profileResponse = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/profile", {
+    const profileResponse = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
       headers: { Authorization: "Bearer " + tokens.access_token },
     });
     const profile = await profileResponse.json();
