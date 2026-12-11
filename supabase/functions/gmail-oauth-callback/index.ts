@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
       headers: { Authorization: "Bearer " + tokens.access_token },
     });
     const profile = await profileResponse.json();
-    if (!profileResponse.ok || String(profile.emailAddress || "").toLowerCase() !== ownerEmail) {
+    if (!profileResponse.ok || String(profile.email || "").toLowerCase() !== ownerEmail) {
       return html("The Google account selected does not match the configured ChurchFlow support mailbox. No connection was saved.", 403);
     }
 
@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
     const aesKey = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["encrypt"]);
     const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aesKey, new TextEncoder().encode(tokens.refresh_token)));
     const { error: saveError } = await admin.from("gmail_oauth_connections").upsert({
-      singleton: true, connected_email: profile.emailAddress, refresh_token_ciphertext: b64(encrypted),
+      singleton: true, connected_email: profile.email, refresh_token_ciphertext: b64(encrypted),
       iv: b64(iv), token_fingerprint: hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(tokens.refresh_token)))).slice(0, 16),
       granted_scope: tokens.scope || "", connected_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     }, { onConflict: "singleton" });
