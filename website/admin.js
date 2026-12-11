@@ -560,6 +560,10 @@ function configureEmailStudio(data){
   }
   action.replaceChildren(new Option("Choose a dashboard action…",""));
   for(const [value,label] of (STUDIO_ACTIONS[data.role]||[])) action.add(new Option(label,value));
+  const messageType=document.getElementById("adminEmailMessageType");
+  messageType.replaceChildren(new Option("Choose an email template…",""));
+  for(const [value,label] of (EMAIL_ACTIONS[data.role]||[])) messageType.add(new Option(label,value));
+  messageType.disabled=!canUseEmail;
   recipient.disabled=!canUseEmail||accounts.length===0;
   action.disabled=!canUseEmail;
   if(!canUseEmail)message(adminEmailStatus,"Email Studio is unavailable for your administrator role or contact-data permissions.",true);
@@ -605,7 +609,11 @@ document.getElementById("adminEmailAction")?.addEventListener("change",()=>{
   else if(isPro)message(adminEmailStatus,"Choose the complimentary Pro duration. ChurchFlow will email the selected account and record the grant.");
   else message(adminEmailStatus,"Choose an action available to your role.");
 });
-document.getElementById("adminEmailMessageType")?.addEventListener("change",()=>{latestEmailContext=null;adminEmailDraftPanel.hidden=true;});
+document.getElementById("adminEmailMessageType")?.addEventListener("change",()=>{
+  latestEmailContext=null;adminEmailDraftPanel.hidden=true;
+  const type=(EMAIL_ACTIONS[snapshot?.role]||[]).find(item=>item[0]===document.getElementById("adminEmailMessageType").value);
+  document.getElementById("adminEmailPurpose").value=type?.[2]||"";
+});
 async function generateAdminEmailDraft(){
   const selected=selectedEmailContext();
   const reason=document.getElementById("adminEmailReason").value.trim();
