@@ -575,6 +575,11 @@ document.getElementById("adminEmailRecipient")?.addEventListener("change",()=>{
   latestEmailContext=null;adminEmailDraftPanel.hidden=true;
   message(adminEmailStatus,selected?"Registered account selected. Choose an action and generate a new draft.":"Choose an account with a verified email address.",!selected);
 });
+for(const id of ["adminEmailReason","adminEmailTimeframe","adminEmailFacts"]){
+  document.getElementById(id)?.addEventListener("input",()=>{
+    if(latestEmailContext){latestEmailContext=null;adminEmailDraftPanel.hidden=true;message(adminEmailStatus,"Email details changed. Generate a fresh draft before sending.");}
+  });
+}
 document.getElementById("adminEmailAction")?.addEventListener("change",()=>{
   latestEmailContext=null;adminEmailDraftPanel.hidden=true;
   const action=(EMAIL_ACTIONS[snapshot?.role]||[]).find(item=>item[0]===document.getElementById("adminEmailAction").value);
