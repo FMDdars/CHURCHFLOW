@@ -323,6 +323,12 @@ if (!adminEmailHtml.includes('id="adminEmailRecipient"') || adminEmailHtml.inclu
 if (!adminEmailJs.includes('STUDIO_ACTIONS') || !adminEmailJs.includes('configureEmailStudio(data)') || !adminEmailJs.includes('recipientUserId:selected.recipientUserId') || !adminEmailJs.includes('adminEmailApplyAccountAction') || !adminEmailJs.includes('adminEmailGrantPro')) problems.push('Email Studio must expose role-scoped dashboard actions and use registered account IDs.');
 if (!adminEmailFunction.includes('emailActionPermissions') || !adminEmailFunction.includes('getUserById(recipientUserId)') || !adminEmailFunction.includes('emailActionPermissions[role]')) problems.push('Email Studio sending must resolve registered recipients and enforce role-scoped actions server-side.');
 
+const adminSubscriptionHtml = adminEmailHtml;
+if (!adminSubscriptionHtml.includes('data-admin-view="subscriptions"') || !adminSubscriptionHtml.includes('id="subscriptionRows"') || !adminSubscriptionHtml.includes('id="statExpiring"')) problems.push('Admin dashboard must expose the Pro subscription overview and expiry indicators.');
+if (!adminEmailJs.includes('function renderSubscriptions(data)') || !adminEmailJs.includes('function changeProAccess(account, status)') || !adminEmailJs.includes('action: "set-pro-access"')) problems.push('Admin dashboard must display subscription expiry and provide audited Pro suspension/restoration controls.');
+if (!adminEmailFunction.includes('action === "set-pro-access"') || !adminEmailFunction.includes('role !== "PRO_CONTROLLER"') || !adminEmailFunction.includes('suspend-pro-access') || !adminEmailFunction.includes('restore-pro-access')) problems.push('Pro access suspension/restoration must be restricted to PRO_CONTROLLER and recorded in the admin audit log.');
+if (!adminEmailFunction.includes('daysRemaining:') || !adminEmailFunction.includes('expiringSoonProAccounts:') || !adminEmailFunction.includes('suspendedProAccounts:')) problems.push('Admin account data must include calculated Pro days remaining and expiry/suspension summary metrics.');
+
 if (problems.length) {
   console.error('ChurchFlow project check FAILED:');
   for (const problem of problems) console.error(` - ${problem}`);
