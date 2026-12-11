@@ -536,6 +536,7 @@ async function reconcileFlutterwaveReturn() {
 
 async function showDashboard(user) {
   currentUser = user;
+  startAccountPresence();
   authPanel.hidden = true;
   dashboardPanel.hidden = false;
   showNotice("");
