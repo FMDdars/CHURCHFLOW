@@ -173,7 +173,7 @@ Deno.serve(async (req) => {
             TextPart: "You've been invited to join " + team.name + " on ChurchFlow as " + role
               + ". Sign in or create a ChurchFlow account using " + email
               + ", verify your email, then accept the invitation: " + inviteUrl.toString()
-              + "\\n\\nThis invitation expires in 7 days. If you were not expecting it, ignore this email.",
+              + "\n\nThis invitation expires in 7 days. If you were not expecting it, ignore this email.",
             HTMLPart: "<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#172033;line-height:1.6'>"
               + "<h2>You're invited to ChurchFlow</h2><p><strong>" + escapeHtml(team.name)
               + "</strong> has invited you to join its team as <strong>" + escapeHtml(role)
