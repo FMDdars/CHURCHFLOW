@@ -17,9 +17,13 @@ let entitlement = null;
 let accountPresenceTimer = null;
 let accountPresenceClientId = sessionStorage.getItem('churchflow.presence.client') || crypto.randomUUID();
 sessionStorage.setItem('churchflow.presence.client', accountPresenceClientId);
+let lastAccountActivityAt = Date.now();
+function markAccountActivity() { lastAccountActivityAt = Date.now(); }
+['pointerdown', 'keydown', 'mousemove', 'touchstart'].forEach((eventName) => document.addEventListener(eventName, markAccountActivity, { passive: true }));
 async function sendAccountPresence(state) {
   if (!supabase || !currentUser) return;
-  try { await supabase.functions.invoke('account-presence', { body: { action: 'heartbeat', clientId: accountPresenceClientId, clientType: 'web', state: state || (document.visibilityState === 'visible' ? 'in-use' : 'idle') } }); } catch { /* Presence must not interrupt account or checkout workflows. */ }
+  const inferredState = document.visibilityState === 'visible' && Date.now() - lastAccountActivityAt < 120000 ? 'in-use' : 'idle';
+  try { await supabase.functions.invoke('account-presence', { body: { action: 'heartbeat', clientId: accountPresenceClientId, clientType: 'web', state: state || inferredState } }); } catch { /* Presence must not interrupt account or checkout workflows. */ }
 }
 function startAccountPresence() {
   if (accountPresenceTimer) clearInterval(accountPresenceTimer);
