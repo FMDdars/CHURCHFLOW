@@ -10,26 +10,10 @@ async function refresh(){
   $('#blankState').textContent=s.liveBlank?'Output is black':'';
   $('#selectedTitle').textContent=s.selectedTitle||'No item selected';
   $('#selectedSlide').textContent=s.slideCount?'Preview slide '+(s.slideIndex+1)+' of '+s.slideCount:'—';
-  renderActivity(s.activity||[],s.controllerRole);
   if(s.livePreview&&!s.liveBlank){$('#livePreviewImage').src=s.livePreview;$('#livePreviewImage').hidden=false;$('#livePreviewStatus').hidden=true;}
   else{$('#livePreviewImage').hidden=true;$('#livePreviewStatus').hidden=false;$('#livePreviewStatus').textContent=s.liveBlank?'Audience output is black.':'Live preview will appear when an output is active.';}
   onlineResults=s.onlineResults||[];onlinePreview=s.onlinePreview||null;if(!onlinePreview?.body)$('#remoteOnlineStatus').textContent=s.onlineStatus||'Search online databases by title or artist.';renderOnlineResults();renderOnlinePreview();
  }catch(e){setConnected(false);clearInterval(poll);clearInterval(libraryPoll);$('#pairError').textContent=e.message;}
-}
-function renderActivity(entries,role){
- const panel=$('#activityPanel'),list=$('#activityList');
- const allowed=['admin','operator'].includes(String(role));
- panel.hidden=!allowed;
- if(!allowed)return;
- list.replaceChildren();
- if(!entries.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='No recent operator activity.';list.append(empty);return;}
- entries.forEach(entry=>{
-  const row=document.createElement('div');row.className='activity-row';
-  const action=document.createElement('strong');action.textContent=String(entry.command||'Command').replace(/[-/]/g,' ').replace(/\b\w/g,char=>char.toUpperCase());
-  const actor=document.createElement('span');actor.textContent=String(entry.operator||'Operator')+' · '+String(entry.role||'');
-  const time=document.createElement('time');const date=new Date(entry.issuedAt);time.textContent=Number.isNaN(date.getTime())?'':date.toLocaleTimeString();
-  const details=document.createElement('div');details.append(action,actor);row.append(details,time);list.append(row);
- });
 }
 async function refreshLibrary(){
  try{

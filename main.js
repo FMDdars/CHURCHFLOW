@@ -1897,26 +1897,171 @@ const controllerSessions = new Map();
 const CONTROLLER_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 let controllerQrDataUrl = null;
 const controllerPairAttempts = new Map();
-const controllerActivity = [];
-function controllerAccepted(response, session, command) {
-  if (session && ['admin', 'operator'].includes(String(session.role))) {
-    controllerActivity.unshift({ command: String(command || 'command').slice(0, 64), operator: String(session.name || 'Operator').slice(0, 48), role: session.role, issuedAt: new Date().toISOString() });
-    if (controllerActivity.length > 12) controllerActivity.length = 12;
-  }
-  return controllerJson(response, 202, { accepted: true });
-}
 let controllerState = { connected: false, updatedAt: 0 };
 const CONTROLLER_PORT = 47821;
 const CONTROLLER_COMMANDS = new Set(['previous', 'next', 'go-live', 'blackout', 'clear']);
 const CONTROLLER_ROLES = ['admin', 'operator', 'pastor', 'viewer'];
 const CLOUD_REMOTE_SESSION_PATH = () => path.join(app.getPath('userData'), 'churchflow-cloud-remote-session.bin');
+let cloudRemoteTimer = null;
+let cloudRemoteBusy = false;
+let cloudRemoteHost = null;
+let cloudRemoteQrDataUrl = null;
+const CLOUD_REMOTE_CONTROLLER_URL = 'https://fmddars.github.io/CHURCHFLOW/remote-controller.html';
+function readCloudRemoteHost() {
+  if (!safeStorage.isEncryptionAvailable()) return null;
+  try { return JSON.parse(safeStorage.decryptString(fs.readFileSync(CLOUD_REMOTE_SESSION_PATH()))); } catch { return null; }
+}
+function writeCloudRemoteHost(value) {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows secure storage is unavailable. Internet control cannot safely store its host token.');
+  fs.mkdirSync(path.dirname(CLOUD_REMOTE_SESSION_PATH()), { recursive: true });
+  fs.writeFileSync(CLOUD_REMOTE_SESSION_PATH(), safeStorage.encryptString(JSON.stringify(value)), { mode: 0o600 });
+}
 function clearCloudRemoteHost() {
   try { fs.rmSync(CLOUD_REMOTE_SESSION_PATH(), { force: true }); } catch { /* already removed */ }
 }
-// Remove any saved Internet-controller host token from older installations.
-// ChurchFlow now offers local-network pairing only.
+function cloudRemoteSnapshot() {
+  const library = controllerState.items || [];
+  const selected = library.find((item) => item.id === controllerState.selectedId);
+  const compactItems = [...(selected ? [selected] : []), ...library.filter((item) => item.id !== controllerState.selectedId)].slice(0, 15);
+  const songBody = String(controllerState.selectedSongBody || '');
+  return {
+    liveTitle: controllerState.liveTitle || '',
+    liveIndex: controllerState.liveIndex || 0,
+    slideCount: controllerState.liveSlideCount || controllerState.slideCount || 0,
+    liveBlank: Boolean(controllerState.liveBlank),
+    selectedTitle: controllerState.selectedTitle || '',
+    selectedId: controllerState.selectedId || '',
+    slideIndex: controllerState.slideIndex || 0,
+    items: compactItems,
+    service: (controllerState.service || []).slice(0, 40),
+    serviceTruncated: (controllerState.service || []).length > 40,
+    selectedSlides: (controllerState.selectedSlides || []).slice(0, 8).map((slide) => ({ text: String(slide.text || '').slice(0, 160) })),
+    selectedSongBody: songBody.slice(0, 4000),
+    selectedSongBodyTruncated: songBody.length > 4000,
+    selectedSongStyle: controllerState.selectedSongStyle || {},
+    onlineResults: (controllerState.onlineResults || []).slice(0, 4),
+    onlineStatus: String(controllerState.onlineStatus || '').slice(0, 240),
+    onlinePreview: controllerState.onlinePreview ? { title: String(controllerState.onlinePreview.title || '').slice(0, 160), artist: String(controllerState.onlinePreview.artist || '').slice(0, 120), source: String(controllerState.onlinePreview.source || '').slice(0, 80) } : null,
+    outputMode: controllerState.outputMode || 'full',
+    lines: controllerState.lines || 4,
+    ndiActive: Boolean(controllerState.ndiActive),
+    updatedAt: controllerState.updatedAt || Date.now()
+  };
+}
+async function cloudRemoteHostRequest(action, body = {}) {
+  if (!cloudRemoteHost?.hostToken) throw new Error('Internet controller host is not registered.');
+  const response = await fetch(proConfig.supabaseUrl.replace(/\/$/, '') + '/functions/v1/remote-control', {
+    method: 'POST',
+    headers: { apikey: proConfig.supabaseAnonKey, 'Content-Type': 'application/json', 'x-churchflow-host-token': cloudRemoteHost.hostToken },
+    body: JSON.stringify({ action, ...body }),
+    signal: AbortSignal.timeout(12000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || 'Internet controller relay request failed.');
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+async function executeCloudRemoteCommand(command) {
+  const payload = command?.payload && typeof command.payload === 'object' ? command.payload : {};
+  const allowed = new Set(['previous','next','go-live','blackout','clear','select','service-add','service-reorder','settings','select-slide','go-live-slide','open-display','choose-background','start-ndi','stop-ndi','import-powerpoint','online-search','online-select','online-add','song-save']);
+  if (!allowed.has(command?.command)) return { accepted: false, error: 'Unsupported command.' };
+  if (!mainWindow || mainWindow.isDestroyed()) return { accepted: false, error: 'ChurchFlow is not ready.' };
+  let event;
+  switch (command.command) {
+    case 'previous': case 'next': case 'go-live': case 'blackout': case 'clear':
+      event = command.command; break;
+    case 'select':
+      event = { type: 'select', id: String(payload.id || '').slice(0, 100) }; break;
+    case 'service-add':
+      event = { type: 'service-add', id: String(payload.id || '').slice(0, 100) }; break;
+    case 'service-reorder':
+      if (!Array.isArray(payload.ids) || payload.ids.length > 200) return { accepted: false, error: 'Invalid service order.' };
+      event = { type: 'service-reorder', ids: payload.ids.map((id) => String(id).slice(0, 100)) }; break;
+    case 'settings':
+      if (!['full','lower-third'].includes(payload.outputMode) || !Number.isInteger(payload.lines) || payload.lines < 1 || payload.lines > 8) return { accepted: false, error: 'Invalid output settings.' };
+      event = { type: 'settings', outputMode: payload.outputMode, lines: payload.lines }; break;
+    case 'select-slide': case 'go-live-slide':
+      if (!Number.isInteger(payload.index) || payload.index < 0 || payload.index > 199) return { accepted: false, error: 'Invalid slide index.' };
+      event = { type: command.command, index: payload.index }; break;
+    case 'open-display': case 'choose-background': case 'start-ndi': case 'stop-ndi': case 'import-powerpoint':
+      event = { type: 'click', id: ({'open-display':'openDisplay','choose-background':'chooseBackground','start-ndi':'startNdi','stop-ndi':'stopNdi','import-powerpoint':'importPowerPoint'})[command.command] }; break;
+    case 'online-search':
+      event = { type: 'online-search', query: String(payload.query || '').slice(0, 100) }; break;
+    case 'online-select':
+      event = { type: 'online-select', id: String(payload.id || '').slice(0, 100), provider: String(payload.provider || '').slice(0, 40) }; break;
+    case 'online-add':
+      event = { type: 'online-add' }; break;
+    case 'song-save':
+      event = { type: 'song-save', id: String(payload.id || '').slice(0, 100), title: String(payload.title || '').slice(0, 120), body: String(payload.body || '').slice(0, 100000), lyricsStyle: payload.lyricsStyle && typeof payload.lyricsStyle === 'object' ? payload.lyricsStyle : {} }; break;
+  }
+  mainWindow.webContents.send('churchflow:controller-command', event);
+  return { accepted: true };
+}
+async function pollCloudRemoteHost() {
+  if (cloudRemoteBusy || !cloudRemoteHost?.hostToken) return;
+  cloudRemoteBusy = true;
+  try {
+    const result = await cloudRemoteHostRequest('host-poll', { state: cloudRemoteSnapshot() });
+    for (const command of result.commands || []) {
+      let outcome;
+      try { outcome = await executeCloudRemoteCommand(command); }
+      catch (error) { outcome = { accepted: false, error: String(error?.message || error).slice(0, 240) }; }
+      await cloudRemoteHostRequest('host-ack', { commandId: command.id, result: outcome || { accepted: false } });
+    }
+    cloudRemoteHost.lastSeenAt = Date.now();
+  } catch (error) {
+    if ([401, 403].includes(error.status) || /expired or been revoked|Host authentication required|presentation host|Pro entitlement/i.test(error.message || '')) {
+      cloudRemoteHost = null; clearCloudRemoteHost();
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('churchflow:cloud-controller-status', { running: false, error: 'The cloud host session expired or was revoked. Enable internet control again.' });
+    } else console.warn('Cloud Web Controller polling failed:', error.message);
+  } finally { cloudRemoteBusy = false; }
+}
+function startCloudRemotePolling() {
+  if (cloudRemoteTimer) clearInterval(cloudRemoteTimer);
+  cloudRemoteTimer = setInterval(pollCloudRemoteHost, 2500);
+  pollCloudRemoteHost().catch(() => {});
+}
+async function startCloudRemoteHost() {
+  const access = await checkProFeatureAccess('remote-operator-management');
+  if (!access.allowed) {
+    const reason = access.reason || 'licence-unavailable';
+    if (reason === 'device-not-activated') throw new Error('This computer is not activated for ChurchFlow Pro. Sign in with the Pro account, then choose “Activate this computer” in Settings → ChurchFlow account & Pro licence.');
+    if (reason === 'verification-unavailable') throw new Error('ChurchFlow could not verify this computer’s Pro licence. Check your internet connection and try again. ' + String(access.message || ''));
+    if (reason === 'not-configured') throw new Error('ChurchFlow Pro account services are not configured in this installation. Install the latest official ChurchFlow build or contact support.');
+    throw new Error('Internet control is locked until this computer has a verified, active ChurchFlow Pro licence and device activation. Open Settings → ChurchFlow account & Pro licence to check your account.');
+  }
+  const registration = await proFunction('remote-control', { action: 'host-register', deviceId: getProDeviceId() });
+  if (!registration.hostToken || !registration.sessionId || !registration.pairingCode) throw new Error('The cloud relay returned an incomplete host registration.');
+  cloudRemoteHost = { hostToken: registration.hostToken, sessionId: registration.sessionId, expiresAt: registration.expiresAt, pairingCode: registration.pairingCode, pairingExpiresAt: registration.pairingExpiresAt };
+  const controllerUrl = new URL(CLOUD_REMOTE_CONTROLLER_URL); controllerUrl.searchParams.set('code', registration.pairingCode);
+  cloudRemoteQrDataUrl = await QRCode.toDataURL(controllerUrl.toString(), { errorCorrectionLevel: 'M', margin: 1, width: 240 });
+  writeCloudRemoteHost(cloudRemoteHost);
+  startCloudRemotePolling();
+  return cloudRemoteStatus();
+}
+async function stopCloudRemoteHost() {
+  const saved = cloudRemoteHost || readCloudRemoteHost();
+  if (saved?.hostToken) {
+    cloudRemoteHost = saved;
+    try { await cloudRemoteHostRequest('host-unregister'); } catch (error) { console.warn('Cloud host unregister failed:', error.message); }
+  }
+  if (cloudRemoteTimer) clearInterval(cloudRemoteTimer);
+  cloudRemoteTimer = null; cloudRemoteBusy = false; cloudRemoteHost = null; cloudRemoteQrDataUrl = null; clearCloudRemoteHost();
+  return cloudRemoteStatus();
+}
+function cloudRemoteStatus() {
+  const saved = cloudRemoteHost || readCloudRemoteHost();
+  return { running: Boolean(saved?.hostToken), sessionId: saved?.sessionId || null, pairingCode: saved?.pairingCode || null, pairingExpiresAt: saved?.pairingExpiresAt || null, expiresAt: saved?.expiresAt || null, lastSeenAt: saved?.lastSeenAt || null, qrDataUrl: cloudRemoteQrDataUrl };
+}
 async function resumeCloudRemoteHost() {
-  clearCloudRemoteHost();
+  const saved = readCloudRemoteHost();
+  if (!saved?.hostToken || !saved?.sessionId || new Date(saved.expiresAt || 0).getTime() <= Date.now()) { clearCloudRemoteHost(); return; }
+  cloudRemoteHost = saved;
+  if (saved.pairingCode) { const url = new URL(CLOUD_REMOTE_CONTROLLER_URL); url.searchParams.set('code', saved.pairingCode); cloudRemoteQrDataUrl = await QRCode.toDataURL(url.toString(), { errorCorrectionLevel: 'M', margin: 1, width: 240 }); }
+  startCloudRemotePolling();
 }
 
 function controllerSessionSummaries() {
@@ -2030,7 +2175,6 @@ async function startControllerServer() {
           livePreview: controllerState.livePreview,
           controllerRole: controllerSession.role,
           controllerName: controllerSession.name,
-          activity: ['admin', 'operator'].includes(String(controllerSession.role)) ? controllerActivity.slice(0, 12) : [],
           ...(monitor ? {} : {
             selectedTitle: controllerState.selectedTitle,
             selectedId: controllerState.selectedId,
@@ -2057,7 +2201,7 @@ async function startControllerServer() {
         if (!Number.isInteger(index) || index < 0 || index >= (controllerState.selectedSlides || []).length) return controllerJson(response, 400, { error: 'Invalid song slide.' });
         if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
         mainWindow.webContents.send('churchflow:controller-command', { type: 'select-slide', index });
-        return controllerAccepted(response, controllerSession, pathname.slice(5));
+        return controllerJson(response, 202, { accepted: true });
       }
       if (request.method === 'POST' && pathname === '/api/slide/live') {
         const body = await readControllerBody(request);
@@ -2065,7 +2209,7 @@ async function startControllerServer() {
         if (!Number.isInteger(index) || index < 0 || index >= (controllerState.selectedSlides || []).length) return controllerJson(response, 400, { error: 'Invalid song slide.' });
         if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
         mainWindow.webContents.send('churchflow:controller-command', { type: 'go-live-slide', index });
-        return controllerAccepted(response, controllerSession, pathname.slice(5));
+        return controllerJson(response, 202, { accepted: true });
       }
       if (request.method === 'POST' && pathname === '/api/song/save') {
         const body = await readControllerBody(request);
@@ -2083,7 +2227,7 @@ async function startControllerServer() {
         const lyricsStyle = { fontFamily, fontSize, fontColor, textAlign, verticalPosition, horizontalPosition, bold: Boolean(style.bold), italic: Boolean(style.italic) };
         if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
         mainWindow.webContents.send('churchflow:controller-command', { type: 'song-save', id, title, body: lyrics, lyricsStyle });
-        return controllerAccepted(response, controllerSession, pathname.slice(5));
+        return controllerJson(response, 202, { accepted: true });
       }
       if (request.method === 'POST' && pathname === '/api/online/search') {
         const body = await readControllerBody(request);
@@ -2091,7 +2235,7 @@ async function startControllerServer() {
         if (query.length < 2 || query.length > 100) return controllerJson(response, 400, { error: 'Enter between 2 and 100 characters to search.' });
         if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
         mainWindow.webContents.send('churchflow:controller-command', { type: 'online-search', query });
-        return controllerAccepted(response, controllerSession, pathname.slice(5));
+        return controllerJson(response, 202, { accepted: true });
       }
       if (request.method === 'POST' && pathname === '/api/online/select') {
         const body = await readControllerBody(request);
@@ -2099,13 +2243,13 @@ async function startControllerServer() {
         if (!candidate) return controllerJson(response, 404, { error: 'Online search result is no longer available. Search again.' });
         if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
         mainWindow.webContents.send('churchflow:controller-command', { type: 'online-select', id: candidate.id, provider: candidate.provider });
-        return controllerAccepted(response, controllerSession, pathname.slice(5));
+        return controllerJson(response, 202, { accepted: true });
       }
       if (request.method === 'POST' && pathname === '/api/online/add') {
         if (!controllerState.onlinePreview) return controllerJson(response, 409, { error: 'Preview an online song first.' });
         if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
         mainWindow.webContents.send('churchflow:controller-command', { type: 'online-add' });
-        return controllerAccepted(response, controllerSession, pathname.slice(5));
+        return controllerJson(response, 202, { accepted: true });
       }
       if (request.method === 'POST' && pathname === '/api/action') {
         const body = await readControllerBody(request);
@@ -2113,28 +2257,28 @@ async function startControllerServer() {
         if (!allowed.includes(body.action)) return controllerJson(response, 400, { error: 'Unsupported action.' });
         if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
         mainWindow.webContents.send('churchflow:controller-command', { type: 'click', id: body.action });
-        return controllerAccepted(response, controllerSession, pathname.slice(5));
+        return controllerJson(response, 202, { accepted: true });
       }
       if (request.method === 'POST' && pathname === '/api/settings') {
         const body = await readControllerBody(request);
         if (!['full', 'lower-third'].includes(body.outputMode) || !Number.isInteger(body.lines) || body.lines < 1 || body.lines > 8) return controllerJson(response, 400, { error: 'Invalid output settings.' });
         if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
         mainWindow.webContents.send('churchflow:controller-command', { type: 'settings', outputMode: body.outputMode, lines: body.lines });
-        return controllerAccepted(response, controllerSession, pathname.slice(5));
+        return controllerJson(response, 202, { accepted: true });
       }
       if (request.method === 'POST' && pathname === '/api/select') {
         const body = await readControllerBody(request);
         if (!controllerState.items?.some((item) => item.id === body.id)) return controllerJson(response, 404, { error: 'Library item not found.' });
         if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
         mainWindow.webContents.send('churchflow:controller-command', { type: 'select', id: body.id });
-        return controllerAccepted(response, controllerSession, pathname.slice(5));
+        return controllerJson(response, 202, { accepted: true });
       }
       if (request.method === 'POST' && pathname === '/api/service/add') {
         const body = await readControllerBody(request);
         if (!controllerState.items?.some((item) => item.id === body.id)) return controllerJson(response, 404, { error: 'Library item not found.' });
         if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
         mainWindow.webContents.send('churchflow:controller-command', { type: 'service-add', id: body.id });
-        return controllerAccepted(response, controllerSession, pathname.slice(5));
+        return controllerJson(response, 202, { accepted: true });
       }
       if (request.method === 'POST' && pathname === '/api/service/reorder') {
         const body = await readControllerBody(request);
@@ -2142,7 +2286,7 @@ async function startControllerServer() {
         if (!Array.isArray(body.ids) || body.ids.length !== current.length || new Set(body.ids).size !== current.length || body.ids.some((id) => !current.includes(id))) return controllerJson(response, 400, { error: 'Invalid service order.' });
         if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
         mainWindow.webContents.send('churchflow:controller-command', { type: 'service-reorder', ids: body.ids });
-        return controllerAccepted(response, controllerSession, pathname.slice(5));
+        return controllerJson(response, 202, { accepted: true });
       }
       if (request.method === 'POST' && pathname === '/api/command') {
         const body = await readControllerBody(request);
@@ -2150,7 +2294,7 @@ async function startControllerServer() {
         if (!controllerAccess.canRunCommand(controllerSession.role, body.command)) return controllerJson(response, 403, { error: 'Your assigned role cannot run this command.' });
         if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
         mainWindow.webContents.send('churchflow:controller-command', body.command);
-        return controllerAccepted(response, controllerSession, body.command);
+        return controllerJson(response, 202, { accepted: true });
       }
       return controllerJson(response, 404, { error: 'Not found.' });
     } catch (error) {
@@ -2184,11 +2328,14 @@ async function startControllerServer() {
 }
 function stopControllerServer() {
   for (const server of controllerServers) { try { server.close(); } catch { /* already stopped */ } }
-  controllerServers = []; controllerPairCodes = null; controllerSessions.clear(); controllerActivity.length = 0; controllerQrDataUrl = null; controllerPairAttempts.clear();
+  controllerServers = []; controllerPairCodes = null; controllerSessions.clear(); controllerQrDataUrl = null; controllerPairAttempts.clear();
   return { running: false };
 }
 
 ipcMain.handle('churchflow:controller-start', startControllerServer);
+ipcMain.handle('churchflow:cloud-controller-start', startCloudRemoteHost);
+ipcMain.handle('churchflow:cloud-controller-stop', stopCloudRemoteHost);
+ipcMain.handle('churchflow:cloud-controller-status', () => cloudRemoteStatus());
 ipcMain.handle('churchflow:controller-stop', stopControllerServer);
 ipcMain.handle('churchflow:controller-status', () => controllerStatusPayload(controllerServers.length > 0));
 ipcMain.handle('churchflow:controller-revoke-session', (_event, sessionId) => {
@@ -2246,7 +2393,7 @@ app.whenReady().then(() => {
   if (!hasSingleInstanceLock) return;
   createWindow();
   if (mainWindow) mainWindow.webContents.once('did-finish-load', () => {
-    resumeCloudRemoteHost().catch((error) => console.warn('Could not clear retired Internet-controller state:', error.message));
+    resumeCloudRemoteHost().catch((error) => console.warn('Could not resume cloud controller host:', error.message));
   });
   if (app.isPackaged) {
     setTimeout(() => checkForUpdatesWithRetry().catch((error) => publishUpdateState('error', { message: error.message })), 5000);
@@ -2259,6 +2406,7 @@ app.on('before-quit', () => {
   obsClient = null;
   if (rtmpStudioProcess) { try { rtmpStudioProcess.kill(); } catch { /* exiting */ } rtmpStudioProcess = null; }
   stopControllerServer();
+  if (cloudRemoteTimer) clearInterval(cloudRemoteTimer);
   if (ndiTimer) clearInterval(ndiTimer);
   if (ndiNative) { try { ndiNative.close(); } catch { /* exiting */ } }
 });
