@@ -684,3 +684,31 @@ html.command-centre-open,html.command-centre-open body{overflow:hidden}
  .live-buttons{display:grid;grid-template-columns:1fr 1fr;width:100%}
  .command-centre-panel .command-centre-grid{grid-template-columns:1fr 1fr}
 }
+
+
+/* Unified native select styling — ChurchFlow desktop */
+select,
+select:where(:not([multiple])) {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 38px;
+  padding: 9px 38px 9px 12px;
+  border: 1px solid var(--border-soft, #344158);
+  border-radius: 10px;
+  color: var(--text-primary, #e9edf6);
+  background-color: var(--surface-dark, #0d1524);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2398add0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 14px;
+  font: inherit;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+select:hover:not(:disabled) { border-color: #607db4; background-color: #14223a; }
+select:focus-visible { outline: none; border-color: var(--accent-light, #91a5ff); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #526fe5) 24%, transparent); }
+select:disabled { opacity: .55; cursor: not-allowed; }
+select option, select optgroup { color: #e9edf6; background: #111c2e; }
+select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appearance: auto; padding: 9px 12px; background-image: none; cursor: default; }
+@media (prefers-reduced-motion: reduce) { select { transition: none; } }
