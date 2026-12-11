@@ -446,7 +446,7 @@ Deno.serve(async (req) => {
   }
 
   const now = Date.now();
-  const accounts = users.map((user) => {
+  const accounts: any[] = users.map((user) => {
     const entitlement = entitlementsByUser.get(user.id);
     const activePro = entitlement?.status === "active" &&
       (!entitlement.expires_at || new Date(entitlement.expires_at).getTime() > now);
@@ -471,6 +471,30 @@ Deno.serve(async (req) => {
     return { ...profile, email: user.email || "" };
   }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 
+  const { data: presenceRows } = await admin.from("churchflow_account_presence")
+    .select("user_id,client_type,activity_state,last_seen_at").order("last_seen_at", { ascending: false }).limit(5000);
+  const presenceByUser = new Map<string, { status: string; lastSeenAt: string | null; activeSessions: number; clientTypes: string[] }>();
+  for (const row of presenceRows || []) {
+    const lastSeen = new Date(row.last_seen_at).getTime();
+    const online = Number.isFinite(lastSeen) && now - lastSeen <= 90_000;
+    const previous = presenceByUser.get(row.user_id) || { status: "OFFLINE", lastSeenAt: null, activeSessions: 0, clientTypes: [] };
+    if (online) {
+      previous.activeSessions += 1;
+      if (row.activity_state === "in-use") previous.status = "IN_USE";
+      else if (previous.status !== "IN_USE" && row.activity_state === "idle") previous.status = "IDLE";
+      if (row.client_type && !previous.clientTypes.includes(row.client_type)) previous.clientTypes.push(row.client_type);
+    }
+    if (!previous.lastSeenAt || lastSeen > new Date(previous.lastSeenAt).getTime()) previous.lastSeenAt = row.last_seen_at;
+    presenceByUser.set(row.user_id, previous);
+  }
+  for (const account of accounts) {
+    const presence = presenceByUser.get(account.id) || { status: "OFFLINE", lastSeenAt: null, activeSessions: 0, clientTypes: [] };
+    account.presence = presence.status;
+    account.presenceLastSeenAt = presence.lastSeenAt;
+    account.activeSessions = presence.activeSessions;
+    account.presenceClients = presence.clientTypes;
+  }
+
   const activeProCount = accounts.filter((item) => item.licenceStatus === "ACTIVE").length;
   const verifiedCount = accounts.filter((item) => item.emailVerified).length;
   const newAccounts = accounts.filter((item) => now - new Date(String(item.createdAt)).getTime() <= 30 * 86400000).length;
@@ -483,6 +507,8 @@ Deno.serve(async (req) => {
     activeDevices: deviceCount || 0,
     expiringSoonProAccounts: accounts.filter((item) => item.licenceStatus === "ACTIVE" && item.expiresAt && item.daysRemaining !== null && item.daysRemaining > 0 && item.daysRemaining <= 30).length,
     suspendedProAccounts: accounts.filter((item) => item.licenceStatus === "SUSPENDED").length,
+    onlineAccounts: accounts.filter((item) => ["IN_USE", "IDLE"].includes(item.presence)).length,
+    inUseAccounts: accounts.filter((item) => item.presence === "IN_USE").length,
   };
 
   const result: Record<string, unknown> = { role, permissions: {

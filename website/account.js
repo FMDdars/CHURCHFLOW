@@ -14,6 +14,27 @@ let supabase = null;
 let currentUser = null;
 let prices = {};
 let entitlement = null;
+let accountPresenceTimer = null;
+let accountPresenceClientId = sessionStorage.getItem('churchflow.presence.client') || crypto.randomUUID();
+sessionStorage.setItem('churchflow.presence.client', accountPresenceClientId);
+let lastAccountActivityAt = Date.now();
+function markAccountActivity() { lastAccountActivityAt = Date.now(); }
+['pointerdown', 'keydown', 'mousemove', 'touchstart'].forEach((eventName) => document.addEventListener(eventName, markAccountActivity, { passive: true }));
+async function sendAccountPresence(state) {
+  if (!supabase || !currentUser) return;
+  const inferredState = document.visibilityState === 'visible' && Date.now() - lastAccountActivityAt < 120000 ? 'in-use' : 'idle';
+  try { await supabase.functions.invoke('account-presence', { body: { action: 'heartbeat', clientId: accountPresenceClientId, clientType: 'web', state: state || inferredState } }); } catch { /* Presence must not interrupt account or checkout workflows. */ }
+}
+function startAccountPresence() {
+  if (accountPresenceTimer) clearInterval(accountPresenceTimer);
+  if (!currentUser) return;
+  sendAccountPresence();
+  accountPresenceTimer = setInterval(() => sendAccountPresence(), 30000);
+}
+document.addEventListener('visibilitychange', () => sendAccountPresence(document.visibilityState === 'visible' ? 'in-use' : 'idle'));
+window.addEventListener('focus', () => sendAccountPresence('in-use'));
+window.addEventListener('blur', () => sendAccountPresence('idle'));
+window.addEventListener('pagehide', () => { if (accountPresenceTimer) clearInterval(accountPresenceTimer); sendAccountPresence('offline'); });
 
 document.getElementById("accountYear").textContent = String(new Date().getFullYear());
 const invitationTokenFromUrl = new URLSearchParams(window.location.search).get("teamInvite") || "";
@@ -519,6 +540,7 @@ async function reconcileFlutterwaveReturn() {
 
 async function showDashboard(user) {
   currentUser = user;
+  startAccountPresence();
   authPanel.hidden = true;
   dashboardPanel.hidden = false;
   showNotice("");

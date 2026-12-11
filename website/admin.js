@@ -8,6 +8,23 @@ let supabase = null;
 let snapshot = null;
 let filteredAccounts = [];
 let passwordRecoveryActive = false;
+let adminPresenceTimer = null;
+let adminPresenceLastActivity = Date.now();
+const adminPresenceClientId = sessionStorage.getItem('churchflow.admin-presence.client') || crypto.randomUUID();
+sessionStorage.setItem('churchflow.admin-presence.client', adminPresenceClientId);
+function markAdminPresenceActivity() { adminPresenceLastActivity = Date.now(); }
+['pointerdown','keydown','mousemove','touchstart'].forEach((name) => document.addEventListener(name, markAdminPresenceActivity, { passive: true }));
+async function sendAdminPresence(state) {
+  if (!supabase) return;
+  const inferred = document.visibilityState === 'visible' && document.hasFocus() && Date.now() - adminPresenceLastActivity < 120000 ? 'in-use' : 'idle';
+  try { await supabase.functions.invoke('account-presence', { body: { action: 'heartbeat', clientId: adminPresenceClientId, clientType: 'web', state: state || inferred } }); } catch { /* Presence is best-effort. */ }
+}
+function startAdminPresence() {
+  if (adminPresenceTimer) clearInterval(adminPresenceTimer);
+  sendAdminPresence();
+  adminPresenceTimer = setInterval(() => sendAdminPresence(), 30000);
+}
+window.addEventListener('pagehide', () => { if (adminPresenceTimer) clearInterval(adminPresenceTimer); sendAdminPresence('offline'); });
 
 function message(element, text, error = false) {
   element.textContent = text || "";
@@ -29,7 +46,7 @@ function renderAccounts() {
   if (!rows.length) {
     const tr = document.createElement("tr");
     const td = node("td", "No matching accounts found.");
-    td.colSpan = 8; tr.append(td); body.append(tr);
+    td.colSpan = 9; tr.append(td); body.append(tr);
   }
   for (const account of rows) {
     const tr = document.createElement("tr");
@@ -37,6 +54,11 @@ function renderAccounts() {
     identity.append(node("strong", account.name || "ChurchFlow account"), node("small", account.email || "Email unavailable"));
     tr.append(identity, node("td", date(account.createdAt)), node("td", date(account.lastSignInAt)));
     tr.append(node("td", account.accountType, "status-pill"), node("td", account.licenceStatus), node("td", account.plan || "—"), node("td", account.expiresAt ? date(account.expiresAt) + " · " + (account.daysRemaining > 0 ? account.daysRemaining + " days left" : "Expired") : (account.licenceStatus === "ACTIVE" ? "No scheduled expiry" : "—")));
+    const presence = account.presence || "OFFLINE";
+    const presenceLabel = presence === "IN_USE" ? "In use" : presence === "IDLE" ? "Online · idle" : "Offline";
+    const presenceCell = node("td", presenceLabel, "presence-status presence-" + presence.toLowerCase().replace("_", "-"));
+    if (account.presenceLastSeenAt) presenceCell.title = "Last heartbeat " + new Date(account.presenceLastSeenAt).toLocaleString() + (account.activeSessions ? " · " + account.activeSessions + " active session(s)" : "");
+    tr.append(presenceCell);
     const actions = document.createElement("td");
     if (snapshot?.permissions?.manageAdminRoles === true) {
       const manage = node("button", "Manage", "account-manage-button");
@@ -61,6 +83,8 @@ function renderDashboard(data) {
   document.getElementById("statDevices").textContent = data.summary.activeDevices.toLocaleString();
   document.getElementById("statExpiring").textContent = (data.summary.expiringSoonProAccounts || 0).toLocaleString();
   document.getElementById("statSuspended").textContent = (data.summary.suspendedProAccounts || 0).toLocaleString();
+  document.getElementById("statOnline").textContent = Number(data.summary.onlineAccounts || 0).toLocaleString();
+  document.getElementById("statInUse").textContent = Number(data.summary.inUseAccounts || 0).toLocaleString();
   filteredAccounts = data.accounts;
   renderAccounts();
   renderSubscriptions(data);
@@ -242,6 +266,7 @@ document.getElementById("modalGrantProForm").addEventListener("submit", async (e
 async function loadDashboard() {
   const data = await invokeAdmin({ action: "dashboard" });
   root.hidden = false; loginPanel.hidden = true;
+  startAdminPresence();
   renderDashboard(data);
   message(notice, "");
 }
@@ -339,6 +364,9 @@ document.getElementById("adminSavePassword").addEventListener("click", async () 
 });
 
 document.getElementById("adminSignOut").addEventListener("click", async () => {
+  await sendAdminPresence('offline');
+  if (adminPresenceTimer) clearInterval(adminPresenceTimer);
+  adminPresenceTimer = null;
   await supabase.auth.signOut(); snapshot = null; root.hidden = true; loginPanel.hidden = false;
 });
 document.getElementById("accountSearch").addEventListener("input", (event) => {
@@ -496,6 +524,12 @@ document.getElementById("accountActionForm").addEventListener("submit", async (e
 });
 
 start().catch((error) => message(loginMessage, error.message, true));
+
+// Refresh account presence automatically while the administrator dashboard is visible.
+setInterval(() => {
+  if (root.hidden || document.visibilityState !== 'visible' || document.activeElement?.matches('input,textarea,select')) return;
+  loadDashboard().catch((error) => console.warn('ChurchFlow presence refresh failed:', error));
+}, 30000);
 
 
 // Dashboard workspace navigation: keep all existing permission checks and actions intact.

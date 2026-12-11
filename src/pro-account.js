@@ -37,6 +37,13 @@
         : ' · No active Pro licence on this account.'));
   };
   const refresh = async () => { try { const account = await desktop.getProAccountStatus(); render(account); window.dispatchEvent(new CustomEvent('churchflow:pro-status-updated', { detail: account })); } catch (error) { show(error.message || 'Could not load account status.', true); window.dispatchEvent(new CustomEvent('churchflow:pro-status-updated', { detail: null })); } };
+  const sendPresence = async () => { try { await desktop.presenceHeartbeat(document.visibilityState === 'visible' && document.hasFocus() ? 'in-use' : 'idle'); } catch { /* Presence must never interrupt presenting. */ } };
+  sendPresence();
+  const presenceTimer = window.setInterval(sendPresence, 30000);
+  document.addEventListener('visibilitychange', sendPresence);
+  window.addEventListener('focus', sendPresence);
+  window.addEventListener('blur', sendPresence);
+  window.addEventListener('beforeunload', () => { window.clearInterval(presenceTimer); desktop.presenceHeartbeat('offline').catch(() => {}); });
   signInForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const button = signInForm.querySelector('button[type="submit"]'); button.disabled = true;
@@ -51,7 +58,7 @@
     } catch (error) { show(error.message || 'Sign-in failed.', true); }
     finally { button.disabled = false; }
   });
-  signOut.addEventListener('click', async () => { await desktop.proSignOut(); await refresh(); });
+  signOut.addEventListener('click', async () => { try { await desktop.presenceHeartbeat('offline'); } catch {} await desktop.proSignOut(); await refresh(); });
   activate.addEventListener('click', async () => {
     activate.disabled = true; show('Activating this computer…');
     try { const result = await desktop.proActivateDevice(); show(result.message || 'This computer is activated for ChurchFlow Pro.'); await refresh(); }

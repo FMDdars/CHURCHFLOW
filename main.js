@@ -1331,6 +1331,10 @@ ipcMain.handle('churchflow:pro-activate-device', async () => {
   return { ...result, message: 'This computer is activated for ChurchFlow Pro.' };
 });
 ipcMain.handle('churchflow:pro-validate-device', async () => proFunction('validate-device', { deviceId: getProDeviceId() }));
+ipcMain.handle('churchflow:presence-heartbeat', async (_event, state) => {
+  const activityState = ['in-use', 'idle', 'offline'].includes(String(state)) ? String(state) : 'idle';
+  return proFunction('account-presence', { action: 'heartbeat', clientId: getProDeviceId(), clientType: 'desktop', state: activityState });
+});
 
 ipcMain.handle('churchflow:app-version', () => app.getVersion());
 ipcMain.handle('churchflow:app-edition', () => require('./package.json').churchflowEdition === 'pro' ? 'pro' : 'standard');

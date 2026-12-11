@@ -36,3 +36,6 @@ verify_jwt = false
 
 [functions.gmail-send]
 verify_jwt = false
+
+[functions.account-presence]
+verify_jwt = false
