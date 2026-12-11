@@ -329,6 +329,18 @@ if (!adminEmailJs.includes('function renderSubscriptions(data)') || !adminEmailJ
 if (!adminEmailFunction.includes('action === "set-pro-access"') || !adminEmailFunction.includes('role !== "PRO_CONTROLLER"') || !adminEmailFunction.includes('suspend-pro-access') || !adminEmailFunction.includes('restore-pro-access')) problems.push('Pro access suspension/restoration must be restricted to PRO_CONTROLLER and recorded in the admin audit log.');
 if (!adminEmailFunction.includes('daysRemaining:') || !adminEmailFunction.includes('expiringSoonProAccounts:') || !adminEmailFunction.includes('suspendedProAccounts:')) problems.push('Admin account data must include calculated Pro days remaining and expiry/suspension summary metrics.');
 
+const presenceMigration = read("supabase/migrations/20261211000100_account_presence.sql");
+const presenceFunction = read("supabase/functions/validate-device/index.ts");
+const presenceAdmin = read("supabase/functions/churchflow-admin/index.ts");
+const presenceAdminJs = read("website/admin.js");
+const presenceAccountJs = read("website/account.js");
+const presenceDesktop = read("main.js");
+if (!presenceMigration.includes("churchflow_account_presence") || !presenceMigration.includes("revoke all")) problems.push("Account presence must be stored in a service-role-only table.");
+if (!presenceFunction.includes('body.action === "heartbeat"') || !presenceFunction.includes("churchflow_account_presence")) problems.push("Authenticated account heartbeat endpoint is missing.");
+if (!presenceAdmin.includes("churchflow_account_presence") || !presenceAdmin.includes("onlineAccounts:")) problems.push("Admin dashboard must receive account online status and online count.");
+if (!presenceAdminJs.includes("presence-pill") || !presenceAdminJs.includes("startPresenceRefresh")) problems.push("Admin account directory must display and refresh online/offline status.");
+if (!presenceAccountJs.includes("startAccountPresence") || !presenceDesktop.includes("startProPresenceHeartbeat")) problems.push("Web and desktop signed-in sessions must send periodic presence heartbeats.");
+
 if (problems.length) {
   console.error('ChurchFlow project check FAILED:');
   for (const problem of problems) console.error(` - ${problem}`);
