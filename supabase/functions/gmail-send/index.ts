@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
     const encryptionKey = Deno.env.get("GMAIL_TOKEN_ENCRYPTION_KEY"), clientId = Deno.env.get("GMAIL_OAUTH_CLIENT_ID"), clientSecret = Deno.env.get("GMAIL_OAUTH_CLIENT_SECRET");
     if (!url || !service || !encryptionKey || !clientId || !clientSecret) return json({ error: "Gmail sender is not configured." }, 503);
     const body = await req.json();
-    const to = String(body.to || "").trim(), subject = String(body.subject || "").trim(), html = String(body.html || "");
+    const to = String(body.to || "").trim(), subject = String(body.subject || "").replace(/[\\r\\n]+/g, " ").trim(), html = String(body.html || "");
     const replyTo = String(body.reply_to || "").trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || subject.length < 1 || subject.length > 180 || html.length > 50000 || !html) return json({ error: "Invalid email content." }, 400);
     if (replyTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo)) return json({ error: "Invalid reply-to address." }, 400);
