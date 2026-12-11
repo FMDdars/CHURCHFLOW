@@ -19,7 +19,7 @@
   </div>
   <header class="topbar">
     <div class="brand"><img class="brand-logo" src="assets/CHURCHFLOW MONOGRAM.svg" alt="ChurchFlow"><div><strong>ChurchFlow</strong><small>Worship presentation</small></div></div>
-    <div class="top-actions"><span id="saveStatus" class="status">Saved locally</span><button id="themeToggle" class="icon-btn theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode"><svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg><svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.6 8.6 0 1 0 20.5 14.2Z"/></svg></button><button id="settingsButton" class="btn btn-subtle settings-button" type="button" aria-label="Open ChurchFlow settings" aria-haspopup="dialog" aria-controls="settingsDialog"><svg class="settings-gear" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.1"/><circle cx="15" cy="12" r="2.1"/><circle cx="8" cy="18" r="2.1"/></svg><span>Settings</span></button><button id="checkUpdates" class="btn btn-subtle">Check for updates</button><button id="importPowerPoint" class="btn btn-subtle">＋ Import PowerPoint</button><button id="openDisplay" class="btn btn-primary">Open display</button></div>
+    <div class="top-actions"><span id="saveStatus" class="status">Saved locally</span><button id="themeToggle" class="icon-btn theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode"><svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg><svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.6 8.6 0 1 0 20.5 14.2Z"/></svg></button><button id="openProHub" class="btn pro-hub-button" type="button" aria-haspopup="dialog" aria-controls="proHubDialog"><span aria-hidden="true">✦</span> Pro Studio</button><button id="settingsButton" class="btn btn-subtle settings-button" type="button" aria-label="Open ChurchFlow settings" aria-haspopup="dialog" aria-controls="settingsDialog"><svg class="settings-gear" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.1"/><circle cx="15" cy="12" r="2.1"/><circle cx="8" cy="18" r="2.1"/></svg><span>Settings</span></button><button id="checkUpdates" class="btn btn-subtle">Check for updates</button><button id="importPowerPoint" class="btn btn-subtle">＋ Import PowerPoint</button><button id="openDisplay" class="btn btn-primary">Open display</button></div>
   </header>
   <main class="workspace">
     <aside class="library panel">
@@ -400,6 +400,36 @@
     <div class="offline-note"><span>●</span> Offline-ready · Changes save on this device</div>
   </dialog>
 
+  <dialog id="proHubDialog" class="pro-hub-dialog" aria-labelledby="proHubTitle">
+    <div class="dialog-head pro-hub-head">
+      <div><span class="pro-hub-kicker">CHURCHFLOW PRO</span><h2 id="proHubTitle">Pro Studio</h2><p class="muted">Your production tools, AI assistants and service workflows — all in one place.</p></div>
+      <button id="closeProHub" class="icon-btn" type="button" aria-label="Close Pro Studio">×</button>
+    </div>
+    <section class="pro-hub-group"><div class="pro-hub-group-heading"><h3>Run your service</h3><p class="muted">Production controls and operator workflows</p></div><div class="pro-hub-grid">
+      <button class="pro-hub-card" data-pro-target="#commandCentrePanel" type="button"><span class="pro-hub-icon">◉</span><strong>Command Centre</strong><span>Monitor live output, screens, operators and service progress.</span><em>Open monitoring →</em></button>
+      <button class="pro-hub-card" data-pro-target="#serviceAutomationPanel" type="button"><span class="pro-hub-icon">◷</span><strong>Service automation</strong><span>Segment timers, operator cues and service activity.</span><em>Open automation →</em></button>
+      <button class="pro-hub-card" data-pro-target="#serviceOrderHistoryPanel" type="button"><span class="pro-hub-icon">↶</span><strong>Service history</strong><span>Review and restore previously prepared service orders.</span><em>Open history →</em></button>
+      <button class="pro-hub-card" data-pro-target="#displayOutputMode" type="button"><span class="pro-hub-icon">▣</span><strong>Multi-screen outputs</strong><span>Independent audience, stage and confidence layouts.</span><em>Manage displays →</em></button>
+    </div></section>
+    <section class="pro-hub-group"><div class="pro-hub-group-heading"><h3>Media &amp; broadcast</h3><p class="muted">Connect your church production setup</p></div><div class="pro-hub-grid">
+      <button class="pro-hub-card" data-pro-target="#ndiCard" type="button"><span class="pro-hub-icon">◌</span><strong>NDI output</strong><span>Configure network video output and check receiver status.</span><em>Configure NDI →</em></button>
+      <button class="pro-hub-card" data-pro-target="#obsControlPanel" type="button"><span class="pro-hub-icon">▤</span><strong>OBS &amp; RTMP</strong><span>Connect OBS or configure the standalone streaming studio.</span><em>Open broadcast tools →</em></button>
+      <button class="pro-hub-card" data-pro-target="#cameraInputSection" type="button"><span class="pro-hub-icon">▣</span><strong>Camera production</strong><span>Add a camera source and configure the program overlay.</span><em>Configure camera →</em></button>
+      <button class="pro-hub-card" data-pro-target="#enableCloudController" type="button"><span class="pro-hub-icon">⌁</span><strong>Internet controller</strong><span>Pair trusted remote operators over the secure cloud relay.</span><em>Set up remote control →</em></button>
+    </div></section>
+    <section class="pro-hub-group"><div class="pro-hub-group-heading"><h3>Creative tools &amp; team</h3><p class="muted">Create, caption and share service content</p></div><div class="pro-hub-grid">
+      <button class="pro-hub-card" data-pro-target=".pro-ai-tools" type="button"><span class="pro-hub-icon">✧</span><strong>AI assistants</strong><span>Slide design, scripture study and song identification support.</span><em>Open AI tools →</em></button>
+      <button class="pro-hub-card" data-pro-target="#proLiveCaptionsPanel" type="button"><span class="pro-hub-icon">≋</span><strong>Live sermon captions</strong><span>Consent-based microphone transcription for live services.</span><em>Open captions →</em></button>
+      <button class="pro-hub-card" data-pro-target=".team-media-tools" type="button"><span class="pro-hub-icon">⇧</span><strong>Team media library</strong><span>Share presentation and media files with your church team.</span><em>Open shared media →</em></button>
+      <button class="pro-hub-card" data-pro-target=".cloud-backup-tools" type="button"><span class="pro-hub-icon">☁</span><strong>Encrypted cloud backup</strong><span>Back up and restore your local ChurchFlow library securely.</span><em>Manage backups →</em></button>
+    </div></section>
+    <section class="pro-hub-group"><div class="pro-hub-group-heading"><h3>Presentation design</h3><p class="muted">Make every screen fit your service</p></div><div class="pro-hub-grid">
+      <button class="pro-hub-card" data-pro-target=".background-scheduler" type="button"><span class="pro-hub-icon">▧</span><strong>Scheduled backgrounds</strong><span>Schedule still or looping video backgrounds by time.</span><em>Manage schedules →</em></button>
+      <button class="pro-hub-card" data-pro-target="#churchBrandingPanel" type="button"><span class="pro-hub-icon">✦</span><strong>Church branding</strong><span>Apply your church identity to announcement slides.</span><em>Configure branding →</em></button>
+    </div></section>
+    <p class="pro-hub-footnote">Some tools require an active Pro licence, an internet connection, or separately configured services such as OBS, NDI or an AI provider. Open a tool to see its access status and setup requirements.</p>
+  </dialog>
+
   <dialog id="updateDialog">
     <div class="dialog-head"><div><h2 id="updateTitle">ChurchFlow updates</h2><p id="updateMessage" class="muted">Checking for updates…</p></div><button id="closeUpdate" class="icon-btn" type="button">×</button></div>
     <p id="currentAppVersion" class="muted update-version">Installed version: checking…</p>
@@ -432,6 +462,7 @@
   <video id="backgroundVideo" muted loop playsinline hidden></video>
   <script src="src/output-routing.js"></script>
   <script src="src/app.js"></script>
+  <script src="src/pro-hub.js"></script>
   <script src="src/pro-account.js"></script>
   <script src="src/pro-cloud-backup.js"></script>
   <script src="src/pro-media-sharing.js"></script>
