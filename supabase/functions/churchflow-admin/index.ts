@@ -190,7 +190,8 @@ Deno.serve(async (req) => {
     const status = String(body.status || "");
     const priority = String(body.priority || "");
     const responseText = String(body.response || "").trim();
-    if (!/^[0-9a-f-]{36}$/i.test(ticketId) || !["new","in_progress","resolved","closed"].includes(status) || !["low","normal","high","urgent"].includes(priority) || responseText.length > 5000) return reply({ error: "Check the support update fields." }, 400);
+    const responseTimeframe = String(body.timeframe || "").trim();
+    if (!/^[0-9a-f-]{36}$/i.test(ticketId) || !["new","in_progress","resolved","closed"].includes(status) || !["low","normal","high","urgent"].includes(priority) || responseText.length > 5000 || responseTimeframe.length > 500) return reply({ error: "Check the support update fields." }, 400);
     const { data: ticket, error: ticketError } = await admin.from("churchflow_support_tickets").select("id,email,reference,subject").eq("id",ticketId).maybeSingle();
     if (ticketError || !ticket) return reply({ error: "Support submission not found." }, 404);
     const { error: updateError } = await admin.from("churchflow_support_tickets").update({ status, priority, admin_response: responseText || null, updated_at: new Date().toISOString() }).eq("id",ticketId);
