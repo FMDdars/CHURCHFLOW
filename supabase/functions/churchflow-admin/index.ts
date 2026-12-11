@@ -350,6 +350,28 @@ Deno.serve(async (req) => {
     return reply({ granted: true, emailSent: true, email: target.user.email, expiresAt: finalExpiry, durationDays });
   }
 
+
+  if (action === "compose-email") {
+    if ((role !== "PRO_CONTROLLER" && role !== "CONTROLLER") || !permissions.viewContactDetails) return reply({ error: "Your administrator role does not include email composition." }, 403);
+    const reason = String(body.reason || "").trim(), timeframe = String(body.timeframe || "").trim();
+    if (!reason || reason.length > 5000 || timeframe.length > 500) return reply({ error: "Enter the email purpose/reason and a valid timeframe." }, 400);
+    try {
+      const draft = await composeChurchFlowEmail({ purpose: String(body.purpose || "General ChurchFlow customer communication").slice(0, 500), recipientName: String(body.recipientName || "").slice(0, 120), reason, timeframe, facts: String(body.facts || "").slice(0, 3000), requestedSubject: String(body.subject || "").slice(0, 180) });
+      return reply({ draft });
+    } catch (error) { return reply({ error: error instanceof Error ? error.message : "AI email composition failed." }, 503); }
+  }
+  if (action === "send-email") {
+    if ((role !== "PRO_CONTROLLER" && role !== "CONTROLLER") || !permissions.viewContactDetails) return reply({ error: "Your administrator role does not include email sending." }, 403);
+    const to = String(body.to || "").trim().toLowerCase(), subject = String(body.subject || "").trim(), emailBody = String(body.emailBody || "").trim(), reason = String(body.reason || "").trim();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(to) || !subject || subject.length > 180 || !emailBody || emailBody.length > 12000 || !reason || reason.length > 5000) return reply({ error: "Check the recipient, subject, message and reason fields." }, 400);
+    try {
+      const sent = await sendChurchFlowEmail(to, subject, emailBody);
+      const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({ actor_user_id: authData.user.id, affected_user_id: null, action: "admin-send-email", reason, new_status: "email-sent", email_delivery_id: sent?.id || null });
+      if (auditError) return reply({ sent: true, emailDeliveryId: sent?.id || null, warning: "Email was accepted by Resend, but the admin audit entry could not be saved. Contact support." }, 200);
+      return reply({ sent: true, emailDeliveryId: sent?.id || null });
+    } catch (error) { return reply({ error: error instanceof Error ? error.message : "Email could not be sent." }, 502); }
+  }
+
   if (action !== "dashboard") return reply({ error: "Unsupported administration action." }, 400);
 
   const [{ data: entitlements, error: entitlementError }, { count: deviceCount, error: deviceError }, { data: adminRoles, error: rolesError }] = await Promise.all([
