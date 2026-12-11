@@ -85,6 +85,19 @@ Configure secrets in the Supabase project, never in website JavaScript or Git:
 
 Supabase service/secret keys and Flutterwave secrets must remain server-side. The browser's `website/config.js` contains only the Supabase project URL and publishable key. Never put a service-role key, payment secret or webhook signing secret in it.
 
+### ChurchFlow email and support contact
+
+The public ChurchFlow support/reply address is `churchflow.support@gmail.com`. The Support Centre displays this address, sends new ticket notifications to this inbox through the configured Resend Edge Function sender, and uses it as the reply-to address for administrator replies and account notices.
+
+Configure these Edge Function secrets in Supabase:
+- `RESEND_API_KEY`: Resend API key (server-side only).
+- `CHURCHFLOW_SUPPORT_FROM_EMAIL`: a sender address/domain verified with Resend. If omitted, the admin sender secret is used as a fallback.
+- `CHURCHFLOW_ADMIN_FROM_EMAIL`: verified sender for administrative messages.
+
+The Gmail address is the public contact/reply mailbox, not the automated sender identity. Do not set it as the Resend `from` address unless Google/Resend explicitly supports and verifies that identity.
+
+Supabase Auth confirmation, invitation and password-reset messages use Supabase Auth's separate SMTP configuration; Edge Function secrets do not configure Auth SMTP. For Resend SMTP, configure host `smtp.resend.com`, port `465`, username `resend`, and the Resend API key as the SMTP password, then select a sender address on a domain verified in Resend. Resend's `onboarding@resend.dev` test sender is not suitable for sending to arbitrary customers. A verified sender domain is required before production customer delivery can be accepted. Gmail SMTP is an alternative only if the Google account can create an App Password; that requires 2-Step Verification.
+
 ### Price catalogue
 
 Prices use the smallest currency unit: kobo for NGN and cents for USD. An authorised business owner must approve every amount and verify merchant currency support before enabling it. Zero amounts and disabled plans are placeholders, not sale prices.
