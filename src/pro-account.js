@@ -37,6 +37,12 @@
         : ' · No active Pro licence on this account.'));
   };
   const refresh = async () => { try { const account = await desktop.getProAccountStatus(); render(account); window.dispatchEvent(new CustomEvent('churchflow:pro-status-updated', { detail: account })); } catch (error) { show(error.message || 'Could not load account status.', true); window.dispatchEvent(new CustomEvent('churchflow:pro-status-updated', { detail: null })); } };
+  const sendPresence = async () => { try { await desktop.presenceHeartbeat(document.visibilityState === 'visible' && document.hasFocus() ? 'in-use' : 'idle'); } catch { /* Presence must never interrupt presenting. */ } };
+  const presenceTimer = window.setInterval(sendPresence, 30000);
+  document.addEventListener('visibilitychange', sendPresence);
+  window.addEventListener('focus', sendPresence);
+  window.addEventListener('blur', sendPresence);
+  window.addEventListener('beforeunload', () => { window.clearInterval(presenceTimer); desktop.presenceHeartbeat('offline').catch(() => {}); });
   signInForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const button = signInForm.querySelector('button[type="submit"]'); button.disabled = true;
