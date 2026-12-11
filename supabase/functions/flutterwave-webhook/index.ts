@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
   const data = event?.data && typeof event.data === "object" ? event.data : event;
   const transactionId = data?.id ?? data?.transaction_id ?? event?.id ?? event?.transaction_id;
   const webhookReference = data?.tx_ref ?? data?.txRef ?? event?.tx_ref ?? event?.txRef ?? event?.orderRef;
-  const isCompletedCharge = eventType === "charge.completed" || eventType === "charge_completed";
+  const isCompletedCharge = eventType === "charge.completed" || eventType === "charge_completed" || eventType === "bank_transfer_transaction";
   if (!isCompletedCharge || transactionId === undefined || transactionId === null || String(transactionId).trim() === "") {
     console.warn("[flutterwave-webhook] Ignored event", {
       eventType: eventType || "(missing)",
