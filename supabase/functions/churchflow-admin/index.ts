@@ -31,6 +31,27 @@ async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: s
   if (!subject || !body) throw new Error("The AI email writer returned an incomplete draft. No email was sent.");
   return { subject, body };
 }
+function buildAccountStatusNotice(input: { actionLabel: string; recipientName?: string; reason: string; timeframe: string; facts: string }): { subject: string; body: string } {
+  const name = String(input.recipientName || "ChurchFlow customer").trim().slice(0, 160) || "ChurchFlow customer";
+  const subject = "ChurchFlow account notice: " + input.actionLabel;
+  const body = [
+    "Hello " + name + ",",
+    "",
+    "This is an official notice about your ChurchFlow account.",
+    "",
+    "Account action: " + input.actionLabel + ".",
+    "Reason provided: " + input.reason,
+    "Duration / status: " + input.timeframe,
+    "",
+    input.facts,
+    "",
+    "If you believe this action was made in error or need clarification, contact ChurchFlow Support at churchflow.support@gmail.com.",
+    "",
+    "ChurchFlow Support",
+  ].join("\n");
+  return { subject, body };
+}
+
 function emailHtml(body: string) {
   const escaped = body.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   return "<div style='font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#172033;line-height:1.65;white-space:pre-wrap'>" + escaped + "<p style='margin-top:28px;color:#52647a'>ChurchFlow Support</p></div>";
@@ -272,9 +293,15 @@ Deno.serve(async (req) => {
     const timeframe = expiresAt ? "Temporary restriction for " + durationHours + " hours; automatically expires " + expiresAt + " UTC." : status === "permanently_banned" ? "Permanent restriction with no automatic expiry." : status === "suspended" ? "Suspension with no scheduled expiry until reviewed or restored by ChurchFlow." : "Access restored; no restriction remains.";
     let mailResult: any;
     try {
-      const draft = await composeChurchFlowEmail({ purpose: "Official ChurchFlow account status notice for: " + actionLabel + ". Explain the account action, reason and exact duration/timeframe. Include a fair route to contact support if the recipient believes this is incorrect.", recipientName: String(target.user.user_metadata?.full_name || "ChurchFlow customer"), reason, timeframe, facts: "The account action is applied only after the email is accepted. Action: " + status + ". Exact expiry UTC: " + (expiresAt || "No automatic expiry") + "." });
-      mailResult = await sendChurchFlowEmail(target.user.email, "ChurchFlow account notice: " + actionLabel + " · " + draft.subject, draft.body);
-    } catch (error) { return reply({ error: (error instanceof Error ? error.message : "AI email generation or delivery failed.") + " No account restriction was applied." }, 502); }
+      const notice = buildAccountStatusNotice({
+        actionLabel,
+        recipientName: String(target.user.user_metadata?.full_name || target.user.user_metadata?.name || "ChurchFlow customer"),
+        reason,
+        timeframe,
+        facts: "The account action is applied only after this notice is accepted. Account status: " + status + ". Exact expiry UTC: " + (expiresAt || "No automatic expiry") + ".",
+      });
+      mailResult = await sendChurchFlowEmail(target.user.email, notice.subject, notice.body);
+    } catch (error) { return reply({ error: (error instanceof Error ? error.message : "Customer notice could not be delivered.") + " No account restriction was applied." }, 502); }
     const banDuration = status === "active" ? "none" : status === "temporarily_banned" ? durationHours + "h" : "876000h";
     const { error: authUpdateError } = await admin.auth.admin.updateUserById(targetUserId, { ban_duration: banDuration });
     if (authUpdateError) return reply({ error: "Notice email was accepted, but the account restriction could not be applied. Contact support and quote the email delivery ID." }, 502);
@@ -311,13 +338,14 @@ Deno.serve(async (req) => {
     const timeframe = entitlement.expires_at ? "The recorded subscription expiry remains " + entitlement.expires_at + " UTC." : "The entitlement has no scheduled expiry.";
     let mailResult: any;
     try {
-      const draft = await composeChurchFlowEmail({
-        purpose: "Notify the customer that their ChurchFlow Pro feature access has been " + (nextStatus === "suspended" ? "temporarily suspended by an administrator" : "restored by an administrator") + ". Clearly state that this changes Pro feature access only, not their ChurchFlow account sign-in or payment records. Include the supplied reason and existing expiry information.",
+      const notice = buildAccountStatusNotice({
+        actionLabel,
         recipientName: String(target.user.user_metadata?.full_name || target.user.user_metadata?.name || "ChurchFlow customer"),
-        reason, timeframe,
-        facts: "Pro entitlement status: " + nextStatus + ". Plan: " + String(entitlement.plan_id || "ChurchFlow Pro") + ". The original subscription expiry and payment references are preserved.",
+        reason,
+        timeframe,
+        facts: "Pro entitlement status: " + nextStatus + ". Plan: " + String(entitlement.plan_id || "ChurchFlow Pro") + ". This changes Pro feature access only; ChurchFlow account sign-in and payment records are unchanged. The original subscription expiry and payment references are preserved.",
       });
-      mailResult = await sendChurchFlowEmail(target.user.email, actionLabel + " · " + draft.subject, draft.body);
+      mailResult = await sendChurchFlowEmail(target.user.email, notice.subject, notice.body);
     } catch (error) { return reply({ error: (error instanceof Error ? error.message : "Customer notice could not be delivered.") + " No Pro access change was applied." }, 502); }
     const { error: updateError } = await admin.from("pro_entitlements")
       .update({ status: nextStatus, updated_at: new Date().toISOString() }).eq("user_id", targetUserId);
