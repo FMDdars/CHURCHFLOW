@@ -71,8 +71,15 @@ Deno.serve(async (req) => {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["CONTROLLER", "OPERATOR"].includes(nextRole)) {
         return reply({ error: "Enter a valid email and choose CONTROLLER or OPERATOR." }, 400);
       }
-      const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: siteUrl + "/admin.html" });
-      if (inviteError || !invited?.user) return reply({ error: inviteError?.message || "Administrator invitation could not be sent." }, 502);
+      const { data: inviteLink, error: inviteError } = await admin.auth.admin.generateLink({ type: "invite", email, options: { redirectTo: siteUrl + "/admin.html" } });
+      const actionLink = inviteLink?.properties?.action_link;
+      if (inviteError || !inviteLink?.user || !actionLink) return reply({ error: inviteError?.message || "Administrator invitation link could not be generated." }, 502);
+      let invitedEmail: any;
+      try {
+        const draft = await composeChurchFlowEmail({ purpose: "Invite a person to join the ChurchFlow administration team. Clearly explain the assigned role and the permissions described, and tell them to use the secure invitation link.", recipientName: email, reason, timeframe: "Invitation link expiry is controlled by the ChurchFlow account security settings.", facts: "Administrator role: " + nextRole + ". Secure invitation link: " + actionLink + ". The invitee must verify their email and complete the invitation." });
+        invitedEmail = await sendChurchFlowEmail(email, "ChurchFlow administrator invitation · " + nextRole + " · " + draft.subject, draft.body + "\\n\\nAccept your invitation securely: " + actionLink);
+      } catch (error) { return reply({ error: (error instanceof Error ? error.message : "AI invitation email failed.") + " Administrator access was not assigned." }, 502); }
+      const invited = inviteLink;
       const requested = body.permissions && typeof body.permissions === "object" ? body.permissions as Record<string, unknown> : {};
       const nextPermissions = {
         viewAccounts: requested.viewAccounts !== false,
@@ -89,7 +96,7 @@ Deno.serve(async (req) => {
         action: "invite-admin", reason, new_status: nextRole,
       });
       if (auditError) return reply({ error: "Administrator invitation and access were created, but audit recording failed. Contact support." }, 500);
-      return reply({ invited: true, email, role: nextRole });
+      return reply({ invited: true, email, role: nextRole, emailSent: true, emailDeliveryId: invitedEmail?.id || null });
     }
 
     if (action === "grant-admin-access") {
@@ -221,11 +228,18 @@ Deno.serve(async (req) => {
     if (action === "create-account") {
       const email = String(body.email || "").trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "Enter a valid email address." }, 400);
-      const { data: invited, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: siteUrl + "/account.html" });
-      if (error || !invited?.user) return reply({ error: error?.message || "The account invitation could not be sent." }, 502);
+      const { data: inviteLink, error } = await admin.auth.admin.generateLink({ type: "invite", email, options: { redirectTo: siteUrl + "/account.html" } });
+      const actionLink = inviteLink?.properties?.action_link;
+      if (error || !inviteLink?.user || !actionLink) return reply({ error: error?.message || "The account invitation link could not be generated." }, 502);
+      let inviteMail: any;
+      try {
+        const draft = await composeChurchFlowEmail({ purpose: "Invite a new customer to create and verify their ChurchFlow account. Explain that this is the account setup invitation.", recipientName: email, reason, timeframe: "Use the secure invitation link before it expires under ChurchFlow account security settings.", facts: "Secure account invitation link: " + actionLink + ". The customer must complete email verification and account setup." });
+        inviteMail = await sendChurchFlowEmail(email, "Welcome to ChurchFlow · " + draft.subject, draft.body + "\\n\\nCreate your ChurchFlow account securely: " + actionLink);
+      } catch (error) { return reply({ error: (error instanceof Error ? error.message : "AI invitation email failed.") + " The account invitation was not completed." }, 502); }
+      const invited = inviteLink;
       const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({ actor_user_id: authData.user.id, affected_user_id: invited.user.id, action: "create-account-invitation", reason, new_status: "invited" });
       if (auditError) return reply({ error: "Invitation was sent, but audit recording failed. Contact support before retrying." }, 500);
-      return reply({ created: true, email });
+      return reply({ created: true, email, emailSent: true, emailDeliveryId: inviteMail?.id || null });
     }
     if (!/^[0-9a-f-]{36}$/i.test(targetUserId)) return reply({ error: "Choose a valid account." }, 400);
     if (targetUserId === authData.user.id) return reply({ error: "You cannot ban or suspend your own administrator account." }, 409);
