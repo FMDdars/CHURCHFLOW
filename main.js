@@ -303,8 +303,7 @@ async function convertWithPowerPoint(inputPath, outputPdf) {
   if (process.platform !== 'win32') return false;
   const input64 = Buffer.from(inputPath, 'utf8').toString('base64');
   const output64 = Buffer.from(outputPdf, 'utf8').toString('base64');
-  // Use a fresh, hidden PowerPoint automation instance and always release COM
-  // objects. PowerPoint is attempted first to preserve slide fidelity.
+  // Attempt native PowerPoint export first; release COM objects even if export fails.
   const script = `$ErrorActionPreference='Stop'; $in=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${input64}')); $out=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${output64}')); $pp=$null; $deck=$null; try { $pp=New-Object -ComObject PowerPoint.Application; $pp.DisplayAlerts=0; $deck=$pp.Presentations.Open($in,$true,$false,$false); $deck.SaveAs($out,32); $deck.Close(); $deck=$null; $pp.Quit(); $pp=$null; } finally { if($deck){try{$deck.Close()}catch{}}; if($pp){try{$pp.Quit()}catch{}} };`;
   const encoded = Buffer.from(script, 'utf16le').toString('base64');
   try {
