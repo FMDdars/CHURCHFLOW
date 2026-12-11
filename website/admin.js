@@ -592,6 +592,7 @@ document.getElementById("adminEmailRecipient")?.addEventListener("change",()=>{
   document.getElementById("adminEmailName").value=account?.name||"ChurchFlow customer";
   latestEmailContext=null;adminEmailDraftPanel.hidden=true;
   message(adminEmailStatus,account?.emailVerified?"Registered account selected. Now choose a dashboard action.":"Choose an account with a verified email address.",!account?.emailVerified);
+  document.getElementById("adminEmailAction").dispatchEvent(new Event("change"));
 });
 for(const id of ["adminEmailReason","adminEmailTimeframe","adminEmailFacts"]){
   document.getElementById(id)?.addEventListener("input",()=>{
@@ -649,7 +650,7 @@ async function generateAdminEmailDraft(){
   }catch(error){message(adminEmailStatus,error.message||"Could not generate the email.",true);}
   finally{button.disabled=false;button.textContent="Generate AI email draft";}
 }
-adminEmailForm?.addEventListener("submit",event=>{event.preventDefault();generateAdminEmailDraft();});
+adminEmailForm?.addEventListener("submit",event=>{event.preventDefault();if(selectedEmailContext()?.studioAction==="send_customer_email")generateAdminEmailDraft();});
 document.getElementById("adminEmailRegenerate")?.addEventListener("click",generateAdminEmailDraft);
 document.getElementById("adminEmailSend")?.addEventListener("click",async()=>{
   const button=document.getElementById("adminEmailSend");
