@@ -364,6 +364,9 @@ document.getElementById("adminSavePassword").addEventListener("click", async () 
 });
 
 document.getElementById("adminSignOut").addEventListener("click", async () => {
+  await sendAdminPresence('offline');
+  if (adminPresenceTimer) clearInterval(adminPresenceTimer);
+  adminPresenceTimer = null;
   await supabase.auth.signOut(); snapshot = null; root.hidden = true; loginPanel.hidden = false;
 });
 document.getElementById("accountSearch").addEventListener("input", (event) => {
