@@ -57,12 +57,13 @@ Deno.serve(async (req) => {
     return reply({ error: "Your message could not be saved right now. Please try again later." }, 500);
   }
 
-  // Brevo is the automated support-notification provider. Gmail OAuth and Resend are not required.
+  // Mailjet sends automated support notifications using server-side Basic Auth credentials.
   let notificationSent = false;
-  const brevoKey = Deno.env.get("BREVO_API_KEY");
+  const mailjetApiKey = Deno.env.get("MAILJET_API_KEY");
+  const mailjetSecretKey = Deno.env.get("MAILJET_SECRET_KEY");
   const from = Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL");
   const fromName = Deno.env.get("CHURCHFLOW_SUPPORT_FROM_NAME") || "ChurchFlow Support";
-  if (brevoKey && from) {
+  if (mailjetApiKey && mailjetSecretKey && from) {
     const html = "<h2>New ChurchFlow support submission</h2>"
       + "<p><strong>Reference:</strong> " + reference + "</p>"
       + "<p><strong>Type:</strong> " + escapeHtml(type) + "</p>"
@@ -70,26 +71,29 @@ Deno.serve(async (req) => {
       + "<p><strong>Subject:</strong> " + escapeHtml(subject) + "</p>"
       + "<p>" + escapeHtml(message) + "</p>";
     try {
-      const mail = await fetch("https://api.brevo.com/v3/smtp/email", {
+      const authorization = "Basic " + btoa(mailjetApiKey + ":" + mailjetSecretKey);
+      const mail = await fetch("https://api.mailjet.com/v3.1/send", {
         method: "POST",
-        headers: { "api-key": brevoKey, "accept": "application/json", "Content-Type": "application/json" },
+        headers: { "Authorization": authorization, "accept": "application/json", "Content-Type": "application/json" },
         body: JSON.stringify({
-          sender: { email: from, name: fromName },
-          to: [{ email: "churchflow.support@gmail.com", name: "ChurchFlow Support" }],
-          replyTo: { email, name: name || email },
-          subject: "[ChurchFlow Support] " + subject,
-          htmlContent: html,
-          textContent: `New ChurchFlow support submission\\nReference: ${reference}\\nType: ${type}\\nFrom: ${name || "Visitor"} (${email})\\nSubject: ${subject}\\n\\n${message}`,
-          tags: ["churchflow-support"],
+          Messages: [{
+            From: { Email: from, Name: fromName },
+            To: [{ Email: "churchflow.support@gmail.com", Name: "ChurchFlow Support" }],
+            ReplyTo: { Email: email, Name: name || email },
+            Subject: "[ChurchFlow Support] " + subject,
+            HTMLPart: html,
+            TextPart: "New ChurchFlow support submission\nReference: " + reference + "\nType: " + type + "\nFrom: " + (name || "Visitor") + " (" + email + ")\nSubject: " + subject + "\n\n" + message,
+          }],
         }),
       });
-      notificationSent = mail.ok;
-      if (!mail.ok) console.error("Brevo support notification rejected:", mail.status, (await mail.text()).slice(0, 500));
+      const result = await mail.json().catch(() => null);
+      notificationSent = mail.ok && result?.Messages?.[0]?.Status === "success";
+      if (!notificationSent) console.error("Mailjet support notification rejected:", mail.status, JSON.stringify(result).slice(0, 500));
     } catch (error) {
-      console.error("Brevo support notification failed:", error);
+      console.error("Mailjet support notification failed:", error);
     }
   } else {
-    console.warn("Support ticket saved, but Brevo notification is not configured.");
+    console.warn("Support ticket saved, but Mailjet notification is not configured.");
   }
 
   // Ticket receipt is independent of email delivery; operators can still retrieve it in Support Centre.
