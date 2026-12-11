@@ -299,7 +299,26 @@
         <p id="controllerRemoteStatus" class="muted">Wi-Fi access: connect your phone or tablet to the same router as the ChurchFlow computer. The computer may be connected by Wi-Fi or Ethernet.</p>
 
         <div class="divider"></div>
-        <p class="muted"><strong>LAN-only security:</strong> The ChurchFlow Web Controller works on the same trusted Wi-Fi router or local network as this computer. Internet-based remote control is disabled.</p>
+        <div class="output-title"><strong>Internet controller · Pro</strong><span id="cloudControllerPill" class="state-pill pending">Off</span></div>
+        <p class="muted">Control this presentation computer from anywhere using the secure ChurchFlow cloud relay. Internet traffic uses HTTPS; this does not expose the local Wi-Fi controller port to the internet.</p>
+        <button id="enableCloudController" class="btn btn-primary full" type="button">Enable internet control</button>
+        <button id="disableCloudController" class="btn btn-subtle full" type="button" hidden>Disable internet control</button>
+        <p id="cloudControllerStatus" class="muted" role="status">Internet control is disabled.</p>
+        <section id="cloudControllerPairing" class="controller-pairing" hidden aria-label="Internet Controller pairing">
+          <header class="controller-pair-header">
+            <div><span class="controller-pair-kicker">REMOTE ACCESS · PRO</span><h4>Internet Controller is ready</h4><p>Control this presentation from another location using a secure ChurchFlow account.</p></div>
+            <span class="controller-pair-expiry">Code expires in 10 minutes</span>
+          </header>
+          <div class="controller-pair-body">
+            <div class="controller-pair-qr-wrap"><img id="cloudControllerQrCode" class="controller-qr" alt="Scan to open the secure ChurchFlow Internet Controller" hidden><span>1. Scan this QR code</span></div>
+            <div class="controller-pair-steps">
+              <div class="controller-pair-step"><b>2</b><span><strong>Sign in or create an account</strong><small>Use the ChurchFlow account you want associated with this controller.</small></span></div>
+              <div class="controller-pair-step"><b>3</b><span><strong>Pair this device</strong><small>Enter the one-time code below when prompted.</small></span></div>
+              <div class="controller-pair-code"><span>ONE-TIME PAIRING CODE</span><strong id="cloudControllerCode">••••••••</strong><button id="copyCloudControllerCode" class="btn btn-subtle" type="button">Copy code</button></div>
+            </div>
+          </div>
+          <footer class="controller-pair-footer"><a href="https://fmddars.github.io/CHURCHFLOW/remote-controller.html" target="_blank" rel="noreferrer">Open Internet Controller</a><span>Code can be used once. Generate a new code if it expires.</span></footer>
+        </section>
 
       </div></div>
     </details>
@@ -404,7 +423,7 @@
       <button class="pro-hub-card" data-pro-target="#ndiCard" type="button"><span class="pro-hub-icon">◌</span><strong>NDI output</strong><span>Configure network video output and check receiver status.</span><em>Configure NDI →</em></button>
       <button class="pro-hub-card" data-pro-target="#obsControlPanel" type="button"><span class="pro-hub-icon">▤</span><strong>OBS &amp; RTMP</strong><span>Connect OBS or configure the standalone streaming studio.</span><em>Open broadcast tools →</em></button>
       <button class="pro-hub-card" data-pro-target="#cameraInputSection" type="button"><span class="pro-hub-icon">▣</span><strong>Camera production</strong><span>Add a camera source and configure the program overlay.</span><em>Configure camera →</em></button>
-      <button class="pro-hub-card" data-pro-target="#enableWebController" type="button"><span class="pro-hub-icon">⌁</span><strong>LAN Web Controller</strong><span>Pair trusted operators on the same church Wi-Fi or local network.</span><em>Set up local control →</em></button>
+      <button class="pro-hub-card" data-pro-target="#enableCloudController" type="button"><span class="pro-hub-icon">⌁</span><strong>Internet controller</strong><span>Pair trusted remote operators over the secure cloud relay.</span><em>Set up remote control →</em></button>
     </div></section>
     <section class="pro-hub-group"><div class="pro-hub-group-heading"><h3>Creative tools &amp; team</h3><p class="muted">Create, caption and share service content</p></div><div class="pro-hub-grid">
       <button class="pro-hub-card" data-pro-target=".pro-ai-tools" type="button"><span class="pro-hub-icon">✧</span><strong>AI assistants</strong><span>Slide design, scripture study and song identification support.</span><em>Open AI tools →</em></button>
