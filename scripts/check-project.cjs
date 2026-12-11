@@ -19,7 +19,7 @@ const requiredFiles = [
   'native/ndi/include/Processing.NDI.FrameSync.h', 'native/ndi/include/Processing.NDI.DynamicLoad.h',
   'native/ndi/include/Processing.NDI.Lib.cplusplus.h',
   '.github/workflows/windows-installer.yml',
-  'website/account.html', 'website/gmail-connect.html', 'website/account.js', 'website/account.css', 'website/support.html', 'website/support.js', 'website/support.css', 'website/download-integrity.mjs', 'scripts/check-download-integrity.cjs', 'scripts/check-runtime-dependencies.cjs', 'website/remote-controller.html', 'website/remote-controller.js', 'supabase/migrations/20261209000400_cloud_remote_controller_clients.sql', 'supabase/migrations/20261211000200_gmail_oauth_mailer.sql', 'supabase/GMAIL_OAUTH_SETUP.md',
+  'website/account.html', 'website/gmail-connect.html', 'website/account.js', 'website/account.css', 'website/support.html', 'website/support.js', 'website/support.css', 'website/download-integrity.mjs', 'scripts/check-download-integrity.cjs', 'scripts/check-runtime-dependencies.cjs', 'website/remote-controller.html', 'supabase/migrations/20261209000400_cloud_remote_controller_clients.sql', 'supabase/migrations/20261211000200_gmail_oauth_mailer.sql', 'supabase/GMAIL_OAUTH_SETUP.md',
   'supabase/functions/team-accounts/index.ts', 'supabase/migrations/20261208000700_pro_team_accounts.sql',
   'supabase/functions/team-media/index.ts', 'supabase/migrations/20261208000800_pro_team_media.sql', 'supabase/functions/team-services/index.ts', 'supabase/migrations/20261208001200_pro_team_services.sql', 'supabase/migrations/20261209000100_team_service_schedule_timezone.sql', 'supabase/migrations/20261209000200_atomic_pro_device_activation.sql'
 ];
