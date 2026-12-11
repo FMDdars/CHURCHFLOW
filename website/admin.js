@@ -249,6 +249,7 @@ document.getElementById("modalGrantProForm").addEventListener("submit", async (e
 async function loadDashboard() {
   const data = await invokeAdmin({ action: "dashboard" });
   root.hidden = false; loginPanel.hidden = true;
+  startAdminPresence();
   renderDashboard(data);
   message(notice, "");
 }
