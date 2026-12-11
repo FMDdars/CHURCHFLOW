@@ -286,6 +286,51 @@ Deno.serve(async (req) => {
   }
 
 
+  if (action === "set-pro-access") {
+    if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can suspend or restore Pro feature access." }, 403);
+    const targetUserId = String(body.userId || "");
+    const nextStatus = String(body.status || "");
+    const reason = String(body.reason || "").trim();
+    if (!/^[0-9a-f-]{36}$/i.test(targetUserId)) return reply({ error: "Choose a valid customer account." }, 400);
+    if (targetUserId === authData.user.id) return reply({ error: "You cannot suspend or change your own administrator account's Pro access here." }, 409);
+    if (nextStatus !== "active" && nextStatus !== "suspended") return reply({ error: "Choose suspend or restore Pro access." }, 400);
+    if (!reason || reason.length > 2000) return reply({ error: "A reason is required for every Pro access change." }, 400);
+    const { data: target, error: targetError } = await admin.auth.admin.getUserById(targetUserId);
+    if (targetError || !target?.user?.email || !target.user.email_confirmed_at) return reply({ error: "The selected account must have a verified email address." }, 404);
+    const { data: entitlement, error: entitlementError } = await admin.from("pro_entitlements")
+      .select("user_id,plan_id,status,starts_at,expires_at,provider_subscription_code,source_order_id")
+      .eq("user_id", targetUserId).maybeSingle();
+    if (entitlementError) return reply({ error: "The current Pro entitlement could not be loaded." }, 503);
+    if (!entitlement) return reply({ error: "This account has no Pro entitlement to manage." }, 404);
+    if (nextStatus === "suspended" && entitlement.status !== "active") return reply({ error: "Only an active Pro entitlement can be suspended." }, 409);
+    if (nextStatus === "active" && entitlement.status !== "suspended") return reply({ error: "This Pro entitlement is not suspended." }, 409);
+    if (nextStatus === "active" && entitlement.expires_at && new Date(entitlement.expires_at).getTime() <= Date.now()) {
+      return reply({ error: "This subscription has expired. Use the normal renewal or an authorised complimentary Pro grant; restoring a suspension cannot extend its paid term." }, 409);
+    }
+    const actionLabel = nextStatus === "suspended" ? "ChurchFlow Pro feature access suspended" : "ChurchFlow Pro feature access restored";
+    const timeframe = entitlement.expires_at ? "The recorded subscription expiry remains " + entitlement.expires_at + " UTC." : "The entitlement has no scheduled expiry.";
+    let mailResult: any;
+    try {
+      const draft = await composeChurchFlowEmail({
+        purpose: "Notify the customer that their ChurchFlow Pro feature access has been " + (nextStatus === "suspended" ? "temporarily suspended by an administrator" : "restored by an administrator") + ". Clearly state that this changes Pro feature access only, not their ChurchFlow account sign-in or payment records. Include the supplied reason and existing expiry information.",
+        recipientName: String(target.user.user_metadata?.full_name || target.user.user_metadata?.name || "ChurchFlow customer"),
+        reason, timeframe,
+        facts: "Pro entitlement status: " + nextStatus + ". Plan: " + String(entitlement.plan_id || "ChurchFlow Pro") + ". The original subscription expiry and payment references are preserved.",
+      });
+      mailResult = await sendChurchFlowEmail(target.user.email, actionLabel + " · " + draft.subject, draft.body);
+    } catch (error) { return reply({ error: (error instanceof Error ? error.message : "Customer notice could not be delivered.") + " No Pro access change was applied." }, 502); }
+    const { error: updateError } = await admin.from("pro_entitlements")
+      .update({ status: nextStatus, updated_at: new Date().toISOString() }).eq("user_id", targetUserId);
+    if (updateError) return reply({ error: "The notice was accepted, but Pro access could not be updated. Contact support and quote the email delivery ID." }, 500);
+    const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({
+      actor_user_id: authData.user.id, affected_user_id: targetUserId,
+      action: nextStatus === "suspended" ? "suspend-pro-access" : "restore-pro-access",
+      reason, previous_status: entitlement.status, new_status: nextStatus, email_delivery_id: mailResult?.id || null,
+    });
+    if (auditError) return reply({ updated: true, emailSent: true, status: nextStatus, warning: "Pro access was updated and the notice was accepted, but the audit entry could not be saved. Contact support immediately." }, 200);
+    return reply({ updated: true, emailSent: true, emailDeliveryId: mailResult?.id || null, status: nextStatus, expiresAt: entitlement.expires_at });
+  }
+
   if (action === "grant-pro-access") {
     if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can grant complimentary Pro access." }, 403);
     const targetUserId = String(body.userId || "");
@@ -414,8 +459,9 @@ Deno.serve(async (req) => {
       emailVerified: Boolean(user.email_confirmed_at),
       accountType: activePro ? "PRO" : "STANDARD",
       licenceStatus: activePro ? "ACTIVE" : expired ? "EXPIRED" : entitlement?.status?.toUpperCase() || "NONE",
-      plan: activePro ? entitlement.plan_id : null,
+      plan: entitlement?.plan_id || null,
       expiresAt: entitlement?.expires_at || null,
+      daysRemaining: entitlement?.expires_at ? Math.max(0, Math.ceil((new Date(entitlement.expires_at).getTime() - now) / 86400000)) : null,
     };
     if (!permissions.viewContactDetails) {
       const email = String(user.email || "");
@@ -435,6 +481,8 @@ Deno.serve(async (req) => {
     newAccounts30Days: newAccounts,
     verifiedAccounts: verifiedCount,
     activeDevices: deviceCount || 0,
+    expiringSoonProAccounts: accounts.filter((item) => item.licenceStatus === "ACTIVE" && item.expiresAt && item.daysRemaining !== null && item.daysRemaining > 0 && item.daysRemaining <= 30).length,
+    suspendedProAccounts: accounts.filter((item) => item.licenceStatus === "SUSPENDED").length,
   };
 
   const result: Record<string, unknown> = { role, permissions: {
