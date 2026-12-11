@@ -16,6 +16,15 @@
     const target = document.querySelector(action.dataset.proTarget);
     closeHub();
     if (!target) return;
+    if (target.hidden || target.closest('[hidden]')) {
+      const settingsDialog = document.getElementById('settingsDialog');
+      const accountSection = settingsDialog?.querySelector('.settings-section');
+      if (accountSection) accountSection.open = true;
+      if (settingsDialog && !settingsDialog.open) settingsDialog.showModal();
+      const notice = document.getElementById('proAccountNotice');
+      if (notice) notice.textContent = 'Sign in and activate your ChurchFlow Pro licence to access this feature.';
+      return;
+    }
     const settings = target.closest('#settingsDialog');
     if (settings) {
       const section = target.closest('details.settings-section');
@@ -23,6 +32,12 @@
       if (!settings.open) settings.showModal();
       requestAnimationFrame(() => {
         target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.classList.add('pro-hub-focus');
+        setTimeout(() => target.classList.remove('pro-hub-focus'), 1800);
+      });
+      return;
+    }
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
         target.classList.add('pro-hub-focus');
         setTimeout(() => target.classList.remove('pro-hub-focus'), 1800);
       });
