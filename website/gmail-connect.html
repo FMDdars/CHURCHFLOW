@@ -4,74 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#071426">
-  <title>Connect ChurchFlow Gmail</title>
+  <title>ChurchFlow Support Mail</title>
   <link rel="stylesheet" href="styles.css">
   <style>
     body{min-height:100vh;display:grid;place-items:center;padding:24px;background:#071426;color:#f5f7fb;font:16px system-ui,sans-serif}
     main{width:min(100%,560px);padding:32px;border:1px solid #34445a;border-radius:20px;background:#102139}
     h1{margin:0 0 12px;font-size:clamp(28px,6vw,40px)}p{line-height:1.6;color:#c5d0df}
-    button,a.action{display:inline-block;margin-top:16px;padding:13px 20px;border:0;border-radius:10px;background:#4d8dff;color:#fff;font:600 15px system-ui;text-decoration:none;cursor:pointer}
-    button:disabled{opacity:.55;cursor:wait}#status{min-height:28px;margin-top:18px}
+    a{color:#9fc2ff}
   </style>
 </head>
 <body>
 <main>
-  <p>CHURCHFLOW · MAIL SETUP</p>
-  <h1>Connect the support mailbox</h1>
-  <p>This connects the verified ChurchFlow support account to Gmail API. The authorization token is stored encrypted in Supabase and is never placed in this website.</p>
-  <p id="status" role="status" aria-live="polite">Checking your ChurchFlow account session…</p>
-  <a class="action" id="signIn" href="account.html" hidden>Sign in to ChurchFlow</a>
-  <button id="connect" type="button" disabled>Continue with Google</button>
+  <p>CHURCHFLOW · SUPPORT</p>
+  <h1>No mailbox connection is needed</h1>
+  <p>ChurchFlow support notifications are sent automatically through its configured Resend service. The public support mailbox remains <a href="mailto:churchflow.support@gmail.com">churchflow.support@gmail.com</a>.</p>
+  <p>You do not need to connect Google or approve Gmail permissions here.</p>
+  <p><a href="index.html">Return to ChurchFlow</a></p>
 </main>
-<script type="module">
-  import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-  const config = window.CHURCHFLOW_CONFIG || {};
-  const status = document.getElementById("status");
-  const button = document.getElementById("connect");
-  const signIn = document.getElementById("signIn");
-  const expected = "churchflow.support@gmail.com";
-  if (!config.supabaseUrl || !config.supabaseAnonKey) {
-    status.textContent = "ChurchFlow account configuration is unavailable.";
-  } else {
-    const supabase = createClient(config.supabaseUrl, config.supabaseAnonKey);
-    const { data } = await supabase.auth.getSession();
-    const user = data.session?.user;
-    if (!user) {
-      status.textContent = "Please sign in with the ChurchFlow support account first.";
-      signIn.hidden = false;
-    } else if ((user.email || "").toLowerCase() !== expected || !user.email_confirmed_at) {
-      status.textContent = "Sign in with the verified ChurchFlow support mailbox account to continue.";
-    } else {
-      status.textContent = "Signed in as " + user.email + ". Continue to Google's secure authorization page.";
-      button.disabled = false;
-      button.addEventListener("click", async () => {
-        button.disabled = true;
-        status.textContent = "Preparing secure Google authorization…";
-        const { data: sessionData } = await supabase.auth.getSession();
-        const session = sessionData.session;
-        if (!session) {
-          status.textContent = "Your session expired. Sign in again.";
-          signIn.hidden = false;
-          button.disabled = false;
-          return;
-        }
-        try {
-          const response = await fetch(config.supabaseUrl + "/functions/v1/gmail-oauth-start", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", apikey: config.supabaseAnonKey, Authorization: "Bearer " + session.access_token },
-            body: "{}"
-          });
-          const result = await response.json();
-          if (!response.ok || !result.authorization_url) throw new Error(result.error || "Could not start Google authorization.");
-          window.location.assign(result.authorization_url);
-        } catch (error) {
-          status.textContent = error.message || "Could not start Gmail connection.";
-          button.disabled = false;
-        }
-      });
-    }
-  }
-</script>
-<script src="config.js"></script>
 </body>
 </html>
