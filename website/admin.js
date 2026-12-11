@@ -244,6 +244,16 @@ document.getElementById("modalGrantProForm").addEventListener("submit", async (e
   } finally { button.disabled = false; }
 });
 
+let presenceRefreshTimer = null;
+function startPresenceRefresh() {
+  if (presenceRefreshTimer) clearInterval(presenceRefreshTimer);
+  presenceRefreshTimer = setInterval(() => {
+    if (!root.hidden && document.visibilityState === "visible") loadDashboard().catch(() => {});
+  }, 30000);
+}
+document.addEventListener("visibilitychange", () => {
+  if (!root.hidden && document.visibilityState === "visible") loadDashboard().catch(() => {});
+});
 async function loadDashboard() {
   const data = await invokeAdmin({ action: "dashboard" });
   root.hidden = false; loginPanel.hidden = true;
