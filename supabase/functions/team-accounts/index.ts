@@ -39,7 +39,7 @@ async function composeTeamInviteEmail(teamName: string, role: string, email: str
 }
 async function sendTeamInviteEmail(email: string, subject: string, body: string) {
   const key = Deno.env.get("RESEND_API_KEY");
-  const from = Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
+  const from = Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL");
   if (!key || !from) throw new Error("Resend is not configured with a ChurchFlow sender address.");
   const escaped = body.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g,"<br>");
   const response = await fetch("https://api.resend.com/emails", { method:"POST",
