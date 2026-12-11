@@ -1903,7 +1903,7 @@ function controllerAccepted(response, session, command) {
     controllerActivity.unshift({ command: String(command || 'command').slice(0, 64), operator: String(session.name || 'Operator').slice(0, 48), role: session.role, issuedAt: new Date().toISOString() });
     if (controllerActivity.length > 12) controllerActivity.length = 12;
   }
-  return controllerAccepted(response, controllerSession, pathname.slice(5));
+  return controllerJson(response, 202, { accepted: true });
 }
 let controllerState = { connected: false, updatedAt: 0 };
 const CONTROLLER_PORT = 47821;
