@@ -92,18 +92,19 @@ Supabase service/secret keys and Flutterwave secrets must remain server-side. Th
 
 ### ChurchFlow email and support contact
 
-The public ChurchFlow support/reply address is `churchflow.support@gmail.com`. The Support Centre stores each ticket in Supabase and sends new-ticket notifications through Brevo's transactional email API. Gmail OAuth and Resend are not required for this notification path.
+The public ChurchFlow support/reply address is `churchflow.support@gmail.com`. The Support Centre stores each ticket in Supabase and sends new-ticket notifications through Mailjet's transactional Email API. Gmail OAuth and Resend are not required for this notification path.
 
-Create a free Brevo account, enable transactional email, register and verify the sender address, and authenticate its sending domain where possible. Brevo's free plan currently includes up to 300 email sends per day and transactional email, subject to Brevo account approval and its fair-use/anti-abuse checks. See the [Brevo free-plan limits](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan) and [transactional email API guide](https://developers.brevo.com/docs/send-a-transactional-email).
+Create a Mailjet account, retrieve its public API key and private Secret Key, and verify the sender address in **Account → Domains and senders**. The sender address must be validated and active before Mailjet will accept it. ChurchFlow is configured to send from `churchflow.support@gmail.com` with the display name `ChurchFlow Support`. See the [Mailjet sender/domain guide](https://dev.mailjet.com/docs/email-api/senders-domains/senders-domains-overview) and [Send API v3.1 guide](https://dev.mailjet.com/docs/email-api/send-api-v31/send-basic-email).
 
 Configure these Supabase Edge Function secrets:
-- `BREVO_API_KEY`: Brevo API key (server-side only).
-- `CHURCHFLOW_SUPPORT_FROM_EMAIL`: sender address registered and verified in Brevo.
+- `MAILJET_API_KEY`: Mailjet public API key (server-side only).
+- `MAILJET_SECRET_KEY`: Mailjet private Secret Key (server-side only).
+- `CHURCHFLOW_SUPPORT_FROM_EMAIL`: validated Mailjet sender address; use `churchflow.support@gmail.com`.
 - `CHURCHFLOW_SUPPORT_FROM_NAME`: optional sender display name (defaults to `ChurchFlow Support`).
 
-The Brevo API key is sent only from the Edge Function to `https://api.brevo.com/v3/smtp/email`. Never put it in website JavaScript, Git, or support-ticket content. The public support mailbox remains the recipient and reply-to destination; it is not automatically a verified sender.
+The Edge Function calls `https://api.mailjet.com/v3.1/send` using HTTPS Basic Auth. Never put either Mailjet credential in website JavaScript, Git, or support-ticket content. The public support mailbox remains the notification recipient and reply-to destination.
 
-Supabase Auth confirmation, invitation and password-reset messages use Supabase Auth's separate SMTP configuration; Edge Function secrets do not configure Auth SMTP. To use Brevo for those messages too, configure the Supabase Auth custom SMTP settings with Brevo's SMTP relay (`smtp-relay.brevo.com`), port `587`, the SMTP login shown in the Brevo dashboard, and a Brevo SMTP key (not the API key). Select a sender address registered and verified in Brevo. See [Brevo SMTP setup](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP). This Auth SMTP setup is separate from the support-notification API integration.
+Supabase Auth confirmation, invitation and password-reset messages use Supabase Auth's separate SMTP configuration; these Edge Function secrets do not configure Auth SMTP. If Auth emails should also use Mailjet, configure the custom SMTP settings separately in Supabase Auth using the SMTP credentials provided by Mailjet and a validated sender. See the [Mailjet API authentication guide](https://dev.mailjet.com/docs/email-api/email-api-overview/authentication).
 
 ### Price catalogue
 
