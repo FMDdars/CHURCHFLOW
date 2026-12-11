@@ -16,6 +16,9 @@ function message(element, text, error = false) {
 function date(value) {
   return value ? new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "—";
 }
+function dateTime(value) {
+  return value ? new Date(value).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+}
 function node(tag, text, className) {
   const el = document.createElement(tag);
   el.textContent = text;
@@ -29,13 +32,14 @@ function renderAccounts() {
   if (!rows.length) {
     const tr = document.createElement("tr");
     const td = node("td", "No matching accounts found.");
-    td.colSpan = 8; tr.append(td); body.append(tr);
+    td.colSpan = 9; tr.append(td); body.append(tr);
   }
   for (const account of rows) {
     const tr = document.createElement("tr");
     const identity = document.createElement("td");
     identity.append(node("strong", account.name || "ChurchFlow account"), node("small", account.email || "Email unavailable"));
-    tr.append(identity, node("td", date(account.createdAt)), node("td", date(account.lastSignInAt)));
+    const presence = account.isOnline ? node("td", "Online now", "presence-pill is-online") : node("td", account.lastActiveAt ? "Offline · " + dateTime(account.lastActiveAt) : "Offline · no recent activity", "presence-pill is-offline");
+    tr.append(identity, node("td", date(account.createdAt)), node("td", date(account.lastSignInAt)), presence);
     tr.append(node("td", account.accountType, "status-pill"), node("td", account.licenceStatus), node("td", account.plan || "—"), node("td", account.expiresAt ? date(account.expiresAt) + " · " + (account.daysRemaining > 0 ? account.daysRemaining + " days left" : "Expired") : (account.licenceStatus === "ACTIVE" ? "No scheduled expiry" : "—")));
     const actions = document.createElement("td");
     if (snapshot?.permissions?.manageAdminRoles === true) {
@@ -54,6 +58,7 @@ function renderDashboard(data) {
   configureEmailStudio(data);
   document.getElementById("adminRoleBadge").textContent = data.role.replace("_", " ");
   document.getElementById("statAccounts").textContent = data.summary.totalAccounts.toLocaleString();
+  document.getElementById("statOnline").textContent = (data.summary.onlineAccounts || 0).toLocaleString();
   document.getElementById("statPro").textContent = data.summary.activeProAccounts.toLocaleString();
   document.getElementById("statStandard").textContent = data.summary.standardAccounts.toLocaleString();
   document.getElementById("statNew").textContent = data.summary.newAccounts30Days.toLocaleString();
@@ -243,6 +248,7 @@ async function loadDashboard() {
   const data = await invokeAdmin({ action: "dashboard" });
   root.hidden = false; loginPanel.hidden = true;
   renderDashboard(data);
+  startPresenceRefresh();
   message(notice, "");
 }
 async function start() {
