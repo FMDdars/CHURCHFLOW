@@ -37,3 +37,15 @@
 .admin-email-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
 .admin-email-draft[hidden]{display:none!important}
 @media(max-width:600px){.admin-email-draft{padding:14px}.admin-email-actions button{width:100%}}
+
+
+/* Pro subscription administration */
+[data-admin-panel="subscriptions"] .admin-section-subtitle { max-width: 720px; }
+#subscriptionRows td { vertical-align: middle; }
+#subscriptionRows td:nth-child(5) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#subscriptionRows .status-pill { display: inline-flex; align-items: center; }
+#subscriptionRows .account-manage-button { white-space: nowrap; }
+@media (max-width: 760px) {
+  [data-admin-panel="subscriptions"] .admin-table-wrap { overflow-x: auto; }
+  [data-admin-panel="subscriptions"] table { min-width: 760px; }
+}
