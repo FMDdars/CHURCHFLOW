@@ -335,12 +335,13 @@ const presenceFunction = readPresenceFile("supabase/functions/validate-device/in
 const presenceAdmin = readPresenceFile("supabase/functions/churchflow-admin/index.ts");
 const presenceAdminJs = readPresenceFile("website/admin.js");
 const presenceAccountJs = readPresenceFile("website/account.js");
+const presenceRemoteJs = readPresenceFile("website/remote-controller.js");
 const presenceDesktop = readPresenceFile("main.js");
 if (!presenceMigration.includes("churchflow_account_presence") || !presenceMigration.includes("revoke all")) problems.push("Account presence must be stored in a service-role-only table.");
 if (!presenceFunction.includes('body.action === "heartbeat"') || !presenceFunction.includes("churchflow_account_presence")) problems.push("Authenticated account heartbeat endpoint is missing.");
 if (!presenceAdmin.includes("churchflow_account_presence") || !presenceAdmin.includes("onlineAccounts:")) problems.push("Admin dashboard must receive account online status and online count.");
 if (!presenceAdminJs.includes("presence-pill") || !presenceAdminJs.includes("startPresenceRefresh")) problems.push("Admin account directory must display and refresh online/offline status.");
-if (!presenceAccountJs.includes("startAccountPresence") || !presenceDesktop.includes("startProPresenceHeartbeat")) problems.push("Web and desktop signed-in sessions must send periodic presence heartbeats.");
+if (!presenceAccountJs.includes("startAccountPresence") || !presenceRemoteJs.includes("startRemotePresence") || !presenceDesktop.includes("startProPresenceHeartbeat")) problems.push("Account portal, web controller and desktop signed-in sessions must send periodic presence heartbeats.");
 
 if (problems.length) {
   console.error('ChurchFlow project check FAILED:');
