@@ -630,3 +630,16 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .controller-pair-footer a{font-weight:700;color:var(--accent,#79aaff)}
 .controller-pair-footer span{color:var(--text-secondary)}
 @media(max-width:620px){.controller-pair-header{flex-direction:column}.controller-pair-body{grid-template-columns:1fr}.controller-pair-qr-wrap{justify-self:start}.controller-pair-code strong{font-size:22px}}
+
+
+/* Command Centre dedicated operator screen */
+.command-centre-heading-actions{display:flex;align-items:center;gap:8px}
+.command-centre-panel.is-expanded{position:fixed;inset:18px;z-index:12000;margin:0;max-height:calc(100vh - 36px);overflow:auto;padding:22px;background:var(--panel);box-shadow:0 24px 90px #000b}
+.command-centre-panel.is-expanded .command-centre-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.command-centre-panel.is-expanded .command-centre-grid>div{padding:14px}
+.command-centre-panel.is-expanded .command-centre-grid strong{font-size:13px}
+.command-centre-panel.is-expanded .command-centre-activity-list{max-height:260px}
+.command-centre-panel.is-expanded .command-centre-operations{gap:16px}
+.command-centre-panel.is-expanded .command-centre-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
+html.command-centre-open,html.command-centre-open body{overflow:hidden}
+@media(max-width:760px){.command-centre-panel.is-expanded{inset:8px;max-height:calc(100vh - 16px);padding:12px}.command-centre-panel.is-expanded .command-centre-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.command-centre-panel.is-expanded .command-centre-operations{grid-template-columns:1fr}.command-centre-panel.is-expanded .command-centre-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
