@@ -288,23 +288,31 @@ async function importBackground() {
 function findLibreOffice() {
   const candidates = process.platform === 'win32'
     ? [
+        process.env.LIBREOFFICE_PATH || '',
         path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'LibreOffice', 'program', 'soffice.exe'),
-        path.join(process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)', 'LibreOffice', 'program', 'soffice.exe')
+        path.join(process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)', 'LibreOffice', 'program', 'soffice.exe'),
+        path.join(process.env.LOCALAPPDATA || '', 'Programs', 'LibreOffice', 'program', 'soffice.exe'),
+        ...String(process.env.PATH || '').split(path.delimiter).filter(Boolean).map((directory) => path.join(directory, 'soffice.exe'))
       ]
-    : ['/usr/bin/soffice', '/usr/local/bin/soffice'];
-  return candidates.find((candidate) => fs.existsSync(candidate)) || (process.platform === 'win32' ? 'soffice.exe' : 'soffice');
+    : ['/usr/bin/soffice', '/usr/local/bin/soffice', '/snap/bin/libreoffice'];
+  return candidates.find((candidate) => candidate && fs.existsSync(candidate) && fs.statSync(candidate).isFile())
+    || (process.platform === 'win32' ? 'soffice.exe' : 'soffice');
 }
 
 async function convertWithPowerPoint(inputPath, outputPdf) {
   if (process.platform !== 'win32') return false;
   const input64 = Buffer.from(inputPath, 'utf8').toString('base64');
   const output64 = Buffer.from(outputPdf, 'utf8').toString('base64');
-  const script = `$ErrorActionPreference='Stop'; $in=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${input64}')); $out=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${output64}')); $pp=$null; $deck=$null; try { $pp=New-Object -ComObject PowerPoint.Application; $deck=$pp.Presentations.Open($in,$true,$false,$false); $deck.SaveAs($out,32); $deck.Close(); $pp.Quit(); } catch { if($deck){$deck.Close()}; if($pp){$pp.Quit()}; throw };`;
+  // Use a fresh, hidden PowerPoint automation instance and always release COM
+  // objects. PowerPoint is attempted first to preserve slide fidelity.
+  const script = `$ErrorActionPreference='Stop'; $in=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${input64}')); $out=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${output64}')); $pp=$null; $deck=$null; try { $pp=New-Object -ComObject PowerPoint.Application; $pp.DisplayAlerts=0; $deck=$pp.Presentations.Open($in,$true,$false,$false); $deck.SaveAs($out,32); $deck.Close(); $deck=$null; $pp.Quit(); $pp=$null; } finally { if($deck){try{$deck.Close()}catch{}}; if($pp){try{$pp.Quit()}catch{}} };`;
   const encoded = Buffer.from(script, 'utf16le').toString('base64');
   try {
-    await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], { timeout: 90000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 });
-    return fs.existsSync(outputPdf);
-  } catch {
+    await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], { timeout: 120000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 });
+    const stat = await fsp.stat(outputPdf);
+    return stat.isFile() && stat.size > 1024;
+  } catch (error) {
+    console.warn('Microsoft PowerPoint conversion failed; trying LibreOffice:', error.message);
     return false;
   }
 }
@@ -317,10 +325,12 @@ async function convertWithLibreOffice(inputPath, outputDir, outputPdf) {
   const profileUrl = pathToFileURL(profilePath).toString();
   await execFileAsync(executable, [
     '--headless', `-env:UserInstallation=${profileUrl}`,
-    '--convert-to', 'pdf', '--outdir', exportDir, inputPath
-  ], { timeout: 120000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
+    '--convert-to', 'pdf:impress_pdf_Export', '--outdir', exportDir, inputPath
+  ], { timeout: 150000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
   const generatedPdf = path.join(exportDir, `${path.basename(inputPath, path.extname(inputPath))}.pdf`);
-  if (!fs.existsSync(generatedPdf)) throw new Error('The presentation converter did not create a PDF file.');
+  let stat;
+  try { stat = await fsp.stat(generatedPdf); } catch { stat = null; }
+  if (!stat?.isFile() || stat.size <= 1024) throw new Error('LibreOffice did not produce a valid PDF. Check that LibreOffice is installed and can open this PowerPoint file.');
   await fsp.copyFile(generatedPdf, outputPdf);
 }
 
