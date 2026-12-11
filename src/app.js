@@ -1613,7 +1613,7 @@ $('#goLive').onclick = async () => {
   liveIndex = slideIndex; liveBlank = false; liveCleared = false; render(); await sendDisplays();
 };
 $('#clearInterface').onclick = async () => {
-  liveCleared = true; liveBlank = false; liveCleared = false; render(); await sendDisplays(); publishWebControllerState();
+  liveCleared = true; liveBlank = false; render(); await sendDisplays(); publishWebControllerState();
 };
 $('#blackout').onclick = async () => { liveBlank = true; liveCleared = false; render(); await sendDisplays(); };
 $('#openDisplay').onclick = openDisplay;
