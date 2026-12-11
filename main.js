@@ -1910,28 +1910,13 @@ const CONTROLLER_PORT = 47821;
 const CONTROLLER_COMMANDS = new Set(['previous', 'next', 'go-live', 'blackout', 'clear']);
 const CONTROLLER_ROLES = ['admin', 'operator', 'pastor', 'viewer'];
 const CLOUD_REMOTE_SESSION_PATH = () => path.join(app.getPath('userData'), 'churchflow-cloud-remote-session.bin');
-let cloudRemoteTimer = null;
 function clearCloudRemoteHost() {
   try { fs.rmSync(CLOUD_REMOTE_SESSION_PATH(), { force: true }); } catch { /* already removed */ }
 }
-function cloudRemoteStatus() {
-  return { running: false, disabled: true, error: 'Internet remote control is disabled. Use the LAN Web Controller on the same trusted Wi-Fi router or local network.' };
-}
-async function startCloudRemoteHost() {
-  clearCloudRemoteHost();
-  throw new Error('Internet remote control is disabled. Use Settings → Web Controller to pair a device on the same trusted local network.');
-}
-async function stopCloudRemoteHost() {
-  if (cloudRemoteTimer) clearInterval(cloudRemoteTimer);
-  cloudRemoteTimer = null;
-  clearCloudRemoteHost();
-  return cloudRemoteStatus();
-}
+// Remove any saved Internet-controller host token from older installations.
+// ChurchFlow now offers local-network pairing only.
 async function resumeCloudRemoteHost() {
-  if (cloudRemoteTimer) clearInterval(cloudRemoteTimer);
-  cloudRemoteTimer = null;
   clearCloudRemoteHost();
-  return cloudRemoteStatus();
 }
 
 function controllerSessionSummaries() {
@@ -2204,9 +2189,6 @@ function stopControllerServer() {
 }
 
 ipcMain.handle('churchflow:controller-start', startControllerServer);
-ipcMain.handle('churchflow:cloud-controller-start', startCloudRemoteHost);
-ipcMain.handle('churchflow:cloud-controller-stop', stopCloudRemoteHost);
-ipcMain.handle('churchflow:cloud-controller-status', () => cloudRemoteStatus());
 ipcMain.handle('churchflow:controller-stop', stopControllerServer);
 ipcMain.handle('churchflow:controller-status', () => controllerStatusPayload(controllerServers.length > 0));
 ipcMain.handle('churchflow:controller-revoke-session', (_event, sessionId) => {
