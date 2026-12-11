@@ -92,6 +92,10 @@ if (!supportFunction.includes('CHURCHFLOW_OPENAI_API_KEY') && !supportFunction.i
 if (!gmailSetup.includes('gmail-oauth-callback') || !gmailSetup.includes('churchflow.support@gmail.com')) problems.push('The optional Gmail OAuth setup guide must document the support mailbox callback.');
 
 const adminFunction = fs.readFileSync(path.join(root, 'supabase/functions/churchflow-admin/index.ts'), 'utf8');
+if (!adminFunction.includes('CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY') || !adminFunction.includes('generativelanguage.googleapis.com/v1beta/models/') || !adminFunction.includes('CHURCHFLOW_EMAIL_BACKUP_GEMINI_MODEL')) problems.push('The central AI email writer must support a server-side Gemini backup provider and configurable model.');
+if (adminFunction.indexOf('api.openai.com/v1/chat/completions') < 0 || adminFunction.indexOf('api.openai.com/v1/chat/completions') > adminFunction.indexOf('generativelanguage.googleapis.com/v1beta/models/')) problems.push('OpenAI must remain the first-choice central AI email provider, with Gemini used only as fallback.');
+if (!adminFunction.includes('primary AI email provider failed') || !adminFunction.includes('no backup provider is configured')) problems.push('Central AI email provider failures must be handled safely without sending an incomplete email.');
+
 const supportPage = fs.readFileSync(path.join(root, 'website/support.js'), 'utf8');
 if (!supportFunction.includes('churchflow_support_tickets') || !supportFunction.includes('SUPABASE_SERVICE_ROLE_KEY') || !supportFunction.includes('Access-Control-Allow-Origin')) problems.push('The public Support Centre intake must write tickets server-side and enforce its configured browser origin.');
 if (!adminFunction.includes('support-list') || !adminFunction.includes('support-update') || !adminFunction.includes('churchflow_support_tickets')) problems.push('The protected admin API must expose the Support Centre inbox and ticket update actions.');
