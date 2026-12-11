@@ -2246,7 +2246,7 @@ app.whenReady().then(() => {
   if (!hasSingleInstanceLock) return;
   createWindow();
   if (mainWindow) mainWindow.webContents.once('did-finish-load', () => {
-    resumeCloudRemoteHost().catch((error) => console.warn('Could not resume cloud controller host:', error.message));
+    resumeCloudRemoteHost().catch((error) => console.warn('Could not clear retired Internet-controller state:', error.message));
   });
   if (app.isPackaged) {
     setTimeout(() => checkForUpdatesWithRetry().catch((error) => publishUpdateState('error', { message: error.message })), 5000);
@@ -2259,7 +2259,6 @@ app.on('before-quit', () => {
   obsClient = null;
   if (rtmpStudioProcess) { try { rtmpStudioProcess.kill(); } catch { /* exiting */ } rtmpStudioProcess = null; }
   stopControllerServer();
-  if (cloudRemoteTimer) clearInterval(cloudRemoteTimer);
   if (ndiTimer) clearInterval(ndiTimer);
   if (ndiNative) { try { ndiNative.close(); } catch { /* exiting */ } }
 });
