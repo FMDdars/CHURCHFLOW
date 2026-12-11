@@ -51,6 +51,7 @@ function renderAccounts() {
 }
 function renderDashboard(data) {
   snapshot = data;
+  configureEmailStudio(data);
   document.getElementById("adminRoleBadge").textContent = data.role.replace("_", " ");
   document.getElementById("statAccounts").textContent = data.summary.totalAccounts.toLocaleString();
   document.getElementById("statPro").textContent = data.summary.activeProAccounts.toLocaleString();
@@ -518,22 +519,82 @@ const originalActivateAdminView=activateAdminView;
 activateAdminView=function(viewName){originalActivateAdminView(viewName);if(viewName==="support")loadSupportTickets();};
 
 
-// Central AI email studio. Drafts are generated server-side, reviewed, then sent through Resend.
+// Central AI Email Studio. Recipients are resolved from the live account directory;
+// the Edge Function independently verifies the account, email and role permission.
 const adminEmailForm=document.getElementById("adminEmailForm");
 const adminEmailDraftPanel=document.getElementById("adminEmailDraftPanel");
 const adminEmailStatus=document.getElementById("adminEmailStatus");
-let latestEmailReason="";
+let latestEmailContext=null;
+const EMAIL_ACTIONS={
+  PRO_CONTROLLER:[
+    ["account_welcome","Welcome / account onboarding","Welcome to ChurchFlow"],
+    ["account_update","Account status update","Important update about your ChurchFlow account"],
+    ["licence_notice","Pro licence / renewal notice","An update about your ChurchFlow Pro licence"],
+    ["support_follow_up","Support follow-up","Following up on your ChurchFlow support request"],
+    ["product_announcement","Product announcement","ChurchFlow product announcement"],
+    ["maintenance_notice","Maintenance / service notice","ChurchFlow service and maintenance notice"]
+  ],
+  CONTROLLER:[
+    ["account_update","Account status update","Important update about your ChurchFlow account"],
+    ["licence_notice","Pro licence / renewal notice","An update about your ChurchFlow Pro licence"],
+    ["support_follow_up","Support follow-up","Following up on your ChurchFlow support request"]
+  ],
+  OPERATOR:[]
+};
+function configureEmailStudio(data){
+  const recipient=document.getElementById("adminEmailRecipient");
+  const action=document.getElementById("adminEmailAction");
+  const canUseEmail=(data.role==="PRO_CONTROLLER"||data.role==="CONTROLLER")&&data.permissions?.viewContactDetails===true;
+  const section=document.querySelector('[data-admin-panel="email"]');
+  if(section)section.hidden=!canUseEmail;
+  recipient.replaceChildren(new Option("Choose a registered account…",""));
+  const accounts=(data.accounts||[]).filter(account=>account.id&&account.emailVerified&&account.email&&!account.email.includes("•")&&account.email!=="Hidden");
+  for(const account of accounts){
+    const label=(account.name||"ChurchFlow account")+" · "+account.email;
+    recipient.add(new Option(label,account.id));
+  }
+  action.replaceChildren(new Option("Choose an authorised email action…",""));
+  for(const [value,label] of (EMAIL_ACTIONS[data.role]||[])) action.add(new Option(label,value));
+  recipient.disabled=!canUseEmail||accounts.length===0;
+  action.disabled=!canUseEmail;
+  if(!canUseEmail)message(adminEmailStatus,"Email Studio is unavailable for your administrator role or contact-data permissions.",true);
+  else if(!accounts.length)message(adminEmailStatus,"No verified registered accounts with available contact details were returned.");
+  else message(adminEmailStatus,"Choose a registered account and an action permitted for your role.");
+}
+function selectedEmailContext(){
+  const accountId=document.getElementById("adminEmailRecipient").value;
+  const account=(snapshot?.accounts||[]).find(item=>item.id===accountId);
+  const action=document.getElementById("adminEmailAction").value;
+  const allowed=(EMAIL_ACTIONS[snapshot?.role]||[]).some(item=>item[0]===action);
+  if(!account||!account.emailVerified||!account.email||account.email.includes("•")||!allowed)return null;
+  return {recipientUserId:account.id,recipientEmail:account.email,recipientName:account.name||"ChurchFlow customer",emailAction:action};
+}
+document.getElementById("adminEmailRecipient")?.addEventListener("change",()=>{
+  const selected=selectedEmailContext();
+  document.getElementById("adminEmailName").value=selected?.recipientName||"";
+  latestEmailContext=null;adminEmailDraftPanel.hidden=true;
+  message(adminEmailStatus,selected?"Registered account selected. Choose an action and generate a new draft.":"Choose an account with a verified email address.",!selected);
+});
+document.getElementById("adminEmailAction")?.addEventListener("change",()=>{
+  latestEmailContext=null;adminEmailDraftPanel.hidden=true;
+  const action=(EMAIL_ACTIONS[snapshot?.role]||[]).find(item=>item[0]===document.getElementById("adminEmailAction").value);
+  document.getElementById("adminEmailPurpose").value=action?.[2]||"";
+  message(adminEmailStatus,action?"Action selected. Describe the reason and relevant dates, then generate the draft.":"Choose an action available to your role.");
+});
 async function generateAdminEmailDraft(){
+  const selected=selectedEmailContext();
   const reason=document.getElementById("adminEmailReason").value.trim();
+  const actionMeta=(EMAIL_ACTIONS[snapshot?.role]||[]).find(item=>item[0]===selected?.emailAction);
+  if(!selected){message(adminEmailStatus,"Select a verified registered account and an action allowed for your role.",true);return;}
   if(!reason){message(adminEmailStatus,"Enter the reason and key points first.",true);return;}
-  latestEmailReason=reason;
   const button=document.getElementById("adminEmailGenerate");
   button.disabled=true;button.textContent="Composing with AI…";
   try{
-    const result=await invokeAdmin({action:"compose-email",purpose:document.getElementById("adminEmailPurpose").value.trim(),recipientName:document.getElementById("adminEmailName").value.trim(),reason,timeframe:document.getElementById("adminEmailTimeframe").value.trim(),facts:document.getElementById("adminEmailFacts").value.trim()});
+    const result=await invokeAdmin({action:"compose-email",recipientUserId:selected.recipientUserId,emailAction:selected.emailAction,purpose:actionMeta[2],recipientName:selected.recipientName,reason,timeframe:document.getElementById("adminEmailTimeframe").value.trim(),facts:document.getElementById("adminEmailFacts").value.trim()});
     document.getElementById("adminEmailSubject").value=result.draft.subject;
     document.getElementById("adminEmailBody").value=result.draft.body;
-    adminEmailDraftPanel.hidden=false;message(adminEmailStatus,"Draft generated. Review the recipient, dates and message before sending.");
+    latestEmailContext={...selected,reason};
+    adminEmailDraftPanel.hidden=false;message(adminEmailStatus,"Draft generated for "+selected.recipientEmail+". Review the recipient, action, dates and message before sending.");
   }catch(error){message(adminEmailStatus,error.message||"Could not generate the email.",true);}
   finally{button.disabled=false;button.textContent="Generate AI email draft";}
 }
@@ -541,17 +602,18 @@ adminEmailForm?.addEventListener("submit",event=>{event.preventDefault();generat
 document.getElementById("adminEmailRegenerate")?.addEventListener("click",generateAdminEmailDraft);
 document.getElementById("adminEmailSend")?.addEventListener("click",async()=>{
   const button=document.getElementById("adminEmailSend");
-  const to=document.getElementById("adminEmailTo").value.trim();
+  const selected=selectedEmailContext();
   const subject=document.getElementById("adminEmailSubject").value.trim();
   const emailBody=document.getElementById("adminEmailBody").value.trim();
   const currentReason=document.getElementById("adminEmailReason").value.trim();
-  if(!to||!subject||!emailBody||!latestEmailReason){message(adminEmailStatus,"Generate and review a complete draft before sending.",true);return;}
-  if(currentReason!==latestEmailReason){message(adminEmailStatus,"The reason changed after the draft was generated. Regenerate the email so it reflects the latest details.",true);return;}
-  if(!confirm("Send this email to "+to+"?"))return;
+  if(!selected||!subject||!emailBody||!latestEmailContext){message(adminEmailStatus,"Generate and review a complete draft for a registered account before sending.",true);return;}
+  if(selected.recipientUserId!==latestEmailContext.recipientUserId||selected.emailAction!==latestEmailContext.emailAction||currentReason!==latestEmailContext.reason){message(adminEmailStatus,"The recipient, action or reason changed after the draft was generated. Regenerate the email first.",true);return;}
+  if(!confirm("Send this "+selected.emailAction.replaceAll("_"," ")+" email to "+selected.recipientEmail+"?"))return;
   button.disabled=true;button.textContent="Sending…";
   try{
-    const result=await invokeAdmin({action:"send-email",to,subject,emailBody,reason:document.getElementById("adminEmailReason").value.trim()});
-    message(adminEmailStatus,result.warning||"Email accepted by Resend. Delivery ID: "+(result.emailDeliveryId||"recorded"));
+    const result=await invokeAdmin({action:"send-email",recipientUserId:selected.recipientUserId,emailAction:selected.emailAction,subject,emailBody,reason:currentReason});
+    message(adminEmailStatus,result.warning||"Email accepted by the configured sender. Delivery ID: "+(result.emailDeliveryId||"recorded"));
+    latestEmailContext=null;
   }catch(error){message(adminEmailStatus,error.message||"Email could not be sent.",true);}
   finally{button.disabled=false;button.textContent="Send email";}
 });
