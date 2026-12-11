@@ -91,9 +91,9 @@ The action is server-side restricted to `PRO_CONTROLLER`. It preserves an existi
 
 The Admin Dashboard Email Studio selects recipients only from the verified registered ChurchFlow account directory returned by the authenticated dashboard. The browser submits a Supabase Auth user ID, never an arbitrary email address. The `churchflow-admin` Edge Function resolves that ID to the current verified account email before composing or sending and records the affected account ID and email action in the administrator audit log.
 
-Email actions are allowlisted server-side by administrator role and still require `viewContactDetails`:
-- `PRO_CONTROLLER`: account welcome, account status update, Pro licence/renewal notice, support follow-up, product announcement and maintenance notice.
-- `CONTROLLER`: account status update, Pro licence/renewal notice and support follow-up.
+Email Studio exposes dashboard operations as well as AI-assisted customer email:
+- `PRO_CONTROLLER`: compose/send customer email (account welcome, account status, Pro licence/renewal, support follow-up, product announcement or maintenance); apply account access actions (temporary/permanent ban, suspend or restore); and grant complimentary Pro access.
+- `CONTROLLER`: compose/send customer email (account status, Pro licence/renewal or support follow-up). Account restrictions and complimentary Pro grants remain PRO_CONTROLLER-only.
 - `OPERATOR`: no Email Studio access.
 
-Changing the recipient, action or reason invalidates the current draft and requires regeneration. The server independently enforces the role/action policy, so hiding a control in the dashboard is not treated as an access-control boundary. Sending targets one selected verified account per reviewed email; it does not silently send a bulk campaign or change the account's licence/status.
+All actions require `viewContactDetails` and are independently checked by the Edge Function. Account restrictions and complimentary Pro grants call the same server-side actions as the Account Controls dashboard and retain their reason, duration, notification and audit behavior. Customer email actions require draft review and send to one selected verified account. Changing the recipient, action or reason invalidates the current draft and requires regeneration. Hiding a control in the dashboard is not treated as an access-control boundary.
