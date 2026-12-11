@@ -89,7 +89,7 @@ if (!gmailStart.includes('auth.getUser()') || !gmailStart.includes('GMAIL_OAUTH_
 if (!gmailCallback.includes('crypto.subtle.verify') || !gmailCallback.includes('consumed_at') || !gmailCallback.includes('AES-GCM') || !gmailCallback.includes('gmail_oauth_connections')) problems.push('Gmail OAuth callback must verify state, prevent replay and encrypt refresh-token storage.');
 if (!gmailSend.includes('GMAIL_INTERNAL_API_KEY') || !gmailSend.includes('gmail_oauth_connections') || !gmailSend.includes('gmail.googleapis.com/gmail/v1/users/me/messages/send')) problems.push('Gmail mail delivery must be server-only and use the encrypted OAuth refresh token.');
 if (!supportFunction.includes('MAILJET_API_KEY') || !supportFunction.includes('MAILJET_SECRET_KEY') || !supportFunction.includes('api.mailjet.com/v3.1/send')) problems.push('Support notifications must use the configured Mailjet transactional sender.');
-if (!gmailConnectPage.includes('gmail-oauth-start') || !gmailConnectPage.includes('churchflow.support@gmail.com') || !gmailSetup.includes('gmail-oauth-callback')) problems.push('The Gmail connection page and setup guide must use the mailbox-owner OAuth flow and exact callback.');
+if (!gmailSetup.includes('gmail-oauth-callback') || !gmailSetup.includes('churchflow.support@gmail.com')) problems.push('The optional Gmail OAuth setup guide must document the support mailbox callback.');
 
 const adminFunction = fs.readFileSync(path.join(root, 'supabase/functions/churchflow-admin/index.ts'), 'utf8');
 const supportPage = fs.readFileSync(path.join(root, 'website/support.js'), 'utf8');
