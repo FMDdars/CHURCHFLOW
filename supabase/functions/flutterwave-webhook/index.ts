@@ -46,27 +46,50 @@ Deno.serve(async (req) => {
   if (!expectedHash || !receivedHash || !safeEqual(expectedHash, receivedHash)) return new Response("Invalid signature", { status: 401 });
 
   let event: any;
-  try { event = JSON.parse(raw); } catch { return new Response("Invalid JSON", { status: 400 }); }
-  const data = event?.data || {};
-  if (event?.event !== "charge.completed" || !data.id) return new Response("Ignored", { status: 200 });
+  try { event = JSON.parse(raw); } catch {
+    console.warn("[flutterwave-webhook] Rejected invalid JSON payload.");
+    return new Response("Invalid JSON", { status: 400 });
+  }
+
+  // Flutterwave integrations and test tools may label the event differently.
+  // Log only structural metadata; never log the raw payload or customer details.
+  const eventType = String(event?.event || event?.event_type || event?.type || "").trim().toLowerCase();
+  const data = event?.data && typeof event.data === "object" ? event.data : {};
+  const transactionId = data?.id ?? data?.transaction_id;
+  const isCompletedCharge = eventType === "charge.completed" || eventType === "charge_completed";
+  if (!isCompletedCharge || transactionId === undefined || transactionId === null || String(transactionId).trim() === "") {
+    console.warn("[flutterwave-webhook] Ignored event", {
+      eventType: eventType || "(missing)",
+      topLevelKeys: Object.keys(event || {}).slice(0, 20),
+      dataKeys: Object.keys(data || {}).slice(0, 30),
+      hasTransactionId: transactionId !== undefined && transactionId !== null,
+    });
+    return new Response("Ignored", { status: 200 });
+  }
+  console.info("[flutterwave-webhook] Accepted completed-charge event", {
+    eventType,
+    hasTransactionId: true,
+    dataKeys: Object.keys(data || {}).slice(0, 30),
+  });
 
   const url = Deno.env.get("SUPABASE_URL");
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
   const secret = Deno.env.get("FLUTTERWAVE_SECRET_KEY");
   if (!url || !service || !secret) return new Response("Webhook is not configured", { status: 503 });
   const admin = createClient(url, service, { auth: { persistSession: false } });
-  const eventKey = "flutterwave:charge.completed:" + String(data.id);
+  const eventKey = "flutterwave:charge.completed:" + String(transactionId);
   let claim: "claimed" | "processed" | "busy";
   try {
     claim = await claimWebhookEvent(admin, eventKey, "flutterwave.charge.completed", String(data.tx_ref || ""));
-  } catch {
+  } catch (error) {
+    console.error("[flutterwave-webhook] Could not record incoming event:", String(error).slice(0, 300));
     return new Response("Could not claim webhook event", { status: 500 });
   }
   if (claim === "processed") return new Response("Already processed", { status: 200 });
   if (claim === "busy") return new Response("Webhook event is already processing; retry later", { status: 503 });
 
   try {
-    const verifyResponse = await fetch("https://api.flutterwave.com/v3/transactions/" + encodeURIComponent(String(data.id)) + "/verify", { headers: { Authorization: "Bearer " + secret } });
+    const verifyResponse = await fetch("https://api.flutterwave.com/v3/transactions/" + encodeURIComponent(String(transactionId)) + "/verify", { headers: { Authorization: "Bearer " + secret } });
     const verification = await verifyResponse.json();
     const transaction = verification?.data;
     if (!verifyResponse.ok || verification?.status !== "success" || !transaction) throw new Error("Flutterwave transaction verification failed.");
