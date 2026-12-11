@@ -597,10 +597,20 @@ document.getElementById("adminEmailAction")?.addEventListener("change",()=>{
   const isAccount=selected?.studioAction==="account_access";
   const isPro=selected?.studioAction==="grant_pro_access";
   adminEmailForm.querySelectorAll("label, input, textarea, button[type=submit]").forEach(el=>{if(el.id!=="adminEmailAction"&&el.id!=="adminEmailRecipient"&&el.id!=="adminEmailName"&&el.id!=="adminEmailReason"&&el.id!=="adminEmailTimeframe"&&el.id!=="adminEmailFacts"&&el.id!=="adminEmailGenerate"){}});
-  adminEmailDraftPanel.hidden=!isEmail;
+  adminEmailDraftPanel.hidden=true;
+  document.getElementById("adminEmailGenerate").hidden=!isEmail;
+  document.getElementById("adminEmailMessageType").hidden=!isEmail;
+  document.querySelector('label[for="adminEmailMessageType"]').hidden=!isEmail;
+  for(const id of ["adminEmailTimeframe","adminEmailFacts"]){
+    document.getElementById(id).hidden=!isEmail;
+    document.querySelector('label[for="'+id+'"]').hidden=!isEmail;
+  }
   document.getElementById("adminEmailDashboardActionPanel").hidden=!isAccount;
   document.getElementById("adminEmailProActionPanel").hidden=!isPro;
   document.getElementById("adminEmailPurpose").value="";
+  document.getElementById("adminEmailMessageType").value="";
+  document.getElementById("adminEmailBanDuration").hidden=document.getElementById("adminEmailAccountAction").value!=="temporary-ban";
+  document.querySelector('label[for="adminEmailBanDuration"]').hidden=document.getElementById("adminEmailAccountAction").value!=="temporary-ban";
   if(isEmail){
     const type=(EMAIL_ACTIONS[snapshot?.role]||[])[0];
     document.getElementById("adminEmailPurpose").value=type?.[2]||"ChurchFlow customer communication";
@@ -650,6 +660,11 @@ document.getElementById("adminEmailSend")?.addEventListener("click",async()=>{
     latestEmailContext=null;
   }catch(error){message(adminEmailStatus,error.message||"Email could not be sent.",true);}
   finally{button.disabled=false;button.textContent="Send email";}
+});
+document.getElementById("adminEmailAccountAction")?.addEventListener("change",()=>{
+  const temporary=document.getElementById("adminEmailAccountAction").value==="temporary-ban";
+  document.getElementById("adminEmailBanDuration").hidden=!temporary;
+  document.querySelector('label[for="adminEmailBanDuration"]').hidden=!temporary;
 });
 document.getElementById("adminEmailApplyAccountAction")?.addEventListener("click",async()=>{
   const selected=selectedEmailContext(), action=document.getElementById("adminEmailAccountAction").value;
