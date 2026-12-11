@@ -12,6 +12,39 @@ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body)
 });
 const validRoles = ["PRO_CONTROLLER", "CONTROLLER", "OPERATOR"] as const;
 type AdminRole = typeof validRoles[number];
+type EmailContext = { purpose: string; recipientName?: string; reason: string; timeframe?: string; facts?: string; requestedSubject?: string };
+async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: string; body: string }> {
+  const apiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
+  if (!apiKey) throw new Error("AI email writing is not configured. Ask the authorised ChurchFlow administrator to configure the central AI email service.");
+  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST", headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: Deno.env.get("CHURCHFLOW_EMAIL_MODEL") || "gpt-4o-mini", temperature: 0.35, response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: "You write accurate, courteous, professional transactional emails for ChurchFlow. Return JSON with exactly subject and body string fields. Do not invent facts, policies, payment status, promises, dates or timeframes. Preserve the supplied reason and timeframe accurately. Explain actions plainly and include a clear next step. Do not disclose internal system details, secrets or AI usage. Keep the email concise. The body is plain text." },
+        { role: "user", content: JSON.stringify({ purpose: input.purpose, recipientName: input.recipientName || "ChurchFlow customer", reason: input.reason, timeframe: input.timeframe || "Not specified", confirmedFacts: input.facts || "", requestedSubject: input.requestedSubject || "" }) },
+      ] }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) { console.error("ChurchFlow AI email generation failed:", response.status, String(payload?.error?.message || "").slice(0, 500)); throw new Error("The central AI email writer could not compose this message (HTTP " + response.status + "). No email was sent."); }
+  let draft: any; try { draft = JSON.parse(payload?.choices?.[0]?.message?.content || "{}"); } catch { throw new Error("The AI email writer returned an invalid draft. No email was sent."); }
+  const subject = String(draft?.subject || "").trim().slice(0, 180), body = String(draft?.body || "").trim().slice(0, 12000);
+  if (!subject || !body) throw new Error("The AI email writer returned an incomplete draft. No email was sent.");
+  return { subject, body };
+}
+function emailHtml(body: string) {
+  const escaped = body.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  return "<div style='font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#172033;line-height:1.65;white-space:pre-wrap'>" + escaped + "<p style='margin-top:28px;color:#52647a'>ChurchFlow Support</p></div>";
+}
+async function sendChurchFlowEmail(to: string, subject: string, body: string) {
+  const resendKey = Deno.env.get("RESEND_API_KEY"), from = Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL");
+  if (!resendKey || !from) throw new Error("Email delivery is not configured. Set RESEND_API_KEY and a verified ChurchFlow sender address in Supabase.");
+  let mail: Response;
+  try { mail = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [to], reply_to: ["churchflow.support@gmail.com"], subject, html: emailHtml(body), text: body }) }); }
+  catch (error) { console.error("ChurchFlow email provider request failed:", error); throw new Error("The email provider could not be reached. No email was sent."); }
+  if (!mail.ok) { const providerError = await mail.text().catch(() => ""); console.error("ChurchFlow Resend rejection:", mail.status, providerError.slice(0, 1200)); throw new Error("Resend rejected the email (HTTP " + mail.status + "). Check the verified sender domain, API-key permissions and Resend logs. No email was sent."); }
+  return await mail.json().catch(() => ({}));
+}
+
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
