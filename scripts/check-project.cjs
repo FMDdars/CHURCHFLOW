@@ -83,14 +83,14 @@ const gmailStart = fs.readFileSync(path.join(root, 'supabase/functions/gmail-oau
 const gmailCallback = fs.readFileSync(path.join(root, 'supabase/functions/gmail-oauth-callback/index.ts'), 'utf8');
 const gmailSend = fs.readFileSync(path.join(root, 'supabase/functions/gmail-send/index.ts'), 'utf8');
 const gmailSetup = fs.readFileSync(path.join(root, 'supabase/GMAIL_OAUTH_SETUP.md'), 'utf8');
+const supportFunction = fs.readFileSync(path.join(root, 'supabase/functions/support-intake/index.ts'), 'utf8');
 const gmailConnectPage = fs.readFileSync(path.join(root, 'website/gmail-connect.html'), 'utf8');
 if (!gmailStart.includes('auth.getUser()') || !gmailStart.includes('GMAIL_OAUTH_OWNER_EMAIL') || !gmailStart.includes('HMAC')) problems.push('Gmail OAuth start must require the verified mailbox owner and sign its one-use state.');
 if (!gmailCallback.includes('crypto.subtle.verify') || !gmailCallback.includes('consumed_at') || !gmailCallback.includes('AES-GCM') || !gmailCallback.includes('gmail_oauth_connections')) problems.push('Gmail OAuth callback must verify state, prevent replay and encrypt refresh-token storage.');
 if (!gmailSend.includes('GMAIL_INTERNAL_API_KEY') || !gmailSend.includes('gmail_oauth_connections') || !gmailSend.includes('gmail.googleapis.com/gmail/v1/users/me/messages/send')) problems.push('Gmail mail delivery must be server-only and use the encrypted OAuth refresh token.');
-if (!supportFunction.includes('GMAIL_INTERNAL_API_KEY') || !supportFunction.includes('gmail-send') || !supportFunction.includes('RESEND_API_KEY')) problems.push('Support notifications must prefer the Gmail API and retain the Resend fallback.');
+if (!supportFunction.includes('MAILJET_API_KEY') || !supportFunction.includes('MAILJET_SECRET_KEY') || !supportFunction.includes('api.mailjet.com/v3.1/send')) problems.push('Support notifications must use the configured Mailjet transactional sender.');
 if (!gmailConnectPage.includes('gmail-oauth-start') || !gmailConnectPage.includes('churchflow.support@gmail.com') || !gmailSetup.includes('gmail-oauth-callback')) problems.push('The Gmail connection page and setup guide must use the mailbox-owner OAuth flow and exact callback.');
 
-const supportFunction = fs.readFileSync(path.join(root, 'supabase/functions/support-intake/index.ts'), 'utf8');
 const adminFunction = fs.readFileSync(path.join(root, 'supabase/functions/churchflow-admin/index.ts'), 'utf8');
 const supportPage = fs.readFileSync(path.join(root, 'website/support.js'), 'utf8');
 if (!supportFunction.includes('churchflow_support_tickets') || !supportFunction.includes('SUPABASE_SERVICE_ROLE_KEY') || !supportFunction.includes('Access-Control-Allow-Origin')) problems.push('The public Support Centre intake must write tickets server-side and enforce its configured browser origin.');
