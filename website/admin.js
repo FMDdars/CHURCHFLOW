@@ -38,7 +38,7 @@ function renderAccounts() {
     const tr = document.createElement("tr");
     const identity = document.createElement("td");
     identity.append(node("strong", account.name || "ChurchFlow account"), node("small", account.email || "Email unavailable"));
-    const presence = account.isOnline ? node("td", "Online now", "presence-pill is-online") : node("td", account.lastActiveAt ? "Offline · " + dateTime(account.lastActiveAt) : "Offline · no recent activity", "presence-pill is-offline");
+    const presence = account.presenceAvailable !== true ? node("td", "Not available", "presence-pill") : account.isOnline ? node("td", "Online now", "presence-pill is-online") : node("td", account.lastActiveAt ? "Offline · last active " + dateTime(account.lastActiveAt) : "Offline · no recent activity", "presence-pill is-offline");
     tr.append(identity, node("td", date(account.createdAt)), node("td", date(account.lastSignInAt)), presence);
     tr.append(node("td", account.accountType, "status-pill"), node("td", account.licenceStatus), node("td", account.plan || "—"), node("td", account.expiresAt ? date(account.expiresAt) + " · " + (account.daysRemaining > 0 ? account.daysRemaining + " days left" : "Expired") : (account.licenceStatus === "ACTIVE" ? "No scheduled expiry" : "—")));
     const actions = document.createElement("td");
