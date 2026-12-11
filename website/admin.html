@@ -123,9 +123,23 @@
             <section class="admin-section">
               <div class="admin-section-head"><div><div class="eyebrow">AI-ASSISTED COMMUNICATIONS</div><h2>Email studio</h2><p class="admin-section-subtitle">Describe the matter and timeframe. ChurchFlow's central AI writer prepares a clear draft for review before sending.</p></div></div>
               <form id="adminEmailForm" class="admin-email-form">
-                <label for="adminEmailTo">Recipient email</label><input id="adminEmailTo" type="email" required maxlength="254" placeholder="customer@example.com">
-                <label for="adminEmailName">Recipient name (optional)</label><input id="adminEmailName" type="text" maxlength="120" placeholder="Customer name">
-                <label for="adminEmailPurpose">What is this email about?</label><input id="adminEmailPurpose" type="text" maxlength="500" required placeholder="e.g. Service update, account notice, product announcement">
+                <label for="adminEmailRecipient">Registered ChurchFlow account</label><select id="adminEmailRecipient" required><option value="">Loading registered accounts…</option></select>
+                <label for="adminEmailName">Recipient name</label><input id="adminEmailName" type="text" maxlength="120" readonly placeholder="Selected account name">
+                <label for="adminEmailAction">Dashboard action (available actions depend on your administrator role)</label><select id="adminEmailAction" required><option value="">Choose an authorised email action…</option></select>
+                <label for="adminEmailMessageType">Email template</label><select id="adminEmailMessageType" required></select><input id="adminEmailPurpose" type="hidden">
+                <div id="adminEmailDashboardActionPanel" class="admin-email-draft" hidden>
+                  <div class="eyebrow">DASHBOARD ACCOUNT ACTION</div>
+                  <label for="adminEmailAccountAction">Account access action</label>
+                  <select id="adminEmailAccountAction"><option value="temporary-ban">Temporary ban</option><option value="permanent-ban">Permanent ban</option><option value="suspend">Suspend account</option><option value="restore">Restore account access</option></select>
+                  <label for="adminEmailBanDuration">Temporary ban duration (hours)</label><input id="adminEmailBanDuration" type="number" min="1" max="8760" value="24">
+                  <button id="adminEmailApplyAccountAction" class="button button-primary" type="button">Apply dashboard action and send notice</button>
+                </div>
+                <div id="adminEmailProActionPanel" class="admin-email-draft" hidden>
+                  <div class="eyebrow">DASHBOARD PRO ACTION</div>
+                  <label for="adminEmailProDuration">Complimentary Pro duration (days; 0 = no scheduled expiry)</label><input id="adminEmailProDuration" type="number" min="0" max="3650" value="30">
+                  <button id="adminEmailGrantPro" class="button button-primary" type="button">Grant Pro and email beneficiary</button>
+                </div>
+                <p class="admin-footnote">Recipients are selected from verified accounts in the ChurchFlow account directory. You cannot type an external address or send to an unregistered account here.</p>
                 <label for="adminEmailReason">Reason / key points</label><textarea id="adminEmailReason" required maxlength="5000" rows="5" placeholder="Explain what happened, what needs to be communicated and any required next steps."></textarea>
                 <label for="adminEmailTimeframe">Timespan / effective dates</label><input id="adminEmailTimeframe" type="text" maxlength="500" placeholder="e.g. 48 hours, 12–15 December 2026, or no deadline">
                 <label for="adminEmailFacts">Additional confirmed details (optional)</label><textarea id="adminEmailFacts" maxlength="3000" rows="3" placeholder="Only include details that are confirmed and may be shared."></textarea>

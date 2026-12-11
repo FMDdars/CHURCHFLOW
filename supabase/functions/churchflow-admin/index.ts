@@ -343,24 +343,40 @@ Deno.serve(async (req) => {
   }
 
 
+  const emailActionPermissions: Record<string, string[]> = {
+    PRO_CONTROLLER: ["account_welcome","account_update","licence_notice","support_follow_up","product_announcement","maintenance_notice"],
+    CONTROLLER: ["account_update","licence_notice","support_follow_up"],
+  };
+  async function resolveEmailRecipient(): Promise<{ id: string; email: string; name: string } | null> {
+    const recipientUserId = String(body.recipientUserId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(recipientUserId)) return null;
+    const { data: target, error } = await admin.auth.admin.getUserById(recipientUserId);
+    if (error || !target?.user?.email || !target.user.email_confirmed_at) return null;
+    return { id: recipientUserId, email: target.user.email.toLowerCase(), name: String(target.user.user_metadata?.full_name || target.user.user_metadata?.name || "ChurchFlow customer") };
+  }
   if (action === "compose-email") {
-    if ((role !== "PRO_CONTROLLER" && role !== "CONTROLLER") || !permissions.viewContactDetails) return reply({ error: "Your administrator role does not include email composition." }, 403);
+    if (!emailActionPermissions[role]?.includes(String(body.emailAction || "")) || !permissions.viewContactDetails) return reply({ error: "Your administrator role or contact-data permissions do not allow this email action." }, 403);
     const reason = String(body.reason || "").trim(), timeframe = String(body.timeframe || "").trim();
-    if (!reason || reason.length > 5000 || timeframe.length > 500) return reply({ error: "Enter the email purpose/reason and a valid timeframe." }, 400);
+    if (!reason || reason.length > 5000 || timeframe.length > 500) return reply({ error: "Enter the email reason and a valid timeframe." }, 400);
+    const recipient = await resolveEmailRecipient();
+    if (!recipient) return reply({ error: "Choose an existing ChurchFlow account with a verified email address." }, 404);
     try {
-      const draft = await composeChurchFlowEmail({ purpose: String(body.purpose || "General ChurchFlow customer communication").slice(0, 500), recipientName: String(body.recipientName || "").slice(0, 120), reason, timeframe, facts: String(body.facts || "").slice(0, 3000), requestedSubject: String(body.subject || "").slice(0, 180) });
-      return reply({ draft });
+      const draft = await composeChurchFlowEmail({ purpose: String(body.purpose || body.emailAction).slice(0, 500), recipientName: recipient.name, reason, timeframe, facts: String(body.facts || "").slice(0, 3000), requestedSubject: String(body.subject || "").slice(0, 180) });
+      return reply({ draft, recipient: { userId: recipient.id, email: recipient.email, name: recipient.name }, emailAction: String(body.emailAction) });
     } catch (error) { return reply({ error: error instanceof Error ? error.message : "AI email composition failed." }, 503); }
   }
   if (action === "send-email") {
-    if ((role !== "PRO_CONTROLLER" && role !== "CONTROLLER") || !permissions.viewContactDetails) return reply({ error: "Your administrator role does not include email sending." }, 403);
-    const to = String(body.to || "").trim().toLowerCase(), subject = String(body.subject || "").trim(), emailBody = String(body.emailBody || "").trim(), reason = String(body.reason || "").trim();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(to) || !subject || subject.length > 180 || !emailBody || emailBody.length > 12000 || !reason || reason.length > 5000) return reply({ error: "Check the recipient, subject, message and reason fields." }, 400);
+    const emailAction = String(body.emailAction || "");
+    if (!emailActionPermissions[role]?.includes(emailAction) || !permissions.viewContactDetails) return reply({ error: "Your administrator role or contact-data permissions do not allow this email action." }, 403);
+    const subject = String(body.subject || "").trim(), emailBody = String(body.emailBody || "").trim(), reason = String(body.reason || "").trim();
+    if (!subject || subject.length > 180 || !emailBody || emailBody.length > 12000 || !reason || reason.length > 5000) return reply({ error: "Check the subject, message and reason fields." }, 400);
+    const recipient = await resolveEmailRecipient();
+    if (!recipient) return reply({ error: "Choose an existing ChurchFlow account with a verified email address." }, 404);
     try {
-      const sent = await sendChurchFlowEmail(to, subject, emailBody);
-      const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({ actor_user_id: authData.user.id, affected_user_id: null, action: "admin-send-email", reason, new_status: "email-sent", email_delivery_id: sent?.id || null });
-      if (auditError) return reply({ sent: true, emailDeliveryId: sent?.id || null, warning: "Email was accepted by Resend, but the admin audit entry could not be saved. Contact support." }, 200);
-      return reply({ sent: true, emailDeliveryId: sent?.id || null });
+      const sent = await sendChurchFlowEmail(recipient.email, subject, emailBody);
+      const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({ actor_user_id: authData.user.id, affected_user_id: recipient.id, action: "admin-send-email:" + emailAction, reason, new_status: "email-sent", email_delivery_id: sent?.id || null });
+      if (auditError) return reply({ sent: true, recipient: recipient.email, emailDeliveryId: sent?.id || null, warning: "Email was accepted by the provider, but the audit entry could not be saved. Contact support." }, 200);
+      return reply({ sent: true, recipient: recipient.email, emailDeliveryId: sent?.id || null });
     } catch (error) { return reply({ error: error instanceof Error ? error.message : "Email could not be sent." }, 502); }
   }
 

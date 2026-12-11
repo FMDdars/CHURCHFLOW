@@ -86,3 +86,14 @@ Set `CHURCHFLOW_SITE_URL` to the full GitHub Pages project URL (`https://fmddars
 A PRO CONTROLLER can grant complimentary Pro access to any existing customer account with a verified email address. The grant form accepts a reason and a duration in whole days (1–3,650), or `0` for access with no scheduled expiry. The beneficiary receives an email describing the grant, duration and reason. If the email service rejects the message, the entitlement change is rolled back. Every successful grant is recorded in the append-only administrator audit log with the actor, beneficiary, reason, duration and email delivery ID.
 
 The action is server-side restricted to `PRO_CONTROLLER`. It preserves an existing longer active entitlement, does not create a fake order, and does not alter payment, refund, or Flutterwave records. Configure `RESEND_API_KEY` and `CHURCHFLOW_ADMIN_FROM_EMAIL` using a verified sender before using this feature.
+
+## Role-aware Email Studio
+
+The Admin Dashboard Email Studio selects recipients only from the verified registered ChurchFlow account directory returned by the authenticated dashboard. The browser submits a Supabase Auth user ID, never an arbitrary email address. The `churchflow-admin` Edge Function resolves that ID to the current verified account email before composing or sending and records the affected account ID and email action in the administrator audit log.
+
+Email Studio exposes dashboard operations as well as AI-assisted customer email:
+- `PRO_CONTROLLER`: compose/send customer email (account welcome, account status, Pro licence/renewal, support follow-up, product announcement or maintenance); apply account access actions (temporary/permanent ban, suspend or restore); and grant complimentary Pro access.
+- `CONTROLLER`: compose/send customer email (account status, Pro licence/renewal or support follow-up). Account restrictions and complimentary Pro grants remain PRO_CONTROLLER-only.
+- `OPERATOR`: no Email Studio access.
+
+All actions require `viewContactDetails` and are independently checked by the Edge Function. Account restrictions and complimentary Pro grants call the same server-side actions as the Account Controls dashboard and retain their reason, duration, notification and audit behavior. Customer email actions require draft review and send to one selected verified account. Changing the recipient, action or reason invalidates the current draft and requires regeneration. Hiding a control in the dashboard is not treated as an access-control boundary.
