@@ -150,52 +150,19 @@ Deno.serve(async (req) => {
     const inviteUrl = new URL(siteUrl.replace(/\/$/, "") + "/account.html");
     inviteUrl.searchParams.set("teamInvite", token);
 
-    // Send a secure invitation using the configured ChurchFlow transactional sender.
-    // Only the token hash is stored in the database.
     let emailSent = false;
-    const mailjetApiKey = Deno.env.get("MAILJET_API_KEY");
-    const mailjetSecretKey = Deno.env.get("MAILJET_SECRET_KEY");
-    const from = Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL");
-    const fromName = Deno.env.get("CHURCHFLOW_SUPPORT_FROM_NAME") || "ChurchFlow";
-    const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-    let emailMessage = "Invitation created, but the email sender is not configured.";
-    if (mailjetApiKey && mailjetSecretKey && from) {
-      try {
-        const mail = await fetch("https://api.mailjet.com/v3.1/send", {
-          method: "POST",
-          headers: { "Authorization": "Basic " + btoa(mailjetApiKey + ":" + mailjetSecretKey),
-            "accept": "application/json", "Content-Type": "application/json" },
-          body: JSON.stringify({ Messages: [{
-            From: { Email: from, Name: fromName },
-            To: [{ Email: email }],
-            Subject: "You're invited to join " + team.name + " on ChurchFlow",
-            TextPart: "You've been invited to join " + team.name + " on ChurchFlow as " + role
-              + ". Sign in or create a ChurchFlow account using " + email
-              + ", verify your email, then accept the invitation: " + inviteUrl.toString()
-              + "\n\nThis invitation expires in 7 days. If you were not expecting it, ignore this email.",
-            HTMLPart: "<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#172033;line-height:1.6'>"
-              + "<h2>You're invited to ChurchFlow</h2><p><strong>" + escapeHtml(team.name)
-              + "</strong> has invited you to join its team as <strong>" + escapeHtml(role)
-              + "</strong>.</p><p>Use <strong>" + escapeHtml(email)
-              + "</strong> to create or sign in to your ChurchFlow account, verify your email, then accept the invitation.</p>"
-              + "<p><a href='" + inviteUrl.toString()
-              + "' style='display:inline-block;padding:12px 20px;background:#2463c5;color:#fff;text-decoration:none;border-radius:8px'>Accept team invitation</a></p>"
-              + "<p>This one-time invitation expires in 7 days. If you were not expecting it, ignore this email.</p><p>— ChurchFlow</p></div>",
-          }] }),
-        });
-        const result = await mail.json().catch(() => null);
-        emailSent = mail.ok && result?.Messages?.[0]?.Status === "success";
-        emailMessage = emailSent ? "Invitation email sent." : "The invitation was saved, but the email provider rejected delivery (HTTP " + mail.status + ").";
-        if (!emailSent) console.error("ChurchFlow team invitation email rejected:", mail.status);
-      } catch (error) {
-        emailMessage = "The invitation was saved, but the email service could not be reached.";
-        console.error("ChurchFlow team invitation email failed:", error);
-      }
-    } else {
-      console.warn("Team invitation saved without email: Mailjet sender configuration is missing.");
+    let emailMessage = "Invitation was saved, but email was not sent.";
+    let emailDeliveryId: string | null = null;
+    try {
+      const draft = await composeTeamInviteEmail(team.name, role, email, expiresAt, inviteUrl.toString());
+      const sent = await sendTeamInviteEmail(email, "You're invited to join " + team.name + " on ChurchFlow · " + draft.subject, draft.body);
+      emailSent = true; emailDeliveryId = String(sent?.id || "") || null;
+      emailMessage = "Invitation email sent.";
+    } catch (error) {
+      emailMessage = error instanceof Error ? error.message : "Invitation email could not be sent.";
+      console.error("ChurchFlow team invitation email failed:", emailMessage);
     }
-    return reply({ invited: true, email, role, expiresAt, inviteUrl: inviteUrl.toString(), emailSent, emailMessage });
+    return reply({ invited: true, email, role, expiresAt, inviteUrl: inviteUrl.toString(), emailSent, emailMessage, emailDeliveryId });
   }
 
   if (action === "revoke-invitation") {
