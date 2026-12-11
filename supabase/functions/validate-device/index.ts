@@ -15,8 +15,18 @@ Deno.serve(async (req) => {
   const userClient = createClient(url, anon, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
   const { data: authData, error: authError } = await userClient.auth.getUser();
   if (authError || !authData.user) return reply({ active: false, error: "Your session could not be verified." }, 401);
-  let body: { deviceId?: string };
+  let body: { deviceId?: string; action?: string; client?: string };
   try { body = await req.json(); } catch { return reply({ active: false, error: "Invalid request." }, 400); }
+  if (body.action === "heartbeat") {
+    const clientType = body.client === "desktop" ? "desktop" : "web";
+    const admin = createClient(url, service, { auth: { persistSession: false } });
+    const now = new Date().toISOString();
+    const { error: presenceError } = await admin.from("churchflow_account_presence").upsert({
+      user_id: authData.user.id, last_seen_at: now, client_type: clientType,
+    }, { onConflict: "user_id" });
+    if (presenceError) return reply({ error: "Could not update account presence." }, 503);
+    return reply({ presence: true, lastSeenAt: now });
+  }
   const deviceId = String(body.deviceId || "");
   if (!/^[a-f0-9-]{36}$/i.test(deviceId)) return reply({ active: false, error: "Invalid device identifier." }, 400);
   const admin = createClient(url, service, { auth: { persistSession: false } });
