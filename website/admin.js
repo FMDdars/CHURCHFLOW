@@ -66,6 +66,8 @@ function renderDashboard(data) {
   document.getElementById("statDevices").textContent = data.summary.activeDevices.toLocaleString();
   document.getElementById("statExpiring").textContent = (data.summary.expiringSoonProAccounts || 0).toLocaleString();
   document.getElementById("statSuspended").textContent = (data.summary.suspendedProAccounts || 0).toLocaleString();
+  document.getElementById("statOnline").textContent = Number(data.summary.onlineAccounts || 0).toLocaleString();
+  document.getElementById("statInUse").textContent = Number(data.summary.inUseAccounts || 0).toLocaleString();
   filteredAccounts = data.accounts;
   renderAccounts();
   renderSubscriptions(data);
