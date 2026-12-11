@@ -148,6 +148,8 @@ function renderPlans() {
 }
 
 async function beginCheckout(planId, currency, button, statusElement) {
+  // Keep one active checkout error visible; do not leave stale failures under every plan card.
+  planGrid?.querySelectorAll(".plan-checkout-status").forEach((status) => { status.hidden = true; status.textContent = ""; });
   if (!supabase) {
     const message = "The account service is not ready. Refresh the page and sign in again.";
     showNotice(message, "error");

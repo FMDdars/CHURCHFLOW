@@ -643,3 +643,44 @@ html[data-theme="light"] .workspace-empty-logo{filter:drop-shadow(0 5px 14px #26
 .command-centre-panel.is-expanded .command-centre-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
 html.command-centre-open,html.command-centre-open body{overflow:hidden}
 @media(max-width:760px){.command-centre-panel.is-expanded{inset:8px;max-height:calc(100vh - 16px);padding:12px}.command-centre-panel.is-expanded .command-centre-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.command-centre-panel.is-expanded .command-centre-operations{grid-template-columns:1fr}.command-centre-panel.is-expanded .command-centre-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Operator workspace: give the slide canvas priority and keep service tools navigable. */
+.workspace{grid-template-columns:minmax(270px,300px) minmax(420px,1fr) minmax(330px,370px);gap:14px;padding:14px}
+.library,.live{min-height:0}
+.library{overflow:hidden}
+.library .service-order-panel{overflow-y:auto;overscroll-behavior:contain;min-height:0}
+.library .service-order-panel>.service-list{flex:0 0 auto;max-height:32vh;overflow:auto;padding:0 10px}
+.library .team-service-plans,.library .service-automation-panel,.library .service-order-history-panel{flex:0 0 auto}
+.center{display:flex;flex-direction:column;min-height:0}
+.center-bottom{min-height:0}
+.center-bottom .slide-preview{min-height:360px}
+.live{gap:0}
+.live-screen{min-height:190px;flex:0 0 auto}
+.live-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 14px}
+.live-buttons #goLive{grid-column:1}
+.live-buttons #clearInterface{grid-column:2;grid-row:1;background:#f0b84b;border-color:#f0b84b;color:#172033;font-weight:800;min-height:42px}
+.live-buttons #blackout{grid-column:1/-1}
+#clearInterface:focus-visible{outline:3px solid #f8d98a;outline-offset:3px}
+.command-centre-panel{margin:10px 12px 14px}
+.command-centre-panel .command-centre-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.command-centre-panel .command-centre-operations{grid-template-columns:1fr}
+.offline-note{flex:0 0 auto}
+@media(max-width:1180px){
+ .workspace{grid-template-columns:minmax(245px,285px) minmax(350px,1fr);height:auto;min-height:calc(100vh - 72px)}
+ .live{grid-column:1/-1;display:grid;grid-template-columns:minmax(220px,1fr) minmax(220px,1fr);align-items:start;gap:0}
+ .live>.panel-heading{grid-column:1/-1}
+ .live-screen{grid-column:1;grid-row:2/4;margin:12px}
+ .live-buttons{grid-column:2;grid-row:2;padding:12px}
+ .command-centre-panel{grid-column:1/-1}
+ .offline-note{grid-column:1/-1}
+}
+@media(max-width:760px){
+ .workspace{display:flex;flex-direction:column;padding:8px;gap:9px}
+ .library{min-height:420px;max-height:65vh}
+ .center{min-height:430px}
+ .live{display:flex}
+ .live-screen{margin:10px;min-height:170px}
+ .live-buttons{display:grid;grid-template-columns:1fr 1fr;width:100%}
+ .command-centre-panel .command-centre-grid{grid-template-columns:1fr 1fr}
+}
