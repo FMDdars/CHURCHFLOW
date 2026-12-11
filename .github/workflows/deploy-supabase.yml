@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_deployment:
-        description: "Type DEPLOY to apply database migrations and deploy all seventeen Edge Functions"
+        description: "Type DEPLOY to apply database migrations and deploy all eighteen Edge Functions"
         required: true
         type: string
 
@@ -52,4 +52,4 @@ jobs:
             npx --yes supabase@latest functions deploy "${function_name}" --project-ref "$PROJECT_REF" --yes
           done
       - name: Deployment summary
-        run: echo "Database migrations and all seventeen ChurchFlow Edge Functions were deployed. Provider secrets and OAuth authorization are separate setup steps."
+        run: echo "Database migrations and all eighteen ChurchFlow Edge Functions were deployed. Provider secrets and OAuth authorization are separate setup steps."
