@@ -29,7 +29,7 @@ function renderAccounts() {
   if (!rows.length) {
     const tr = document.createElement("tr");
     const td = node("td", "No matching accounts found.");
-    td.colSpan = 8; tr.append(td); body.append(tr);
+    td.colSpan = 9; tr.append(td); body.append(tr);
   }
   for (const account of rows) {
     const tr = document.createElement("tr");
