@@ -106,3 +106,10 @@ The PRO CONTROLLER dashboard includes a Pro subscriptions workspace with each Pr
 A PRO CONTROLLER may suspend or restore Pro feature access without disabling the customer's ChurchFlow account sign-in. The action preserves the entitlement row, plan, expiry date and payment/provider references; it changes only the entitlement status. A suspension/restoration requires a reason, sends a notice to the verified account email before applying the change, and writes an append-only audit entry. A suspended entitlement that has passed its expiry date cannot be restored as active; the customer must renew or receive an explicitly authorised complimentary grant. These actions do not alter Flutterwave charges, refunds or subscription records.
 
 The subscription workspace is restricted server-side to PRO_CONTROLLER. CONTROLLER and OPERATOR roles cannot invoke the mutation even if they manually call the Edge Function.
+
+
+## Account online presence
+
+The account directory shows Online now or Offline with the last recorded activity time. A session is considered online only when a signed-in web account page or visible desktop app has sent a heartbeat within the last 120 seconds. Heartbeats are sent every 45 seconds while the web page is visible or the desktop application window is visible. This is an approximate activity indicator, not a guarantee that a person is actively using the keyboard or presentation controls.
+
+The presence record stores only account ID, last heartbeat timestamp and client type (web or desktop). It does not collect IP addresses, location, browsing history, content, keystrokes or screen activity. Presence is visible only to administrator roles with device-detail permission. The record is updated by the authenticated validation endpoint and read by the trusted admin Edge Function.
