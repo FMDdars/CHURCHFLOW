@@ -42,6 +42,7 @@ A Nigerian business's ability to accept and settle NGN and USD depends on mercha
    - `20261209000300_secure_remote_control_relay.sql`
    - `20261209000400_cloud_remote_controller_clients.sql`
    - `20261211000100_churchflow_support_tickets.sql`
+   - `20261211000200_gmail_oauth_mailer.sql`
 
 4. The private-download migrations create and configure the private `pro-downloads` Storage bucket. Do not make it public.
 5. The separate ChurchFlow Pro installer is built by GitHub Actions and uploaded in private chunks when the authorised storage secret is configured. The current private manifest contract includes per-chunk SHA-256 and byte-size metadata. The account page verifies each chunk before assembling the installer. After merging download-integrity changes, build and upload a fresh Pro installer so the stored manifest matches that contract.
