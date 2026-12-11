@@ -465,13 +465,49 @@ function writeProSession(session) {
 function clearProSession() {
   try { fs.rmSync(PRO_SESSION_PATH(), { force: true }); } catch { /* already signed out */ }
 }
+async function fetchProServiceResponse(url, options, timeoutMs = 18000) {
+  const attempts = [
+    ['Windows network settings', () => net.fetch(url, options)],
+    ['direct HTTPS connection', () => fetch(url, options)]
+  ];
+  let lastError;
+  for (let attempt = 0; attempt < attempts.length; attempt++) {
+    try {
+      let timer;
+      const response = await Promise.race([
+        attempts[attempt][1](),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Connection timed out. Check your internet connection, firewall or proxy settings.')), timeoutMs); })
+      ]).finally(() => { if (timer) clearTimeout(timer); });
+      return response;
+    } catch (error) {
+      lastError = error;
+      if (attempt + 1 < attempts.length) await new Promise((resolve) => setTimeout(resolve, 700));
+    }
+  }
+  const detail = String(lastError?.message || lastError || 'Unknown network error').slice(0, 240);
+  throw new Error('Could not reach ChurchFlow account services using Windows network settings or a direct HTTPS connection. Check that this computer is online and that its firewall, proxy or DNS allows access to ' + new URL(url).hostname + '. Details: ' + detail);
+}
 async function proAuthRequest(pathname, body, accessToken) {
-  const response = await fetch(proConfig.supabaseUrl.replace(/\/$/, '') + pathname, {
-    method: 'POST', headers: { apikey: proConfig.supabaseAnonKey, 'Content-Type': 'application/json', ...(accessToken ? { Authorization: 'Bearer ' + accessToken } : {}) },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(18000)
-  });
+  const url = proConfig.supabaseUrl.replace(/\/$/, '') + pathname;
+  const options = {
+    method: 'POST',
+    headers: { apikey: proConfig.supabaseAnonKey, 'Content-Type': 'application/json', ...(accessToken ? { Authorization: 'Bearer ' + accessToken } : {}) },
+    body: JSON.stringify(body)
+  };
+  let response;
+  let lastError;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      response = await fetchProServiceResponse(url, options, 18000);
+      break;
+    } catch (error) {
+      lastError = error;
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 1200));
+    }
+  }
+  if (!response) throw lastError || new Error('ChurchFlow account service is unavailable. Check your internet connection and try again.');
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.msg || data.message || data.error_description || data.error || 'ChurchFlow account request failed.');
+  if (!response.ok) throw new Error(data.msg || data.message || data.error_description || data.error || 'ChurchFlow account request failed (HTTP ' + response.status + ').');
   return data;
 }
 async function getProAccessToken() {
