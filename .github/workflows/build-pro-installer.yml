@@ -61,18 +61,33 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if ($env:GITHUB_EVENT_NAME -eq "workflow_run") {
-            # Resolve the published release by its exact source commit. Workflow run numbers
-            # are not a reliable product version because release and Pro workflows have
-            # independent counters and can be re-run or superseded.
+            # Match the Pro package version to the published release for this exact source commit.
+            # Do not use independent workflow run counters as product versions.
             $expectedSource = "${{ github.event.workflow_run.head_sha }}"
             $releaseList = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" | ConvertFrom-Json
             if ($LASTEXITCODE -ne 0) { throw "Could not list published ChurchFlow releases." }
             $matchingRelease = $null
             foreach ($candidate in $releaseList) {
-              if ($candidate.draft -or $candidate.prerelease -or $candidate.tag_name -notmatch '^v(0[.]9[.]\d+)
+              if ($candidate.draft -or $candidate.prerelease -or $candidate.tag_name -notmatch "^v0[.]9[.][0-9]+$") { continue }
+              $candidateCommit = gh api "repos/$env:GITHUB_REPOSITORY/commits/$($candidate.tag_name)" --jq .sha
+              if ($LASTEXITCODE -eq 0 -and $candidateCommit.Trim() -eq $expectedSource) {
+                $matchingRelease = $candidate
+                break
+              }
+            }
+            if (-not $matchingRelease) {
+              throw "No published ChurchFlow 0.9.x release points to the exact triggering source $expectedSource."
+            }
+            $tag = $matchingRelease.tag_name
+            $releaseCommit = gh api "repos/$env:GITHUB_REPOSITORY/commits/$tag" --jq .sha
+            if ($LASTEXITCODE -ne 0 -or $releaseCommit.Trim() -ne $expectedSource) {
+              throw "Standard release $tag does not point to triggering source $expectedSource."
+            }
+            $version = $tag.Substring(1)
+          } else {
             # Manual dispatch is allowed only from the exact latest published Standard release source.
             $tag = gh release view --repo "$env:GITHUB_REPOSITORY" --json tagName --jq .tagName
-            if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^v(0[.]9[.][0-9]+)$') {
+            if ($LASTEXITCODE -ne 0 -or $tag -notmatch "^v(0[.]9[.][0-9]+)$") {
               throw "Could not determine the latest stable ChurchFlow 0.9.x release version."
             }
             $version = $Matches[1]
