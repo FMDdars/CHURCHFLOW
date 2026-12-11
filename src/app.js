@@ -2549,12 +2549,7 @@ $('#disableWebController').onclick = async () => {
 refreshWebControllerSettings();
 window.setInterval(() => { if (!$('#settingsDialog')?.open) return; refreshWebControllerSettings().catch(() => {}); }, 5000);
 
-  catch (error) { $('#cloudControllerStatus').textContent = error.message || 'Could not enable internet control.'; }
-  finally { button.disabled = false; }
-};
-$('#disableCloudController').onclick = async () => {
-  const button = $('#disableCloudController'); button.disabled = true;
-  try { await window.churchflowDesktop.stopCloudWebController(); await refreshCloudControllerSettings(); }
+ }
   catch (error) { $('#cloudControllerStatus').textContent = error.message || 'Could not disable internet control.'; }
   finally { button.disabled = false; }
 };
