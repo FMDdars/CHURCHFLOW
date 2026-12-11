@@ -41,11 +41,13 @@ jobs:
           mkdir -p website/assets
           cp "cf BLACK.png" "website/assets/cf BLACK.png"
           cp "assets/CHURCHFLOW MONOGRAM.svg" "website/assets/CHURCHFLOW MONOGRAM.svg"
+          cp "assets/cf BLUE.svg" "website/assets/cf BLUE.svg"
 
       - name: Verify website branding assets
         run: |
           test -s "website/assets/cf BLACK.png"
           test -s "website/assets/CHURCHFLOW MONOGRAM.svg"
+          test -s "website/assets/cf BLUE.svg"
 
       # Use the standard Pages artifact name for compatibility with deploy-pages.
       - name: Upload website files
