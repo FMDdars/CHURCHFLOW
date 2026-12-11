@@ -316,6 +316,13 @@ try {
   try { JSON.parse(fs.readFileSync(path.join(root, 'native/ndi/binding.gyp'), 'utf8')); } catch (error) { problems.push(`NDI binding.gyp is not valid JSON: ${error.message}`); }
 } catch (error) { problems.push(`package.json could not be read: ${error.message}`); }
 
+const adminEmailHtml = fs.readFileSync(path.join(root, 'website/admin.html'), 'utf8');
+const adminEmailJs = fs.readFileSync(path.join(root, 'website/admin.js'), 'utf8');
+const adminEmailFunction = fs.readFileSync(path.join(root, 'supabase/functions/churchflow-admin/index.ts'), 'utf8');
+if (!adminEmailHtml.includes('id="adminEmailRecipient"') || adminEmailHtml.includes('id="adminEmailTo"') || !adminEmailHtml.includes('id="adminEmailPurpose"')) problems.push('Email Studio recipients must be registered accounts and action purpose must be wired.');
+if (!adminEmailJs.includes('STUDIO_ACTIONS') || !adminEmailJs.includes('configureEmailStudio(data)') || !adminEmailJs.includes('recipientUserId:selected.recipientUserId') || !adminEmailJs.includes('adminEmailApplyAccountAction') || !adminEmailJs.includes('adminEmailGrantPro')) problems.push('Email Studio must expose role-scoped dashboard actions and use registered account IDs.');
+if (!adminEmailFunction.includes('emailActionPermissions') || !adminEmailFunction.includes('getUserById(recipientUserId)') || !adminEmailFunction.includes('emailActionPermissions[role]')) problems.push('Email Studio sending must resolve registered recipients and enforce role-scoped actions server-side.');
+
 if (problems.length) {
   console.error('ChurchFlow project check FAILED:');
   for (const problem of problems) console.error(` - ${problem}`);
@@ -326,9 +333,4 @@ if (problems.length) {
   if (!fs.existsSync(ndiAddonPath)) console.warn('NDI native addon has not been built locally. The Windows release workflow builds it before packaging. The NDI Runtime is bundled and installed automatically when missing.');
 }
 
-const adminEmailHtml = fs.readFileSync(path.join(root, 'website/admin.html'), 'utf8');
-const adminEmailJs = fs.readFileSync(path.join(root, 'website/admin.js'), 'utf8');
-const adminFunction = fs.readFileSync(path.join(root, 'supabase/functions/churchflow-admin/index.ts'), 'utf8');
-if (!adminEmailHtml.includes('id="adminEmailRecipient"') || adminEmailHtml.includes('id="adminEmailTo"') || !adminEmailHtml.includes('id="adminEmailPurpose"')) problems.push('Email Studio recipients must be registered accounts and action purpose must be wired.');
-if (!adminEmailJs.includes('STUDIO_ACTIONS') || !adminEmailJs.includes('configureEmailStudio(data)') || !adminEmailJs.includes('recipientUserId:selected.recipientUserId') || !adminEmailJs.includes('adminEmailApplyAccountAction') || !adminEmailJs.includes('adminEmailGrantPro')) problems.push('Email Studio must expose role-scoped dashboard actions and use registered account IDs.');
-if (!adminFunction.includes('emailActionPermissions') || !adminFunction.includes('getUserById(recipientUserId)') || !adminFunction.includes('emailActionPermissions[role]')) problems.push('Email Studio sending must resolve registered recipients and enforce role-scoped actions server-side.');
+
