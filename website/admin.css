@@ -39,6 +39,12 @@
 @media(max-width:600px){.admin-email-draft{padding:14px}.admin-email-actions button{width:100%}}
 
 
+/* Account presence indicators */
+.presence-status{font-weight:650;white-space:nowrap}
+.presence-in-use{color:#58d69a}
+.presence-idle{color:#e8bd62}
+.presence-offline{color:#8994a8}
+
 /* Pro subscription administration */
 [data-admin-panel="subscriptions"] .admin-section-subtitle { max-width: 720px; }
 #subscriptionRows td { vertical-align: middle; }
