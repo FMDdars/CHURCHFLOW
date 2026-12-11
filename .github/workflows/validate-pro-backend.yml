@@ -11,6 +11,7 @@ on:
       - "website/admin.css"
       - "website/config.js"
       - "website/gmail-connect.html"
+      - "website/gmail-connect.html"
       - "supabase/**"
       - ".github/workflows/validate-pro-backend.yml"
   push:
@@ -23,6 +24,7 @@ on:
       - "website/admin.js"
       - "website/admin.css"
       - "website/config.js"
+      - "website/gmail-connect.html"
       - "supabase/**"
       - ".github/workflows/validate-pro-backend.yml"
 
