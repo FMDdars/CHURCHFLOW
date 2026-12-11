@@ -45,7 +45,7 @@ A Nigerian business's ability to accept and settle NGN and USD depends on mercha
 
 4. The private-download migrations create and configure the private `pro-downloads` Storage bucket. Do not make it public.
 5. The separate ChurchFlow Pro installer is built by GitHub Actions and uploaded in private chunks when the authorised storage secret is configured. The current private manifest contract includes per-chunk SHA-256 and byte-size metadata. The account page verifies each chunk before assembling the installer. After merging download-integrity changes, build and upload a fresh Pro installer so the stored manifest matches that contract.
-6. Deploy all fourteen Edge Functions:
+6. Deploy all eighteen Edge Functions:
 
    - `get-pro-prices`
    - `create-flutterwave-checkout`
@@ -61,14 +61,18 @@ A Nigerian business's ability to accept and settle NGN and USD depends on mercha
    - `team-services`
    - `churchflow-admin` (protected administration API, account controls, audit access and Support Centre inbox management)
    - `support-intake` (public Support Centre submission endpoint; server-side validation and private ticket insertion)
+   - `remote-control` (cloud controller relay)
+   - `gmail-oauth-start` (verified mailbox-owner authorization start)
+   - `gmail-oauth-callback` (Google OAuth callback and encrypted refresh-token storage)
+   - `gmail-send` (private server-to-server Gmail API delivery)
 
 ### Controlled production deployment
 
-The repository includes `.github/workflows/deploy-supabase.yml`. It applies pending migrations and deploys all fourteen functions from `main`. It requires the authorised administrator's GitHub repository secrets `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`, and the explicit workflow input `DEPLOY`.
+The repository includes `.github/workflows/deploy-supabase.yml`. It applies pending migrations and deploys all eighteen functions from `main`. It requires the authorised administrator's GitHub repository secrets `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`, and the explicit workflow input `DEPLOY`.
 
 **Do not run this workflow without the authorised administrator's explicit approval.** This workflow changes the production database and Edge Functions. It does not configure Flutterwave secrets, approve prices, enable live payments or build/upload the Pro installer.
 
-The local helper `scripts/deploy-supabase.ps1` deploys the same fifteen functions and applies migrations. Run it only from the repository root while authenticated as an authorised Supabase administrator.
+The local helper `scripts/deploy-supabase.ps1` deploys the same eighteen functions and applies migrations. Run it only from the repository root while authenticated as an authorised Supabase administrator.
 
 ## 2. Supabase secrets
 
@@ -87,7 +91,7 @@ Supabase service/secret keys and Flutterwave secrets must remain server-side. Th
 
 ### ChurchFlow email and support contact
 
-The public ChurchFlow support/reply address is `churchflow.support@gmail.com`. The Support Centre displays this address, sends new ticket notifications to this inbox through the configured Resend Edge Function sender, and uses it as the reply-to address for administrator replies and account notices.
+The public ChurchFlow support/reply address is `churchflow.support@gmail.com`. The Support Centre displays this address, sends new ticket notifications to this inbox through Gmail API, with the existing Resend sender retained as fallback, and uses it as the reply-to address for administrator replies and account notices.
 
 Configure these Edge Function secrets in Supabase:
 - `RESEND_API_KEY`: Resend API key (server-side only).
