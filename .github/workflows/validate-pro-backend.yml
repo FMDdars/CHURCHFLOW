@@ -9,6 +9,10 @@ on:
       - "website/admin.html"
       - "website/admin.js"
       - "website/admin.css"
+      - "website/remote-controller.html"
+      - "website/remote-controller.js"
+      - "website/remote-controller.html"
+      - "website/remote-controller.js"
       - "website/config.js"
       - "website/gmail-connect.html"
       - "website/gmail-connect.html"
@@ -48,10 +52,11 @@ jobs:
         with:
           deno-version: v2.x
 
-      - name: Check account and admin website JavaScript syntax
+      - name: Check account, admin and remote controller website JavaScript syntax
         run: |
           node --input-type=module --check < website/account.js
           node --input-type=module --check < website/admin.js
+          node --input-type=module --check < website/remote-controller.js
           node --check website/config.js
 
       - name: Type-check Supabase Edge Functions
