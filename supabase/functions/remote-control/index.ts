@@ -311,13 +311,23 @@ Deno.serve(async (req) => {
   }
 
   if (action === "status") {
-    const { data: latest } = await admin.from("church_remote_sessions")
+    const { data: latest, error: stateError } = await admin.from("church_remote_sessions")
       .select("host_last_seen_at,host_state").eq("id", sessionId).maybeSingle();
+    if (stateError) return reply({ error: "Could not load presentation status." }, 500);
+    let activity: { command: string; issuedAt: string }[] = [];
+    if (["owner", "admin", "operator", "pastor"].includes(String(controller.role))) {
+      const { data: recent, error: activityError } = await admin.from("church_remote_commands")
+        .select("command,issued_at").eq("session_id", sessionId)
+        .order("issued_at", { ascending: false }).limit(12);
+      if (activityError) return reply({ error: "Could not load controller activity." }, 500);
+      activity = (recent || []).map((entry) => ({ command: String(entry.command), issuedAt: String(entry.issued_at) }));
+    }
     return reply({
       connected: Boolean(latest?.host_last_seen_at && Date.now() - new Date(latest.host_last_seen_at).getTime() < 15_000),
       role: controller.role,
       expiresAt: session.expires_at,
-      hostState: latest?.host_state || {}
+      hostState: latest?.host_state || {},
+      activity
     });
   }
 
