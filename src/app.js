@@ -2549,26 +2549,6 @@ $('#disableWebController').onclick = async () => {
 refreshWebControllerSettings();
 window.setInterval(() => { if (!$('#settingsDialog')?.open) return; refreshWebControllerSettings().catch(() => {}); }, 5000);
 
-async function refreshCloudControllerSettings() {
-  const state = await window.churchflowDesktop?.getCloudWebControllerStatus?.().catch(() => ({ running: false }));
-  const enabled = Boolean(state?.running);
-  $('#cloudControllerPill').textContent = enabled ? 'On' : 'Off';
-  $('#cloudControllerPill').className = 'state-pill ' + (enabled ? 'ready' : 'pending');
-  $('#enableCloudController').hidden = enabled;
-  $('#disableCloudController').hidden = !enabled;
-  $('#cloudControllerPairing').hidden = !enabled;
-  $('#cloudControllerQrCode').hidden = !enabled || !state?.qrDataUrl;
-  if (state?.qrDataUrl) $('#cloudControllerQrCode').src = state.qrDataUrl;
-  $('#cloudControllerCode').textContent = state?.pairingCode || '••••••••';
-  if (enabled) {
-    const expiry = state.pairingExpiresAt ? new Date(state.pairingExpiresAt).toLocaleTimeString() : 'unknown';
-    $('#cloudControllerStatus').textContent = 'Secure cloud host is running. Pairing code expires at ' + expiry + '. Host session expires ' + (state.expiresAt ? new Date(state.expiresAt).toLocaleString() : 'after 24 hours') + '.';
-  } else $('#cloudControllerStatus').textContent = state?.error || 'Internet control is disabled.';
-}
-$('#enableCloudController').onclick = async () => {
-  const button = $('#enableCloudController'); button.disabled = true;
-  $('#cloudControllerStatus').textContent = 'Registering this Pro computer with the secure cloud relay…';
-  try { await window.churchflowDesktop.startCloudWebController(); await refreshCloudControllerSettings(); }
   catch (error) { $('#cloudControllerStatus').textContent = error.message || 'Could not enable internet control.'; }
   finally { button.disabled = false; }
 };
