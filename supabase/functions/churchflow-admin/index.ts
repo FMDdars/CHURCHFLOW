@@ -198,7 +198,7 @@ Deno.serve(async (req) => {
       } else {
         const escapeHtml = (value: string) => value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g,"<br>");
         try {
-          const mail = await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+resendKey,"Content-Type":"application/json"},body:JSON.stringify({from,to:[ticket.email],subject:"ChurchFlow Support · "+ticket.reference,html:"<p>Hello,</p><p>"+escapeHtml(responseText)+"</p><p><strong>Reference:</strong> "+ticket.reference+"</p><p>ChurchFlow Support</p>"})});
+          const mail = await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+resendKey,"Content-Type":"application/json"},body:JSON.stringify({from,to:[ticket.email],reply_to:["churchflow.support@gmail.com"],subject:"ChurchFlow Support · "+ticket.reference,html:"<p>Hello,</p><p>"+escapeHtml(responseText)+"</p><p><strong>Reference:</strong> "+ticket.reference+"</p><p>ChurchFlow Support</p>"})});
           if (mail.ok) emailSent = true;
           else {
             const providerError = await mail.text();
@@ -245,7 +245,7 @@ Deno.serve(async (req) => {
     const html = "<p>Hello,</p><p>This is to inform you that action has been taken on your ChurchFlow account: <strong>" + actionLabel + "</strong>.</p><p><strong>Reason provided:</strong></p><p>" + safeReason.replace(/&/g,"&amp;").replace(/\n/g,"<br>") + "</p><p>" + expiryText + "</p><p>Your account data and payment records are retained. If you believe this action is incorrect, contact ChurchFlow support.</p><p>ChurchFlow Support</p>";
     let mail: Response;
     try {
-      mail = await fetch("https://api.resend.com/emails", { method: "POST", headers: { "Authorization": "Bearer " + resendKey, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [target.user.email], subject, html }) });
+      mail = await fetch("https://api.resend.com/emails", { method: "POST", headers: { "Authorization": "Bearer " + resendKey, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [target.user.email], reply_to: ["churchflow.support@gmail.com"], subject, html }) });
     } catch (error) {
       console.error("Account notice email request failed:", error);
       return reply({ error: "The account notice email service could not be reached. No account restriction was applied." }, 502);
@@ -321,7 +321,7 @@ Deno.serve(async (req) => {
       mail = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { "Authorization": "Bearer " + resendKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to: [target.user.email], subject: "ChurchFlow Pro access has been granted", html }),
+        body: JSON.stringify({ from, to: [target.user.email], reply_to: ["churchflow.support@gmail.com"], subject: "ChurchFlow Pro access has been granted", html }),
       });
     } catch {
       mail = new Response(null, { status: 502 });
