@@ -21,3 +21,5 @@
 .role-pill{padding:6px 9px;border-radius:999px;background:#1b2b49;color:#b8ccff;font-size:11px;font-weight:700;white-space:nowrap}
 body[data-role="pastor"] .library,body[data-role="pastor"] .service,body[data-role="pastor"] .remote-song-editor,body[data-role="pastor"] .online-search,body[data-role="pastor"] .output-controls,body[data-role="operator"] .output-controls{display:none!important}
 body[data-role="viewer"] .transport,body[data-role="viewer"] .actions,body[data-role="viewer"] .library,body[data-role="viewer"] .service,body[data-role="viewer"] .selected-slides,body[data-role="viewer"] .remote-song-editor,body[data-role="viewer"] .online-search,body[data-role="viewer"] .output-controls{display:none!important}
+
+.activity-list{display:grid;gap:8px}.activity-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:10px;background:#0d1728}.activity-row div{display:grid;gap:3px;min-width:0}.activity-row strong{font-size:13px}.activity-row span,.activity-row time{color:#9aabc4;font-size:11px}.activity-row time{white-space:nowrap}.activity[hidden]{display:none!important}
