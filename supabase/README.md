@@ -180,3 +180,12 @@ Cloud backup is limited to an 8 MB encrypted payload. Saves use revision checks;
 ## 6. Web Controller scope
 
 ChurchFlow's supported Web Controller for this release is LAN-only. The desktop binds only to detected private IPv4 addresses; phones and tablets must connect to the same trusted church router. The internet relay is intentionally disabled in the desktop UI and IPC bridge, its Supabase Edge Function is excluded from production deployment, and any previously saved host session is revoked on startup. Historical remote-control database migrations remain in the migration history but are not used by the LAN controller.
+
+
+## 7. Gmail API support-mail integration
+
+ChurchFlow includes a server-side Gmail OAuth integration for support notifications. See [GMAIL_OAUTH_SETUP.md](GMAIL_OAUTH_SETUP.md) for the exact callback URL, required Supabase secrets and connection steps. The static connection page is `website/gmail-connect.html`.
+
+The Gmail OAuth migration creates private token and one-use state tables. The refresh token is encrypted with AES-256-GCM before storage. The Gmail send function is server-to-server only and requires a separate internal API secret. The public Support Centre tries Gmail first and retains Resend as a fallback.
+
+This does **not** replace Supabase Auth SMTP. Signup verification, password reset and Auth invitation messages remain on the separate Supabase Auth email configuration until an approved custom Auth email integration is implemented and tested.
