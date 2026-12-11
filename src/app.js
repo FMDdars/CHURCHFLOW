@@ -1053,7 +1053,7 @@ async function syncDisplayWindow(display) {
     } catch (error) { console.warn('Confidence monitor update failed:', error); }
     return;
   }
-  const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, outputBlank, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
+  const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank || liveCleared, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
   const canvas = await createOutputCanvas(route.item, route.index, route.blank, route.mode);
   const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
   const transition = route.blank ? null : getDisplayTransition(display, routeKey);
@@ -1106,7 +1106,7 @@ async function sendDisplays() {
       try { display.postMessage(confidenceDisplayPayload(), '*'); } catch (error) { /* display may be closing */ }
       return;
     }
-    const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
+    const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, outputBlank, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
     const canvas = route.mode === data.outputMode && !route.independent ? mainCanvas : await createOutputCanvas(route.item, route.index, route.blank, route.mode);
     const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
     const transition = route.blank ? null : getDisplayTransition(display, routeKey);
@@ -1601,6 +1601,7 @@ $('#nextSlide').onclick = async () => {
     liveItem = JSON.parse(JSON.stringify(item));
     liveIndex = slideIndex;
     liveBlank = false;
+    liveCleared = false;
     render();
     await sendDisplays();
     return;
@@ -1612,7 +1613,7 @@ $('#goLive').onclick = async () => {
   liveIndex = slideIndex; liveBlank = false; liveCleared = false; render(); await sendDisplays();
 };
 $('#clearInterface').onclick = async () => {
-  liveCleared = true; liveBlank = false; render(); await sendDisplays(); publishWebControllerState();
+  liveCleared = true; liveBlank = false; liveCleared = false; render(); await sendDisplays(); publishWebControllerState();
 };
 $('#blackout').onclick = async () => { liveBlank = true; liveCleared = false; render(); await sendDisplays(); };
 $('#openDisplay').onclick = openDisplay;
@@ -2213,7 +2214,7 @@ async function moveLiveSlide(direction){
  const active=liveItem||current();if(!active)return;
  const count=Math.max(1,slides(active).length);
  if(!liveItem){liveItem=JSON.parse(JSON.stringify(active));liveIndex=Math.max(0,Math.min(count-1,slideIndex));}
- liveIndex=Math.max(0,Math.min(count-1,liveIndex+direction));liveBlank=false;
+ liveIndex=Math.max(0,Math.min(count-1,liveIndex+direction));liveBlank=false;liveCleared=false;
  render();await sendDisplays();publishWebControllerState();
 }
 const handleControllerCommand = async (command) => {
@@ -2231,7 +2232,7 @@ const handleControllerCommand = async (command) => {
    }else if(command.type==='select-slide'){
     const item=current();if(item)slideIndex=Math.max(0,Math.min(slides(item).length-1,Number(command.index)||0));render();
    }else if(command.type==='go-live-slide'){
-    const item=current();if(item){liveItem=JSON.parse(JSON.stringify(item));liveIndex=Math.max(0,Math.min(slides(liveItem).length-1,Number(command.index)||0));liveBlank=false;render();await sendDisplays();}
+    const item=current();if(item){liveItem=JSON.parse(JSON.stringify(item));liveIndex=Math.max(0,Math.min(slides(liveItem).length-1,Number(command.index)||0));liveBlank=false;liveCleared=false;render();await sendDisplays();}
    }else if(command.type==='song-save'){
     const item=data.items.find(entry=>entry.id===command.id&&entry.type==='song');
     if(item){item.title=String(command.title||item.title).trim().slice(0,120)||item.title;item.body=String(command.body||'').slice(0,100000);item.lyricsStyle=getLyricsStyle({...item,lyricsStyle:command.lyricsStyle});
