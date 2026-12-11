@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   proSignOut: () => ipcRenderer.invoke('churchflow:pro-sign-out'),
   proActivateDevice: () => ipcRenderer.invoke('churchflow:pro-activate-device'),
   proValidateDevice: () => ipcRenderer.invoke('churchflow:pro-validate-device'),
+  presenceHeartbeat: (state) => ipcRenderer.invoke('churchflow:presence-heartbeat', state),
   cloudBackupSave: (request) => ipcRenderer.invoke('churchflow:cloud-backup-save', request),
   cloudBackupRestore: (passphrase) => ipcRenderer.invoke('churchflow:cloud-backup-restore', passphrase),
   cloudBackupStatus: () => ipcRenderer.invoke('churchflow:cloud-backup-status'),
