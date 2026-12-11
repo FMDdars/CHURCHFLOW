@@ -436,6 +436,13 @@ function renderSongSlideStrip(item) {
   else if (liveItem) status.textContent = `Currently live: ${liveItem.title} · Slide ${liveIndex + 1}`;
   else status.textContent = 'This song is not currently live';
   strip.append(status);
+  if (liveCleared) {
+    const cleared = document.createElement('p');
+    cleared.className = 'song-slide-cleared-message';
+    cleared.textContent = 'Interface cleared · select Go live or advance a slide to restore the presentation.';
+    strip.append(cleared);
+    return;
+  }
 
   const list = document.createElement('div');
   list.className = 'song-slide-list';
