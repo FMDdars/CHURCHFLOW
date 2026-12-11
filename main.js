@@ -529,6 +529,20 @@ async function proFunction(name, body) {
   if (!response.ok) throw new Error(data.error || data.message || 'ChurchFlow Pro service request failed.');
   return data;
 }
+let proPresenceTimer = null;
+function startProPresenceHeartbeat() {
+  if (proPresenceTimer) return;
+  const heartbeat = async () => {
+    if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) return;
+    try { await proFunction("validate-device", { action: "heartbeat", client: "desktop" }); } catch { /* Best-effort presence; never interrupt presentation. */ }
+  };
+  heartbeat();
+  proPresenceTimer = setInterval(heartbeat, 45000);
+}
+function stopProPresenceHeartbeat() {
+  if (proPresenceTimer) clearInterval(proPresenceTimer);
+  proPresenceTimer = null;
+}
 async function proEntitlement() {
   const token = await getProAccessToken();
   if (!token) return null;
@@ -1292,6 +1306,8 @@ ipcMain.handle('churchflow:pro-status', async () => {
     });
     if (!userResponse.ok) { clearProSession(); return { configured: true, signedIn: false }; }
     const user = await userResponse.json();
+    startProPresenceHeartbeat();
+    try { await proFunction("validate-device", { action: "heartbeat", client: "desktop" }); } catch { /* Presence is best-effort. */ }
     let entitlement = await proEntitlement();
     if (!entitlement) {
       try {
@@ -1323,9 +1339,11 @@ ipcMain.handle('churchflow:pro-sign-in', async (_event, credentials) => {
   const session = await proAuthRequest('/auth/v1/token?grant_type=password', { email, password });
   if (!session.access_token || !session.refresh_token) throw new Error('Sign-in succeeded but no session was returned. Check whether your email needs verification.');
   writeProSession({ ...session, expires_at: Date.now() + Number(session.expires_in || 3600) * 1000 });
+  startProPresenceHeartbeat();
+  try { await proFunction('validate-device', { action: 'heartbeat', client: 'desktop' }); } catch { /* Presence is best-effort. */ }
   return { signedIn: true, email: session.user?.email || email };
 });
-ipcMain.handle('churchflow:pro-sign-out', async () => { clearProSession(); return { signedOut: true }; });
+ipcMain.handle('churchflow:pro-sign-out', async () => { stopProPresenceHeartbeat(); clearProSession(); return { signedOut: true }; });
 ipcMain.handle('churchflow:pro-activate-device', async () => {
   const result = await proFunction('activate-device', { deviceId: getProDeviceId(), deviceName: os.hostname() || 'ChurchFlow computer' });
   return { ...result, message: 'This computer is activated for ChurchFlow Pro.' };
