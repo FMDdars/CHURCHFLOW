@@ -37,6 +37,11 @@ function renderAccounts() {
     identity.append(node("strong", account.name || "ChurchFlow account"), node("small", account.email || "Email unavailable"));
     tr.append(identity, node("td", date(account.createdAt)), node("td", date(account.lastSignInAt)));
     tr.append(node("td", account.accountType, "status-pill"), node("td", account.licenceStatus), node("td", account.plan || "—"), node("td", account.expiresAt ? date(account.expiresAt) + " · " + (account.daysRemaining > 0 ? account.daysRemaining + " days left" : "Expired") : (account.licenceStatus === "ACTIVE" ? "No scheduled expiry" : "—")));
+    const presence = account.presence || "OFFLINE";
+    const presenceLabel = presence === "IN_USE" ? "In use" : presence === "IDLE" ? "Online · idle" : "Offline";
+    const presenceCell = node("td", presenceLabel, "presence-status presence-" + presence.toLowerCase().replace("_", "-"));
+    if (account.presenceLastSeenAt) presenceCell.title = "Last heartbeat " + new Date(account.presenceLastSeenAt).toLocaleString() + (account.activeSessions ? " · " + account.activeSessions + " active session(s)" : "");
+    tr.append(presenceCell);
     const actions = document.createElement("td");
     if (snapshot?.permissions?.manageAdminRoles === true) {
       const manage = node("button", "Manage", "account-manage-button");
