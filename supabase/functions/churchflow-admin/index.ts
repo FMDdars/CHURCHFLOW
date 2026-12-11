@@ -14,22 +14,91 @@ const validRoles = ["PRO_CONTROLLER", "CONTROLLER", "OPERATOR"] as const;
 type AdminRole = typeof validRoles[number];
 type EmailContext = { purpose: string; recipientName?: string; reason: string; timeframe?: string; facts?: string; requestedSubject?: string };
 async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: string; body: string }> {
-  const apiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
-  if (!apiKey) throw new Error("AI email writing is not configured. Ask the authorised ChurchFlow administrator to configure the central AI email service.");
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST", headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: Deno.env.get("CHURCHFLOW_EMAIL_MODEL") || "gpt-4o-mini", temperature: 0.35, response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: "You write accurate, courteous, professional transactional emails for ChurchFlow. Return JSON with exactly subject and body string fields. Do not invent facts, policies, payment status, promises, dates or timeframes. Preserve the supplied reason and timeframe accurately. Explain actions plainly and include a clear next step. Do not disclose internal system details, secrets or AI usage. Keep the email concise. The body is plain text." },
-        { role: "user", content: JSON.stringify({ purpose: input.purpose, recipientName: input.recipientName || "ChurchFlow customer", reason: input.reason, timeframe: input.timeframe || "Not specified", confirmedFacts: input.facts || "", requestedSubject: input.requestedSubject || "" }) },
-      ] }),
+  const openAiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
+  const geminiKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY");
+  if (!openAiKey && !geminiKey) throw new Error("AI email writing is not configured. Ask the authorised ChurchFlow administrator to configure the primary or backup central AI service.");
+
+  const systemPrompt = "You write accurate, courteous, professional transactional emails for ChurchFlow. Return JSON with exactly subject and body string fields. Do not invent facts, policies, payment status, promises, dates or timeframes. Preserve the supplied reason and timeframe accurately. Explain actions plainly and include a clear next step. Do not disclose internal system details, secrets or AI usage. Keep the email concise. The body is plain text.";
+  const userPrompt = JSON.stringify({
+    purpose: input.purpose,
+    recipientName: input.recipientName || "ChurchFlow customer",
+    reason: input.reason,
+    timeframe: input.timeframe || "Not specified",
+    confirmedFacts: input.facts || "",
+    requestedSubject: input.requestedSubject || "",
   });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) { console.error("ChurchFlow AI email generation failed:", response.status, String(payload?.error?.message || "").slice(0, 500)); throw new Error("The central AI email writer could not compose this message (HTTP " + response.status + "). No email was sent."); }
-  let draft: any; try { draft = JSON.parse(payload?.choices?.[0]?.message?.content || "{}"); } catch { throw new Error("The AI email writer returned an invalid draft. No email was sent."); }
-  const subject = String(draft?.subject || "").trim().slice(0, 180), body = String(draft?.body || "").trim().slice(0, 12000);
-  if (!subject || !body) throw new Error("The AI email writer returned an incomplete draft. No email was sent.");
-  return { subject, body };
+  const parseDraft = (raw: unknown, provider: string): { subject: string; body: string } => {
+    let draft: any;
+    try { draft = typeof raw === "string" ? JSON.parse(raw) : raw; }
+    catch { throw new Error(provider + " returned invalid JSON."); }
+    const subject = String(draft?.subject || "").trim().slice(0, 180);
+    const body = String(draft?.body || "").trim().slice(0, 12000);
+    if (!subject || !body) throw new Error(provider + " returned an incomplete email draft.");
+    return { subject, body };
+  };
+
+  let primaryFailure = "not configured";
+  if (openAiKey) {
+    try {
+      const response = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + openAiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: Deno.env.get("CHURCHFLOW_EMAIL_MODEL") || "gpt-4o-mini",
+          temperature: 0.35,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        primaryFailure = "HTTP " + response.status;
+        console.warn("ChurchFlow primary AI email provider failed; attempting configured backup:", primaryFailure);
+      } else {
+        const raw = payload?.choices?.[0]?.message?.content;
+        try { return parseDraft(raw, "The primary AI email provider"); }
+        catch (error) {
+          primaryFailure = error instanceof Error ? error.message : "invalid response";
+          console.warn("ChurchFlow primary AI email provider returned an unusable draft; attempting configured backup.");
+        }
+      }
+    } catch (error) {
+      primaryFailure = error instanceof Error ? error.name : "network error";
+      console.warn("ChurchFlow primary AI email provider could not be reached; attempting configured backup:", primaryFailure);
+    }
+  }
+
+  if (geminiKey) {
+    try {
+      const model = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_MODEL") || "gemini-2.5-flash";
+      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+        method: "POST",
+        headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          generationConfig: { responseMimeType: "application/json" },
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        console.error("ChurchFlow backup AI email provider failed:", response.status);
+        throw new Error("backup HTTP " + response.status);
+      }
+      const raw = (payload?.candidates?.[0]?.content?.parts || [])
+        .map((part: any) => String(part?.text || ""))
+        .join("\n");
+      return parseDraft(raw, "The backup AI email provider");
+    } catch (error) {
+      console.error("ChurchFlow backup AI email provider could not produce a usable draft:", error instanceof Error ? error.name : "provider error");
+      throw new Error("The primary AI email provider failed (" + primaryFailure + ") and the configured backup could not compose the message. No email was sent.");
+    }
+  }
+
+  throw new Error("The primary AI email provider failed (" + primaryFailure + ") and no backup provider is configured. No email was sent.");
 }
 function buildAccountStatusNotice(input: { actionLabel: string; recipientName?: string; reason: string; timeframe: string; facts: string }): { subject: string; body: string } {
   const name = String(input.recipientName || "ChurchFlow customer").trim().slice(0, 160) || "ChurchFlow customer";
