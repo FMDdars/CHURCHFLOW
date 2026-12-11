@@ -8,6 +8,23 @@ let supabase = null;
 let snapshot = null;
 let filteredAccounts = [];
 let passwordRecoveryActive = false;
+let adminPresenceTimer = null;
+let adminPresenceLastActivity = Date.now();
+const adminPresenceClientId = sessionStorage.getItem('churchflow.admin-presence.client') || crypto.randomUUID();
+sessionStorage.setItem('churchflow.admin-presence.client', adminPresenceClientId);
+function markAdminPresenceActivity() { adminPresenceLastActivity = Date.now(); }
+['pointerdown','keydown','mousemove','touchstart'].forEach((name) => document.addEventListener(name, markAdminPresenceActivity, { passive: true }));
+async function sendAdminPresence(state) {
+  if (!supabase) return;
+  const inferred = document.visibilityState === 'visible' && document.hasFocus() && Date.now() - adminPresenceLastActivity < 120000 ? 'in-use' : 'idle';
+  try { await supabase.functions.invoke('account-presence', { body: { action: 'heartbeat', clientId: adminPresenceClientId, clientType: 'web', state: state || inferred } }); } catch { /* Presence is best-effort. */ }
+}
+function startAdminPresence() {
+  if (adminPresenceTimer) clearInterval(adminPresenceTimer);
+  sendAdminPresence();
+  adminPresenceTimer = setInterval(() => sendAdminPresence(), 30000);
+}
+window.addEventListener('pagehide', () => { if (adminPresenceTimer) clearInterval(adminPresenceTimer); sendAdminPresence('offline'); });
 
 function message(element, text, error = false) {
   element.textContent = text || "";
