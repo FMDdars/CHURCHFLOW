@@ -446,6 +446,13 @@ Deno.serve(async (req) => {
   }
 
   const now = Date.now();
+  const presenceByUser = new Map<string, { last_seen_at: string; client_type: string }>();
+  if (permissions.viewDeviceDetails) {
+    const { data: presenceRows, error: presenceError } = await admin.from("churchflow_account_presence")
+      .select("user_id,last_seen_at,client_type").order("last_seen_at", { ascending: false }).limit(5000);
+    if (presenceError) return reply({ error: "Account online activity could not be loaded." }, 503);
+    for (const presence of presenceRows || []) presenceByUser.set(presence.user_id, presence);
+  }
   const accounts = users.map((user) => {
     const entitlement = entitlementsByUser.get(user.id);
     const activePro = entitlement?.status === "active" &&
@@ -462,6 +469,10 @@ Deno.serve(async (req) => {
       plan: entitlement?.plan_id || null,
       expiresAt: entitlement?.expires_at || null,
       daysRemaining: entitlement?.expires_at ? Math.max(0, Math.ceil((new Date(entitlement.expires_at).getTime() - now) / 86400000)) : null,
+      presenceAvailable: permissions.viewDeviceDetails,
+      lastActiveAt: presenceByUser.get(user.id)?.last_seen_at || null,
+      presenceClient: presenceByUser.get(user.id)?.client_type || null,
+      isOnline: Boolean(presenceByUser.get(user.id)?.last_seen_at && now - new Date(presenceByUser.get(user.id)!.last_seen_at).getTime() <= 120000),
     };
     if (!permissions.viewContactDetails) {
       const email = String(user.email || "");
@@ -476,6 +487,7 @@ Deno.serve(async (req) => {
   const newAccounts = accounts.filter((item) => now - new Date(String(item.createdAt)).getTime() <= 30 * 86400000).length;
   const summary = {
     totalAccounts: accounts.length,
+    onlineAccounts: permissions.viewDeviceDetails ? accounts.filter((item) => item.isOnline).length : 0,
     activeProAccounts: activeProCount,
     standardAccounts: accounts.length - activeProCount,
     newAccounts30Days: newAccounts,
