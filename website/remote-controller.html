@@ -17,6 +17,7 @@
 </section>
 <section id="remoteDashboard" class="remote-panel hidden"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h2>Presentation control</h2><button id="remoteUnpair" class="button">Unpair</button></div>
 <div class="remote-state"><div class="remote-stat"><small>Host status</small><strong id="hostConnection">Checking…</strong></div><div class="remote-stat"><small>Live item</small><strong id="hostLiveTitle">—</strong></div><div class="remote-stat"><small>Live slide</small><strong id="hostLiveSlide">—</strong></div><div class="remote-stat"><small>Controller role</small><strong id="hostRole">—</strong></div></div>
+<h3 id="remoteActivityHeading">Recent operator activity</h3><div id="remoteActivity" class="remote-list" aria-live="polite"><p class="muted">Activity will appear when commands are sent.</p></div>
 <div class="remote-actions"><button data-command="previous">← Previous</button><button data-command="next">Next →</button><button data-command="go-live">Go live</button><button data-command="blackout" class="danger">Blackout</button><button data-command="clear">Clear</button></div>
 <h3>Selected item slides</h3><div id="remoteSlides" class="remote-list"></div>
 <h3>Library</h3><div id="remoteLibrary" class="remote-list"></div><h3>Service order</h3><div id="remoteService" class="remote-list"></div>
