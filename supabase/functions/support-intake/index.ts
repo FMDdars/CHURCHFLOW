@@ -57,43 +57,40 @@ Deno.serve(async (req) => {
     return reply({ error: "Your message could not be saved right now. Please try again later." }, 500);
   }
 
-  // Mailjet sends automated support notifications using server-side Basic Auth credentials.
+  // Notify the ChurchFlow team with an AI-written internal email. The public ticket is retained even if delivery fails.
   let notificationSent = false;
-  const mailjetApiKey = Deno.env.get("MAILJET_API_KEY");
-  const mailjetSecretKey = Deno.env.get("MAILJET_SECRET_KEY");
-  const from = Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL");
-  const fromName = Deno.env.get("CHURCHFLOW_SUPPORT_FROM_NAME") || "ChurchFlow Support";
-  if (mailjetApiKey && mailjetSecretKey && from) {
-    const html = "<h2>New ChurchFlow support submission</h2>"
-      + "<p><strong>Reference:</strong> " + reference + "</p>"
-      + "<p><strong>Type:</strong> " + escapeHtml(type) + "</p>"
-      + "<p><strong>From:</strong> " + escapeHtml(name || "Visitor") + " (" + escapeHtml(email) + ")</p>"
-      + "<p><strong>Subject:</strong> " + escapeHtml(subject) + "</p>"
-      + "<p>" + escapeHtml(message) + "</p>";
+  const openAiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
+  const resendKey = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
+  if (openAiKey && resendKey && from) {
     try {
-      const authorization = "Basic " + btoa(mailjetApiKey + ":" + mailjetSecretKey);
-      const mail = await fetch("https://api.mailjet.com/v3.1/send", {
-        method: "POST",
-        headers: { "Authorization": authorization, "accept": "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({
-          Messages: [{
-            From: { Email: from, Name: fromName },
-            To: [{ Email: "churchflow.support@gmail.com", Name: "ChurchFlow Support" }],
-            ReplyTo: { Email: email, Name: name || email },
-            Subject: "[ChurchFlow Support] " + subject,
-            HTMLPart: html,
-            TextPart: "New ChurchFlow support submission\nReference: " + reference + "\nType: " + type + "\nFrom: " + (name || "Visitor") + " (" + email + ")\nSubject: " + subject + "\n\n" + message,
-          }],
-        }),
+      const generated = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST", headers: { Authorization: "Bearer " + openAiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: Deno.env.get("CHURCHFLOW_EMAIL_MODEL") || "gpt-4o-mini", temperature: 0.2,
+          response_format: { type: "json_object" }, messages: [
+            { role: "system", content: "Write a concise internal ChurchFlow Support notification email. Return JSON with subject and body strings. Summarise the customer's message accurately, do not invent facts, and tell the team to review the ticket in the Admin Support Centre." },
+            { role: "user", content: JSON.stringify({ reference, type, subject, customerName: name || "Visitor", customerEmail: email, message }) },
+          ] }),
       });
-      const result = await mail.json().catch(() => null);
-      notificationSent = mail.ok && result?.Messages?.[0]?.Status === "success";
-      if (!notificationSent) console.error("Mailjet support notification rejected:", mail.status, JSON.stringify(result).slice(0, 500));
+      const generatedData = await generated.json().catch(() => ({}));
+      if (!generated.ok) throw new Error("AI email generation failed (HTTP " + generated.status + ").");
+      const draft = JSON.parse(generatedData?.choices?.[0]?.message?.content || "{}");
+      const mailSubject = String(draft.subject || "").trim().slice(0, 180);
+      const mailBody = String(draft.body || "").trim().slice(0, 6000);
+      if (!mailSubject || !mailBody) throw new Error("AI generated an incomplete support notification.");
+      const escaped = mailBody.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\\n/g,"<br>");
+      const mail = await fetch("https://api.resend.com/emails", {
+        method: "POST", headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ from, to: ["churchflow.support@gmail.com"], reply_to: [email], subject: "[ChurchFlow Support] " + mailSubject,
+          text: mailBody, html: "<div style='font-family:Arial,sans-serif;line-height:1.6;white-space:pre-wrap'>" + escaped + "<p>ChurchFlow Support Centre</p></div>" }),
+      });
+      if (!mail.ok) { const detail = await mail.text().catch(()=>""); console.error("Resend support notification rejected:",mail.status,detail.slice(0,1000)); }
+      else notificationSent = true;
     } catch (error) {
-      console.error("Mailjet support notification failed:", error);
+      console.error("AI support notification failed:", error instanceof Error ? error.message : String(error));
     }
   } else {
-    console.warn("Support ticket saved, but Mailjet notification is not configured.");
+    console.warn("Support ticket saved without notification: central AI email writer or Resend sender is not configured.");
   }
 
   // Ticket receipt is independent of email delivery; operators can still retrieve it in Support Centre.
