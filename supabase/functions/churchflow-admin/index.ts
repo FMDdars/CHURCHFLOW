@@ -481,7 +481,7 @@ Deno.serve(async (req) => {
     newAccounts30Days: newAccounts,
     verifiedAccounts: verifiedCount,
     activeDevices: deviceCount || 0,
-    expiringSoonProAccounts: accounts.filter((item) => item.licenceStatus === "ACTIVE" && item.expiresAt && item.daysRemaining > 0 && item.daysRemaining <= 30).length,
+    expiringSoonProAccounts: accounts.filter((item) => item.licenceStatus === "ACTIVE" && item.expiresAt && item.daysRemaining !== null && item.daysRemaining > 0 && item.daysRemaining <= 30).length,
     suspendedProAccounts: accounts.filter((item) => item.licenceStatus === "SUSPENDED").length,
   };
 
