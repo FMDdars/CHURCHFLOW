@@ -544,7 +544,9 @@ document.getElementById("adminEmailSend")?.addEventListener("click",async()=>{
   const to=document.getElementById("adminEmailTo").value.trim();
   const subject=document.getElementById("adminEmailSubject").value.trim();
   const emailBody=document.getElementById("adminEmailBody").value.trim();
+  const currentReason=document.getElementById("adminEmailReason").value.trim();
   if(!to||!subject||!emailBody||!latestEmailReason){message(adminEmailStatus,"Generate and review a complete draft before sending.",true);return;}
+  if(currentReason!==latestEmailReason){message(adminEmailStatus,"The reason changed after the draft was generated. Regenerate the email so it reflects the latest details.",true);return;}
   if(!confirm("Send this email to "+to+"?"))return;
   button.disabled=true;button.textContent="Sending…";
   try{
