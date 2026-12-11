@@ -53,6 +53,7 @@
           <div class="admin-sidebar-label">WORKSPACE</div>
           <button class="admin-nav-item is-active" type="button" data-admin-view="overview"><span class="admin-nav-icon">▦</span>Overview</button>
           <button class="admin-nav-item" type="button" data-admin-view="accounts"><span class="admin-nav-icon">♙</span>Accounts</button>
+          <button class="admin-nav-item" type="button" data-admin-view="subscriptions" data-requires="manageAdminRoles"><span class="admin-nav-icon">◷</span>Pro subscriptions</button>
           <button class="admin-nav-item" type="button" data-admin-view="account-tools" data-requires="manageAdminRoles"><span class="admin-nav-icon">⚙</span>Account controls</button>
           <button class="admin-nav-item" type="button" data-admin-view="devices" data-requires="viewDeviceDetails"><span class="admin-nav-icon">▣</span>Devices</button>
           <button class="admin-nav-item" type="button" data-admin-view="admins" data-requires="manageAdminRoles"><span class="admin-nav-icon">♧</span>Administrator access</button>
@@ -70,6 +71,8 @@
               <article><span>NEW · 30 DAYS</span><strong id="statNew">—</strong><small>Recently created accounts</small></article>
               <article><span>VERIFIED</span><strong id="statVerified">—</strong><small>Email-confirmed accounts</small></article>
               <article><span>ACTIVE DEVICES</span><strong id="statDevices">—</strong><small>Pro device activations</small></article>
+              <article><span>EXPIRING · 30 DAYS</span><strong id="statExpiring">—</strong><small>Active Pro subscriptions nearing expiry</small></article>
+              <article><span>SUSPENDED PRO</span><strong id="statSuspended">—</strong><small>Pro access temporarily paused</small></article>
             </div>
             <section class="admin-section admin-overview-note"><div class="eyebrow">QUICK START</div><h3>Choose a workspace section</h3><p>Use the navigation to search accounts, manage account access, review devices or administer the ChurchFlow team.</p><button class="admin-quick-link" type="button" data-admin-view="accounts">Open account directory →</button></section>
           </section>
@@ -111,6 +114,14 @@
                   <p class="admin-footnote">Existing longer active access is preserved; payment records are not changed.</p>
                 </form>
               </div>
+            </section>
+          </section>
+          <section class="admin-view" data-admin-panel="subscriptions">
+            <section class="admin-section">
+              <div class="admin-section-head"><div><div class="eyebrow">PRO LICENCE MANAGEMENT</div><h2>Pro subscriptions</h2><p class="admin-section-subtitle">Review subscription expiry and temporarily suspend or restore Pro feature access. Account sign-in remains available.</p></div><button id="refreshSubscriptions" class="button button-quiet" type="button">Refresh</button></div>
+              <p class="admin-footnote">Days remaining are calculated from the recorded entitlement expiry. Suspended access does not erase the subscription, expiry date, payment history or customer account. Every suspension/restoration requires a reason, customer notice and an audit entry.</p>
+              <div class="admin-table-wrap"><table><thead><tr><th>ACCOUNT</th><th>PLAN</th><th>PRO STATUS</th><th>EXPIRY DATE</th><th>DAYS LEFT</th><th>ACTION</th></tr></thead><tbody id="subscriptionRows"><tr><td colspan="6">Loading subscriptions…</td></tr></tbody></table></div>
+              <p id="subscriptionCount" class="admin-footnote"></p>
             </section>
           </section>
           <section class="admin-view" data-admin-panel="devices">
