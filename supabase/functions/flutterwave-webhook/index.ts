@@ -53,9 +53,12 @@ Deno.serve(async (req) => {
 
   // Flutterwave integrations and test tools may label the event differently.
   // Log only structural metadata; never log the raw payload or customer details.
-  const eventType = String(event?.event || event?.event_type || event?.type || "").trim().toLowerCase();
-  const data = event?.data && typeof event.data === "object" ? event.data : {};
-  const transactionId = data?.id ?? data?.transaction_id;
+  const eventType = String(event?.event || event?.event_type || event?.type || event?.["event.type"] || "").trim().toLowerCase();
+  // Flutterwave's hosted payment-page webhook can send a flattened payload:
+  // { "event.type": "charge.completed", id, txRef, ... } instead of { event, data }.
+  const data = event?.data && typeof event.data === "object" ? event.data : event;
+  const transactionId = data?.id ?? data?.transaction_id ?? event?.id ?? event?.transaction_id;
+  const webhookReference = data?.tx_ref ?? data?.txRef ?? event?.tx_ref ?? event?.txRef ?? event?.orderRef;
   const isCompletedCharge = eventType === "charge.completed" || eventType === "charge_completed";
   if (!isCompletedCharge || transactionId === undefined || transactionId === null || String(transactionId).trim() === "") {
     console.warn("[flutterwave-webhook] Ignored event", {
@@ -80,7 +83,7 @@ Deno.serve(async (req) => {
   const eventKey = "flutterwave:charge.completed:" + String(transactionId);
   let claim: "claimed" | "processed" | "busy";
   try {
-    claim = await claimWebhookEvent(admin, eventKey, "flutterwave.charge.completed", String(data.tx_ref || ""));
+    claim = await claimWebhookEvent(admin, eventKey, "flutterwave.charge.completed", String(webhookReference || ""));
   } catch (error) {
     console.error("[flutterwave-webhook] Could not record incoming event:", String(error).slice(0, 300));
     return new Response("Could not claim webhook event", { status: 500 });
