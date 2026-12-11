@@ -304,13 +304,21 @@
         <button id="enableCloudController" class="btn btn-primary full" type="button">Enable internet control</button>
         <button id="disableCloudController" class="btn btn-subtle full" type="button" hidden>Disable internet control</button>
         <p id="cloudControllerStatus" class="muted" role="status">Internet control is disabled.</p>
-        <div id="cloudControllerPairing" class="controller-pairing" hidden>
-          <div class="controller-pair-details"><strong>Internet Controller QR</strong><span class="muted">Works over the internet · sign in or create an account after scanning</span></div>
-          <img id="cloudControllerQrCode" class="controller-qr" alt="Internet controller QR code" hidden>
-          <div class="controller-pair-details"><span class="muted">One-time cloud pairing code · expires in 10 minutes</span><strong id="cloudControllerCode">••••••••</strong><button id="copyCloudControllerCode" class="btn btn-subtle" type="button">Copy code</button></div>
-          <p class="muted">Scan the Internet Controller QR code to open the secure controller with this one-time code filled in. Create or sign in to your ChurchFlow account, then pair the device. The code can be used once.</p>
-          <a href="https://fmddars.github.io/CHURCHFLOW/remote-controller.html" target="_blank" rel="noreferrer">Open secure Internet Controller ↗</a>
-        </div>
+        <section id="cloudControllerPairing" class="controller-pairing" hidden aria-label="Internet Controller pairing">
+          <header class="controller-pair-header">
+            <div><span class="controller-pair-kicker">REMOTE ACCESS · PRO</span><h4>Internet Controller is ready</h4><p>Control this presentation from another location using a secure ChurchFlow account.</p></div>
+            <span class="controller-pair-expiry">Code expires in 10 minutes</span>
+          </header>
+          <div class="controller-pair-body">
+            <div class="controller-pair-qr-wrap"><img id="cloudControllerQrCode" class="controller-qr" alt="Scan to open the secure ChurchFlow Internet Controller" hidden><span>1. Scan this QR code</span></div>
+            <div class="controller-pair-steps">
+              <div class="controller-pair-step"><b>2</b><span><strong>Sign in or create an account</strong><small>Use the ChurchFlow account you want associated with this controller.</small></span></div>
+              <div class="controller-pair-step"><b>3</b><span><strong>Pair this device</strong><small>Enter the one-time code below when prompted.</small></span></div>
+              <div class="controller-pair-code"><span>ONE-TIME PAIRING CODE</span><strong id="cloudControllerCode">••••••••</strong><button id="copyCloudControllerCode" class="btn btn-subtle" type="button">Copy code</button></div>
+            </div>
+          </div>
+          <footer class="controller-pair-footer"><a href="https://fmddars.github.io/CHURCHFLOW/remote-controller.html" target="_blank" rel="noreferrer">Open Internet Controller</a><span>Code can be used once. Generate a new code if it expires.</span></footer>
+        </section>
 
       </div></div>
     </details>
