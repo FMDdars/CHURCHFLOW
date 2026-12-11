@@ -9,3 +9,33 @@
 .licence-renewal-notice[data-state="soon"]{border-color:#d9a441;background:rgba(217,164,65,.10)}
 .licence-renewal-notice[data-state="expired"]{border-color:#d46a6a;background:rgba(212,106,106,.10)}
 .licence-renewal-notice[hidden]{display:none!important}
+
+
+/* Account and remote-controller dropdowns share the site control language. */
+.account-page select,
+.account-page .account-form select,
+.account-page .order-row select,
+.account-page .remote-form select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 42px;
+  padding: 10px 42px 10px 14px;
+  border: 1px solid rgba(151, 185, 225, .24);
+  border-radius: 10px;
+  color: #f4f8ff;
+  background-color: #0a1b30;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239bc5ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 14px;
+  font: inherit;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+.account-page select:hover:not(:disabled) { border-color: rgba(119, 170, 255, .65); background-color: #102744; }
+.account-page select:focus-visible { outline: none; border-color: #77aaff; box-shadow: 0 0 0 3px rgba(92, 156, 255, .18); }
+.account-page select:disabled { opacity: .55; cursor: not-allowed; }
+.account-page select option, .account-page select optgroup { color: #f4f8ff; background: #10243d; }
+.account-page select[multiple], .account-page select[size]:not([size="1"]) { appearance: auto; -webkit-appearance: auto; padding: 10px 14px; background-image: none; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .account-page select { transition: none; } }
