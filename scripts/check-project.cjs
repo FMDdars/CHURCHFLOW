@@ -325,3 +325,10 @@ if (problems.length) {
   console.log(`Checked ${requiredFiles.length} required files, 4 JavaScript files and ${new Set(appSelectors).size} renderer selectors.`);
   if (!fs.existsSync(ndiAddonPath)) console.warn('NDI native addon has not been built locally. The Windows release workflow builds it before packaging. The NDI Runtime is bundled and installed automatically when missing.');
 }
+
+const adminEmailHtml = fs.readFileSync(path.join(root, 'website/admin.html'), 'utf8');
+const adminEmailJs = fs.readFileSync(path.join(root, 'website/admin.js'), 'utf8');
+const adminFunction = fs.readFileSync(path.join(root, 'supabase/functions/churchflow-admin/index.ts'), 'utf8');
+if (!adminEmailHtml.includes('id="adminEmailRecipient"') || adminEmailHtml.includes('id="adminEmailTo"')) problems.push('Email Studio recipients must be selected from registered ChurchFlow accounts, not free-typed addresses.');
+if (!adminEmailJs.includes('EMAIL_ACTIONS') || !adminEmailJs.includes('configureEmailStudio(data)') || !adminEmailJs.includes('recipientUserId:selected.recipientUserId')) problems.push('Email Studio must present role-scoped actions and use registered account IDs.');
+if (!adminFunction.includes('emailActionPermissions') || !adminFunction.includes('getUserById(recipientUserId)') || !adminFunction.includes('emailActionPermissions[role]')) problems.push('Email Studio sending must resolve registered recipients and enforce role-scoped actions server-side.');
