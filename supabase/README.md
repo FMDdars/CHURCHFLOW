@@ -98,7 +98,7 @@ Configure these Supabase Edge Function secrets (an authorised administrator must
 - `CHURCHFLOW_OPENAI_API_KEY` (or `OPENAI_API_KEY`): central server-side AI provider key. Never expose it to website JavaScript or customers.
 - `CHURCHFLOW_EMAIL_MODEL`: optional model override; defaults to `gpt-4o-mini`.
 - `RESEND_API_KEY`: Resend API key with permission to send from the verified ChurchFlow sender.
-- `CHURCHFLOW_ADMIN_FROM_EMAIL`: preferred sender address on a domain verified in Resend. `CHURCHFLOW_SUPPORT_FROM_EMAIL` is the fallback.
+- `CHURCHFLOW_RESEND_FROM_EMAIL` (preferred) or `CHURCHFLOW_ADMIN_FROM_EMAIL`: sender address on a domain verified in Resend. Do not use the public Gmail support address as the Resend From address; it belongs in Reply-To only.
 
 A Resend HTTP 403 usually means the sender/domain is not verified for the selected account/API key or the key lacks the required sending permission. Check the Resend Domains page and email logs. The exact provider response is recorded in Supabase Edge Function logs; do not place API keys in Git or browser code.
 
