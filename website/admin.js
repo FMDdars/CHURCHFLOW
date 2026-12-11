@@ -134,7 +134,7 @@ function renderSubscriptions(data) {
     if (data.role === "PRO_CONTROLLER" && account.licenceStatus === "ACTIVE") {
       const button = node("button", "Suspend Pro", "account-manage-button");
       button.type = "button"; button.addEventListener("click", () => changeProAccess(account, "suspended")); actions.append(button);
-    } else if (data.role === "PRO_CONTROLLER" && account.licenceStatus === "SUSPENDED") {
+    } else if (data.role === "PRO_CONTROLLER" && account.licenceStatus === "SUSPENDED" && (!account.expiresAt || account.daysRemaining > 0)) {
       const button = node("button", "Restore Pro", "account-manage-button");
       button.type = "button"; button.addEventListener("click", () => changeProAccess(account, "active")); actions.append(button);
     } else actions.textContent = account.licenceStatus === "EXPIRED" ? "Renewal required" : "—";
