@@ -504,6 +504,12 @@ document.getElementById("accountActionForm").addEventListener("submit", async (e
 
 start().catch((error) => message(loginMessage, error.message, true));
 
+// Refresh account presence automatically while the administrator dashboard is visible.
+setInterval(() => {
+  if (root.hidden || document.visibilityState !== 'visible' || document.activeElement?.matches('input,textarea,select')) return;
+  loadDashboard().catch((error) => console.warn('ChurchFlow presence refresh failed:', error));
+}, 30000);
+
 
 // Dashboard workspace navigation: keep all existing permission checks and actions intact.
 function activateAdminView(viewName) {
