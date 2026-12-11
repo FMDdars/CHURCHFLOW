@@ -588,10 +588,10 @@ function selectedEmailContext(){
 }
 
 document.getElementById("adminEmailRecipient")?.addEventListener("change",()=>{
-  const selected=selectedEmailContext();
-  document.getElementById("adminEmailName").value=selected?.recipientName||"";
+  const account=(snapshot?.accounts||[]).find(item=>item.id===document.getElementById("adminEmailRecipient").value);
+  document.getElementById("adminEmailName").value=account?.name||"ChurchFlow customer";
   latestEmailContext=null;adminEmailDraftPanel.hidden=true;
-  message(adminEmailStatus,selected?"Registered account selected. Choose an action and generate a new draft.":"Choose an account with a verified email address.",!selected);
+  message(adminEmailStatus,account?.emailVerified?"Registered account selected. Now choose a dashboard action.":"Choose an account with a verified email address.",!account?.emailVerified);
 });
 for(const id of ["adminEmailReason","adminEmailTimeframe","adminEmailFacts"]){
   document.getElementById(id)?.addEventListener("input",()=>{
@@ -604,7 +604,6 @@ document.getElementById("adminEmailAction")?.addEventListener("change",()=>{
   const isEmail=selected?.studioAction==="send_customer_email";
   const isAccount=selected?.studioAction==="account_access";
   const isPro=selected?.studioAction==="grant_pro_access";
-  adminEmailForm.querySelectorAll("label, input, textarea, button[type=submit]").forEach(el=>{if(el.id!=="adminEmailAction"&&el.id!=="adminEmailRecipient"&&el.id!=="adminEmailName"&&el.id!=="adminEmailReason"&&el.id!=="adminEmailTimeframe"&&el.id!=="adminEmailFacts"&&el.id!=="adminEmailGenerate"){}});
   adminEmailDraftPanel.hidden=true;
   document.getElementById("adminEmailGenerate").hidden=!isEmail;
   document.getElementById("adminEmailMessageType").hidden=!isEmail;
