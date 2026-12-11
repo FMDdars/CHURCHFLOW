@@ -16,6 +16,10 @@ let prices = {};
 let entitlement = null;
 
 document.getElementById("accountYear").textContent = String(new Date().getFullYear());
+const invitationTokenFromUrl = new URLSearchParams(window.location.search).get("teamInvite") || "";
+if (/^[A-Za-z0-9_-]{32,160}$/.test(invitationTokenFromUrl)) {
+  sessionStorage.setItem("churchflow.pending-team-invite", invitationTokenFromUrl);
+}
 
 function formatAccountDate(value) {
   const date = new Date(value);
@@ -375,13 +379,14 @@ async function loadTeamState() {
 }
 
 async function acceptPendingTeamInvitation() {
-  const token = new URLSearchParams(window.location.search).get("teamInvite");
+  const token = new URLSearchParams(window.location.search).get("teamInvite") || sessionStorage.getItem("churchflow.pending-team-invite");
   if (!token || !currentUser) return;
   try {
     const result = await teamRequest("accept-invitation", { token });
     const url = new URL(window.location.href);
     url.searchParams.delete("teamInvite");
     window.history.replaceState({}, "", url.pathname + url.search);
+    sessionStorage.removeItem("churchflow.pending-team-invite");
     showNotice("You joined " + result.teamName + " as " + result.role + ".", "success");
     await loadDashboard();
   } catch (error) {
@@ -426,7 +431,7 @@ document.getElementById("teamInviteForm").addEventListener("submit", async (even
     const delivery = document.createElement("p");
     delivery.textContent = result.emailSent
       ? "The invitee will receive a secure link. They must create or sign in to a ChurchFlow account using this email address, verify the email, and accept the invitation."
-      : "The invitation was saved, but email delivery is not configured or failed. Copy this link and send it to the invitee; access is granted after they sign in with this email and accept it.";
+       : "The invitation was saved, but " + (result.emailMessage || "email delivery failed") + " Copy this link and send it to the invitee; access is granted after they sign in with this email and accept it.";
     box.append(message, delivery, link, copy); box.hidden = false;
     document.getElementById("teamInviteEmail").value = "";
     await loadDashboard();
