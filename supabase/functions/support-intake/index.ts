@@ -57,12 +57,12 @@ Deno.serve(async (req) => {
     return reply({ error: "Your message could not be saved right now. Please try again later." }, 500);
   }
 
-  // Resend is the sole automated support-notification provider. Gmail OAuth is not required.
+  // Brevo is the automated support-notification provider. Gmail OAuth and Resend are not required.
   let notificationSent = false;
-  const resendKey = Deno.env.get("RESEND_API_KEY");
-  const from = Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL")
-    || Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
-  if (resendKey && from) {
+  const brevoKey = Deno.env.get("BREVO_API_KEY");
+  const from = Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL");
+  const fromName = Deno.env.get("CHURCHFLOW_SUPPORT_FROM_NAME") || "ChurchFlow Support";
+  if (brevoKey && from) {
     const html = "<h2>New ChurchFlow support submission</h2>"
       + "<p><strong>Reference:</strong> " + reference + "</p>"
       + "<p><strong>Type:</strong> " + escapeHtml(type) + "</p>"
@@ -70,24 +70,26 @@ Deno.serve(async (req) => {
       + "<p><strong>Subject:</strong> " + escapeHtml(subject) + "</p>"
       + "<p>" + escapeHtml(message) + "</p>";
     try {
-      const mail = await fetch("https://api.resend.com/emails", {
+      const mail = await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST",
-        headers: { "Authorization": "Bearer " + resendKey, "Content-Type": "application/json" },
+        headers: { "api-key": brevoKey, "accept": "application/json", "Content-Type": "application/json" },
         body: JSON.stringify({
-          from,
-          to: ["churchflow.support@gmail.com"],
-          reply_to: email,
+          sender: { email: from, name: fromName },
+          to: [{ email: "churchflow.support@gmail.com", name: "ChurchFlow Support" }],
+          replyTo: { email, name: name || email },
           subject: "[ChurchFlow Support] " + subject,
-          html,
+          htmlContent: html,
+          textContent: `New ChurchFlow support submission\\nReference: ${reference}\\nType: ${type}\\nFrom: ${name || "Visitor"} (${email})\\nSubject: ${subject}\\n\\n${message}`,
+          tags: ["churchflow-support"],
         }),
       });
       notificationSent = mail.ok;
-      if (!mail.ok) console.error("Resend support notification rejected:", mail.status, (await mail.text()).slice(0, 500));
+      if (!mail.ok) console.error("Brevo support notification rejected:", mail.status, (await mail.text()).slice(0, 500));
     } catch (error) {
-      console.error("Resend support notification failed:", error);
+      console.error("Brevo support notification failed:", error);
     }
   } else {
-    console.warn("Support ticket saved, but Resend notification is not configured.");
+    console.warn("Support ticket saved, but Brevo notification is not configured.");
   }
 
   // Ticket receipt is independent of email delivery; operators can still retrieve it in Support Centre.
