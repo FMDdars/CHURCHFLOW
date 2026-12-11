@@ -11,14 +11,17 @@ Deno.serve(async (req) => {
   if (!internalKey || supplied.length !== internalKey.length || !crypto.subtle) return json({ error: "Not authorised." }, 401);
   const a = new TextEncoder().encode(supplied), b = new TextEncoder().encode(internalKey);
   const digestA = await crypto.subtle.digest("SHA-256", a), digestB = await crypto.subtle.digest("SHA-256", b);
-  if (new Uint8Array(digestA).some((v, i) => v !== new Uint8Array(digestB)[i])) return json({ error: "Not authorised." }, 401);
+  const left = new Uint8Array(digestA), right = new Uint8Array(digestB);
+  let mismatch = 0;
+  for (let i = 0; i < left.length; i += 1) mismatch |= left[i] ^ right[i];
+  if (mismatch !== 0) return json({ error: "Not authorised." }, 401);
 
   try {
     const url = Deno.env.get("SUPABASE_URL"), service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
     const encryptionKey = Deno.env.get("GMAIL_TOKEN_ENCRYPTION_KEY"), clientId = Deno.env.get("GMAIL_OAUTH_CLIENT_ID"), clientSecret = Deno.env.get("GMAIL_OAUTH_CLIENT_SECRET");
     if (!url || !service || !encryptionKey || !clientId || !clientSecret) return json({ error: "Gmail sender is not configured." }, 503);
     const body = await req.json();
-    const to = String(body.to || "").trim(), subject = String(body.subject || "").replace(/[\\r\\n]+/g, " ").trim(), html = String(body.html || "");
+    const to = String(body.to || "").trim(), subject = String(body.subject || "").replace(/[\r\n]+/g, " ").trim(), html = String(body.html || "");
     const replyTo = String(body.reply_to || "").trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || subject.length < 1 || subject.length > 180 || html.length > 50000 || !html) return json({ error: "Invalid email content." }, 400);
     if (replyTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo)) return json({ error: "Invalid reply-to address." }, 400);
