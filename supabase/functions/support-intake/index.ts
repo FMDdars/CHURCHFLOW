@@ -10,5 +10,19 @@ if(!["suggestion","bug","support","other"].includes(type)||subject.length<3||sub
 const admin=createClient(url,key,{auth:{persistSession:false}});const reference="CF-"+new Date().toISOString().slice(0,10).replace(/-/g,"")+"-"+crypto.randomUUID().slice(0,8).toUpperCase();
 const {error}=await admin.from("churchflow_support_tickets").insert({reference,type,subject,message,name:name||null,email,status:"new",priority:"normal"});
 if(error)return reply({error:"Your message could not be saved right now. Please try again later."},500);
+
+// Notify the ChurchFlow support inbox through the configured Resend sender.
+// The visitor's address is the reply-to so the team can respond directly.
+const resendKey=Deno.env.get("RESEND_API_KEY");
+const from=Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL")||Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
+if(resendKey&&from){
+ const escapeHtml=(value:string)=>value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g,"<br>");
+ try{
+  const mail=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+resendKey,"Content-Type":"application/json"},body:JSON.stringify({from,to:["churchflow.support@gmail.com"],reply_to:email,subject:"[ChurchFlow Support] "+subject,html:"<h2>New ChurchFlow support submission</h2><p><strong>Reference:</strong> "+reference+"</p><p><strong>Type:</strong> "+escapeHtml(type)+"</p><p><strong>From:</strong> "+escapeHtml(name||"Visitor")+" ("+escapeHtml(email)+")</p><p><strong>Subject:</strong> "+escapeHtml(subject)+"</p><p>"+escapeHtml(message)+"</p>"})});
+  if(!mail.ok)console.error("Support inbox notification rejected:",mail.status,(await mail.text()).slice(0,500));
+ }catch(notificationError){console.error("Support inbox notification failed:",notificationError);}
+}else{
+ console.warn("Support inbox notification skipped: Resend sender secrets are not configured.");
+}
 return reply({received:true,reference});
 });
