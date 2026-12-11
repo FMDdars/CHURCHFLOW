@@ -92,7 +92,7 @@ Supabase service/secret keys and Flutterwave secrets must remain server-side. Th
 
 ### ChurchFlow email and support contact
 
-The public ChurchFlow support/reply address is `churchflow.support@gmail.com`. The Support Centre displays this address, sends new ticket notifications to this inbox through Gmail API, with the existing Resend sender retained as fallback, and uses it as the reply-to address for administrator replies and account notices.
+The public ChurchFlow support/reply address is `churchflow.support@gmail.com`. The Support Centre displays this address and sends new ticket notifications to this inbox through Resend. Gmail OAuth/API is not required for support notifications; the legacy Gmail functions and migration may remain deployed but are not called by the support-intake flow. The public support address is also used as the reply-to address for administrator replies and account notices.
 
 Configure these Edge Function secrets in Supabase:
 - `RESEND_API_KEY`: Resend API key (server-side only).
