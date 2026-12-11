@@ -330,7 +330,7 @@ if (!adminEmailFunction.includes('action === "set-pro-access"') || !adminEmailFu
 if (!adminEmailFunction.includes('daysRemaining:') || !adminEmailFunction.includes('expiringSoonProAccounts:') || !adminEmailFunction.includes('suspendedProAccounts:')) problems.push('Admin account data must include calculated Pro days remaining and expiry/suspension summary metrics.');
 
 const readPresenceFile = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
-const presenceMigration = readPresenceFile("supabase/migrations/20261211000100_account_presence.sql");
+const presenceMigration = readPresenceFile("supabase/migrations/20261211000300_account_presence.sql");
 const presenceFunction = readPresenceFile("supabase/functions/validate-device/index.ts");
 const presenceAdmin = readPresenceFile("supabase/functions/churchflow-admin/index.ts");
 const presenceAdminJs = readPresenceFile("website/admin.js");
