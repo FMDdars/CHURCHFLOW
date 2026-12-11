@@ -33,6 +33,7 @@ Deno.serve(async (req) => {
     const state = payload + "." + signature;
 
     const admin = createClient(url, service, { auth: { persistSession: false } });
+    await admin.from("gmail_oauth_states").delete().lt("expires_at", new Date().toISOString());
     const { error: insertError } = await admin.from("gmail_oauth_states").insert({
       nonce_hash: await digest(nonce), user_id: data.user.id,
       expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
@@ -41,7 +42,7 @@ Deno.serve(async (req) => {
 
     const params = new URLSearchParams({
       client_id: clientId, redirect_uri: redirectUri, response_type: "code",
-      scope: "https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email",
+      scope: "https://www.googleapis.com/auth/gmail.send openid email",
       access_type: "offline", prompt: "consent", include_granted_scopes: "true", state,
     });
     return json({ authorization_url: "https://accounts.google.com/o/oauth2/v2/auth?" + params.toString() });
