@@ -36,7 +36,7 @@ function emailHtml(body: string) {
   return "<div style='font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#172033;line-height:1.65;white-space:pre-wrap'>" + escaped + "<p style='margin-top:28px;color:#52647a'>ChurchFlow Support</p></div>";
 }
 async function sendChurchFlowEmail(to: string, subject: string, body: string) {
-  const resendKey = Deno.env.get("RESEND_API_KEY"), from = Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL");
+  const resendKey = Deno.env.get("RESEND_API_KEY"), from = Deno.env.get("CHURCHFLOW_RESEND_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
   if (!resendKey || !from) throw new Error("Email delivery is not configured. Set RESEND_API_KEY and a verified ChurchFlow sender address in Supabase.");
   let mail: Response;
   try { mail = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [to], reply_to: ["churchflow.support@gmail.com"], subject, html: emailHtml(body), text: body }) }); }
