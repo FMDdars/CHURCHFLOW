@@ -2,3 +2,10 @@
 .team-account-section{border-top:1px solid var(--line);padding-top:24px}.team-account-section>.muted{line-height:1.6;max-width:680px}.team-invite-form{margin-top:22px;padding:18px;border:1px solid var(--line);border-radius:10px;background:#091a2e}.team-invite-form h3{margin:0 0 14px;font:700 16px var(--display)}.team-invite-form .account-form{margin:0;max-width:100%}.account-form select,.order-row select{padding:10px 12px;border:1px solid rgba(171,198,230,.2);border-radius:8px;background:#08182a;color:white;font:12px var(--font)}.team-invite-link{display:grid;gap:10px;margin-top:14px;padding:14px;border:1px solid rgba(92,156,255,.35);border-radius:8px;background:rgba(44,91,150,.12);overflow-wrap:anywhere;font-size:12px}.team-invite-link a{color:#9bc5ff}.team-invite-link button{justify-self:start}.team-account-section .order-row{align-items:center}.team-account-section .order-row button{border:0;background:none;color:#8dbbff;font:600 12px var(--font);cursor:pointer}.team-account-section .order-row select{max-width:145px}@media(max-width:760px){.team-account-section .order-row{align-items:flex-start;flex-direction:column}.team-account-section .order-row span:last-child{text-align:left}}
 
 .plan-checkout-status{margin:12px 0 0;padding:10px 11px;border:1px solid rgba(120,214,233,.25);border-radius:8px;background:rgba(120,214,233,.07);color:#c5e9f1;font-size:12px;line-height:1.5;overflow-wrap:anywhere}.plan-checkout-status[hidden]{display:none!important}.plan-card button[aria-busy="true"]{cursor:wait;opacity:.8}
+
+
+/* Account renewal reminders are informational; server-side entitlement checks remain authoritative. */
+.licence-renewal-notice{margin:12px 0 0;padding:12px 14px;border:1px solid var(--line,#d9e0eb);border-radius:12px;color:var(--text,#172033);background:var(--surface-soft,#f5f7fb);font-size:.92rem;line-height:1.5}
+.licence-renewal-notice[data-state="soon"]{border-color:#d9a441;background:rgba(217,164,65,.10)}
+.licence-renewal-notice[data-state="expired"]{border-color:#d46a6a;background:rgba(212,106,106,.10)}
+.licence-renewal-notice[hidden]{display:none!important}
