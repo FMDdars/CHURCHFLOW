@@ -97,3 +97,12 @@ Email Studio exposes dashboard operations as well as AI-assisted customer email:
 - `OPERATOR`: no Email Studio access.
 
 All actions require `viewContactDetails` and are independently checked by the Edge Function. Account restrictions and complimentary Pro grants call the same server-side actions as the Account Controls dashboard and retain their reason, duration, notification and audit behavior. Customer email actions require draft review and send to one selected verified account. Changing the recipient, action or reason invalidates the current draft and requires regeneration. Hiding a control in the dashboard is not treated as an access-control boundary.
+
+
+## Pro subscription oversight
+
+The PRO CONTROLLER dashboard includes a Pro subscriptions workspace with each Pro entitlement's plan, current status, expiry date and calculated days remaining. The overview also counts active subscriptions expiring within 30 days and suspended Pro entitlements. Lifetime/no-expiry entitlements are labelled separately from dated subscriptions.
+
+A PRO CONTROLLER may suspend or restore Pro feature access without disabling the customer's ChurchFlow account sign-in. The action preserves the entitlement row, plan, expiry date and payment/provider references; it changes only the entitlement status. A suspension/restoration requires a reason, sends a notice to the verified account email before applying the change, and writes an append-only audit entry. A suspended entitlement that has passed its expiry date cannot be restored as active; the customer must renew or receive an explicitly authorised complimentary grant. These actions do not alter Flutterwave charges, refunds or subscription records.
+
+The subscription workspace is restricted server-side to PRO_CONTROLLER. CONTROLLER and OPERATOR roles cannot invoke the mutation even if they manually call the Edge Function.
