@@ -564,6 +564,14 @@ function configureEmailStudio(data){
   messageType.replaceChildren(new Option("Choose an email template…",""));
   for(const [value,label] of (EMAIL_ACTIONS[data.role]||[])) messageType.add(new Option(label,value));
   messageType.disabled=!canUseEmail;
+  messageType.hidden=true;
+  document.querySelector('label[for="adminEmailMessageType"]').hidden=true;
+  document.getElementById("adminEmailGenerate").hidden=true;
+  for(const id of ["adminEmailTimeframe","adminEmailFacts"]){
+    document.getElementById(id).hidden=true;
+    document.querySelector('label[for="'+id+'"]').hidden=true;
+  }
+  document.getElementById("adminEmailDraftPanel").hidden=true;
   recipient.disabled=!canUseEmail||accounts.length===0;
   action.disabled=!canUseEmail;
   if(!canUseEmail)message(adminEmailStatus,"Email Studio is unavailable for your administrator role or contact-data permissions.",true);
