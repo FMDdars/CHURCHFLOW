@@ -14,6 +14,7 @@ let selected = null;
 let slideIndex = 0;
 let liveIndex = 0;
 let liveBlank = false;
+let liveCleared = false;
 let liveItem = null;
 let displayWindows = [];
 let editingId = null;
@@ -429,11 +430,19 @@ function renderSongSlideStrip(item) {
   const pages = slides(item);
   const status = document.createElement('div');
   status.className = 'song-slide-status';
-  if (liveBlank) status.textContent = 'LIVE OUTPUT IS BLACK';
+  if (liveCleared) status.textContent = 'LIVE OUTPUT CLEARED';
+  else if (liveBlank) status.textContent = 'LIVE OUTPUT IS BLACK';
   else if (liveItem?.id === item.id) status.textContent = `LIVE · Slide ${liveIndex + 1} of ${pages.length}`;
   else if (liveItem) status.textContent = `Currently live: ${liveItem.title} · Slide ${liveIndex + 1}`;
   else status.textContent = 'This song is not currently live';
   strip.append(status);
+  if (liveCleared) {
+    const cleared = document.createElement('p');
+    cleared.className = 'song-slide-cleared-message';
+    cleared.textContent = 'Interface cleared · select Go live or advance a slide to restore the presentation.';
+    strip.append(cleared);
+    return;
+  }
 
   const list = document.createElement('div');
   list.className = 'song-slide-list';
@@ -476,6 +485,7 @@ function renderSongSlideStrip(item) {
       liveItem = JSON.parse(JSON.stringify(item));
       liveIndex = index;
       liveBlank = false;
+      liveCleared = false;
       render();
       try { await sendDisplays(); }
       catch (error) { console.error('Could not send the selected slide to the audience output:', error); }
@@ -501,10 +511,10 @@ function renderCommandCentre() {
   if (!panel || !commandCentreAllowed) return;
   const activeItem = liveItem;
   const slideTotal = activeItem ? slides(activeItem).length : 0;
-  const state = liveBlank ? 'Black screen' : activeItem ? 'Live output active' : 'Waiting for presentation';
+  const state = liveCleared ? 'Interface cleared' : liveBlank ? 'Black screen' : activeItem ? 'Live output active' : 'Waiting for presentation';
   $('#commandCentreLiveState').textContent = state;
-  $('#commandCentreLiveItem').textContent = activeItem ? String(activeItem.title || activeItem.originalName || 'Untitled item') : 'No item on air';
-  $('#commandCentreSlide').textContent = activeItem && !liveBlank ? `Slide ${Math.min(liveIndex + 1, slideTotal)} of ${slideTotal}` : '—';
+  $('#commandCentreLiveItem').textContent = liveCleared ? 'No item on air · output cleared' : activeItem ? String(activeItem.title || activeItem.originalName || 'Untitled item') : 'No item on air';
+  $('#commandCentreSlide').textContent = activeItem && !liveBlank && !liveCleared ? `Slide ${Math.min(liveIndex + 1, slideTotal)} of ${slideTotal}` : '—';
   const serviceIndex = activeItem ? data.service.indexOf(activeItem.id) : -1;
   const serviceCount = data.service.length;
   const progressCount = serviceIndex >= 0 ? serviceIndex + (liveBlank ? 0 : 1) : 0;
@@ -630,6 +640,7 @@ $('#commandCentrePrepareNext')?.addEventListener('click', prepareNextServiceItem
 $('#commandCentreNextSlide')?.addEventListener('click', () => $('#nextSlide')?.click());
 $('#commandCentreGoLive')?.addEventListener('click', () => $('#goLive')?.click());
 $('#commandCentreBlackout')?.addEventListener('click', () => $('#blackout')?.click());
+$('#commandCentreClearInterface')?.addEventListener('click', () => $('#clearInterface')?.click());
 $('#commandCentreRefresh')?.addEventListener('click', refreshCommandCentre);
 window.setInterval(refreshCommandCentre, 2500);
 
@@ -642,7 +653,7 @@ function render() {
   $('#presenterViewButton').hidden = item?.type !== 'presentation' && liveItem?.type !== 'presentation';
   renderSongSlideStrip(item);
   $('#workspaceEmptyState').hidden = Boolean(item);
-  paint($('#livePreview'), liveItem, liveIndex, liveBlank);
+  paint($('#livePreview'), liveItem, liveIndex, liveBlank || liveCleared);
   startBackgroundRefreshLoop();
   renderCommandCentre();
   if ($('#presenterDialog').open) updatePresenterView().catch(console.error);
@@ -1049,7 +1060,7 @@ async function syncDisplayWindow(display) {
     } catch (error) { console.warn('Confidence monitor update failed:', error); }
     return;
   }
-  const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
+  const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank || liveCleared, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
   const canvas = await createOutputCanvas(route.item, route.index, route.blank, route.mode);
   const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
   const transition = route.blank ? null : getDisplayTransition(display, routeKey);
@@ -1095,7 +1106,8 @@ async function sendDisplays() {
   if (!displayWindows.length && !ndiActive) return;
   // NDI always follows the main audience output. Individual audience windows can
   // render a separate selected item and slide without changing the main program.
-  const mainCanvas = await createOutputCanvas(liveItem, liveIndex, liveBlank, data.outputMode);
+  const outputBlank = liveBlank || liveCleared;
+  const mainCanvas = await createOutputCanvas(liveItem, liveIndex, outputBlank, data.outputMode);
   await Promise.all(displayWindows.map(async (display) => {
     if (display.__churchflowOutputRole === 'confidence') {
       try { display.postMessage(confidenceDisplayPayload(), '*'); } catch (error) { /* display may be closing */ }
@@ -1596,6 +1608,7 @@ $('#nextSlide').onclick = async () => {
     liveItem = JSON.parse(JSON.stringify(item));
     liveIndex = slideIndex;
     liveBlank = false;
+    liveCleared = false;
     render();
     await sendDisplays();
     return;
@@ -1604,9 +1617,10 @@ $('#nextSlide').onclick = async () => {
 };
 $('#goLive').onclick = async () => {
   liveItem = current() ? JSON.parse(JSON.stringify(current())) : null;
-  liveIndex = slideIndex; liveBlank = false; render(); await sendDisplays();
+  liveIndex = slideIndex; liveBlank = false; liveCleared = false; render(); await sendDisplays();
 };
-$('#blackout').onclick = async () => { liveBlank = true; render(); await sendDisplays(); };
+$('#clearInterface').onclick = async () => { liveCleared = true; liveBlank = false; render(); await sendDisplays(); publishWebControllerState(); };
+$('#blackout').onclick = async () => { liveBlank = true; liveCleared = false; render(); await sendDisplays(); };
 $('#openDisplay').onclick = openDisplay;
 const settingsDialog = $('#settingsDialog');
 const settingsButton = $('#settingsButton');
@@ -2128,7 +2142,7 @@ window.addEventListener('keydown', async (event) => {
   } else if (shortcutMatches(event, data.shortcuts?.previous)) {
     event.preventDefault(); await moveLiveSlide(-1);
   } else if (shortcutMatches(event, data.shortcuts?.blackout)) {
-    event.preventDefault(); liveBlank = true; render(); await sendDisplays();
+    event.preventDefault(); liveBlank = true; liveCleared = false; render(); await sendDisplays();
   } else if (event.key === 'Home') {
     if (activeLiveItem) {
       if (!liveItem) liveItem = JSON.parse(JSON.stringify(activeLiveItem));
@@ -2205,7 +2219,7 @@ async function moveLiveSlide(direction){
  const active=liveItem||current();if(!active)return;
  const count=Math.max(1,slides(active).length);
  if(!liveItem){liveItem=JSON.parse(JSON.stringify(active));liveIndex=Math.max(0,Math.min(count-1,slideIndex));}
- liveIndex=Math.max(0,Math.min(count-1,liveIndex+direction));liveBlank=false;
+ liveIndex=Math.max(0,Math.min(count-1,liveIndex+direction));liveBlank=false;liveCleared=false;
  render();await sendDisplays();publishWebControllerState();
 }
 const handleControllerCommand = async (command) => {
@@ -2223,7 +2237,7 @@ const handleControllerCommand = async (command) => {
    }else if(command.type==='select-slide'){
     const item=current();if(item)slideIndex=Math.max(0,Math.min(slides(item).length-1,Number(command.index)||0));render();
    }else if(command.type==='go-live-slide'){
-    const item=current();if(item){liveItem=JSON.parse(JSON.stringify(item));liveIndex=Math.max(0,Math.min(slides(liveItem).length-1,Number(command.index)||0));liveBlank=false;render();await sendDisplays();}
+    const item=current();if(item){liveItem=JSON.parse(JSON.stringify(item));liveIndex=Math.max(0,Math.min(slides(liveItem).length-1,Number(command.index)||0));liveBlank=false;liveCleared=false;render();await sendDisplays();}
    }else if(command.type==='song-save'){
     const item=data.items.find(entry=>entry.id===command.id&&entry.type==='song');
     if(item){item.title=String(command.title||item.title).trim().slice(0,120)||item.title;item.body=String(command.body||'').slice(0,100000);item.lyricsStyle=getLyricsStyle({...item,lyricsStyle:command.lyricsStyle});
@@ -2244,7 +2258,7 @@ const handleControllerCommand = async (command) => {
    publishWebControllerState();return;
   }
   if(command==='previous'||command==='next'){await moveLiveSlide(command==='previous'?-1:1);return;}
-  const actions={'go-live':'#goLive',blackout:'#blackout',clear:'#blackout'};const selector=actions[command];if(selector)$(selector)?.click();
+  const actions={'go-live':'#goLive',blackout:'#blackout',clear:'#clearInterface'};const selector=actions[command];if(selector)$(selector)?.click();
   publishWebControllerState();
  }catch(error){console.error('Web Controller command failed:',error);}
 };
