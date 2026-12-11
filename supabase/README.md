@@ -92,16 +92,18 @@ Supabase service/secret keys and Flutterwave secrets must remain server-side. Th
 
 ### ChurchFlow email and support contact
 
-The public ChurchFlow support/reply address is `churchflow.support@gmail.com`. The Support Centre displays this address and sends new ticket notifications to this inbox through Resend. Gmail OAuth/API is not required for support notifications; the legacy Gmail functions and migration may remain deployed but are not called by the support-intake flow. The public support address is also used as the reply-to address for administrator replies and account notices.
+The public ChurchFlow support/reply address is `churchflow.support@gmail.com`. The Support Centre stores each ticket in Supabase and sends new-ticket notifications through Brevo's transactional email API. Gmail OAuth and Resend are not required for this notification path.
 
-Configure these Edge Function secrets in Supabase:
-- `RESEND_API_KEY`: Resend API key (server-side only).
-- `CHURCHFLOW_SUPPORT_FROM_EMAIL`: a sender address/domain verified with Resend. If omitted, the admin sender secret is used as a fallback.
-- `CHURCHFLOW_ADMIN_FROM_EMAIL`: verified sender for administrative messages.
+Create a free Brevo account, enable transactional email, register and verify the sender address, and authenticate its sending domain where possible. Brevo's free plan currently includes up to 300 email sends per day and transactional email, subject to Brevo account approval and its fair-use/anti-abuse checks. See the [Brevo free-plan limits](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan) and [transactional email API guide](https://developers.brevo.com/docs/send-a-transactional-email).
 
-The Gmail address is the public contact/reply mailbox, not the automated sender identity. Do not set it as the Resend `from` address unless Google/Resend explicitly supports and verifies that identity.
+Configure these Supabase Edge Function secrets:
+- `BREVO_API_KEY`: Brevo API key (server-side only).
+- `CHURCHFLOW_SUPPORT_FROM_EMAIL`: sender address registered and verified in Brevo.
+- `CHURCHFLOW_SUPPORT_FROM_NAME`: optional sender display name (defaults to `ChurchFlow Support`).
 
-Supabase Auth confirmation, invitation and password-reset messages use Supabase Auth's separate SMTP configuration; Edge Function secrets do not configure Auth SMTP. For Resend SMTP, configure host `smtp.resend.com`, port `465`, username `resend`, and the Resend API key as the SMTP password, then select a sender address on a domain verified in Resend. Resend's `onboarding@resend.dev` test sender is not suitable for sending to arbitrary customers. A verified sender domain is required before production customer delivery can be accepted. Gmail SMTP is an alternative only if the Google account can create an App Password; that requires 2-Step Verification.
+The Brevo API key is sent only from the Edge Function to `https://api.brevo.com/v3/smtp/email`. Never put it in website JavaScript, Git, or support-ticket content. The public support mailbox remains the recipient and reply-to destination; it is not automatically a verified sender.
+
+Supabase Auth confirmation, invitation and password-reset messages use Supabase Auth's separate SMTP configuration; Edge Function secrets do not configure Auth SMTP. To use Brevo for those messages too, configure the Supabase Auth custom SMTP settings with Brevo's SMTP relay (`smtp-relay.brevo.com`), port `587`, the SMTP login shown in the Brevo dashboard, and a Brevo SMTP key (not the API key). Select a sender address registered and verified in Brevo. See [Brevo SMTP setup](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP). This Auth SMTP setup is separate from the support-notification API integration.
 
 ### Price catalogue
 
