@@ -49,3 +49,12 @@
   [data-admin-panel="subscriptions"] .admin-table-wrap { overflow-x: auto; }
   [data-admin-panel="subscriptions"] table { min-width: 760px; }
 }
+
+
+/* Account online presence */
+.presence-pill { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-size: .82rem; }
+.presence-pill::before { content: ""; width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #78869a; }
+.presence-pill.is-online::before { background: #31c48d; box-shadow: 0 0 0 3px rgba(49,196,141,.13); }
+.presence-pill.is-offline { color: var(--muted, #8d9bb0); }
+.presence-pill.is-online { color: #a5f3cf; }
+@media (max-width: 900px) { [data-admin-panel="accounts"] .admin-table-wrap { overflow-x: auto; } [data-admin-panel="accounts"] table { min-width: 900px; } }
