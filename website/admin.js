@@ -29,14 +29,14 @@ function renderAccounts() {
   if (!rows.length) {
     const tr = document.createElement("tr");
     const td = node("td", "No matching accounts found.");
-    td.colSpan = 7; tr.append(td); body.append(tr);
+    td.colSpan = 8; tr.append(td); body.append(tr);
   }
   for (const account of rows) {
     const tr = document.createElement("tr");
     const identity = document.createElement("td");
     identity.append(node("strong", account.name || "ChurchFlow account"), node("small", account.email || "Email unavailable"));
     tr.append(identity, node("td", date(account.createdAt)), node("td", date(account.lastSignInAt)));
-    tr.append(node("td", account.accountType, "status-pill"), node("td", account.licenceStatus), node("td", account.plan || "—"));
+    tr.append(node("td", account.accountType, "status-pill"), node("td", account.licenceStatus), node("td", account.plan || "—"), node("td", account.expiresAt ? date(account.expiresAt) + " · " + (account.daysRemaining > 0 ? account.daysRemaining + " days left" : "Expired") : (account.licenceStatus === "ACTIVE" ? "No scheduled expiry" : "—")));
     const actions = document.createElement("td");
     if (snapshot?.permissions?.manageAdminRoles === true) {
       const manage = node("button", "Manage", "account-manage-button");
@@ -59,8 +59,11 @@ function renderDashboard(data) {
   document.getElementById("statNew").textContent = data.summary.newAccounts30Days.toLocaleString();
   document.getElementById("statVerified").textContent = data.summary.verifiedAccounts.toLocaleString();
   document.getElementById("statDevices").textContent = data.summary.activeDevices.toLocaleString();
+  document.getElementById("statExpiring").textContent = (data.summary.expiringSoonProAccounts || 0).toLocaleString();
+  document.getElementById("statSuspended").textContent = (data.summary.suspendedProAccounts || 0).toLocaleString();
   filteredAccounts = data.accounts;
   renderAccounts();
+  renderSubscriptions(data);
   document.getElementById("deviceSection").hidden = !data.permissions.viewDeviceDetails;
   if (data.permissions.viewDeviceDetails) {
     const rows = document.getElementById("deviceRows"); rows.replaceChildren();
@@ -112,6 +115,46 @@ function renderDashboard(data) {
   }
 }
 
+function renderSubscriptions(data) {
+  const body = document.getElementById("subscriptionRows");
+  if (!body) return;
+  body.replaceChildren();
+  const rows = (data.accounts || []).filter((account) => account.licenceStatus && account.licenceStatus !== "NONE");
+  for (const account of rows) {
+    const tr = document.createElement("tr");
+    const identity = document.createElement("td");
+    identity.append(node("strong", account.name || "ChurchFlow account"), node("small", account.email || "Email unavailable"));
+    const status = account.licenceStatus === "ACTIVE" ? "Active" : account.licenceStatus === "SUSPENDED" ? "Suspended" : account.licenceStatus === "EXPIRED" ? "Expired" : account.licenceStatus;
+    const expiry = account.expiresAt ? date(account.expiresAt) : (account.licenceStatus === "ACTIVE" || account.licenceStatus === "SUSPENDED" ? "No scheduled expiry" : "—");
+    const days = account.licenceStatus === "ACTIVE" || account.licenceStatus === "SUSPENDED"
+      ? (account.expiresAt ? (account.daysRemaining > 0 ? account.daysRemaining + " days" : "Expired") : "Unlimited")
+      : "—";
+    tr.append(identity, node("td", account.plan || "—"), node("td", status, "status-pill"), node("td", expiry), node("td", days));
+    const actions = document.createElement("td");
+    if (data.role === "PRO_CONTROLLER" && account.licenceStatus === "ACTIVE") {
+      const button = node("button", "Suspend Pro", "account-manage-button");
+      button.type = "button"; button.addEventListener("click", () => changeProAccess(account, "suspended")); actions.append(button);
+    } else if (data.role === "PRO_CONTROLLER" && account.licenceStatus === "SUSPENDED" && (!account.expiresAt || account.daysRemaining > 0)) {
+      const button = node("button", "Restore Pro", "account-manage-button");
+      button.type = "button"; button.addEventListener("click", () => changeProAccess(account, "active")); actions.append(button);
+    } else actions.textContent = account.licenceStatus === "EXPIRED" ? "Renewal required" : "—";
+    tr.append(actions); body.append(tr);
+  }
+  if (!rows.length) { const tr = document.createElement("tr"); const td = node("td", "No Pro entitlements found."); td.colSpan = 6; tr.append(td); body.append(tr); }
+  document.getElementById("subscriptionCount").textContent = rows.length + " Pro entitlement(s).";
+}
+async function changeProAccess(account, status) {
+  const actionLabel = status === "suspended" ? "suspend Pro feature access" : "restore Pro feature access";
+  const reason = window.prompt("Enter the reason to " + actionLabel + " for " + (account.email || "this account") + ":");
+  if (!reason || !reason.trim()) return;
+  if (!window.confirm("ChurchFlow will email the account holder and " + actionLabel + ". Their subscription and expiry record will be preserved. Continue?")) return;
+  message(notice, "Processing Pro access change…");
+  try {
+    const result = await invokeAdmin({ action: "set-pro-access", userId: account.id, status, reason: reason.trim() });
+    message(notice, result.warning || ("Pro access " + status + " successfully. Customer notice accepted."));
+    await loadDashboard();
+  } catch (error) { message(notice, error.message, true); }
+}
 async function invokeAdmin(body) {
   const { data, error } = await supabase.functions.invoke("churchflow-admin", { body });
   if (!error && !data?.error) return data;
@@ -468,7 +511,7 @@ function activateAdminView(viewName) {
     button.classList.toggle("is-active", active);
     if (button.matches("button")) button.setAttribute("aria-current", active ? "page" : "false");
   });
-  const titles = { overview: "Platform overview", accounts: "Account directory", "account-tools": "Account controls", devices: "Active devices", admins: "Administrator access", support: "Support Centre", email: "Email studio" };
+  const titles = { overview: "Platform overview", accounts: "Account directory", subscriptions: "Pro subscriptions", "account-tools": "Account controls", devices: "Active devices", admins: "Administrator access", support: "Support Centre", email: "Email studio" };
   const heading = document.querySelector(".admin-heading h1");
   if (heading) heading.textContent = titles[viewName] || "Control centre";
 }
@@ -515,6 +558,7 @@ function renderSupportDetail(t){
 }
 for(const id of ["supportSearch","supportStatusFilter","supportTypeFilter"])document.getElementById(id)?.addEventListener(id==="supportSearch"?"input":"change",renderSupportTickets);
 document.getElementById("refreshSupport")?.addEventListener("click",loadSupportTickets);
+document.getElementById("refreshSubscriptions")?.addEventListener("click",loadDashboard);
 const originalActivateAdminView=activateAdminView;
 activateAdminView=function(viewName){originalActivateAdminView(viewName);if(viewName==="support")loadSupportTickets();};
 
