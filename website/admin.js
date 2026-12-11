@@ -467,7 +467,7 @@ function activateAdminView(viewName) {
     button.classList.toggle("is-active", active);
     if (button.matches("button")) button.setAttribute("aria-current", active ? "page" : "false");
   });
-  const titles = { overview: "Platform overview", accounts: "Account directory", "account-tools": "Account controls", devices: "Active devices", admins: "Administrator access", support: "Support Centre" };
+  const titles = { overview: "Platform overview", accounts: "Account directory", "account-tools": "Account controls", devices: "Active devices", admins: "Administrator access", support: "Support Centre", email: "Email studio" };
   const heading = document.querySelector(".admin-heading h1");
   if (heading) heading.textContent = titles[viewName] || "Control centre";
 }
@@ -509,10 +509,47 @@ function renderSupportDetail(t){
  const priorityLabel=node("label","Priority");const priority=document.createElement("select");priority.id="ticketPriority";for(const p of ["low","normal","high","urgent"])priority.add(new Option(p,p));priority.value=t.priority||"normal";
  const responseLabel=node("label","Response to visitor");const response=document.createElement("textarea");response.id="ticketResponse";response.rows=5;response.maxLength=5000;response.value=t.admin_response||"";response.placeholder="Write a helpful response. It will be emailed to the visitor when saved.";
  const save=document.createElement("button");save.className="button button-primary";save.type="submit";save.textContent="Save update and email response";
- form.append(statusLabel,statusSelect,priorityLabel,priority,responseLabel,response,save);form.addEventListener("submit",async e=>{e.preventDefault();save.disabled=true;const originalLabel=save.textContent;save.textContent="Saving…";message(notice,"Saving support update…");try{const result=await invokeAdmin({action:"support-update",ticketId:t.id,status:statusSelect.value,priority:priority.value,response:response.value.trim()});if(result.emailSent){message(notice,"Support update saved and response email accepted by the mail provider.");}else if(result.emailError){message(notice,"Update saved, but email was NOT sent. "+result.emailError,true);}else{message(notice,"Support update saved. No response email was requested.");}await loadSupportTickets();const fresh=supportTickets.find(x=>x.id===t.id);if(fresh)renderSupportDetail(fresh);}catch(err){message(notice,err.message,true);}finally{save.disabled=false;save.textContent=originalLabel;}});
+ form.append(statusLabel,statusSelect,priorityLabel,priority,responseLabel,response,save);form.addEventListener("submit",async e=>{e.preventDefault();save.disabled=true;const originalLabel=save.textContent;save.textContent="Saving…";message(notice,"Saving support update…");try{const result=await invokeAdmin({action:"support-update",ticketId:t.id,status:statusSelect.value,priority:priority.value,response:response.value.trim()});if(result.emailSent){message(notice,"Support update saved and response email accepted by the mail provider.");}else if(result.emailError){message(notice,"Update saved, but email was NOT sent. "+result.emailError,true);}else{message(notice,"Support update saved. No response email was requested.");}await loadSupportTickets();const fresh=supportTickets.find(x=>x.id===t.id);if(fresh)renderSupportDetail(fresh);if(result.generatedResponse)document.getElementById("ticketResponse").value=result.generatedResponse;}catch(err){message(notice,err.message,true);}finally{save.disabled=false;save.textContent=originalLabel;}});
  detail.append(form);
 }
 for(const id of ["supportSearch","supportStatusFilter","supportTypeFilter"])document.getElementById(id)?.addEventListener(id==="supportSearch"?"input":"change",renderSupportTickets);
 document.getElementById("refreshSupport")?.addEventListener("click",loadSupportTickets);
 const originalActivateAdminView=activateAdminView;
 activateAdminView=function(viewName){originalActivateAdminView(viewName);if(viewName==="support")loadSupportTickets();};
+
+
+// Central AI email studio. Drafts are generated server-side, reviewed, then sent through Resend.
+const adminEmailForm=document.getElementById("adminEmailForm");
+const adminEmailDraftPanel=document.getElementById("adminEmailDraftPanel");
+const adminEmailStatus=document.getElementById("adminEmailStatus");
+let latestEmailReason="";
+async function generateAdminEmailDraft(){
+  const reason=document.getElementById("adminEmailReason").value.trim();
+  if(!reason){message(adminEmailStatus,"Enter the reason and key points first.",true);return;}
+  latestEmailReason=reason;
+  const button=document.getElementById("adminEmailGenerate");
+  button.disabled=true;button.textContent="Composing with AI…";
+  try{
+    const result=await invokeAdmin({action:"compose-email",purpose:document.getElementById("adminEmailPurpose").value.trim(),recipientName:document.getElementById("adminEmailName").value.trim(),reason,timeframe:document.getElementById("adminEmailTimeframe").value.trim(),facts:document.getElementById("adminEmailFacts").value.trim()});
+    document.getElementById("adminEmailSubject").value=result.draft.subject;
+    document.getElementById("adminEmailBody").value=result.draft.body;
+    adminEmailDraftPanel.hidden=false;message(adminEmailStatus,"Draft generated. Review the recipient, dates and message before sending.");
+  }catch(error){message(adminEmailStatus,error.message||"Could not generate the email.",true);}
+  finally{button.disabled=false;button.textContent="Generate AI email draft";}
+}
+adminEmailForm?.addEventListener("submit",event=>{event.preventDefault();generateAdminEmailDraft();});
+document.getElementById("adminEmailRegenerate")?.addEventListener("click",generateAdminEmailDraft);
+document.getElementById("adminEmailSend")?.addEventListener("click",async()=>{
+  const button=document.getElementById("adminEmailSend");
+  const to=document.getElementById("adminEmailTo").value.trim();
+  const subject=document.getElementById("adminEmailSubject").value.trim();
+  const emailBody=document.getElementById("adminEmailBody").value.trim();
+  if(!to||!subject||!emailBody||!latestEmailReason){message(adminEmailStatus,"Generate and review a complete draft before sending.",true);return;}
+  if(!confirm("Send this email to "+to+"?"))return;
+  button.disabled=true;button.textContent="Sending…";
+  try{
+    const result=await invokeAdmin({action:"send-email",to,subject,emailBody,reason:latestEmailReason});
+    message(adminEmailStatus,result.warning||"Email accepted by Resend. Delivery ID: "+(result.emailDeliveryId||"recorded"));
+  }catch(error){message(adminEmailStatus,error.message||"Email could not be sent.",true);}
+  finally{button.disabled=false;button.textContent="Send email";}
+});
