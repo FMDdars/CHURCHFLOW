@@ -329,6 +329,6 @@ if (problems.length) {
 const adminEmailHtml = fs.readFileSync(path.join(root, 'website/admin.html'), 'utf8');
 const adminEmailJs = fs.readFileSync(path.join(root, 'website/admin.js'), 'utf8');
 const adminFunction = fs.readFileSync(path.join(root, 'supabase/functions/churchflow-admin/index.ts'), 'utf8');
-if (!adminEmailHtml.includes('id="adminEmailRecipient"') || adminEmailHtml.includes('id="adminEmailTo"')) problems.push('Email Studio recipients must be selected from registered ChurchFlow accounts, not free-typed addresses.');
+if (!adminEmailHtml.includes('id="adminEmailRecipient"') || adminEmailHtml.includes('id="adminEmailTo"') || !adminEmailHtml.includes('id="adminEmailPurpose"')) problems.push('Email Studio recipients must be registered accounts and action purpose must be wired.');
 if (!adminEmailJs.includes('EMAIL_ACTIONS') || !adminEmailJs.includes('configureEmailStudio(data)') || !adminEmailJs.includes('recipientUserId:selected.recipientUserId')) problems.push('Email Studio must present role-scoped actions and use registered account IDs.');
 if (!adminFunction.includes('emailActionPermissions') || !adminFunction.includes('getUserById(recipientUserId)') || !adminFunction.includes('emailActionPermissions[role]')) problems.push('Email Studio sending must resolve registered recipients and enforce role-scoped actions server-side.');
