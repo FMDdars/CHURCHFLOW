@@ -209,6 +209,32 @@ function renderEntitlement() {
   } else {
     details.textContent = "Choose a plan below to unlock ChurchFlow Pro.";
   }
+
+  const renewalNotice = document.getElementById("licenceRenewalNotice");
+  if (renewalNotice) {
+    renewalNotice.hidden = true;
+    renewalNotice.textContent = "";
+    if (entitlement?.status === "active" && entitlement.expires_at) {
+      const expiryTime = new Date(entitlement.expires_at).getTime();
+      if (Number.isFinite(expiryTime)) {
+        const remainingMs = expiryTime - Date.now();
+        const daysRemaining = Math.ceil(remainingMs / 86400000);
+        if (remainingMs <= 0) {
+          renewalNotice.textContent = "Your licence has expired. Pro access is checked by ChurchFlow services; choose a plan below to restore access.";
+          renewalNotice.dataset.state = "expired";
+          renewalNotice.hidden = false;
+        } else if (daysRemaining <= 7) {
+          renewalNotice.textContent = daysRemaining <= 1
+            ? "Your Pro licence expires within 24 hours. Review the renewal options below to avoid interruption."
+            : "Your Pro licence expires in " + daysRemaining + " days. Review the renewal options below to avoid interruption.";
+          renewalNotice.dataset.state = "soon";
+          renewalNotice.hidden = false;
+        } else {
+          renewalNotice.removeAttribute("data-state");
+        }
+      }
+    }
+  }
   download.disabled = !active;
 }
 
