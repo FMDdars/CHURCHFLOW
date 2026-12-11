@@ -18,6 +18,37 @@ const digest = async (value: string) => {
   return [...new Uint8Array(hash)].map((part) => part.toString(16).padStart(2, "0")).join("");
 };
 
+
+async function composeTeamInviteEmail(teamName: string, role: string, email: string, expiresAt: string, inviteUrl: string) {
+  const key = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
+  if (!key) throw new Error("The central AI email writer is not configured.");
+  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: Deno.env.get("CHURCHFLOW_EMAIL_MODEL") || "gpt-4o-mini", temperature: 0.3,
+      response_format: { type: "json_object" }, messages: [
+        { role: "system", content: "Write a concise, friendly, professional ChurchFlow team invitation email. Return JSON with subject and body strings. Do not invent terms or dates. Explain team name, role, invited email, sign-in/verification and invitation expiry." },
+        { role: "user", content: JSON.stringify({ team: teamName, role, invitedEmail: email, expiresAt, acceptanceLink: inviteUrl }) },
+      ] }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error("AI invitation email generation failed (HTTP " + response.status + ").");
+  let draft: any; try { draft = JSON.parse(data?.choices?.[0]?.message?.content || "{}"); } catch { throw new Error("AI invitation email returned an invalid draft."); }
+  const subject = String(draft?.subject || "").trim().slice(0, 160), body = String(draft?.body || "").trim().slice(0, 6000);
+  if (!subject || !body) throw new Error("AI invitation email was incomplete.");
+  return { subject, body: body + "\n\nAccept your invitation securely: " + inviteUrl };
+}
+async function sendTeamInviteEmail(email: string, subject: string, body: string) {
+  const key = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
+  if (!key || !from) throw new Error("Resend is not configured with a ChurchFlow sender address.");
+  const escaped = body.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g,"<br>");
+  const response = await fetch("https://api.resend.com/emails", { method:"POST",
+    headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
+    body:JSON.stringify({from,to:[email],reply_to:["churchflow.support@gmail.com"],subject,text:body,html:"<div style='font-family:Arial,sans-serif;line-height:1.65;white-space:pre-wrap'>"+escaped+"<p>ChurchFlow Support</p></div>"}) });
+  if (!response.ok) { const detail=await response.text().catch(()=>""); console.error("ChurchFlow team invitation Resend rejection:",response.status,detail.slice(0,1000)); throw new Error("Resend rejected the team invitation (HTTP "+response.status+"). Check the verified sender domain and Resend logs."); }
+  return await response.json().catch(()=>({}));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
