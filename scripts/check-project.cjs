@@ -19,7 +19,7 @@ const requiredFiles = [
   'native/ndi/include/Processing.NDI.FrameSync.h', 'native/ndi/include/Processing.NDI.DynamicLoad.h',
   'native/ndi/include/Processing.NDI.Lib.cplusplus.h',
   '.github/workflows/windows-installer.yml',
-  'website/account.html', 'website/account.js', 'website/account.css', 'website/support.html', 'website/support.js', 'website/support.css', 'website/download-integrity.mjs', 'scripts/check-download-integrity.cjs', 'scripts/check-runtime-dependencies.cjs', 'website/remote-controller.html', 'website/remote-controller.js', 'supabase/migrations/20261209000400_cloud_remote_controller_clients.sql',
+  'website/account.html', 'website/gmail-connect.html', 'website/account.js', 'website/account.css', 'website/support.html', 'website/support.js', 'website/support.css', 'website/download-integrity.mjs', 'scripts/check-download-integrity.cjs', 'scripts/check-runtime-dependencies.cjs', 'website/remote-controller.html', 'website/remote-controller.js', 'supabase/migrations/20261209000400_cloud_remote_controller_clients.sql', 'supabase/migrations/20261211000200_gmail_oauth_mailer.sql', 'supabase/GMAIL_OAUTH_SETUP.md',
   'supabase/functions/team-accounts/index.ts', 'supabase/migrations/20261208000700_pro_team_accounts.sql',
   'supabase/functions/team-media/index.ts', 'supabase/migrations/20261208000800_pro_team_media.sql', 'supabase/functions/team-services/index.ts', 'supabase/migrations/20261208001200_pro_team_services.sql', 'supabase/migrations/20261209000100_team_service_schedule_timezone.sql', 'supabase/migrations/20261209000200_atomic_pro_device_activation.sql'
 ];
@@ -72,13 +72,24 @@ for (const workflowPath of ['.github/workflows/validate-windows-pr.yml', '.githu
 const supabaseDeployHelper = fs.readFileSync(path.join(root, 'scripts/deploy-supabase.ps1'), 'utf8');
 const supabaseDeployWorkflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-supabase.yml'), 'utf8');
 const supabaseReadme = fs.readFileSync(path.join(root, 'supabase/README.md'), 'utf8');
-const requiredEdgeFunctions = ['get-pro-prices', 'create-flutterwave-checkout', 'flutterwave-webhook', 'flutterwave-refund-webhook', 'activate-device', 'validate-device', 'deactivate-device', 'request-download', 'cloud-backup', 'team-accounts', 'team-media', 'team-services', 'churchflow-admin', 'support-intake'];
+const requiredEdgeFunctions = ['get-pro-prices', 'create-flutterwave-checkout', 'flutterwave-webhook', 'flutterwave-refund-webhook', 'activate-device', 'validate-device', 'deactivate-device', 'request-download', 'cloud-backup', 'team-accounts', 'team-media', 'team-services', 'churchflow-admin', 'support-intake', 'remote-control', 'gmail-oauth-start', 'gmail-oauth-callback', 'gmail-send'];
 for (const name of requiredEdgeFunctions) {
   if (!supabaseDeployHelper.includes(`"${name}"`) || !supabaseDeployWorkflow.includes(name) || !supabaseReadme.includes(`\`${name}\``)) problems.push(`Supabase deployment documentation and helpers must include ${name}.`);
 }
-const requiredMigrations = ['20261209000200_atomic_pro_device_activation.sql', '20261211000100_churchflow_support_tickets.sql', '20261208000700_pro_team_accounts.sql', '20261208000800_pro_team_media.sql', '20261208000900_pro_download_bucket_size.sql', '20261208001000_pro_remote_control.sql', '20261208001100_pro_pastor_role.sql', '20261208001200_pro_team_services.sql', '20261209000100_team_service_schedule_timezone.sql'];
+const requiredMigrations = ['20261209000200_atomic_pro_device_activation.sql', '20261211000100_churchflow_support_tickets.sql', '20261208000700_pro_team_accounts.sql', '20261208000800_pro_team_media.sql', '20261208000900_pro_download_bucket_size.sql', '20261208001000_pro_remote_control.sql', '20261208001100_pro_pastor_role.sql', '20261208001200_pro_team_services.sql', '20261209000100_team_service_schedule_timezone.sql', '20261211000200_gmail_oauth_mailer.sql'];
 for (const name of requiredMigrations) if (!supabaseReadme.includes(name)) problems.push(`Supabase production documentation is missing migration ${name}.`);
 if (!supabaseDeployWorkflow.includes('support-intake') || !supabaseDeployWorkflow.includes('churchflow-admin')) problems.push('The guarded production deployment workflow must deploy the Support Centre and administration Edge Functions.');
+const gmailStart = fs.readFileSync(path.join(root, 'supabase/functions/gmail-oauth-start/index.ts'), 'utf8');
+const gmailCallback = fs.readFileSync(path.join(root, 'supabase/functions/gmail-oauth-callback/index.ts'), 'utf8');
+const gmailSend = fs.readFileSync(path.join(root, 'supabase/functions/gmail-send/index.ts'), 'utf8');
+const gmailSetup = fs.readFileSync(path.join(root, 'supabase/GMAIL_OAUTH_SETUP.md'), 'utf8');
+const gmailConnectPage = fs.readFileSync(path.join(root, 'website/gmail-connect.html'), 'utf8');
+if (!gmailStart.includes('auth.getUser()') || !gmailStart.includes('GMAIL_OAUTH_OWNER_EMAIL') || !gmailStart.includes('HMAC')) problems.push('Gmail OAuth start must require the verified mailbox owner and sign its one-use state.');
+if (!gmailCallback.includes('crypto.subtle.verify') || !gmailCallback.includes('consumed_at') || !gmailCallback.includes('AES-GCM') || !gmailCallback.includes('gmail_oauth_connections')) problems.push('Gmail OAuth callback must verify state, prevent replay and encrypt refresh-token storage.');
+if (!gmailSend.includes('GMAIL_INTERNAL_API_KEY') || !gmailSend.includes('gmail_oauth_connections') || !gmailSend.includes('gmail.googleapis.com/gmail/v1/users/me/messages/send')) problems.push('Gmail mail delivery must be server-only and use the encrypted OAuth refresh token.');
+if (!supportFunction.includes('GMAIL_INTERNAL_API_KEY') || !supportFunction.includes('gmail-send') || !supportFunction.includes('RESEND_API_KEY')) problems.push('Support notifications must prefer the Gmail API and retain the Resend fallback.');
+if (!gmailConnectPage.includes('gmail-oauth-start') || !gmailConnectPage.includes('churchflow.support@gmail.com') || !gmailSetup.includes('gmail-oauth-callback')) problems.push('The Gmail connection page and setup guide must use the mailbox-owner OAuth flow and exact callback.');
+
 const supportFunction = fs.readFileSync(path.join(root, 'supabase/functions/support-intake/index.ts'), 'utf8');
 const adminFunction = fs.readFileSync(path.join(root, 'supabase/functions/churchflow-admin/index.ts'), 'utf8');
 const supportPage = fs.readFileSync(path.join(root, 'website/support.js'), 'utf8');
