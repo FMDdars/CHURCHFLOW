@@ -446,7 +446,7 @@ Deno.serve(async (req) => {
   }
 
   const now = Date.now();
-  const accounts = users.map((user) => {
+  const accounts: any[] = users.map((user) => {
     const entitlement = entitlementsByUser.get(user.id);
     const activePro = entitlement?.status === "active" &&
       (!entitlement.expires_at || new Date(entitlement.expires_at).getTime() > now);
