@@ -507,6 +507,8 @@ Deno.serve(async (req) => {
     activeDevices: deviceCount || 0,
     expiringSoonProAccounts: accounts.filter((item) => item.licenceStatus === "ACTIVE" && item.expiresAt && item.daysRemaining !== null && item.daysRemaining > 0 && item.daysRemaining <= 30).length,
     suspendedProAccounts: accounts.filter((item) => item.licenceStatus === "SUSPENDED").length,
+    onlineAccounts: accounts.filter((item) => ["IN_USE", "IDLE"].includes(item.presence)).length,
+    inUseAccounts: accounts.filter((item) => item.presence === "IN_USE").length,
   };
 
   const result: Record<string, unknown> = { role, permissions: {
