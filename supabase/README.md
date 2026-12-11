@@ -92,19 +92,17 @@ Supabase service/secret keys and Flutterwave secrets must remain server-side. Th
 
 ### ChurchFlow email and support contact
 
-The public ChurchFlow support/reply address is `churchflow.support@gmail.com`. The Support Centre stores each ticket in Supabase and sends new-ticket notifications through Mailjet's transactional Email API. Gmail OAuth and Resend are not required for this notification path.
+The public ChurchFlow support/reply address is `churchflow.support@gmail.com`. Support tickets are stored in Supabase. The Support Centre and Admin Dashboard use one central AI email writer to compose customer-ready messages from the administrator's reason, confirmed details and timeframe, then send through Resend. The public support form also generates an AI-written internal notification for the support inbox.
 
-Create a Mailjet account, retrieve its public API key and private Secret Key, and verify the sender address in **Account → Domains and senders**. The sender address must be validated and active before Mailjet will accept it. ChurchFlow is configured to send from `churchflow.support@gmail.com` with the display name `ChurchFlow Support`. See the [Mailjet sender/domain guide](https://dev.mailjet.com/docs/email-api/senders-domains/senders-domains-overview) and [Send API v3.1 guide](https://dev.mailjet.com/docs/email-api/send-api-v31/send-basic-email).
+Configure these Supabase Edge Function secrets (an authorised administrator must manage them):
+- `CHURCHFLOW_OPENAI_API_KEY` (or `OPENAI_API_KEY`): central server-side AI provider key. Never expose it to website JavaScript or customers.
+- `CHURCHFLOW_EMAIL_MODEL`: optional model override; defaults to `gpt-4o-mini`.
+- `RESEND_API_KEY`: Resend API key with permission to send from the verified ChurchFlow sender.
+- `CHURCHFLOW_RESEND_FROM_EMAIL` (preferred) or `CHURCHFLOW_ADMIN_FROM_EMAIL`: sender address on a domain verified in Resend. Do not use the public Gmail support address as the Resend From address; it belongs in Reply-To only.
 
-Configure these Supabase Edge Function secrets:
-- `MAILJET_API_KEY`: Mailjet public API key (server-side only).
-- `MAILJET_SECRET_KEY`: Mailjet private Secret Key (server-side only).
-- `CHURCHFLOW_SUPPORT_FROM_EMAIL`: validated Mailjet sender address; use `churchflow.support@gmail.com`.
-- `CHURCHFLOW_SUPPORT_FROM_NAME`: optional sender display name (defaults to `ChurchFlow Support`).
+A Resend HTTP 403 usually means the sender/domain is not verified for the selected account/API key or the key lacks the required sending permission. Check the Resend Domains page and email logs. The exact provider response is recorded in Supabase Edge Function logs; do not place API keys in Git or browser code.
 
-The Edge Function calls `https://api.mailjet.com/v3.1/send` using HTTPS Basic Auth. Never put either Mailjet credential in website JavaScript, Git, or support-ticket content. The public support mailbox remains the notification recipient and reply-to destination.
-
-Supabase Auth confirmation, invitation and password-reset messages use Supabase Auth's separate SMTP configuration; these Edge Function secrets do not configure Auth SMTP. If Auth emails should also use Mailjet, configure the custom SMTP settings separately in Supabase Auth using the SMTP credentials provided by Mailjet and a validated sender. See the [Mailjet API authentication guide](https://dev.mailjet.com/docs/email-api/email-api-overview/authentication).
+Supabase Auth confirmation and password-reset messages remain security-managed Supabase Auth templates and use the Auth SMTP configuration. Keep their secure action links in the Auth templates; do not ask the AI writer to invent or rewrite security tokens. Team invitations and admin-issued account invitations use generated Supabase action links, appended server-side to AI-composed messages.
 
 ### Price catalogue
 

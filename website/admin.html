@@ -57,6 +57,7 @@
           <button class="admin-nav-item" type="button" data-admin-view="devices" data-requires="viewDeviceDetails"><span class="admin-nav-icon">▣</span>Devices</button>
           <button class="admin-nav-item" type="button" data-admin-view="admins" data-requires="manageAdminRoles"><span class="admin-nav-icon">♧</span>Administrator access</button>
           <button class="admin-nav-item" type="button" data-admin-view="support" data-requires="viewContactDetails"><span class="admin-nav-icon">✉</span>Support centre</button>
+          <button class="admin-nav-item" type="button" data-admin-view="email" data-requires="viewContactDetails"><span class="admin-nav-icon">✉</span>Email studio</button>
           <div class="admin-sidebar-note"><span class="admin-sidebar-dot"></span>Secure administration</div>
         </aside>
         <div class="admin-main">
@@ -116,6 +117,27 @@
             <section id="deviceSection" class="admin-section" hidden>
               <div class="admin-section-head"><div><div class="eyebrow">LICENCE ACTIVITY</div><h2>Active devices</h2><p class="admin-section-subtitle">Devices currently associated with Pro accounts.</p></div></div>
               <div class="admin-table-wrap"><table><thead><tr><th>ACCOUNT</th><th>DEVICE</th><th>ACTIVATED</th><th>LAST SEEN</th></tr></thead><tbody id="deviceRows"></tbody></table></div>
+            </section>
+          </section>
+          <section class="admin-view" data-admin-panel="email">
+            <section class="admin-section">
+              <div class="admin-section-head"><div><div class="eyebrow">AI-ASSISTED COMMUNICATIONS</div><h2>Email studio</h2><p class="admin-section-subtitle">Describe the matter and timeframe. ChurchFlow's central AI writer prepares a clear draft for review before sending.</p></div></div>
+              <form id="adminEmailForm" class="admin-email-form">
+                <label for="adminEmailTo">Recipient email</label><input id="adminEmailTo" type="email" required maxlength="254" placeholder="customer@example.com">
+                <label for="adminEmailName">Recipient name (optional)</label><input id="adminEmailName" type="text" maxlength="120" placeholder="Customer name">
+                <label for="adminEmailPurpose">What is this email about?</label><input id="adminEmailPurpose" type="text" maxlength="500" required placeholder="e.g. Service update, account notice, product announcement">
+                <label for="adminEmailReason">Reason / key points</label><textarea id="adminEmailReason" required maxlength="5000" rows="5" placeholder="Explain what happened, what needs to be communicated and any required next steps."></textarea>
+                <label for="adminEmailTimeframe">Timespan / effective dates</label><input id="adminEmailTimeframe" type="text" maxlength="500" placeholder="e.g. 48 hours, 12–15 December 2026, or no deadline">
+                <label for="adminEmailFacts">Additional confirmed details (optional)</label><textarea id="adminEmailFacts" maxlength="3000" rows="3" placeholder="Only include details that are confirmed and may be shared."></textarea>
+                <button id="adminEmailGenerate" class="button button-primary" type="submit">Generate AI email draft</button>
+              </form>
+              <section id="adminEmailDraftPanel" class="admin-email-draft" hidden>
+                <div class="eyebrow">AI-GENERATED DRAFT · REVIEW BEFORE SENDING</div>
+                <label for="adminEmailSubject">Subject</label><input id="adminEmailSubject" maxlength="180">
+                <label for="adminEmailBody">Email message</label><textarea id="adminEmailBody" rows="12" maxlength="12000"></textarea>
+                <div class="admin-email-actions"><button id="adminEmailSend" class="button button-primary" type="button">Send email</button><button id="adminEmailRegenerate" class="button button-quiet" type="button">Regenerate draft</button></div>
+              </section>
+              <p id="adminEmailStatus" class="admin-message" role="status" aria-live="polite"></p>
             </section>
           </section>
           <section class="admin-view" data-admin-panel="support"><section class="admin-section"><div class="admin-section-head"><div><div class="eyebrow">CUSTOMER FEEDBACK</div><h2>Support centre</h2><p class="admin-section-subtitle">Review suggestions, problem reports and support requests from the public website.</p></div><button id="refreshSupport" class="button button-quiet" type="button">Refresh</button></div><div class="support-admin-filters"><input id="supportSearch" type="search" placeholder="Search reference, subject or email…" aria-label="Search support submissions"><select id="supportStatusFilter" aria-label="Filter by status"><option value="all">All statuses</option><option value="new">New</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select><select id="supportTypeFilter" aria-label="Filter by type"><option value="all">All types</option><option value="suggestion">Suggestions</option><option value="bug">Bug reports</option><option value="support">Support requests</option><option value="other">Other feedback</option></select></div><div class="support-admin-layout"><div class="support-admin-list" id="supportTicketList" aria-live="polite">Loading submissions…</div><article class="support-admin-detail" id="supportTicketDetail"><p>Select a submission to review its details and respond.</p></article></div></section></section>

@@ -16,6 +16,16 @@ let prices = {};
 let entitlement = null;
 
 document.getElementById("accountYear").textContent = String(new Date().getFullYear());
+const invitationTokenFromUrl = new URLSearchParams(window.location.search).get("teamInvite") || "";
+if (/^[A-Za-z0-9_-]{32,160}$/.test(invitationTokenFromUrl)) {
+  sessionStorage.setItem("churchflow.pending-team-invite", invitationTokenFromUrl);
+}
+
+function formatAccountDate(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "date unavailable";
+  return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(date);
+}
 
 function showNotice(message, kind = "info") {
   notice.textContent = message;
@@ -189,7 +199,7 @@ function renderEntitlement() {
   status.textContent = active ? "ChurchFlow Pro is active" : "No active Pro licence";
   if (active && entitlement.expires_at) {
     details.textContent = "Your " + entitlement.plan_id + " licence is active until " +
-      new Date(entitlement.expires_at).toLocaleDateString() + ".";
+      formatAccountDate(entitlement.expires_at) + ".";
   } else if (active) {
     details.textContent = "Your lifetime ChurchFlow Pro licence is active.";
   } else if (entitlement?.status === "active") {
@@ -240,7 +250,7 @@ function renderDevices(devices) {
     const left = document.createElement("span");
     left.textContent = device.device_name + " · " + (device.status === "active" ? "Active" : "Deactivated");
     const right = document.createElement("span");
-    right.textContent = "Last used " + new Date(device.last_seen_at).toLocaleDateString();
+    right.textContent = "Last used " + formatAccountDate(device.last_seen_at);
     if (device.status === "active") {
       const action = document.createElement("button");
       action.type = "button";
@@ -344,7 +354,7 @@ function renderTeam(teamState) {
     const row = document.createElement("div");
     row.className = "order-row";
     const label = document.createElement("span");
-    label.textContent = invite.email_normalized + " · " + invite.role + " · expires " + new Date(invite.expires_at).toLocaleDateString();
+    label.textContent = invite.email_normalized + " · " + invite.role + " · expires " + formatAccountDate(invite.expires_at);
     const revoke = document.createElement("button");
     revoke.type = "button"; revoke.className = "text-action"; revoke.textContent = "Revoke";
     revoke.addEventListener("click", async () => {
@@ -369,13 +379,14 @@ async function loadTeamState() {
 }
 
 async function acceptPendingTeamInvitation() {
-  const token = new URLSearchParams(window.location.search).get("teamInvite");
+  const token = new URLSearchParams(window.location.search).get("teamInvite") || sessionStorage.getItem("churchflow.pending-team-invite");
   if (!token || !currentUser) return;
   try {
     const result = await teamRequest("accept-invitation", { token });
     const url = new URL(window.location.href);
     url.searchParams.delete("teamInvite");
     window.history.replaceState({}, "", url.pathname + url.search);
+    sessionStorage.removeItem("churchflow.pending-team-invite");
     showNotice("You joined " + result.teamName + " as " + result.role + ".", "success");
     await loadDashboard();
   } catch (error) {
@@ -408,7 +419,7 @@ document.getElementById("teamInviteForm").addEventListener("submit", async (even
     if (!box) throw new Error("The invitation link panel is unavailable. Please refresh the account page.");
     box.replaceChildren();
     const message = document.createElement("p");
-    message.textContent = "Invitation link for " + result.email + " (expires " + new Date(result.expiresAt).toLocaleDateString() + "):";
+    message.textContent = (result.emailSent ? "Invitation email sent to " : "Invitation created for ") + result.email + " · expires " + formatAccountDate(result.expiresAt) + ".";
     const link = document.createElement("a");
     link.href = result.inviteUrl; link.textContent = result.inviteUrl; link.target = "_blank"; link.rel = "noopener noreferrer";
     const copy = document.createElement("button");
@@ -417,10 +428,16 @@ document.getElementById("teamInviteForm").addEventListener("submit", async (even
       try { await navigator.clipboard.writeText(result.inviteUrl); showNotice("Invitation link copied. Send it only to the invited person.", "success"); }
       catch { showNotice("Copy was unavailable. Select and copy the invitation link above.", "error"); }
     });
-    box.append(message, link, copy); box.hidden = false;
+    const delivery = document.createElement("p");
+    delivery.textContent = result.emailSent
+      ? "The invitee will receive a secure link. They must create or sign in to a ChurchFlow account using this email address, verify the email, and accept the invitation."
+       : "The invitation was saved, but " + (result.emailMessage || "email delivery failed") + " Copy this link and send it to the invitee; access is granted after they sign in with this email and accept it.";
+    box.append(message, delivery, link, copy); box.hidden = false;
     document.getElementById("teamInviteEmail").value = "";
     await loadDashboard();
     box.hidden = false;
+    if (result.emailSent) showNotice("Invitation email sent to " + result.email + ".", "success");
+    else showNotice("Invitation created, but the email was not sent. Use the secure link shown below.", "warning");
   } catch (error) { showNotice(error.message, "error"); }
   finally { button.disabled = false; }
 });

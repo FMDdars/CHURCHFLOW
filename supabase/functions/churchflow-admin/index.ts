@@ -12,6 +12,39 @@ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body)
 });
 const validRoles = ["PRO_CONTROLLER", "CONTROLLER", "OPERATOR"] as const;
 type AdminRole = typeof validRoles[number];
+type EmailContext = { purpose: string; recipientName?: string; reason: string; timeframe?: string; facts?: string; requestedSubject?: string };
+async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: string; body: string }> {
+  const apiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
+  if (!apiKey) throw new Error("AI email writing is not configured. Ask the authorised ChurchFlow administrator to configure the central AI email service.");
+  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST", headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: Deno.env.get("CHURCHFLOW_EMAIL_MODEL") || "gpt-4o-mini", temperature: 0.35, response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: "You write accurate, courteous, professional transactional emails for ChurchFlow. Return JSON with exactly subject and body string fields. Do not invent facts, policies, payment status, promises, dates or timeframes. Preserve the supplied reason and timeframe accurately. Explain actions plainly and include a clear next step. Do not disclose internal system details, secrets or AI usage. Keep the email concise. The body is plain text." },
+        { role: "user", content: JSON.stringify({ purpose: input.purpose, recipientName: input.recipientName || "ChurchFlow customer", reason: input.reason, timeframe: input.timeframe || "Not specified", confirmedFacts: input.facts || "", requestedSubject: input.requestedSubject || "" }) },
+      ] }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) { console.error("ChurchFlow AI email generation failed:", response.status, String(payload?.error?.message || "").slice(0, 500)); throw new Error("The central AI email writer could not compose this message (HTTP " + response.status + "). No email was sent."); }
+  let draft: any; try { draft = JSON.parse(payload?.choices?.[0]?.message?.content || "{}"); } catch { throw new Error("The AI email writer returned an invalid draft. No email was sent."); }
+  const subject = String(draft?.subject || "").trim().slice(0, 180), body = String(draft?.body || "").trim().slice(0, 12000);
+  if (!subject || !body) throw new Error("The AI email writer returned an incomplete draft. No email was sent.");
+  return { subject, body };
+}
+function emailHtml(body: string) {
+  const escaped = body.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  return "<div style='font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#172033;line-height:1.65;white-space:pre-wrap'>" + escaped + "<p style='margin-top:28px;color:#52647a'>ChurchFlow Support</p></div>";
+}
+async function sendChurchFlowEmail(to: string, subject: string, body: string) {
+  const resendKey = Deno.env.get("RESEND_API_KEY"), from = Deno.env.get("CHURCHFLOW_RESEND_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
+  if (!resendKey || !from) throw new Error("Email delivery is not configured. Set RESEND_API_KEY and a verified ChurchFlow sender address in Supabase.");
+  let mail: Response;
+  try { mail = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [to], reply_to: ["churchflow.support@gmail.com"], subject, html: emailHtml(body), text: body }) }); }
+  catch (error) { console.error("ChurchFlow email provider request failed:", error); throw new Error("The email provider could not be reached. No email was sent."); }
+  if (!mail.ok) { const providerError = await mail.text().catch(() => ""); console.error("ChurchFlow Resend rejection:", mail.status, providerError.slice(0, 1200)); throw new Error("Resend rejected the email (HTTP " + mail.status + "). Check the verified sender domain, API-key permissions and Resend logs. No email was sent."); }
+  return await mail.json().catch(() => ({}));
+}
+
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -71,8 +104,15 @@ Deno.serve(async (req) => {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["CONTROLLER", "OPERATOR"].includes(nextRole)) {
         return reply({ error: "Enter a valid email and choose CONTROLLER or OPERATOR." }, 400);
       }
-      const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: siteUrl + "/admin.html" });
-      if (inviteError || !invited?.user) return reply({ error: inviteError?.message || "Administrator invitation could not be sent." }, 502);
+      const { data: inviteLink, error: inviteError } = await admin.auth.admin.generateLink({ type: "invite", email, options: { redirectTo: siteUrl + "/admin.html" } });
+      const actionLink = inviteLink?.properties?.action_link;
+      if (inviteError || !inviteLink?.user || !actionLink) return reply({ error: inviteError?.message || "Administrator invitation link could not be generated." }, 502);
+      let invitedEmail: any;
+      try {
+        const draft = await composeChurchFlowEmail({ purpose: "Invite a person to join the ChurchFlow administration team. Clearly explain the assigned role and the permissions described, and tell them to use the secure invitation link.", recipientName: email, reason, timeframe: "Invitation link expiry is controlled by the ChurchFlow account security settings.", facts: "Administrator role: " + nextRole + ". Secure invitation link: " + actionLink + ". The invitee must verify their email and complete the invitation." });
+        invitedEmail = await sendChurchFlowEmail(email, "ChurchFlow administrator invitation · " + nextRole + " · " + draft.subject, draft.body + "\\n\\nAccept your invitation securely: " + actionLink);
+      } catch (error) { return reply({ error: (error instanceof Error ? error.message : "AI invitation email failed.") + " Administrator access was not assigned." }, 502); }
+      const invited = inviteLink;
       const requested = body.permissions && typeof body.permissions === "object" ? body.permissions as Record<string, unknown> : {};
       const nextPermissions = {
         viewAccounts: requested.viewAccounts !== false,
@@ -89,7 +129,7 @@ Deno.serve(async (req) => {
         action: "invite-admin", reason, new_status: nextRole,
       });
       if (auditError) return reply({ error: "Administrator invitation and access were created, but audit recording failed. Contact support." }, 500);
-      return reply({ invited: true, email, role: nextRole });
+      return reply({ invited: true, email, role: nextRole, emailSent: true, emailDeliveryId: invitedEmail?.id || null });
     }
 
     if (action === "grant-admin-access") {
@@ -179,37 +219,23 @@ Deno.serve(async (req) => {
   }
   if (action === "support-update") {
     if (role !== "PRO_CONTROLLER" && role !== "CONTROLLER") return reply({ error: "Only a CONTROLLER or PRO CONTROLLER can update support submissions." }, 403);
-    const ticketId = String(body.ticketId || "");
-    const status = String(body.status || "");
-    const priority = String(body.priority || "");
-    const responseText = String(body.response || "").trim();
-    if (!/^[0-9a-f-]{36}$/i.test(ticketId) || !["new","in_progress","resolved","closed"].includes(status) || !["low","normal","high","urgent"].includes(priority) || responseText.length > 5000) return reply({ error: "Check the support update fields." }, 400);
-    const { data: ticket, error: ticketError } = await admin.from("churchflow_support_tickets").select("id,email,reference,subject").eq("id",ticketId).maybeSingle();
+    const ticketId = String(body.ticketId || ""), status = String(body.status || ""), priority = String(body.priority || "");
+    const responseText = String(body.response || "").trim(), responseTimeframe = String(body.timeframe || "").trim();
+    if (!/^[0-9a-f-]{36}$/i.test(ticketId) || !["new","in_progress","resolved","closed"].includes(status) || !["low","normal","high","urgent"].includes(priority) || responseText.length > 5000 || responseTimeframe.length > 500) return reply({ error: "Check the support update fields." }, 400);
+    const { data: ticket, error: ticketError } = await admin.from("churchflow_support_tickets").select("id,email,reference,subject,message,name").eq("id",ticketId).maybeSingle();
     if (ticketError || !ticket) return reply({ error: "Support submission not found." }, 404);
-    const { error: updateError } = await admin.from("churchflow_support_tickets").update({ status, priority, admin_response: responseText || null, updated_at: new Date().toISOString() }).eq("id",ticketId);
-    if (updateError) return reply({ error: "Support submission could not be updated." }, 500);
-    let emailSent = false;
-    let emailError: string | null = null;
+    let emailSent = false, emailError: string | null = null, emailDeliveryId: string | null = null, generatedResponse = responseText;
     if (responseText) {
-      const resendKey = Deno.env.get("RESEND_API_KEY");
-      const from = Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL");
-      if (!resendKey || !from) {
-        emailError = "Email delivery is not configured. Add RESEND_API_KEY and CHURCHFLOW_ADMIN_FROM_EMAIL to the Supabase Edge Function secrets.";
-      } else {
-        const escapeHtml = (value: string) => value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g,"<br>");
-        try {
-          const mail = await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+resendKey,"Content-Type":"application/json"},body:JSON.stringify({from,to:[ticket.email],reply_to:["churchflow.support@gmail.com"],subject:"ChurchFlow Support · "+ticket.reference,html:"<p>Hello,</p><p>"+escapeHtml(responseText)+"</p><p><strong>Reference:</strong> "+ticket.reference+"</p><p>ChurchFlow Support</p>"})});
-          if (mail.ok) emailSent = true;
-          else {
-            const providerError = await mail.text();
-            emailError = "The support update was saved, but Resend rejected the email (HTTP "+mail.status+"). "+providerError.slice(0,300);
-          }
-        } catch (error) {
-          emailError = "The support update was saved, but email delivery failed: "+(error instanceof Error ? error.message : String(error));
-        }
-      }
+      try {
+        const draft = await composeChurchFlowEmail({ purpose: "Reply to a ChurchFlow Support Centre ticket. Acknowledge the customer's actual issue and provide only the response guidance supplied by the administrator.", recipientName: ticket.name || "ChurchFlow customer", reason: responseText, timeframe: responseTimeframe || "No additional deadline was specified.", facts: "Ticket reference: " + ticket.reference + ". Subject: " + ticket.subject + ". Customer message: " + ticket.message + ". Ticket status after this update: " + status + ". Priority: " + priority + "." });
+        generatedResponse = draft.body;
+        const sent = await sendChurchFlowEmail(ticket.email, "ChurchFlow Support · " + ticket.reference + " · " + draft.subject, draft.body);
+        emailSent = true; emailDeliveryId = String(sent?.id || "") || null;
+      } catch (error) { emailError = error instanceof Error ? error.message : "AI email generation or delivery failed."; }
     }
-    return reply({ updated:true, emailSent, emailError });
+    const { error: updateError } = await admin.from("churchflow_support_tickets").update({ status, priority, admin_response: generatedResponse || null, updated_at: new Date().toISOString() }).eq("id",ticketId);
+    if (updateError) return reply({ error: "Support submission could not be updated." }, 500);
+    return reply({ updated:true, emailSent, emailError, emailDeliveryId, generatedResponse });
   }
   if (action === "create-account" || action === "ban-account" || action === "suspend-account" || action === "restore-account") {
     if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can manage accounts." }, 403);
@@ -221,11 +247,18 @@ Deno.serve(async (req) => {
     if (action === "create-account") {
       const email = String(body.email || "").trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "Enter a valid email address." }, 400);
-      const { data: invited, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: siteUrl + "/account.html" });
-      if (error || !invited?.user) return reply({ error: error?.message || "The account invitation could not be sent." }, 502);
+      const { data: inviteLink, error } = await admin.auth.admin.generateLink({ type: "invite", email, options: { redirectTo: siteUrl + "/account.html" } });
+      const actionLink = inviteLink?.properties?.action_link;
+      if (error || !inviteLink?.user || !actionLink) return reply({ error: error?.message || "The account invitation link could not be generated." }, 502);
+      let inviteMail: any;
+      try {
+        const draft = await composeChurchFlowEmail({ purpose: "Invite a new customer to create and verify their ChurchFlow account. Explain that this is the account setup invitation.", recipientName: email, reason, timeframe: "Use the secure invitation link before it expires under ChurchFlow account security settings.", facts: "Secure account invitation link: " + actionLink + ". The customer must complete email verification and account setup." });
+        inviteMail = await sendChurchFlowEmail(email, "Welcome to ChurchFlow · " + draft.subject, draft.body + "\\n\\nCreate your ChurchFlow account securely: " + actionLink);
+      } catch (error) { return reply({ error: (error instanceof Error ? error.message : "AI invitation email failed.") + " The account invitation was not completed." }, 502); }
+      const invited = inviteLink;
       const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({ actor_user_id: authData.user.id, affected_user_id: invited.user.id, action: "create-account-invitation", reason, new_status: "invited" });
       if (auditError) return reply({ error: "Invitation was sent, but audit recording failed. Contact support before retrying." }, 500);
-      return reply({ created: true, email });
+      return reply({ created: true, email, emailSent: true, emailDeliveryId: inviteMail?.id || null });
     }
     if (!/^[0-9a-f-]{36}$/i.test(targetUserId)) return reply({ error: "Choose a valid account." }, 400);
     if (targetUserId === authData.user.id) return reply({ error: "You cannot ban or suspend your own administrator account." }, 409);
@@ -236,26 +269,12 @@ Deno.serve(async (req) => {
     const expiresAt = action === "ban-account" && kind === "temporary" ? new Date(Date.now() + durationHours * 3600000).toISOString() : null;
     const status = action === "restore-account" ? "active" : action === "suspend-account" ? "suspended" : kind === "temporary" ? "temporarily_banned" : "permanently_banned";
     const actionLabel = action === "restore-account" ? "Account access restored" : action === "suspend-account" ? "Account suspended" : kind === "temporary" ? "Temporary account ban" : "Permanent account ban";
-    const from = Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
-    const resendKey = Deno.env.get("RESEND_API_KEY");
-    if (!from || !resendKey) return reply({ error: "Account notice email is not configured. Set RESEND_API_KEY and CHURCHFLOW_ADMIN_FROM_EMAIL before applying account actions." }, 503);
-    const safeReason = reason.replace(/[<>]/g, "").slice(0, 2000);
-    const expiryText = expiresAt ? "This restriction is scheduled to expire on " + expiresAt + " (UTC)." : status === "permanently_banned" ? "This restriction has no automatic expiry. Contact ChurchFlow support to request a review." : "Contact ChurchFlow support if you believe this action was made in error.";
-    const subject = "ChurchFlow account notice: " + actionLabel;
-    const html = "<p>Hello,</p><p>This is to inform you that action has been taken on your ChurchFlow account: <strong>" + actionLabel + "</strong>.</p><p><strong>Reason provided:</strong></p><p>" + safeReason.replace(/&/g,"&amp;").replace(/\n/g,"<br>") + "</p><p>" + expiryText + "</p><p>Your account data and payment records are retained. If you believe this action is incorrect, contact ChurchFlow support.</p><p>ChurchFlow Support</p>";
-    let mail: Response;
+    const timeframe = expiresAt ? "Temporary restriction for " + durationHours + " hours; automatically expires " + expiresAt + " UTC." : status === "permanently_banned" ? "Permanent restriction with no automatic expiry." : status === "suspended" ? "Suspension with no scheduled expiry until reviewed or restored by ChurchFlow." : "Access restored; no restriction remains.";
+    let mailResult: any;
     try {
-      mail = await fetch("https://api.resend.com/emails", { method: "POST", headers: { "Authorization": "Bearer " + resendKey, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [target.user.email], reply_to: ["churchflow.support@gmail.com"], subject, html }) });
-    } catch (error) {
-      console.error("Account notice email request failed:", error);
-      return reply({ error: "The account notice email service could not be reached. No account restriction was applied." }, 502);
-    }
-    if (!mail.ok) {
-      const providerError = await mail.text().catch(() => "");
-      console.error("Account notice email rejected:", mail.status, providerError.slice(0, 1200));
-      return reply({ error: "The account notice email was rejected by the email provider (HTTP " + mail.status + "). No account restriction was applied. Check the verified sender domain and Resend logs." }, 502);
-    }
-    const mailResult = await mail.json().catch(() => ({}));
+      const draft = await composeChurchFlowEmail({ purpose: "Official ChurchFlow account status notice for: " + actionLabel + ". Explain the account action, reason and exact duration/timeframe. Include a fair route to contact support if the recipient believes this is incorrect.", recipientName: String(target.user.user_metadata?.full_name || "ChurchFlow customer"), reason, timeframe, facts: "The account action is applied only after the email is accepted. Action: " + status + ". Exact expiry UTC: " + (expiresAt || "No automatic expiry") + "." });
+      mailResult = await sendChurchFlowEmail(target.user.email, "ChurchFlow account notice: " + actionLabel + " · " + draft.subject, draft.body);
+    } catch (error) { return reply({ error: (error instanceof Error ? error.message : "AI email generation or delivery failed.") + " No account restriction was applied." }, 502); }
     const banDuration = status === "active" ? "none" : status === "temporarily_banned" ? durationHours + "h" : "876000h";
     const { error: authUpdateError } = await admin.auth.admin.updateUserById(targetUserId, { ban_duration: banDuration });
     if (authUpdateError) return reply({ error: "Notice email was accepted, but the account restriction could not be applied. Contact support and quote the email delivery ID." }, 502);
@@ -280,10 +299,6 @@ Deno.serve(async (req) => {
     if (targetError || !target?.user?.email || !target.user.email_confirmed_at) {
       return reply({ error: "The beneficiary must have an existing account with a verified email address." }, 404);
     }
-    const from = Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
-    const resendKey = Deno.env.get("RESEND_API_KEY");
-    if (!from || !resendKey) return reply({ error: "Pro grant email is not configured. Set RESEND_API_KEY and CHURCHFLOW_ADMIN_FROM_EMAIL before granting access." }, 503);
-
     const now = new Date();
     const nowIso = now.toISOString();
     const requestedExpiry = durationDays === 0 ? null : new Date(now.getTime() + durationDays * 86400000).toISOString();
@@ -291,50 +306,27 @@ Deno.serve(async (req) => {
       .select("plan_id,status,starts_at,expires_at,provider_subscription_code,source_order_id")
       .eq("user_id", targetUserId).maybeSingle();
     if (previousError) return reply({ error: "The beneficiary's current Pro entitlement could not be checked." }, 503);
-
     const previousActive = previous?.status === "active" && (!previous.expires_at || new Date(previous.expires_at).getTime() > now.getTime());
     let finalExpiry = requestedExpiry;
     if (previousActive && (!previous.expires_at || !requestedExpiry)) finalExpiry = null;
-    else if (previousActive && previous.expires_at && requestedExpiry &&
-      new Date(previous.expires_at).getTime() > new Date(requestedExpiry).getTime()) finalExpiry = previous.expires_at;
+    else if (previousActive && previous.expires_at && requestedExpiry && new Date(previous.expires_at).getTime() > new Date(requestedExpiry).getTime()) finalExpiry = previous.expires_at;
     const nextPlan = previousActive ? previous.plan_id : (durationDays === 0 ? "lifetime" : "monthly");
-    const nextEntitlement = {
-      user_id: targetUserId,
-      plan_id: nextPlan,
-      status: "active",
-      starts_at: previousActive ? previous.starts_at : nowIso,
-      expires_at: finalExpiry,
-      provider_subscription_code: previousActive ? previous.provider_subscription_code : null,
-      source_order_id: previousActive ? previous.source_order_id : null,
-      updated_at: nowIso,
-    };
+    const nextEntitlement = { user_id: targetUserId, plan_id: nextPlan, status: "active", starts_at: previousActive ? previous.starts_at : nowIso,
+      expires_at: finalExpiry, provider_subscription_code: previousActive ? previous.provider_subscription_code : null,
+      source_order_id: previousActive ? previous.source_order_id : null, updated_at: nowIso };
     const { error: entitlementError } = await admin.from("pro_entitlements").upsert(nextEntitlement, { onConflict: "user_id" });
     if (entitlementError) return reply({ error: "Complimentary Pro access could not be applied." }, 500);
-
-    const expiryLabel = finalExpiry ? "until " + new Date(finalExpiry).toUTCString() : "with no scheduled expiry";
-    const safeReason = reason.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
-    const html = "<p>Hello,</p><p>ChurchFlow Pro access has been granted to your account by the ChurchFlow administration team.</p><p><strong>Access:</strong> " +
-      (finalExpiry ? "Complimentary Pro access " + expiryLabel : "Complimentary Pro access with no scheduled expiry") +
-      "</p><p><strong>Reason:</strong></p><p>" + safeReason + "</p><p>You can sign in with your existing ChurchFlow account to use the Pro features included with your licence.</p><p>ChurchFlow Support</p>";
-    let mail: Response;
+    const expiryLabel = finalExpiry ? "until " + new Date(finalExpiry).toUTCString() : "with no scheduled expiry (lifetime access)";
+    let mailResult: any;
     try {
-      mail = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { "Authorization": "Bearer " + resendKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to: [target.user.email], reply_to: ["churchflow.support@gmail.com"], subject: "ChurchFlow Pro access has been granted", html }),
-      });
-    } catch {
-      mail = new Response(null, { status: 502 });
-    }
-    if (!mail.ok) {
-      const providerError = await mail.text().catch(() => "");
-      console.error("Complimentary Pro email rejected:", mail.status, providerError.slice(0, 1200));
-      // Roll back only the entitlement write made by this action; preserve any prior paid state.
+      const draft = await composeChurchFlowEmail({ purpose: "Notify a customer that ChurchFlow Pro access has been granted. Clearly state the plan, exact access duration and reason. Explain how to sign in and access Pro.", recipientName: String(target.user.user_metadata?.full_name || "ChurchFlow customer"), reason, timeframe: finalExpiry ? "Complimentary access expires " + finalExpiry + " UTC." : "Lifetime access; no scheduled expiry.", facts: "Pro access has been applied. Plan: " + nextPlan + ". Access " + expiryLabel + "." });
+      mailResult = await sendChurchFlowEmail(target.user.email, "ChurchFlow Pro access has been granted · " + draft.subject, draft.body);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "AI email generation or delivery failed.";
       if (previous) await admin.from("pro_entitlements").upsert({ ...previous, user_id: targetUserId, updated_at: nowIso }, { onConflict: "user_id" });
       else await admin.from("pro_entitlements").delete().eq("user_id", targetUserId);
-      return reply({ error: "The beneficiary email was rejected by the email provider (HTTP " + mail.status + "); the complimentary Pro grant was rolled back. Check the verified sender domain and Resend logs." }, 502);
+      return reply({ error: detail + " The complimentary Pro grant was rolled back." }, 502);
     }
-    const mailResult = await mail.json().catch(() => ({}));
     const durationHours = durationDays === 0 ? null : durationDays * 24;
     const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({
       actor_user_id: authData.user.id,
@@ -348,6 +340,28 @@ Deno.serve(async (req) => {
     });
     if (auditError) return reply({ granted: true, emailSent: true, warning: "Pro access and email were completed, but the audit entry could not be saved. Contact support.", expiresAt: finalExpiry }, 200);
     return reply({ granted: true, emailSent: true, email: target.user.email, expiresAt: finalExpiry, durationDays });
+  }
+
+
+  if (action === "compose-email") {
+    if ((role !== "PRO_CONTROLLER" && role !== "CONTROLLER") || !permissions.viewContactDetails) return reply({ error: "Your administrator role does not include email composition." }, 403);
+    const reason = String(body.reason || "").trim(), timeframe = String(body.timeframe || "").trim();
+    if (!reason || reason.length > 5000 || timeframe.length > 500) return reply({ error: "Enter the email purpose/reason and a valid timeframe." }, 400);
+    try {
+      const draft = await composeChurchFlowEmail({ purpose: String(body.purpose || "General ChurchFlow customer communication").slice(0, 500), recipientName: String(body.recipientName || "").slice(0, 120), reason, timeframe, facts: String(body.facts || "").slice(0, 3000), requestedSubject: String(body.subject || "").slice(0, 180) });
+      return reply({ draft });
+    } catch (error) { return reply({ error: error instanceof Error ? error.message : "AI email composition failed." }, 503); }
+  }
+  if (action === "send-email") {
+    if ((role !== "PRO_CONTROLLER" && role !== "CONTROLLER") || !permissions.viewContactDetails) return reply({ error: "Your administrator role does not include email sending." }, 403);
+    const to = String(body.to || "").trim().toLowerCase(), subject = String(body.subject || "").trim(), emailBody = String(body.emailBody || "").trim(), reason = String(body.reason || "").trim();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(to) || !subject || subject.length > 180 || !emailBody || emailBody.length > 12000 || !reason || reason.length > 5000) return reply({ error: "Check the recipient, subject, message and reason fields." }, 400);
+    try {
+      const sent = await sendChurchFlowEmail(to, subject, emailBody);
+      const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({ actor_user_id: authData.user.id, affected_user_id: null, action: "admin-send-email", reason, new_status: "email-sent", email_delivery_id: sent?.id || null });
+      if (auditError) return reply({ sent: true, emailDeliveryId: sent?.id || null, warning: "Email was accepted by Resend, but the admin audit entry could not be saved. Contact support." }, 200);
+      return reply({ sent: true, emailDeliveryId: sent?.id || null });
+    } catch (error) { return reply({ error: error instanceof Error ? error.message : "Email could not be sent." }, 502); }
   }
 
   if (action !== "dashboard") return reply({ error: "Unsupported administration action." }, 400);

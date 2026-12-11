@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
   let notificationSent = false;
   const openAiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
   const resendKey = Deno.env.get("RESEND_API_KEY");
-  const from = Deno.env.get("CHURCHFLOW_SUPPORT_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
+  const from = Deno.env.get("CHURCHFLOW_RESEND_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
   if (openAiKey && resendKey && from) {
     try {
       const generated = await fetch("https://api.openai.com/v1/chat/completions", {
