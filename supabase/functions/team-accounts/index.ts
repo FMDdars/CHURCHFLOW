@@ -21,22 +21,51 @@ const digest = async (value: string) => {
 
 
 async function composeTeamInviteEmail(teamName: string, role: string, email: string, expiresAt: string, inviteUrl: string) {
-  const key = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
-  if (!key) throw new Error("The central AI email writer is not configured.");
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: Deno.env.get("CHURCHFLOW_EMAIL_MODEL") || "gpt-4o-mini", temperature: 0.3,
-      response_format: { type: "json_object" }, messages: [
-        { role: "system", content: "Write a concise, friendly, professional ChurchFlow team invitation email. Return JSON with subject and body strings. Do not invent terms or dates. Explain team name, role, invited email, sign-in/verification and invitation expiry." },
-        { role: "user", content: JSON.stringify({ team: teamName, role, invitedEmail: email, expiresAt, acceptanceLink: inviteUrl }) },
-      ] }),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error("AI invitation email generation failed (HTTP " + response.status + ").");
-  let draft: any; try { draft = JSON.parse(data?.choices?.[0]?.message?.content || "{}"); } catch { throw new Error("AI invitation email returned an invalid draft."); }
-  const subject = String(draft?.subject || "").trim().slice(0, 160), body = String(draft?.body || "").trim().slice(0, 6000);
-  if (!subject || !body) throw new Error("AI invitation email was incomplete.");
-  return { subject, body: body + "\n\nAccept your invitation securely: " + inviteUrl };
+  const openAiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
+  const geminiKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY");
+  if (!openAiKey && !geminiKey) throw new Error("Configure OpenAI or CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY for AI invitation writing.");
+  const systemPrompt = "Write a concise, friendly, professional ChurchFlow team invitation email. Return JSON with subject and body strings. Do not invent terms or dates. Explain team name, role, invited email, sign-in/verification and invitation expiry.";
+  const userPrompt = JSON.stringify({ team: teamName, role, invitedEmail: email, expiresAt, acceptanceLink: inviteUrl });
+  const parse = (raw: string) => {
+    let draft: any;
+    try { draft = JSON.parse(raw); } catch { throw new Error("AI invitation email returned invalid JSON."); }
+    const subject = String(draft?.subject || "").trim().slice(0, 160);
+    const body = String(draft?.body || "").trim().slice(0, 6000);
+    if (!subject || !body) throw new Error("AI invitation email was incomplete.");
+    return { subject, body: body + "\n\nAccept your invitation securely: " + inviteUrl };
+  };
+  let primaryFailure = "OpenAI is not configured.";
+  if (openAiKey) {
+    try {
+      const response = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST", headers: { Authorization: "Bearer " + openAiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: Deno.env.get("CHURCHFLOW_EMAIL_MODEL") || "gpt-4o-mini", temperature: 0.3,
+          response_format: { type: "json_object" }, messages: [
+            { role: "system", content: systemPrompt }, { role: "user", content: userPrompt },
+          ] }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error("OpenAI HTTP " + response.status);
+      return parse(data?.choices?.[0]?.message?.content || "{}");
+    } catch (error) {
+      primaryFailure = error instanceof Error ? error.message : "OpenAI request failed.";
+      console.warn("Team invitation AI primary failed; trying Gemini backup:", primaryFailure);
+    }
+  }
+  if (geminiKey) {
+    const model = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_MODEL") || "gemini-2.5-flash";
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+      method: "POST", headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        generationConfig: { responseMimeType: "application/json" } }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error("Gemini backup failed (HTTP " + response.status + ").");
+    const raw = (data?.candidates?.[0]?.content?.parts || []).map((part: any) => String(part?.text || "")).join("\n");
+    return parse(raw);
+  }
+  throw new Error("AI invitation email failed. " + primaryFailure);
 }
 async function sendTeamInviteEmail(email: string, subject: string, body: string) {
   return await sendChurchFlowTransactionalEmail({ to: email, subject, text: body });
