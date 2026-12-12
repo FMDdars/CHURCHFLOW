@@ -123,7 +123,7 @@ The approved ChurchFlow Pro price schedule is:
 | Annual | ₦45,000 |
 | Lifetime | ₦125,000 |
 
-Use this exact JSON as the value of the Supabase Edge Function secret `CHURCHFLOW_PRO_PRICE_CATALOG`. Amounts are stored in kobo/cents:
+Use this exact JSON as the value of the Supabase Edge Function secret `CHURCHFLOW_PRO_PRICE_CATALOG`. Amounts are stored in kobo:
 
 ```json
 {
