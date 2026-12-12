@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
     const result = await sendResponse.json().catch(() => ({}));
     if (!sendResponse.ok) {
       console.error("Gmail send failed:", sendResponse.status, result.error?.message || "unknown");
-      return json({ error: "Gmail rejected the message.", safe_to_fallback: true }, 502);
+      return json({ error: "Gmail rejected the message.", safe_to_fallback: sendResponse.status >= 400 && sendResponse.status < 500 }, 502);
     }
     return json({ sent: true, id: result.id || null });
   } catch (error) {
