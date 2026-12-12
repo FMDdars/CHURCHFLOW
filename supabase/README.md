@@ -196,6 +196,6 @@ ChurchFlow's supported Web Controller for this release is LAN-only. The desktop 
 
 ChurchFlow includes a server-side Gmail OAuth integration for support notifications. See [GMAIL_OAUTH_SETUP.md](GMAIL_OAUTH_SETUP.md) for the exact callback URL, required Supabase secrets and connection steps. The static connection page is `website/gmail-connect.html`.
 
-The Gmail OAuth migration creates private token and one-use state tables. The refresh token is encrypted with AES-256-GCM before storage. The Gmail send function is server-to-server only and requires a separate internal API secret. The public Support Centre tries Gmail first and retains Resend as a fallback.
+The Gmail OAuth migration creates private token and one-use state tables. The refresh token is encrypted with AES-256-GCM before storage. The Gmail send function is server-to-server only and requires a separate internal API secret. The public Support Centre and ChurchFlow administration transactional emails (including invitations and account lifecycle notices) try Gmail first and retain Resend as an automatic fallback. The admin sender only falls back after an explicit response that Gmail did not accept the message; ambiguous network/server outcomes fail closed to avoid duplicate delivery. Keep both provider configurations available for delivery resilience.
 
 This does **not** replace Supabase Auth SMTP. Signup verification, password reset and Auth invitation messages remain on the separate Supabase Auth email configuration until an approved custom Auth email integration is implemented and tested.
