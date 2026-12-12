@@ -424,7 +424,8 @@ function renderSongSlideStrip(item) {
   if (!strip) return;
   strip.innerHTML = '';
   // Show the slide strip for songs, imported PowerPoint/PDF files, and ordinary slides.
-  strip.hidden = !item;
+  // A cleared audience interface returns the centre workspace to its branded idle state.
+  strip.hidden = !item || liveCleared;
   if (strip.hidden) return;
 
   const pages = slides(item);
@@ -652,7 +653,7 @@ function render() {
   $('#slideCounter').textContent = `Slide ${item ? slideIndex + 1 : 0} of ${count}`;
   $('#presenterViewButton').hidden = item?.type !== 'presentation' && liveItem?.type !== 'presentation';
   renderSongSlideStrip(item);
-  $('#workspaceEmptyState').hidden = Boolean(item);
+  $('#workspaceEmptyState').hidden = Boolean(item) && !liveCleared;
   paint($('#livePreview'), liveItem, liveIndex, liveBlank || liveCleared);
   startBackgroundRefreshLoop();
   renderCommandCentre();
