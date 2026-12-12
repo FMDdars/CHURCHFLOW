@@ -19,11 +19,6 @@ const defaultCatalog = {
     annual: { amountMinor: 4500000, displayPrice: "₦45,000" },
     lifetime: { amountMinor: 12500000, displayPrice: "₦125,000" },
   },
-  USD: {
-    monthly: { amountMinor: 699, displayPrice: "$6.99" },
-    annual: { amountMinor: 6999, displayPrice: "$69.99" },
-    lifetime: { amountMinor: 17900, displayPrice: "$179.00" },
-  },
 } as const;
 
 Deno.serve(async (req) => {
@@ -41,23 +36,20 @@ Deno.serve(async (req) => {
   }
 
   const providerReady = Boolean(Deno.env.get("FLUTTERWAVE_SECRET_KEY"));
-  const plans: Record<string, Record<string, { amountMinor: number; displayPrice: string; flutterwaveEnabled: boolean }>> = {};
-  for (const currency of ["NGN", "USD"] as const) {
-    plans[currency] = {};
-    for (const planId of ["monthly", "annual", "lifetime"] as const) {
-      const fallback = defaultCatalog[currency][planId];
-      const entry = configuredCatalog?.[currency]?.[planId];
+  const plans: Record<string, Record<string, { amountMinor: number; displayPrice: string; flutterwaveEnabled: boolean }>> = { NGN: {} };
+  for (const planId of ["monthly", "annual", "lifetime"] as const) {
+      const fallback = defaultCatalog[planId];
+      const entry = configuredCatalog?.NGN?.[planId];
       const configuredAmount = Number(entry?.amountMinor);
       const amountMinor = Number.isSafeInteger(configuredAmount) && configuredAmount > 0
         ? configuredAmount
         : fallback.amountMinor;
-      plans[currency][planId] = {
+      plans.NGN[planId] = {
         amountMinor,
         displayPrice: typeof entry?.displayPrice === "string" ? entry.displayPrice : fallback.displayPrice,
         // A displayed default price is never sufficient to enable a live charge.
         flutterwaveEnabled: entry?.flutterwaveEnabled === true && providerReady,
       };
-    }
   }
 
   return reply({
