@@ -22,18 +22,31 @@ export async function sendChurchFlowTransactionalEmail(input: {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const gmailInternalKey = Deno.env.get("GMAIL_INTERNAL_API_KEY");
   if (supabaseUrl && gmailInternalKey) {
+    let response: Response;
     try {
-      const response = await fetch(supabaseUrl.replace(/\/+$/, "") + "/functions/v1/gmail-send", {
+      response = await fetch(supabaseUrl.replace(/\\/+$/, "") + "/functions/v1/gmail-send", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-churchflow-internal-key": gmailInternalKey },
         body: JSON.stringify({ to, subject, html, reply_to: replyTo }),
       });
-      const result = await response.json().catch(() => ({}));
-      if (response.ok && result.sent) return { id: typeof result.id === "string" ? result.id : null, provider: "gmail" };
-      console.warn("ChurchFlow primary Gmail delivery failed; attempting Resend fallback:", response.status, result.error || "unknown");
     } catch (error) {
-      console.warn("ChurchFlow primary Gmail delivery could not be reached; attempting Resend fallback:", error instanceof Error ? error.name : "network error");
+      console.error("ChurchFlow Gmail delivery outcome is unknown; duplicate-safe fallback was withheld:", error instanceof Error ? error.name : "network error");
+      throw new Error("Gmail delivery could not be confirmed. ChurchFlow did not retry through another sender to avoid a duplicate email. Check the Gmail delivery logs before retrying.");
     }
+
+    const result = await response.json().catch(() => ({}));
+    if (response.ok && result.sent === true) {
+      return { id: typeof result.id === "string" ? result.id : null, provider: "gmail" };
+    }
+
+    // These responses are produced before Gmail accepts a message. Treat gateway and
+    // upstream 5xx responses as ambiguous: the request may already have been accepted.
+    const explicitRejectionStatuses = [400, 401, 403, 404, 409, 422];
+    if (!explicitRejectionStatuses.includes(response.status)) {
+      console.error("ChurchFlow Gmail delivery outcome may be ambiguous:", response.status);
+      throw new Error("Gmail delivery could not be confirmed (HTTP " + response.status + "). No backup attempt was made to avoid a duplicate email.");
+    }
+    console.warn("ChurchFlow Gmail sender explicitly rejected the message; trying configured Resend backup:", response.status);
   }
 
   const resendKey = Deno.env.get("RESEND_API_KEY");
