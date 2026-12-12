@@ -14,7 +14,7 @@ Deno.serve(async (req) => {
   const left = new Uint8Array(digestA), right = new Uint8Array(digestB);
   let mismatch = 0;
   for (let i = 0; i < left.length; i += 1) mismatch |= left[i] ^ right[i];
-  if (mismatch !== 0) return json({ error: "Not authorised." }, 401);
+  if (mismatch !== 0) return json({ error: "Not authorised.", safe_to_fallback: true }, 401);
 
   try {
     const url = Deno.env.get("SUPABASE_URL"), service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
