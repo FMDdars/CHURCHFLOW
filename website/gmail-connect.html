@@ -4,22 +4,71 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#071426">
-  <title>ChurchFlow Support Mail</title>
+  <title>Connect ChurchFlow Automated Email</title>
   <link rel="stylesheet" href="styles.css">
   <style>
     body{min-height:100vh;display:grid;place-items:center;padding:24px;background:#071426;color:#f5f7fb;font:16px system-ui,sans-serif}
     main{width:min(100%,560px);padding:32px;border:1px solid #34445a;border-radius:20px;background:#102139}
     h1{margin:0 0 12px;font-size:clamp(28px,6vw,40px)}p{line-height:1.6;color:#c5d0df}
-    a{color:#9fc2ff}
+    a{color:#9fc2ff}.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+    button{border:0;border-radius:10px;padding:13px 18px;background:#4d7cfe;color:#fff;font-weight:700;cursor:pointer}
+    button:disabled{opacity:.55;cursor:wait}#status{min-height:48px;margin-top:18px}
   </style>
 </head>
 <body>
 <main>
-  <p>CHURCHFLOW · SUPPORT</p>
-  <h1>No mailbox connection is needed</h1>
-  <p>ChurchFlow support notifications are sent automatically through its configured Resend service. The public support mailbox remains <a href="mailto:churchflow.support@gmail.com">churchflow.support@gmail.com</a>.</p>
-  <p>You do not need to connect Google or approve Gmail permissions here.</p>
+  <p>CHURCHFLOW · AUTOMATED EMAIL</p>
+  <h1>Connect the ChurchFlow sender</h1>
+  <p>ChurchFlow sends account notices, invitations and support updates from <strong>support.churchflow@gmail.com</strong>. Resend remains available as a backup delivery route.</p>
+  <p id="accountState">Checking your ChurchFlow sign-in…</p>
+  <div class="actions">
+    <button id="connectButton" type="button" disabled>Connect automated sender</button>
+    <a href="account.html">Open ChurchFlow account</a>
+  </div>
+  <p id="status" role="status" aria-live="polite">Only the verified owner of the ChurchFlow sender mailbox can connect it.</p>
   <p><a href="index.html">Return to ChurchFlow</a></p>
 </main>
+<script type="module">
+  import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+  const config = window.CHURCHFLOW_CONFIG || {};
+  const accountState = document.getElementById("accountState");
+  const status = document.getElementById("status");
+  const button = document.getElementById("connectButton");
+  const expected = "support.churchflow@gmail.com";
+  let supabase = null;
+  if (!config.supabaseUrl || !config.supabaseAnonKey) {
+    accountState.textContent = "ChurchFlow account services are not configured on this page.";
+    status.textContent = "Please use the official ChurchFlow account page.";
+  } else {
+    supabase = createClient(config.supabaseUrl, config.supabaseAnonKey);
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) {
+      accountState.textContent = "You are not signed in.";
+      status.textContent = "Sign in with the verified support.churchflow@gmail.com ChurchFlow account, then return here.";
+    } else if ((data.user.email || "").toLowerCase() !== expected || !data.user.email_confirmed_at) {
+      accountState.textContent = "Signed in as " + (data.user.email || "unknown account") + ".";
+      status.textContent = "This connection can only be completed by the verified support.churchflow@gmail.com mailbox owner.";
+    } else {
+      accountState.textContent = "Signed in as " + expected + ".";
+      status.textContent = "Ready to securely connect the automated sender.";
+      button.disabled = false;
+    }
+  }
+  button.addEventListener("click", async () => {
+    if (!supabase) return;
+    button.disabled = true;
+    status.textContent = "Starting secure Google authorization…";
+    try {
+      const { data, error } = await supabase.functions.invoke("gmail-oauth-start", { body: {} });
+      if (error) throw error;
+      if (!data?.authorization_url) throw new Error(data?.error || "Google authorization could not be started.");
+      window.location.assign(data.authorization_url);
+    } catch (error) {
+      status.textContent = error?.message || "Could not connect the automated sender. Check the server configuration.";
+      button.disabled = false;
+    }
+  });
+</script>
+<script src="config.js"></script>
 </body>
 </html>
