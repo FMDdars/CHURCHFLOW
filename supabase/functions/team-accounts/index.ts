@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { sendChurchFlowTransactionalEmail } from "../_shared/email-delivery.ts";
 
 const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || "https://fmddars.github.io";
 const siteUrl = Deno.env.get("CHURCHFLOW_SITE_URL") || "https://fmddars.github.io/CHURCHFLOW";
@@ -38,15 +39,7 @@ async function composeTeamInviteEmail(teamName: string, role: string, email: str
   return { subject, body: body + "\n\nAccept your invitation securely: " + inviteUrl };
 }
 async function sendTeamInviteEmail(email: string, subject: string, body: string) {
-  const key = Deno.env.get("RESEND_API_KEY");
-  const from = Deno.env.get("CHURCHFLOW_RESEND_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
-  if (!key || !from) throw new Error("Resend is not configured with a ChurchFlow sender address.");
-  const escaped = body.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g,"<br>");
-  const response = await fetch("https://api.resend.com/emails", { method:"POST",
-    headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
-    body:JSON.stringify({from,to:[email],reply_to:["churchflow.support@gmail.com"],subject,text:body,html:"<div style='font-family:Arial,sans-serif;line-height:1.65;white-space:pre-wrap'>"+escaped+"<p>ChurchFlow Support</p></div>"}) });
-  if (!response.ok) { const detail=await response.text().catch(()=>""); console.error("ChurchFlow team invitation Resend rejection:",response.status,detail.slice(0,1000)); throw new Error("Resend rejected the team invitation (HTTP "+response.status+"). Check the verified sender domain and Resend logs."); }
-  return await response.json().catch(()=>({}));
+  return await sendChurchFlowTransactionalEmail({ to: email, subject, text: body });
 }
 
 Deno.serve(async (req) => {
