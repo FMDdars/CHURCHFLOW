@@ -94,12 +94,14 @@ Supabase service/secret keys and Flutterwave secrets must remain server-side. Th
 
 ### ChurchFlow email and support contact
 
-The ChurchFlow automated sender and public support/reply address is `support.churchflow@gmail.com`. Support tickets are stored in Supabase. The Support Centre and Admin Dashboard use AI-assisted email composition. OpenAI is the primary writer and Gemini is the automatic backup when configured. Team invitations and Support Centre notifications use the same OpenAI-to-Gemini fallback. Transactional delivery attempts the connected Gmail mailbox first, Mailjet second, and Resend third.
+The ChurchFlow automated sender and public support/reply address is `support.churchflow@gmail.com`. Support tickets are stored in Supabase. The Support Centre and Admin Dashboard use AI-assisted email composition. OpenAI is the primary writer, Gemini is the second fallback, and Groq is the third fallback when configured. Team invitations and Support Centre notifications use the same OpenAI-to-Gemini-to-Groq fallback. Transactional delivery attempts the connected Gmail mailbox first, Mailjet second, and Resend third.
 
 Configure these Supabase Edge Function secrets (an authorised administrator must manage them):
 - `CHURCHFLOW_OPENAI_API_KEY` (or `OPENAI_API_KEY`): central server-side AI provider key. Never expose it to website JavaScript or customers.
 - `CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY`: optional server-side Google Gemini backup key. OpenAI remains the primary provider; Gemini is called automatically only if the primary request fails or returns an unusable draft. Never expose this key to website JavaScript or customers.
 - `CHURCHFLOW_EMAIL_BACKUP_GEMINI_MODEL`: optional Gemini backup model override; defaults to `gemini-2.5-flash`.
+- `CHURCHFLOW_EMAIL_BACKUP_GROQ_API_KEY` (or `GROQ_API_KEY`): optional third-provider key for Groq. Keep it server-side in Supabase Edge Function secrets; never expose it in Git or browser code.
+- `CHURCHFLOW_EMAIL_BACKUP_GROQ_MODEL`: optional Groq model override; defaults to `openai/gpt-oss-20b`.
 - `CHURCHFLOW_EMAIL_MODEL`: optional model override; defaults to `gpt-4o-mini`.
 - `MAILJET_API_KEY` and `MAILJET_SECRET_KEY`: Mailjet API credentials; keep both server-side.
 - `CHURCHFLOW_MAILJET_FROM_EMAIL`: sender address verified in Mailjet.
