@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { sendChurchFlowTransactionalEmail } from "../_shared/email-delivery.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "https://fmddars.github.io",
@@ -57,12 +58,11 @@ Deno.serve(async (req) => {
     return reply({ error: "Your message could not be saved right now. Please try again later." }, 500);
   }
 
-  // Notify the ChurchFlow team with an AI-written internal email. The public ticket is retained even if delivery fails.
+  // Notify the ChurchFlow team. Resend is primary; the connected Gmail mailbox is automatic backup.
   let notificationSent = false;
+  let notificationProvider: string | null = null;
   const openAiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
-  const resendKey = Deno.env.get("RESEND_API_KEY");
-  const from = Deno.env.get("CHURCHFLOW_RESEND_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
-  if (openAiKey && resendKey && from) {
+  if (openAiKey) {
     try {
       const generated = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST", headers: { Authorization: "Bearer " + openAiKey, "Content-Type": "application/json" },
@@ -78,21 +78,21 @@ Deno.serve(async (req) => {
       const mailSubject = String(draft.subject || "").trim().slice(0, 180);
       const mailBody = String(draft.body || "").trim().slice(0, 6000);
       if (!mailSubject || !mailBody) throw new Error("AI generated an incomplete support notification.");
-      const escaped = mailBody.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\\n/g,"<br>");
-      const mail = await fetch("https://api.resend.com/emails", {
-        method: "POST", headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to: ["churchflow.support@gmail.com"], reply_to: [email], subject: "[ChurchFlow Support] " + mailSubject,
-          text: mailBody, html: "<div style='font-family:Arial,sans-serif;line-height:1.6;white-space:pre-wrap'>" + escaped + "<p>ChurchFlow Support Centre</p></div>" }),
+      const delivery = await sendChurchFlowTransactionalEmail({
+        to: "churchflow.support@gmail.com",
+        replyTo: email,
+        subject: "[ChurchFlow Support] " + mailSubject,
+        text: mailBody,
       });
-      if (!mail.ok) { const detail = await mail.text().catch(()=>""); console.error("Resend support notification rejected:",mail.status,detail.slice(0,1000)); }
-      else notificationSent = true;
+      notificationSent = true;
+      notificationProvider = delivery.provider;
     } catch (error) {
-      console.error("AI support notification failed:", error instanceof Error ? error.message : String(error));
+      console.error("AI support notification or delivery failed:", error instanceof Error ? error.message : String(error));
     }
   } else {
-    console.warn("Support ticket saved without notification: central AI email writer or Resend sender is not configured.");
+    console.warn("Support ticket saved without notification: central AI email writer is not configured.");
   }
 
   // Ticket receipt is independent of email delivery; operators can still retrieve it in Support Centre.
-  return reply({ received: true, reference, notificationSent });
+  return reply({ received: true, reference, notificationSent, notificationProvider });
 });
