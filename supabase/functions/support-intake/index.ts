@@ -64,7 +64,8 @@ Deno.serve(async (req) => {
   const openAiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
   const geminiKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY");
   const groqKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GROQ_API_KEY") || Deno.env.get("GROQ_API_KEY");
-  if (openAiKey || geminiKey || groqKey) {
+  const claudeKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_CLAUDE_API_KEY") || Deno.env.get("ANTHROPIC_API_KEY");
+  if (openAiKey || geminiKey || groqKey || claudeKey) {
     try {
       const systemPrompt = "Write a concise internal ChurchFlow Support notification email. Return JSON with subject and body strings. Summarise the customer's message accurately, do not invent facts, and tell the team to review the ticket in the Admin Support Centre.";
       const userPrompt = JSON.stringify({ reference, type, subject, customerName: name || "Visitor", customerEmail: email, message });
@@ -117,6 +118,23 @@ Deno.serve(async (req) => {
         const data = await generated.json().catch(() => ({}));
         if (!generated.ok) throw new Error("Groq backup failed (HTTP " + generated.status + ").");
         draft = JSON.parse(data?.choices?.[0]?.message?.content || "{}");
+      }
+      if (!draft && claudeKey) {
+        try {
+          const generated = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST", headers: { "x-api-key": claudeKey, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
+            body: JSON.stringify({ model: Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_CLAUDE_MODEL") || "claude-haiku-4-5-20251001",
+              max_tokens: 900, temperature: 0.2, system: systemPrompt,
+              messages: [{ role: "user", content: userPrompt }] }),
+          });
+          const data = await generated.json().catch(() => ({}));
+          if (!generated.ok) throw new Error("Claude backup failed (HTTP " + generated.status + ").");
+          const raw = (data?.content || []).filter((part: any) => part?.type === "text").map((part: any) => String(part.text || "")).join("\\n");
+          draft = JSON.parse(raw || "{}");
+        } catch (error) {
+          console.warn("Support notification Claude writer failed:", error instanceof Error ? error.message : "provider error");
+          draft = null;
+        }
       }
       if (!draft) throw new Error("AI email generation unavailable. " + primaryFailure);
       const mailSubject = String(draft.subject || "").trim().slice(0, 180);
