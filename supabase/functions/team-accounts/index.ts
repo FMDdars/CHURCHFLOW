@@ -24,7 +24,8 @@ async function composeTeamInviteEmail(teamName: string, role: string, email: str
   const openAiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
   const geminiKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY");
   const groqKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GROQ_API_KEY") || Deno.env.get("GROQ_API_KEY");
-  if (!openAiKey && !geminiKey && !groqKey) throw new Error("Configure an OpenAI, Gemini or Groq key for AI invitation writing.");
+  const claudeKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_CLAUDE_API_KEY") || Deno.env.get("ANTHROPIC_API_KEY");
+  if (!openAiKey && !geminiKey && !groqKey && !claudeKey) throw new Error("Configure an OpenAI, Gemini, Groq or Claude key for AI invitation writing.");
   const systemPrompt = "Write a concise, friendly, professional ChurchFlow team invitation email. Return JSON with subject and body strings. Do not invent terms or dates. Explain team name, role, invited email, sign-in/verification and invitation expiry.";
   const userPrompt = JSON.stringify({ team: teamName, role, invitedEmail: email, expiresAt, acceptanceLink: inviteUrl });
   const parse = (raw: string) => {
@@ -80,6 +81,22 @@ async function composeTeamInviteEmail(teamName: string, role: string, email: str
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error("Groq backup failed (HTTP " + response.status + ").");
     return parse(data?.choices?.[0]?.message?.content || "{}");
+  }
+  if (claudeKey) {
+    try {
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST", headers: { "x-api-key": claudeKey, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
+        body: JSON.stringify({ model: Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_CLAUDE_MODEL") || "claude-haiku-4-5-20251001",
+          max_tokens: 900, temperature: 0.3, system: systemPrompt,
+          messages: [{ role: "user", content: userPrompt }] }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error("Claude backup failed (HTTP " + response.status + ").");
+      const raw = (data?.content || []).filter((part: any) => part?.type === "text").map((part: any) => String(part.text || "")).join("\\n");
+      return parse(raw);
+    } catch (error) {
+      console.warn("Team invitation Claude writer failed:", error instanceof Error ? error.message : "provider error");
+    }
   }
   throw new Error("AI invitation email failed with all configured providers. " + primaryFailure);
 }
