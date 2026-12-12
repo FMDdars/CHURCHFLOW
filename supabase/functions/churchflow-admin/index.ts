@@ -17,40 +17,11 @@ type EmailContext = { purpose: string; emailAction?: string; recipientName?: str
 async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: string; body: string }> {
   const openAiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
   const geminiKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY");
-  const fallbackDraft = (): { subject: string; body: string } => {
-    const name = String(input.recipientName || "ChurchFlow customer").trim().slice(0, 160) || "ChurchFlow customer";
-    const purpose = String(input.purpose || "a ChurchFlow account update").trim().slice(0, 500);
-    const reason = String(input.reason || "").trim().slice(0, 5000);
-    const timeframe = String(input.timeframe || "").trim().slice(0, 500);
-    const facts = String(input.facts || "").trim().slice(0, 3000);
-    const action = String(input.emailAction || "").toLowerCase();
-    const isWelcome = action.includes("welcome");
-    const isSupport = action.includes("support");
-    const isLicence = action.includes("licence") || action.includes("license") || action.includes("renewal");
-    const isMaintenance = action.includes("maintenance") || action.includes("service");
-    const opening = isWelcome
-      ? "Welcome to ChurchFlow. We are glad to have you with us."
-      : isSupport
-        ? "We are following up on your ChurchFlow support request."
-        : isLicence
-          ? "We are writing with an update about your ChurchFlow Pro licence."
-          : isMaintenance
-            ? "We are writing to share an important service notice."
-            : "We are getting in touch with an update from ChurchFlow.";
-    const paragraphs = [opening];
-    if (reason) paragraphs.push(reason);
-    if (timeframe) paragraphs.push("Timing: " + timeframe + ".");
-    if (facts) paragraphs.push(facts);
-    paragraphs.push("If you have questions or need help, reply to this email or contact ChurchFlow Support at support.churchflow@gmail.com.");
-    return {
-      subject: String(input.requestedSubject || purpose).trim().slice(0, 180) || "ChurchFlow account update",
-      body: ["Hello " + name + ",", "", ...paragraphs, "", "Kind regards,", "ChurchFlow Support"].join("\n"),
-    };
-  };
   if (!openAiKey && !geminiKey) {
-    console.warn("ChurchFlow AI email providers are not configured; using the deterministic transactional email template.");
-    return fallbackDraft();
+    throw new Error("AI email generation is not configured. Add a working OpenAI or Gemini email-generation key before creating this draft.");
   }
+
+
 
   const systemPrompt = "You are ChurchFlow’s professional customer-communications writer. Compose a complete, natural email tailored to the selected email action and purpose. Return JSON with exactly two string fields: subject and body. The body must read like a real email written by a thoughtful support or product-communications team member, not a form, report, data dump, or merged list of input fields. Start with an appropriate greeting, then write a clear opening that explains why the recipient is being contacted. Weave the supplied reason and confirmed facts into well-formed paragraphs in a logical order; rewrite fragments and ALL-CAPS notes into polished prose while preserving their meaning. Include the timeframe naturally only when supplied. Explain what the information means for the recipient and give a practical next step when the supplied facts support one. Use a tone suited to the action: welcoming for onboarding, reassuring and helpful for support, clear and factual for account/licence notices, and engaging but restrained for product announcements. Do not use labels such as Details:, Reason:, Facts:, or Additional information:. Do not merely repeat the purpose as the opening. Do not invent features, benefits, policies, payment status, promises, dates, deadlines, or actions. If the supplied notes are too brief to support extra claims, write a concise but complete message without adding unsupported details. End courteously as ChurchFlow Support. Do not include a second duplicate signature. Do not mention AI or internal systems. The body is plain text.";
   const userPrompt = JSON.stringify({
@@ -69,6 +40,13 @@ async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: s
     const subject = String(draft?.subject || "").trim().slice(0, 180);
     const body = String(draft?.body || "").trim().slice(0, 12000);
     if (!subject || !body) throw new Error(provider + " returned an incomplete email draft.");
+    if (/^\s*(details|reason|facts|additional information)\s*:/im.test(body)) {
+      throw new Error(provider + " returned a field-dump instead of a composed email.");
+    }
+    const roughNotes = [input.reason, input.facts].map((value) => String(value || "").trim()).filter(Boolean);
+    if (roughNotes.some((note) => note.length >= 4 && /^[A-Z0-9\s!?.,'’()-]+$/.test(note) && body.includes(note))) {
+      throw new Error(provider + " repeated rough notes instead of rewriting them.");
+    }
     return { subject, body };
   };
 
@@ -129,13 +107,11 @@ async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: s
       return parseDraft(raw, "The backup AI email provider");
     } catch (error) {
       console.error("ChurchFlow backup AI email provider could not produce a usable draft:", error instanceof Error ? error.name : "provider error");
-      console.warn("ChurchFlow is using the deterministic transactional email template because AI composition failed.");
-      return fallbackDraft();
+      throw new Error("AI email generation failed. No generic email was substituted. Check the configured AI provider and try again.");
     }
   }
 
-  console.warn("ChurchFlow is using the deterministic transactional email template because no AI email provider is configured or the primary provider failed.");
-  return fallbackDraft();
+  throw new Error("AI email generation failed. No generic email was substituted. Check the configured AI provider and try again.");
 }
 function buildAccountStatusNotice(input: { actionLabel: string; recipientName?: string; reason: string; timeframe: string; facts: string }): { subject: string; body: string } {
   const name = String(input.recipientName || "ChurchFlow customer").trim().slice(0, 160) || "ChurchFlow customer";
