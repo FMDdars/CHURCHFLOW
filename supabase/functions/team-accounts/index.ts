@@ -23,7 +23,9 @@ const digest = async (value: string) => {
 async function composeTeamInviteEmail(teamName: string, role: string, email: string, expiresAt: string, inviteUrl: string) {
   const openAiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
   const geminiKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY");
-  if (!openAiKey && !geminiKey) throw new Error("Configure OpenAI or CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY for AI invitation writing.");
+  const groqKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GROQ_API_KEY") || Deno.env.get("GROQ_API_KEY");
+  const claudeKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_CLAUDE_API_KEY") || Deno.env.get("ANTHROPIC_API_KEY");
+  if (!openAiKey && !geminiKey && !groqKey && !claudeKey) throw new Error("Configure an OpenAI, Gemini, Groq or Claude key for AI invitation writing.");
   const systemPrompt = "Write a concise, friendly, professional ChurchFlow team invitation email. Return JSON with subject and body strings. Do not invent terms or dates. Explain team name, role, invited email, sign-in/verification and invitation expiry.";
   const userPrompt = JSON.stringify({ team: teamName, role, invitedEmail: email, expiresAt, acceptanceLink: inviteUrl });
   const parse = (raw: string) => {
@@ -53,19 +55,54 @@ async function composeTeamInviteEmail(teamName: string, role: string, email: str
     }
   }
   if (geminiKey) {
-    const model = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_MODEL") || "gemini-2.5-flash";
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
-      method: "POST", headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        generationConfig: { responseMimeType: "application/json" } }),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error("Gemini backup failed (HTTP " + response.status + ").");
-    const raw = (data?.candidates?.[0]?.content?.parts || []).map((part: any) => String(part?.text || "")).join("\n");
-    return parse(raw);
+    try {
+      const model = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_MODEL") || "gemini-2.5-flash";
+      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+        method: "POST", headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          generationConfig: { responseMimeType: "application/json" } }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error("Gemini backup failed (HTTP " + response.status + ").");
+      const raw = (data?.candidates?.[0]?.content?.parts || []).map((part: any) => String(part?.text || "")).join("\n");
+      return parse(raw);
+    } catch (error) {
+      console.warn("Team invitation Gemini writer failed; trying Groq:", error instanceof Error ? error.message : "provider error");
+    }
   }
-  throw new Error("AI invitation email failed. " + primaryFailure);
+  if (groqKey) {
+    try {
+      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST", headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GROQ_MODEL") || "openai/gpt-oss-20b",
+          temperature: 0.3, response_format: { type: "json_object" },
+          messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userPrompt }] }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error("Groq backup failed (HTTP " + response.status + ").");
+      return parse(data?.choices?.[0]?.message?.content || "{}");
+    } catch (error) {
+      console.warn("Team invitation Groq writer failed; trying Claude:", error instanceof Error ? error.message : "provider error");
+    }
+  }
+  if (claudeKey) {
+    try {
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST", headers: { "x-api-key": claudeKey, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
+        body: JSON.stringify({ model: Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_CLAUDE_MODEL") || "claude-haiku-4-5-20251001",
+          max_tokens: 900, temperature: 0.3, system: systemPrompt,
+          messages: [{ role: "user", content: userPrompt }] }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error("Claude backup failed (HTTP " + response.status + ").");
+      const raw = (data?.content || []).filter((part: any) => part?.type === "text").map((part: any) => String(part.text || "")).join("\\n");
+      return parse(raw);
+    } catch (error) {
+      console.warn("Team invitation Claude writer failed:", error instanceof Error ? error.message : "provider error");
+    }
+  }
+  throw new Error("AI invitation email failed with all configured providers. " + primaryFailure);
 }
 async function sendTeamInviteEmail(email: string, subject: string, body: string) {
   return await sendChurchFlowTransactionalEmail({ to: email, subject, text: body });

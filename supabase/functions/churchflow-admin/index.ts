@@ -17,7 +17,9 @@ type EmailContext = { purpose: string; emailAction?: string; recipientName?: str
 async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: string; body: string }> {
   const openAiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
   const geminiKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY");
-  if (!openAiKey && !geminiKey) {
+  const groqKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GROQ_API_KEY") || Deno.env.get("GROQ_API_KEY");
+  const claudeKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_CLAUDE_API_KEY") || Deno.env.get("ANTHROPIC_API_KEY");
+  if (!openAiKey && !geminiKey && !groqKey && !claudeKey) {
     throw new Error("AI email composition is not configured. Add CHURCHFLOW_OPENAI_API_KEY (or OPENAI_API_KEY) or CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY. No generic template was substituted.");
   }
 
@@ -97,12 +99,56 @@ async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: s
         .join("\n");
       return parseDraft(raw, "The backup AI email provider");
     } catch (error) {
-      console.error("ChurchFlow backup AI email provider could not produce a usable draft:", error instanceof Error ? error.name : "provider error");
-      throw new Error("AI email composition failed with both configured providers. No generic template was substituted.");
+      console.warn("ChurchFlow Gemini email provider could not produce a usable draft; attempting Groq fallback:", error instanceof Error ? error.name : "provider error");
     }
   }
 
-  throw new Error("AI email composition failed: " + primaryFailure + ". Configure or restore the AI provider before generating this email. No generic template was substituted.");
+  if (groqKey) {
+    try {
+      const model = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GROQ_MODEL") || "openai/gpt-oss-20b";
+      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model,
+          temperature: 0.35,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error("Groq HTTP " + response.status);
+      const raw = payload?.choices?.[0]?.message?.content;
+      return parseDraft(raw, "The Groq backup AI provider");
+    } catch (error) {
+      console.error("ChurchFlow Groq email provider could not produce a usable draft:", error instanceof Error ? error.name : "provider error");
+    }
+  }
+
+  if (claudeKey) {
+    try {
+      const model = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_CLAUDE_MODEL") || "claude-haiku-4-5-20251001";
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": claudeKey, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model, max_tokens: 1200, temperature: 0.35, system: systemPrompt,
+          messages: [{ role: "user", content: userPrompt }],
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error("Claude HTTP " + response.status);
+      const raw = (payload?.content || []).filter((part: any) => part?.type === "text").map((part: any) => String(part.text || "")).join("\\n");
+      return parseDraft(raw, "The Claude backup AI provider");
+    } catch (error) {
+      console.error("ChurchFlow Claude email provider could not produce a usable draft:", error instanceof Error ? error.name : "provider error");
+    }
+  }
+
+  throw new Error("AI email composition failed with all configured providers (OpenAI, Gemini, Groq and Claude). No generic template was substituted.");
 }
 function buildAccountStatusNotice(input: { actionLabel: string; recipientName?: string; reason: string; timeframe: string; facts: string }): { subject: string; body: string } {
   const name = String(input.recipientName || "ChurchFlow customer").trim().slice(0, 160) || "ChurchFlow customer";
