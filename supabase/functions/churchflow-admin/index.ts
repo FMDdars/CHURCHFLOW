@@ -358,6 +358,61 @@ Deno.serve(async (req) => {
     if (updateError) return reply({ error: "Support submission could not be updated." }, 500);
     return reply({ updated:true, emailSent, emailError, emailDeliveryId, generatedResponse });
   }
+  if (action === "delete-account") {
+    if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can delete customer accounts." }, 403);
+    const targetUserId = String(body.userId || "");
+    const reason = String(body.reason || "").trim();
+    if (!/^[0-9a-f-]{36}$/i.test(targetUserId)) return reply({ error: "Choose a valid customer account." }, 400);
+    if (targetUserId === authData.user.id) return reply({ error: "You cannot delete the account you are currently using." }, 409);
+    if (String(body.confirmation || "") !== "DELETE") return reply({ error: "Type DELETE to confirm this permanent account deletion." }, 400);
+    if (!reason || reason.length > 2000) return reply({ error: "A reason of up to 2,000 characters is required." }, 400);
+
+    const { data: target, error: targetError } = await admin.auth.admin.getUserById(targetUserId);
+    if (targetError || !target?.user?.email) return reply({ error: "The selected customer account could not be verified." }, 404);
+    const { data: targetRole, error: roleError } = await admin.from("churchflow_admin_roles")
+      .select("role").eq("user_id", targetUserId).maybeSingle();
+    if (roleError) return reply({ error: "The target account's administrator status could not be verified. No deletion was made." }, 503);
+    if (targetRole) return reply({ error: "Administrator accounts cannot be deleted from this customer-account control. Revoke administrator access through Administrator management first; PRO CONTROLLER accounts require owner-level handling." }, 409);
+
+    const email = String(target.user.email);
+    const identity = targetUserId;
+    const auditReason = ("Target user ID: " + identity + ". " + reason).slice(0, 2000);
+    const { error: auditStartError } = await admin.from("churchflow_admin_audit_log").insert({
+      actor_user_id: authData.user.id, affected_user_id: null,
+      action: "delete-account-attempt", reason: auditReason, previous_status: "existing", new_status: "deletion-requested",
+    });
+    if (auditStartError) return reply({ error: "The deletion audit record could not be created. No deletion was made." }, 500);
+
+    const { error: deleteError } = await admin.auth.admin.deleteUser(targetUserId);
+    if (deleteError) {
+      await admin.from("churchflow_admin_audit_log").insert({
+        actor_user_id: authData.user.id, affected_user_id: null,
+        action: "delete-account-failed", reason: auditReason, previous_status: "existing", new_status: "deletion-failed",
+      });
+      return reply({ error: "Supabase could not delete this account. No success was reported. Check database foreign-key dependencies and retained records before retrying." }, 409);
+    }
+
+    const { error: auditCompleteError } = await admin.from("churchflow_admin_audit_log").insert({
+      actor_user_id: authData.user.id, affected_user_id: null,
+      action: "delete-account", reason: auditReason, previous_status: "existing", new_status: "deleted",
+    });
+    let emailWarning = "";
+    try {
+      const notice = await composeChurchFlowEmail({
+        purpose: "Notify a former ChurchFlow customer that their account deletion has been completed. Be respectful, concise and factual. Explain that they can contact ChurchFlow Support if they believe this was an error.",
+        recipientName: String(target.user.user_metadata?.full_name || target.user.user_metadata?.name || "ChurchFlow customer"),
+        reason: "The ChurchFlow account associated with this email address has been deleted by an authorised administrator.",
+        timeframe: "The account has already been deleted.",
+        facts: "Account email: " + email + ". Do not claim that external backups or legally retained records have also been erased.",
+      });
+      await sendChurchFlowEmail(email, "ChurchFlow account deletion confirmation", notice.body);
+    } catch (error) {
+      emailWarning = " Account deleted, but the confirmation email could not be delivered.";
+    }
+    if (auditCompleteError) return reply({ deleted: true, emailWarning, warning: "Account deleted, but the completion audit entry could not be saved. Contact the project owner immediately." });
+    return reply({ deleted: true, emailWarning, message: "The customer account was permanently deleted." });
+  }
+
   if (action === "create-account" || action === "ban-account" || action === "suspend-account" || action === "restore-account") {
     if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can manage accounts." }, 403);
     const targetUserId = String(body.userId || "");

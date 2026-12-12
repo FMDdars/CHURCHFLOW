@@ -205,6 +205,8 @@ function openAccountModal(userId) {
   document.getElementById("accountModalIdentity").textContent = account.email || "Email hidden by administrator permissions";
   document.getElementById("modalAccountActionForm").reset();
   document.getElementById("modalGrantProForm").reset();
+  document.getElementById("modalDeleteAccountForm").reset();
+  document.getElementById("modalDeleteAccountForm").hidden = snapshot?.role !== "PRO_CONTROLLER";
   const status = document.getElementById("accountModalStatus");
   message(status, account.emailVerified ? "Verified account" : "Email is not verified; complimentary Pro cannot be granted.");
   document.getElementById("modalGrantProForm").querySelector("button[type=submit]").disabled = !account.emailVerified;
@@ -241,6 +243,26 @@ document.getElementById("modalAccountActionForm").addEventListener("submit", asy
     });
     message(document.getElementById("accountModalStatus"), "Email accepted and account action completed: " + result.status + ".");
     await loadDashboard();
+  } catch (error) {
+    message(document.getElementById("accountModalStatus"), error.message, true);
+  } finally { button.disabled = false; }
+});
+document.getElementById("modalDeleteAccountForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget, button = form.querySelector("button[type=submit]");
+  const reason = document.getElementById("modalDeleteReason").value.trim();
+  const confirmation = document.getElementById("modalDeleteConfirmation").value.trim();
+  if (!window.currentManagedAccountId || !reason) return message(document.getElementById("accountModalStatus"), "Select an account and enter a reason.", true);
+  if (confirmation !== "DELETE") return message(document.getElementById("accountModalStatus"), "Type DELETE exactly to confirm.", true);
+  if (!window.confirm("PERMANENTLY DELETE this customer account? This cannot be undone. Pro access and account data linked by database cascade rules may be removed. Continue only with the project owner's authorisation.")) return;
+  button.disabled = true;
+  message(document.getElementById("accountModalStatus"), "Deleting customer account…");
+  try {
+    const result = await invokeAdmin({ action: "delete-account", userId: window.currentManagedAccountId, reason, confirmation });
+    message(document.getElementById("accountModalStatus"), result.message || result.warning || "Account deletion processed.");
+    closeAccountModal();
+    await loadDashboard();
+    message(notice, result.emailWarning || result.warning || "Customer account permanently deleted.");
   } catch (error) {
     message(document.getElementById("accountModalStatus"), error.message, true);
   } finally { button.disabled = false; }

@@ -222,6 +222,15 @@
               <label for="modalAccountReason">Reason (required)</label><textarea id="modalAccountReason" required maxlength="2000" rows="3"></textarea>
               <button class="button button-primary" type="submit">Email notice and apply</button>
             </form>
+            <form id="modalDeleteAccountForm" class="admin-role-form" hidden>
+              <h3>Delete customer account</h3>
+              <p class="admin-card-description">Permanent deletion. This cannot be undone. Administrator accounts are excluded. The action is restricted again by the server and recorded in the audit log.</p>
+              <label for="modalDeleteReason">Reason for deletion (required)</label>
+              <textarea id="modalDeleteReason" required maxlength="2000" rows="3"></textarea>
+              <label for="modalDeleteConfirmation">Type DELETE to confirm</label>
+              <input id="modalDeleteConfirmation" type="text" required autocomplete="off" spellcheck="false">
+              <button class="button button-danger" type="submit">Permanently delete account</button>
+            </form>
             <form id="modalGrantProForm" class="admin-role-form">
               <h3>Complimentary Pro</h3>
               <p class="admin-card-description">Grant verified accounts Pro access. Existing longer paid access is preserved.</p>
