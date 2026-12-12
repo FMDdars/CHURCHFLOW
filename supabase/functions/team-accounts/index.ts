@@ -72,15 +72,19 @@ async function composeTeamInviteEmail(teamName: string, role: string, email: str
     }
   }
   if (groqKey) {
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST", headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GROQ_MODEL") || "openai/gpt-oss-20b",
-        temperature: 0.3, response_format: { type: "json_object" },
-        messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userPrompt }] }),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error("Groq backup failed (HTTP " + response.status + ").");
-    return parse(data?.choices?.[0]?.message?.content || "{}");
+    try {
+      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST", headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GROQ_MODEL") || "openai/gpt-oss-20b",
+          temperature: 0.3, response_format: { type: "json_object" },
+          messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userPrompt }] }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error("Groq backup failed (HTTP " + response.status + ").");
+      return parse(data?.choices?.[0]?.message?.content || "{}");
+    } catch (error) {
+      console.warn("Team invitation Groq writer failed; trying Claude:", error instanceof Error ? error.message : "provider error");
+    }
   }
   if (claudeKey) {
     try {
