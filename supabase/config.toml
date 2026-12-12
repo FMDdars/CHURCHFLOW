@@ -29,7 +29,8 @@ verify_jwt = true
 verify_jwt = false
 
 [functions.gmail-oauth-start]
-verify_jwt = true
+# Public entry point; the callback verifies the exact authorised Google mailbox.
+verify_jwt = false
 
 [functions.gmail-oauth-callback]
 verify_jwt = false

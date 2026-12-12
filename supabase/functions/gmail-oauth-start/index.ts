@@ -17,25 +17,17 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
   try {
-    const auth = req.headers.get("Authorization");
     const url = Deno.env.get("SUPABASE_URL");
-    const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
     const clientId = Deno.env.get("GMAIL_OAUTH_CLIENT_ID");
     const redirectUri = Deno.env.get("GMAIL_OAUTH_REDIRECT_URI") || "https://owbmfwnkkcrkeaxetktc.supabase.co/functions/v1/gmail-oauth-callback";
     const stateSecret = Deno.env.get("GMAIL_OAUTH_STATE_SECRET");
-    const ownerEmail = (Deno.env.get("GMAIL_OAUTH_OWNER_EMAIL") || "support.churchflow@gmail.com").toLowerCase();
-    if (!auth || !url || !anon || !service || !clientId || !stateSecret) return json({ error: "Gmail OAuth is not configured yet." }, 503);
+    if (!url || !service || !clientId || !stateSecret) return json({ error: "Gmail OAuth is not configured yet." }, 503);
 
-    const userClient = createClient(url, anon, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
-    const { data, error } = await userClient.auth.getUser();
-    if (error || !data.user?.email || data.user.email.toLowerCase() !== ownerEmail || !data.user.email_confirmed_at) {
-      return json({ error: "Only the verified ChurchFlow mailbox owner can connect Gmail." }, 403);
-    }
-
-    const nonceBytes = crypto.getRandomValues(new Uint8Array(32));
-    const nonce = b64url(nonceBytes);
-    const payload = b64url(new TextEncoder().encode(JSON.stringify({ nonce, sub: data.user.id, iat: Math.floor(Date.now() / 1000) })));
+    // No ChurchFlow user account is required. The callback independently verifies
+    // the Google identity against GMAIL_OAUTH_OWNER_EMAIL before saving any token.
+    const nonce = b64url(crypto.getRandomValues(new Uint8Array(32)));
+    const payload = b64url(new TextEncoder().encode(JSON.stringify({ nonce, iat: Math.floor(Date.now() / 1000) })));
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(stateSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     const signature = b64url(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload))));
     const state = payload + "." + signature;
@@ -43,10 +35,13 @@ Deno.serve(async (req) => {
     const admin = createClient(url, service, { auth: { persistSession: false } });
     await admin.from("gmail_oauth_states").delete().lt("expires_at", new Date().toISOString());
     const { error: insertError } = await admin.from("gmail_oauth_states").insert({
-      nonce_hash: await digest(nonce), user_id: data.user.id,
+      nonce_hash: await digest(nonce), user_id: null,
       expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
     });
-    if (insertError) return json({ error: "A secure Gmail authorization session could not be created." }, 500);
+    if (insertError) {
+      console.error("Gmail OAuth state creation failed:", insertError.message);
+      return json({ error: "A secure Gmail authorization session could not be created." }, 500);
+    }
 
     const params = new URLSearchParams({
       client_id: clientId, redirect_uri: redirectUri, response_type: "code",

@@ -31,13 +31,13 @@ Deno.serve(async (req) => {
     if (!await crypto.subtle.verify("HMAC", hmacKey, fromB64url(signature), new TextEncoder().encode(payload))) return html("The authorization state could not be verified. Start again from ChurchFlow.", 400);
     const stateData = JSON.parse(new TextDecoder().decode(fromB64url(payload)));
     const now = Math.floor(Date.now() / 1000);
-    if (!stateData.nonce || !stateData.sub || !Number.isInteger(stateData.iat) || stateData.iat > now + 60 || now - stateData.iat > 600) return html("The authorization session expired. Start again from ChurchFlow.", 400);
+    if (!stateData.nonce || !Number.isInteger(stateData.iat) || stateData.iat > now + 60 || now - stateData.iat > 600) return html("The authorization session expired. Start again from ChurchFlow.", 400);
 
     const admin = createClient(url, service, { auth: { persistSession: false } });
     const nonceHash = await digest(stateData.nonce);
     const { data: pending, error: pendingError } = await admin.from("gmail_oauth_states")
-      .select("id,user_id,expires_at,consumed_at").eq("nonce_hash", nonceHash).maybeSingle();
-    if (pendingError || !pending || pending.user_id !== stateData.sub || pending.consumed_at || new Date(pending.expires_at).getTime() < Date.now()) {
+      .select("id,expires_at,consumed_at").eq("nonce_hash", nonceHash).maybeSingle();
+    if (pendingError || !pending || pending.consumed_at || new Date(pending.expires_at).getTime() < Date.now()) {
       return html("This authorization session is invalid, expired, or already used. Start again from ChurchFlow.", 400);
     }
     const { data: consumed, error: consumeError } = await admin.from("gmail_oauth_states").update({ consumed_at: new Date().toISOString() })
