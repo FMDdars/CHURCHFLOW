@@ -38,18 +38,18 @@ Deno.serve(async (req) => {
   const providerReady = Boolean(Deno.env.get("FLUTTERWAVE_SECRET_KEY"));
   const plans: Record<string, Record<string, { amountMinor: number; displayPrice: string; flutterwaveEnabled: boolean }>> = { NGN: {} };
   for (const planId of ["monthly", "annual", "lifetime"] as const) {
-      const fallback = defaultCatalog.NGN[planId];
-      const entry = configuredCatalog?.NGN?.[planId];
-      const configuredAmount = Number(entry?.amountMinor);
-      const amountMinor = Number.isSafeInteger(configuredAmount) && configuredAmount > 0
-        ? configuredAmount
-        : fallback.amountMinor;
-      plans.NGN[planId] = {
-        amountMinor,
-        displayPrice: typeof entry?.displayPrice === "string" ? entry.displayPrice : fallback.displayPrice,
-        // A displayed default price is never sufficient to enable a live charge.
-        flutterwaveEnabled: entry?.flutterwaveEnabled === true && providerReady,
-      };
+    const fallback = defaultCatalog.NGN[planId];
+    const entry = configuredCatalog?.NGN?.[planId];
+    const configuredAmount = Number(entry?.amountMinor);
+    const amountMinor = Number.isSafeInteger(configuredAmount) && configuredAmount > 0
+      ? configuredAmount
+      : fallback.amountMinor;
+    plans.NGN[planId] = {
+      amountMinor,
+      displayPrice: typeof entry?.displayPrice === "string" ? entry.displayPrice : fallback.displayPrice,
+      // A displayed default price is never sufficient to enable a live charge.
+      flutterwaveEnabled: entry?.flutterwaveEnabled === true && providerReady,
+    };
   }
 
   return reply({
