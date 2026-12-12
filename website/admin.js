@@ -527,7 +527,8 @@ start().catch((error) => message(loginMessage, error.message, true));
 
 // Refresh account presence automatically while the administrator dashboard is visible.
 setInterval(() => {
-  if (root.hidden || document.visibilityState !== 'visible' || document.activeElement?.matches('input,textarea,select')) return;
+  const emailPanel=document.querySelector('[data-admin-panel="email"]');
+  if (root.hidden || document.visibilityState !== 'visible' || emailPanel?.classList.contains("is-active") || document.activeElement?.matches('input,textarea,select')) return;
   loadDashboard().catch((error) => console.warn('ChurchFlow presence refresh failed:', error));
 }, 30000);
 
@@ -624,37 +625,47 @@ const STUDIO_ACTIONS={
   CONTROLLER:[["send_customer_email","Compose and send an AI-assisted customer email"]],
   OPERATOR:[]
 };
+let emailStudioConfigured=false;
+let emailStudioRole=null;
 function configureEmailStudio(data){
   const recipient=document.getElementById("adminEmailRecipient");
   const action=document.getElementById("adminEmailAction");
+  const messageType=document.getElementById("adminEmailMessageType");
+  const draftPanel=document.getElementById("adminEmailDraftPanel");
+  const firstConfigure=!emailStudioConfigured;
+  const roleChanged=emailStudioRole!==data.role;
+  const saved={recipient:recipient.value,action:action.value,messageType:messageType.value,purpose:document.getElementById("adminEmailPurpose").value,reason:document.getElementById("adminEmailReason").value,timeframe:document.getElementById("adminEmailTimeframe").value,facts:document.getElementById("adminEmailFacts").value,subject:document.getElementById("adminEmailSubject").value,body:document.getElementById("adminEmailBody").value,draftVisible:!draftPanel.hidden};
   const canUseEmail=(data.role==="PRO_CONTROLLER"||data.role==="CONTROLLER")&&data.permissions?.viewContactDetails===true;
   const section=document.querySelector('[data-admin-panel="email"]');
   if(section)section.hidden=!canUseEmail;
-  recipient.replaceChildren(new Option("Choose a registered account…",""));
   const accounts=(data.accounts||[]).filter(account=>account.id&&account.emailVerified&&account.email&&!account.email.includes("•")&&account.email!=="Hidden");
-  for(const account of accounts){
-    const label=(account.name||"ChurchFlow account")+" · "+account.email;
-    recipient.add(new Option(label,account.id));
-  }
+  recipient.replaceChildren(new Option("Choose a registered account…",""));
+  for(const account of accounts)recipient.add(new Option((account.name||"ChurchFlow account")+" · "+account.email,account.id));
   action.replaceChildren(new Option("Choose a dashboard action…",""));
-  for(const [value,label] of (STUDIO_ACTIONS[data.role]||[])) action.add(new Option(label,value));
-  const messageType=document.getElementById("adminEmailMessageType");
+  for(const [value,label] of (STUDIO_ACTIONS[data.role]||[]))action.add(new Option(label,value));
   messageType.replaceChildren(new Option("Choose an email template…",""));
-  for(const [value,label] of (EMAIL_ACTIONS[data.role]||[])) messageType.add(new Option(label,value));
+  for(const [value,label] of (EMAIL_ACTIONS[data.role]||[]))messageType.add(new Option(label,value));
+  recipient.value=accounts.some(account=>account.id===saved.recipient)?saved.recipient:"";
+  action.value=(STUDIO_ACTIONS[data.role]||[]).some(item=>item[0]===saved.action)?saved.action:"";
+  messageType.value=(EMAIL_ACTIONS[data.role]||[]).some(item=>item[0]===saved.messageType)?saved.messageType:"";
+  for(const [id,value] of [["adminEmailPurpose",saved.purpose],["adminEmailReason",saved.reason],["adminEmailTimeframe",saved.timeframe],["adminEmailFacts",saved.facts],["adminEmailSubject",saved.subject],["adminEmailBody",saved.body]])document.getElementById(id).value=value;
+  const isEmail=action.value==="send_customer_email";
   messageType.disabled=!canUseEmail;
-  messageType.hidden=true;
-  document.querySelector('label[for="adminEmailMessageType"]').hidden=true;
-  document.getElementById("adminEmailGenerate").hidden=true;
-  for(const id of ["adminEmailTimeframe","adminEmailFacts"]){
-    document.getElementById(id).hidden=true;
-    document.querySelector('label[for="'+id+'"]').hidden=true;
-  }
-  document.getElementById("adminEmailDraftPanel").hidden=true;
+  messageType.hidden=!isEmail;
+  document.querySelector('label[for="adminEmailMessageType"]').hidden=!isEmail;
+  document.getElementById("adminEmailGenerate").hidden=!isEmail;
+  for(const id of ["adminEmailTimeframe","adminEmailFacts"]){document.getElementById(id).hidden=!isEmail;document.querySelector('label[for="'+id+'"]').hidden=!isEmail;}
+  const contextStillMatches=latestEmailContext&&recipient.value===latestEmailContext.recipientUserId&&messageType.value===latestEmailContext.emailAction&&saved.reason.trim()===latestEmailContext.reason;
+  draftPanel.hidden=!(isEmail&&saved.draftVisible&&contextStillMatches);
   recipient.disabled=!canUseEmail||accounts.length===0;
   action.disabled=!canUseEmail;
-  if(!canUseEmail)message(adminEmailStatus,"Email Studio is unavailable for your administrator role or contact-data permissions.",true);
-  else if(!accounts.length)message(adminEmailStatus,"No verified registered accounts with available contact details were returned.");
-  else message(adminEmailStatus,"Choose a registered account and an action permitted for your role.");
+  if(firstConfigure||roleChanged){
+    if(!canUseEmail)message(adminEmailStatus,"Email Studio is unavailable for your administrator role or contact-data permissions.",true);
+    else if(!accounts.length)message(adminEmailStatus,"No verified registered accounts with available contact details were returned.");
+    else message(adminEmailStatus,"Choose a registered account and an action permitted for your role.");
+  }
+  emailStudioConfigured=true;
+  emailStudioRole=data.role;
 }
 function selectedEmailContext(){
   const accountId=document.getElementById("adminEmailRecipient").value;
@@ -744,8 +755,11 @@ document.getElementById("adminEmailSend")?.addEventListener("click",async()=>{
     const result=await invokeAdmin({action:"send-email",recipientUserId:selected.recipientUserId,emailAction:latestEmailContext.emailAction,subject,emailBody,reason:currentReason});
     message(adminEmailStatus,result.warning||"Email accepted by the configured sender. Delivery ID: "+(result.emailDeliveryId||"recorded"));
     latestEmailContext=null;
-  }catch(error){message(adminEmailStatus,error.message||"Email could not be sent.",true);}
-  finally{button.disabled=false;button.textContent="Send email";}
+  }catch(error){
+    message(adminEmailStatus,"EMAIL NOT SENT — "+(error.message||"The configured email provider rejected the request. Your draft has been kept; review this error before retrying."),true);
+    console.error("ChurchFlow admin email send failed:",error);
+  }
+  finally{button.disabled=false;button.textContent="Retry send";}
 });
 document.getElementById("adminEmailAccountAction")?.addEventListener("change",()=>{
   const temporary=document.getElementById("adminEmailAccountAction").value==="temporary-ban";
