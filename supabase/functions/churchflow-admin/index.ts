@@ -115,7 +115,7 @@ function buildAccountStatusNotice(input: { actionLabel: string; recipientName?: 
     "",
     input.facts,
     "",
-    "If you believe this action was made in error or need clarification, contact ChurchFlow Support at churchflow.support@gmail.com.",
+    "If you believe this action was made in error or need clarification, contact ChurchFlow Support at support.churchflow@gmail.com.",
     "",
     "ChurchFlow Support",
   ].join("\n");
