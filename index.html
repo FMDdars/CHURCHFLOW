@@ -30,6 +30,7 @@
       <div id="libraryList" class="library-list search-history-popover" hidden></div>
       <section class="service-order-panel">
         <div class="service-order-heading"><div><h2>Service order</h2><p class="muted">Arrange what happens during the service</p></div><button id="newService" class="btn btn-subtle">New service</button></div>
+        <div class="service-order-content">
         <div id="serviceList" class="service-list"></div>
 <section id="teamServicePlansPanel" class="team-service-plans" hidden aria-label="Shared team service plans">
           <div class="team-service-plans-heading"><div><h3>Shared service plans</h3><p class="muted">Save upcoming services to your church team cloud library</p></div><button id="teamServiceRefresh" class="btn btn-subtle" type="button">Refresh</button></div>
@@ -62,8 +63,9 @@
           <p id="serviceOrderHistoryStatus" class="muted" role="status">Archived services stay on this computer and do not change live output when restored.</p>
           <div id="serviceOrderHistoryList" class="service-order-history-list" aria-live="polite"></div>
         </section>
+      </div>
       </section>
-      <div id="libraryFooter" class="library-footer"><button id="editSelectedSong" class="btn btn-subtle full" hidden>✎ Edit selected song</button><button id="addSlide" class="btn btn-subtle full">＋ New announcement slide</button><button id="importPowerPointLibrary" class="btn btn-subtle full">＋ Import PowerPoint / PDF</button></div>
+      <div id="libraryFooter" class="library-footer"><div class="library-footer-heading">Create content</div><div class="library-footer-actions"><button id="editSelectedSong" class="btn btn-subtle full" hidden>✎ Edit selected song</button><button id="addSlide" class="btn btn-subtle full">＋ New announcement slide</button><button id="importPowerPointLibrary" class="btn btn-subtle full">＋ Import PowerPoint / PDF</button></div></div>
     </aside>
     <section class="center panel">
       <div class="center-bottom">
