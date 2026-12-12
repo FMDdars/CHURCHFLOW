@@ -1,5 +1,14 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+function normalizeFlutterwaveSecret(value: string | undefined): string {
+  let key = (value || "").trim();
+  if (/^Bearer\s+/i.test(key)) key = key.replace(/^Bearer\s+/i, "").trim();
+  if (key.length >= 2 && ((key.startsWith('"') && key.endsWith('"')) || (key.startsWith("'") && key.endsWith("'")))) {
+    key = key.slice(1, -1).trim();
+  }
+  return key;
+}
+
 const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || "https://fmddars.github.io";
 const headers = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-api-version, x-requested-with", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin" };
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...headers, "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -13,7 +22,7 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL");
   const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
-  const secret = Deno.env.get("FLUTTERWAVE_SECRET_KEY");
+  const secret = normalizeFlutterwaveSecret(Deno.env.get("FLUTTERWAVE_SECRET_KEY"));
   const catalogRaw = Deno.env.get("CHURCHFLOW_PRO_PRICE_CATALOG");
   const siteUrl = Deno.env.get("CHURCHFLOW_SITE_URL");
   if (!url || !anon || !service || !secret || !catalogRaw || !siteUrl) return reply({ error: "Flutterwave checkout is not configured yet." }, 503);
@@ -83,7 +92,9 @@ Deno.serve(async (req) => {
       currency,
     });
     return reply({
-      error: providerMessage
+      error: /invalid authorization key/i.test(providerMessage)
+        ? "Flutterwave rejected ChurchFlow’s configured secret key. In Supabase Edge Function secrets, replace FLUTTERWAVE_SECRET_KEY with the Secret Key from the same Flutterwave Test/Live mode (not the Public Key, Encryption Key or webhook hash). Do not add “Bearer ”; ChurchFlow adds it automatically. Then redeploy the checkout and webhook functions."
+        : providerMessage
         ? "Flutterwave rejected the checkout: " + providerMessage
         : "Flutterwave could not start checkout (HTTP " + response.status + "). Check the server-side Flutterwave configuration and price catalogue.",
     }, 502);
