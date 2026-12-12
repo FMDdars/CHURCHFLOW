@@ -1,5 +1,14 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+function normalizeFlutterwaveSecret(value: string | undefined): string {
+  let key = (value || "").trim();
+  if (/^Bearer\s+/i.test(key)) key = key.replace(/^Bearer\s+/i, "").trim();
+  if (key.length >= 2 && ((key.startsWith('"') && key.endsWith('"')) || (key.startsWith("'") && key.endsWith("'")))) {
+    key = key.slice(1, -1).trim();
+  }
+  return key;
+}
+
 function addDays(from: Date, days: number) { const next = new Date(from); next.setUTCDate(next.getUTCDate() + days); return next.toISOString(); }
 function safeEqual(a: string, b: string) {
   if (a.length !== b.length) return false;
@@ -77,7 +86,7 @@ Deno.serve(async (req) => {
 
   const url = Deno.env.get("SUPABASE_URL");
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
-  const secret = Deno.env.get("FLUTTERWAVE_SECRET_KEY");
+  const secret = normalizeFlutterwaveSecret(Deno.env.get("FLUTTERWAVE_SECRET_KEY"));
   if (!url || !service || !secret) return new Response("Webhook is not configured", { status: 503 });
   const admin = createClient(url, service, { auth: { persistSession: false } });
   const eventKey = "flutterwave:charge.completed:" + String(transactionId);
