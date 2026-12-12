@@ -17,36 +17,6 @@ type EmailContext = { purpose: string; emailAction?: string; recipientName?: str
 async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: string; body: string }> {
   const openAiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
   const geminiKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY");
-  const fallbackDraft = (): { subject: string; body: string } => {
-    const name = String(input.recipientName || "ChurchFlow customer").trim().slice(0, 160) || "ChurchFlow customer";
-    const purpose = String(input.purpose || "a ChurchFlow account update").trim().slice(0, 500);
-    const reason = String(input.reason || "").trim().slice(0, 5000);
-    const timeframe = String(input.timeframe || "").trim().slice(0, 500);
-    const facts = String(input.facts || "").trim().slice(0, 3000);
-    const action = String(input.emailAction || "").toLowerCase();
-    const isWelcome = action.includes("welcome");
-    const isSupport = action.includes("support");
-    const isLicence = action.includes("licence") || action.includes("license") || action.includes("renewal");
-    const isMaintenance = action.includes("maintenance") || action.includes("service");
-    const opening = isWelcome
-      ? "Welcome to ChurchFlow. We are glad to have you with us."
-      : isSupport
-        ? "We are following up on your ChurchFlow support request."
-        : isLicence
-          ? "We are writing with an update about your ChurchFlow Pro licence."
-          : isMaintenance
-            ? "We are writing to share an important service notice."
-            : "We are getting in touch with an update from ChurchFlow.";
-    const paragraphs = [opening];
-    if (reason) paragraphs.push(reason);
-    if (timeframe) paragraphs.push("Timing: " + timeframe + ".");
-    if (facts) paragraphs.push(facts);
-    paragraphs.push("If you have questions or need help, reply to this email or contact ChurchFlow Support at support.churchflow@gmail.com.");
-    return {
-      subject: String(input.requestedSubject || purpose).trim().slice(0, 180) || "ChurchFlow account update",
-      body: ["Hello " + name + ",", "", ...paragraphs, "", "Kind regards,", "ChurchFlow Support"].join("\n"),
-    };
-  };
   if (!openAiKey && !geminiKey) {
     throw new Error("AI email composition is not configured. Add CHURCHFLOW_OPENAI_API_KEY (or OPENAI_API_KEY) or CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY. No generic template was substituted.");
   }
