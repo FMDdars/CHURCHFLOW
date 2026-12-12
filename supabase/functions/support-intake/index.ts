@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
       const mailBody = String(draft.body || "").trim().slice(0, 6000);
       if (!mailSubject || !mailBody) throw new Error("AI generated an incomplete support notification.");
       const delivery = await sendChurchFlowTransactionalEmail({
-        to: "churchflow.support@gmail.com",
+        to: "support.churchflow@gmail.com",
         replyTo: email,
         subject: "[ChurchFlow Support] " + mailSubject,
         text: mailBody,
