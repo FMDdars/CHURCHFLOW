@@ -196,7 +196,7 @@ ChurchFlow's supported Web Controller for this release is LAN-only. The desktop 
 
 ChurchFlow includes a server-side Gmail OAuth integration for support notifications. See [GMAIL_OAUTH_SETUP.md](GMAIL_OAUTH_SETUP.md) for the exact callback URL, required Supabase secrets and connection steps. The static connection page is `website/gmail-connect.html`.
 
-The Gmail OAuth migration creates private token and one-use state tables. The refresh token is encrypted with AES-256-GCM before storage. The Gmail send function is server-to-server only and requires a separate internal API secret. All application-generated transactional email uses Resend first and the connected Gmail mailbox as automatic backup through the shared delivery helper.
+The Gmail OAuth migration creates private token and one-use state tables. The refresh token is encrypted with AES-256-GCM before storage. The Gmail send function is server-to-server only and requires a separate internal API secret. All application-generated transactional email uses the connected Gmail mailbox first and the verified Resend sender as a backup through the shared delivery helper.
 
 This does **not** replace Supabase Auth SMTP. Signup verification, password reset and Auth invitation messages remain on the separate Supabase Auth email configuration until an approved custom Auth email integration is implemented and tested.
 
@@ -206,7 +206,7 @@ This does **not** replace Supabase Auth SMTP. Signup verification, password rese
 All application-generated transactional email uses `supabase/functions/_shared/email-delivery.ts`:
 
 1. The connected `support.churchflow@gmail.com` Gmail mailbox is attempted first through the private `gmail-send` Edge Function.
-2. If Gmail rejects the request or cannot be reached, the same recipient, subject, reply-to and message are submitted through the configured Resend sender using `RESEND_API_KEY` and the verified `CHURCHFLOW_RESEND_FROM_EMAIL` (or legacy `CHURCHFLOW_ADMIN_FROM_EMAIL`).
+2. Resend is used only when Gmail returns an explicit rejection known to occur before message acceptance. Network failures, gateway errors and other ambiguous outcomes fail closed; ChurchFlow does not retry through a second provider when Gmail may already have accepted the message.
 3. The caller receives the successful provider and delivery ID. If neither provider confirms delivery, the operation reports failure rather than claiming the email was sent.
 
 This shared route covers Admin Dashboard customer messages and account-action notices, administrator invitations, Pro access/subscription notices, team invitations, and public Support Centre notifications. Keep `gmail-send` deployed with the other Edge Functions.
@@ -217,4 +217,4 @@ Required server-side configuration:
 - Configure the Gmail OAuth client, token encryption and internal-call secrets documented in that guide, including `GMAIL_INTERNAL_API_KEY`.
 - Do not put provider credentials in Git, website JavaScript, or chat.
 
-**Important boundary:** Supabase Auth's own signup verification, password-reset and Auth-generated invitation emails are still controlled by Supabase Auth SMTP/templates. This application-level failover does not silently intercept those security emails; configure and monitor the Auth mail transport separately. A provider timeout can also be ambiguous if the provider accepted a message but its response was lost, so operational logs should be checked before manually resending a time-sensitive notice.
+**Important boundary:** Supabase Auth's own signup verification, password-reset and Auth-generated invitation emails are still controlled by Supabase Auth SMTP/templates. This application-level failover does not silently intercept those security emails; configure and monitor the Auth mail transport separately. A Gmail timeout, network failure, gateway error or other ambiguous outcome is withheld from automatic Resend fallback to prevent duplicate delivery. Check provider logs before manually retrying a time-sensitive notice.
