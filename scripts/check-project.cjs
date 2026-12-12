@@ -91,10 +91,11 @@ if (!gmailSend.includes('GMAIL_INTERNAL_API_KEY') || !gmailSend.includes('gmail_
 const mailDelivery = fs.readFileSync(path.join(root, 'supabase/functions/_shared/email-delivery.ts'), 'utf8');
 for (const relative of ['supabase/functions/churchflow-admin/index.ts', 'supabase/functions/team-accounts/index.ts', 'supabase/functions/support-intake/index.ts']) {
   const source = fs.readFileSync(path.join(root, relative), 'utf8');
-  if (!source.includes('../_shared/email-delivery.ts') || !source.includes('sendChurchFlowTransactionalEmail')) problems.push(relative + ' must use the shared Gmail-to-Resend delivery failover.');
+  if (!source.includes('../_shared/email-delivery.ts') || !source.includes('sendChurchFlowTransactionalEmail')) problems.push(relative + ' must use the shared Gmail-to-Mailjet-to-Resend delivery failover.');
 }
-if (!mailDelivery.includes('api.resend.com/emails') || !mailDelivery.includes('/functions/v1/gmail-send') || !mailDelivery.includes('x-churchflow-internal-key') || !mailDelivery.includes('provider: "gmail"')) problems.push('Shared transactional email delivery must attempt Gmail first and Resend second using the private Gmail sender.');
-if (mailDelivery.indexOf('/functions/v1/gmail-send') > mailDelivery.indexOf('api.resend.com/emails')) problems.push('Gmail must remain the primary transactional email provider and Resend the backup.');
+if (!mailDelivery.includes('api.resend.com/emails') || !mailDelivery.includes('api.mailjet.com/v3.1/send') || !mailDelivery.includes('/functions/v1/gmail-send') || !mailDelivery.includes('x-churchflow-internal-key') || !mailDelivery.includes('provider: "gmail"') || !mailDelivery.includes('provider: "mailjet"')) problems.push('Shared transactional email delivery must attempt Gmail first, Mailjet second and Resend third.');
+if (!mailDelivery.includes('safe_to_fallback') || !gmailSend.includes('safe_to_fallback: true') || !mailDelivery.includes('outcome is unknown')) problems.push('Email failover must require explicit Gmail rejection and stop on ambiguous outcomes to prevent duplicates.');
+if (!(mailDelivery.indexOf('/functions/v1/gmail-send') < mailDelivery.indexOf('api.mailjet.com/v3.1/send') && mailDelivery.indexOf('api.mailjet.com/v3.1/send') < mailDelivery.indexOf('api.resend.com/emails'))) problems.push('Email providers must remain ordered Gmail, Mailjet, then Resend.');
 if ((!supportFunction.includes('CHURCHFLOW_OPENAI_API_KEY') && !supportFunction.includes('OPENAI_API_KEY')) || !supportFunction.includes('sendChurchFlowTransactionalEmail')) problems.push('Support notifications must use the central AI email writer and shared Gmail-to-Resend transactional delivery.');
 if (!gmailSetup.includes('gmail-oauth-callback') || !gmailSetup.includes('support.churchflow@gmail.com')) problems.push('The optional Gmail OAuth setup guide must document the support mailbox callback.');
 
