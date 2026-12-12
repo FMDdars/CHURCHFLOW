@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return reply({ error: "Invalid request." }, 400); }
   const planId = String(body.planId || "");
   const currency = String(body.currency || "");
-  if (!["monthly", "annual", "lifetime"].includes(planId) || !["NGN", "USD"].includes(currency)) return reply({ error: "Choose a valid plan and currency." }, 400);
+  if (!["monthly", "annual", "lifetime"].includes(planId) || currency !== "NGN") return reply({ error: "ChurchFlow Pro checkout is available in Nigerian Naira (NGN) only." }, 400);
 
   let catalog: Record<string, Record<string, { amountMinor?: number; flutterwaveEnabled?: boolean }>>;
   try { catalog = JSON.parse(catalogRaw); } catch { return reply({ error: "The Pro price catalogue is invalid." }, 503); }
