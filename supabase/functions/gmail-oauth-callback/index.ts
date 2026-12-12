@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
     const url = Deno.env.get("SUPABASE_URL");
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
     const redirectUri = Deno.env.get("GMAIL_OAUTH_REDIRECT_URI") || "https://owbmfwnkkcrkeaxetktc.supabase.co/functions/v1/gmail-oauth-callback";
-    const ownerEmail = (Deno.env.get("GMAIL_OAUTH_OWNER_EMAIL") || "churchflow.support@gmail.com").toLowerCase();
+    const ownerEmail = (Deno.env.get("GMAIL_OAUTH_OWNER_EMAIL") || "support.churchflow@gmail.com").toLowerCase();
     if (!stateSecret || !clientId || !clientSecret || !encryptionKey || !url || !service) return html("The secure Gmail connection service is not fully configured.", 503);
 
     const hmacKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(stateSecret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);

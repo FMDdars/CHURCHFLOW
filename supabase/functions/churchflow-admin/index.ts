@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { sendChurchFlowTransactionalEmail } from "../_shared/email-delivery.ts";
 
 const siteUrl = (Deno.env.get("CHURCHFLOW_SITE_URL") || "https://fmddars.github.io/CHURCHFLOW").replace(/\/+$/, "");
 const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || new URL(siteUrl).origin;
@@ -114,7 +115,7 @@ function buildAccountStatusNotice(input: { actionLabel: string; recipientName?: 
     "",
     input.facts,
     "",
-    "If you believe this action was made in error or need clarification, contact ChurchFlow Support at churchflow.support@gmail.com.",
+    "If you believe this action was made in error or need clarification, contact ChurchFlow Support at support.churchflow@gmail.com.",
     "",
     "ChurchFlow Support",
   ].join("\n");
@@ -126,13 +127,7 @@ function emailHtml(body: string) {
   return "<div style='font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#172033;line-height:1.65;white-space:pre-wrap'>" + escaped + "<p style='margin-top:28px;color:#52647a'>ChurchFlow Support</p></div>";
 }
 async function sendChurchFlowEmail(to: string, subject: string, body: string) {
-  const resendKey = Deno.env.get("RESEND_API_KEY"), from = Deno.env.get("CHURCHFLOW_RESEND_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
-  if (!resendKey || !from) throw new Error("Email delivery is not configured. Set RESEND_API_KEY and a verified ChurchFlow sender address in Supabase.");
-  let mail: Response;
-  try { mail = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [to], reply_to: ["churchflow.support@gmail.com"], subject, html: emailHtml(body), text: body }) }); }
-  catch (error) { console.error("ChurchFlow email provider request failed:", error); throw new Error("The email provider could not be reached. No email was sent."); }
-  if (!mail.ok) { const providerError = await mail.text().catch(() => ""); console.error("ChurchFlow Resend rejection:", mail.status, providerError.slice(0, 1200)); throw new Error("Resend rejected the email (HTTP " + mail.status + "). Check the verified sender domain, API-key permissions and Resend logs. No email was sent."); }
-  return await mail.json().catch(() => ({}));
+  return await sendChurchFlowTransactionalEmail({ to, subject, text: body });
 }
 
 

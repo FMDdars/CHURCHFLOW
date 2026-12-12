@@ -106,3 +106,10 @@ The PRO CONTROLLER dashboard includes a Pro subscriptions workspace with each Pr
 A PRO CONTROLLER may suspend or restore Pro feature access without disabling the customer's ChurchFlow account sign-in. The action preserves the entitlement row, plan, expiry date and payment/provider references; it changes only the entitlement status. A suspension/restoration requires a reason, sends a notice to the verified account email before applying the change, and writes an append-only audit entry. A suspended entitlement that has passed its expiry date cannot be restored as active; the customer must renew or receive an explicitly authorised complimentary grant. These actions do not alter Flutterwave charges, refunds or subscription records.
 
 The subscription workspace is restricted server-side to PRO_CONTROLLER. CONTROLLER and OPERATOR roles cannot invoke the mutation even if they manually call the Edge Function.
+
+
+## Universal email delivery backup
+
+Admin Dashboard customer emails and account-action notices use ChurchFlow's shared transactional email route. Resend remains the primary sender; if it rejects a send or cannot be reached, the same message is attempted through the connected Gmail support mailbox. This includes suspension/restoration, administrator invitations, complimentary Pro grants, Pro entitlement notices and Email Studio messages. The action is applied only after the notice is confirmed as sent by one of the configured providers.
+
+Keep the Resend sender configuration and the Gmail OAuth backup connection active. The Gmail backup requires the server-side secrets and OAuth connection described in `supabase/GMAIL_OAUTH_SETUP.md`; never paste credentials into the dashboard, GitHub source, or chat. Supabase Auth security messages (signup verification, password reset and Auth-managed invitations) remain on the separate Supabase Auth SMTP configuration.

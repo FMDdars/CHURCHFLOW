@@ -94,7 +94,7 @@ Supabase service/secret keys and Flutterwave secrets must remain server-side. Th
 
 ### ChurchFlow email and support contact
 
-The public ChurchFlow support/reply address is `churchflow.support@gmail.com`. Support tickets are stored in Supabase. The Support Centre and Admin Dashboard use one central AI email writer to compose customer-ready messages from the administrator's reason, confirmed details and timeframe, then send through Resend. The public support form also generates an AI-written internal notification for the support inbox.
+The ChurchFlow automated sender and public support/reply address is `support.churchflow@gmail.com`. Support tickets are stored in Supabase. The Support Centre and Admin Dashboard use one central AI email writer to compose customer-ready messages from the administrator's reason, confirmed details and timeframe, then send from the connected `support.churchflow@gmail.com` Gmail mailbox. Resend is the delivery fallback. The public support form also generates an AI-written internal notification for the support inbox.
 
 Configure these Supabase Edge Function secrets (an authorised administrator must manage them):
 - `CHURCHFLOW_OPENAI_API_KEY` (or `OPENAI_API_KEY`): central server-side AI provider key. Never expose it to website JavaScript or customers.
@@ -196,6 +196,25 @@ ChurchFlow's supported Web Controller for this release is LAN-only. The desktop 
 
 ChurchFlow includes a server-side Gmail OAuth integration for support notifications. See [GMAIL_OAUTH_SETUP.md](GMAIL_OAUTH_SETUP.md) for the exact callback URL, required Supabase secrets and connection steps. The static connection page is `website/gmail-connect.html`.
 
-The Gmail OAuth migration creates private token and one-use state tables. The refresh token is encrypted with AES-256-GCM before storage. The Gmail send function is server-to-server only and requires a separate internal API secret. The public Support Centre tries Gmail first and retains Resend as a fallback.
+The Gmail OAuth migration creates private token and one-use state tables. The refresh token is encrypted with AES-256-GCM before storage. The Gmail send function is server-to-server only and requires a separate internal API secret. All application-generated transactional email uses Resend first and the connected Gmail mailbox as automatic backup through the shared delivery helper.
 
 This does **not** replace Supabase Auth SMTP. Signup verification, password reset and Auth invitation messages remain on the separate Supabase Auth email configuration until an approved custom Auth email integration is implemented and tested.
+
+
+## 8. Universal transactional email delivery failover
+
+All application-generated transactional email uses `supabase/functions/_shared/email-delivery.ts`:
+
+1. The connected `support.churchflow@gmail.com` Gmail mailbox is attempted first through the private `gmail-send` Edge Function.
+2. If Gmail rejects the request or cannot be reached, the same recipient, subject, reply-to and message are submitted through the configured Resend sender using `RESEND_API_KEY` and the verified `CHURCHFLOW_RESEND_FROM_EMAIL` (or legacy `CHURCHFLOW_ADMIN_FROM_EMAIL`).
+3. The caller receives the successful provider and delivery ID. If neither provider confirms delivery, the operation reports failure rather than claiming the email was sent.
+
+This shared route covers Admin Dashboard customer messages and account-action notices, administrator invitations, Pro access/subscription notices, team invitations, and public Support Centre notifications. Keep `gmail-send` deployed with the other Edge Functions.
+
+Required server-side configuration:
+- Keep the existing Resend API key and verified sender configuration as the secondary delivery route.
+- Complete the one-time Gmail OAuth connection using `GMAIL_OAUTH_SETUP.md`.
+- Configure the Gmail OAuth client, token encryption and internal-call secrets documented in that guide, including `GMAIL_INTERNAL_API_KEY`.
+- Do not put provider credentials in Git, website JavaScript, or chat.
+
+**Important boundary:** Supabase Auth's own signup verification, password-reset and Auth-generated invitation emails are still controlled by Supabase Auth SMTP/templates. This application-level failover does not silently intercept those security emails; configure and monitor the Auth mail transport separately. A provider timeout can also be ambiguous if the provider accepted a message but its response was lost, so operational logs should be checked before manually resending a time-sensitive notice.

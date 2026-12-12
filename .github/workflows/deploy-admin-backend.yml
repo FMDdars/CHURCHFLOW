@@ -44,6 +44,8 @@ jobs:
           set -euo pipefail
           npx --yes supabase@latest functions deploy churchflow-admin --project-ref "$PROJECT_REF" --yes
           npx --yes supabase@latest functions deploy support-intake --project-ref "$PROJECT_REF" --yes
+          npx --yes supabase@latest functions deploy team-accounts --project-ref "$PROJECT_REF" --yes
+          npx --yes supabase@latest functions deploy gmail-send --project-ref "$PROJECT_REF" --yes
           npx --yes supabase@latest functions deploy remote-control --project-ref "$PROJECT_REF" --yes
       - name: Deployment summary
-        run: echo "ChurchFlow administration migrations, account controls, Support Centre, and Internet Web Controller relay functions deployed. Payment functions were not deployed by this workflow."
+        run: echo "ChurchFlow administration migrations, account controls, Support Centre, team accounts, Gmail mail delivery, and Internet Web Controller relay functions deployed. Payment functions were not deployed by this workflow."

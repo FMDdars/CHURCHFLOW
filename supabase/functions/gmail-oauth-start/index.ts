@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
     const clientId = Deno.env.get("GMAIL_OAUTH_CLIENT_ID");
     const redirectUri = Deno.env.get("GMAIL_OAUTH_REDIRECT_URI") || "https://owbmfwnkkcrkeaxetktc.supabase.co/functions/v1/gmail-oauth-callback";
     const stateSecret = Deno.env.get("GMAIL_OAUTH_STATE_SECRET");
-    const ownerEmail = (Deno.env.get("GMAIL_OAUTH_OWNER_EMAIL") || "churchflow.support@gmail.com").toLowerCase();
+    const ownerEmail = (Deno.env.get("GMAIL_OAUTH_OWNER_EMAIL") || "support.churchflow@gmail.com").toLowerCase();
     if (!auth || !url || !anon || !service || !clientId || !stateSecret) return json({ error: "Gmail OAuth is not configured yet." }, 503);
 
     const userClient = createClient(url, anon, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
