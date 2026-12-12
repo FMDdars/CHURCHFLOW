@@ -88,6 +88,13 @@ const gmailConnectPage = fs.readFileSync(path.join(root, 'website/gmail-connect.
 if (!gmailStart.includes('auth.getUser()') || !gmailStart.includes('GMAIL_OAUTH_OWNER_EMAIL') || !gmailStart.includes('HMAC')) problems.push('Gmail OAuth start must require the verified mailbox owner and sign its one-use state.');
 if (!gmailCallback.includes('crypto.subtle.verify') || !gmailCallback.includes('consumed_at') || !gmailCallback.includes('AES-GCM') || !gmailCallback.includes('gmail_oauth_connections')) problems.push('Gmail OAuth callback must verify state, prevent replay and encrypt refresh-token storage.');
 if (!gmailSend.includes('GMAIL_INTERNAL_API_KEY') || !gmailSend.includes('gmail_oauth_connections') || !gmailSend.includes('gmail.googleapis.com/gmail/v1/users/me/messages/send')) problems.push('Gmail mail delivery must be server-only and use the encrypted OAuth refresh token.');
+const mailDelivery = fs.readFileSync(path.join(root, 'supabase/functions/_shared/email-delivery.ts'), 'utf8');
+for (const relative of ['supabase/functions/churchflow-admin/index.ts', 'supabase/functions/team-accounts/index.ts', 'supabase/functions/support-intake/index.ts']) {
+  const source = fs.readFileSync(path.join(root, relative), 'utf8');
+  if (!source.includes('../_shared/email-delivery.ts') || !source.includes('sendChurchFlowTransactionalEmail')) problems.push(relative + ' must use the shared Resend-to-Gmail delivery failover.');
+}
+if (!mailDelivery.includes('api.resend.com/emails') || !mailDelivery.includes('/functions/v1/gmail-send') || !mailDelivery.includes('x-churchflow-internal-key') || !mailDelivery.includes('provider: "gmail"')) problems.push('Shared transactional email delivery must attempt Resend first and Gmail second using the private Gmail sender.');
+if (mailDelivery.indexOf('api.resend.com/emails') > mailDelivery.indexOf('/functions/v1/gmail-send')) problems.push('Resend must remain the primary transactional email provider and Gmail the backup.');
 if (!supportFunction.includes('CHURCHFLOW_OPENAI_API_KEY') && !supportFunction.includes('OPENAI_API_KEY') || !supportFunction.includes('RESEND_API_KEY') || !supportFunction.includes('api.resend.com/emails')) problems.push('Support notifications must use the central AI email writer and the configured Resend transactional sender.');
 if (!gmailSetup.includes('gmail-oauth-callback') || !gmailSetup.includes('churchflow.support@gmail.com')) problems.push('The optional Gmail OAuth setup guide must document the support mailbox callback.');
 
