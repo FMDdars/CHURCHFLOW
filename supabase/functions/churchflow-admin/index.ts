@@ -17,7 +17,34 @@ type EmailContext = { purpose: string; recipientName?: string; reason: string; t
 async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: string; body: string }> {
   const openAiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
   const geminiKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY");
-  if (!openAiKey && !geminiKey) throw new Error("AI email writing is not configured. Ask the authorised ChurchFlow administrator to configure the primary or backup central AI service.");
+  const fallbackDraft = (): { subject: string; body: string } => {
+    const name = String(input.recipientName || "ChurchFlow customer").trim().slice(0, 160) || "ChurchFlow customer";
+    const purpose = String(input.purpose || "a ChurchFlow account update").trim().slice(0, 500);
+    const reason = String(input.reason || "").trim().slice(0, 5000);
+    const timeframe = String(input.timeframe || "").trim().slice(0, 500);
+    const facts = String(input.facts || "").trim().slice(0, 3000);
+    const lines = [
+      "Hello " + name + ",",
+      "",
+      "This is a message from ChurchFlow Support regarding " + purpose + ".",
+      "",
+      reason ? "Details: " + reason : "",
+      timeframe ? "Timeframe: " + timeframe : "",
+      facts ? "Additional information: " + facts : "",
+      "",
+      "If you need clarification, reply to this email or contact ChurchFlow Support at support.churchflow@gmail.com.",
+      "",
+      "ChurchFlow Support",
+    ].filter((line) => line !== undefined);
+    return {
+      subject: String(input.requestedSubject || "ChurchFlow account update").trim().slice(0, 180) || "ChurchFlow account update",
+      body: lines.join("\\n"),
+    };
+  };
+  if (!openAiKey && !geminiKey) {
+    console.warn("ChurchFlow AI email providers are not configured; using the deterministic transactional email template.");
+    return fallbackDraft();
+  }
 
   const systemPrompt = "You write accurate, courteous, professional transactional emails for ChurchFlow. Return JSON with exactly subject and body string fields. Do not invent facts, policies, payment status, promises, dates or timeframes. Preserve the supplied reason and timeframe accurately. Explain actions plainly and include a clear next step. Do not disclose internal system details, secrets or AI usage. Keep the email concise. The body is plain text.";
   const userPrompt = JSON.stringify({
@@ -95,11 +122,13 @@ async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: s
       return parseDraft(raw, "The backup AI email provider");
     } catch (error) {
       console.error("ChurchFlow backup AI email provider could not produce a usable draft:", error instanceof Error ? error.name : "provider error");
-      throw new Error("The primary AI email provider failed (" + primaryFailure + ") and the configured backup could not compose the message. No email was sent.");
+      console.warn("ChurchFlow is using the deterministic transactional email template because AI composition failed.");
+      return fallbackDraft();
     }
   }
 
-  throw new Error("The primary AI email provider failed (" + primaryFailure + ") and no backup provider is configured. No email was sent.");
+  console.warn("ChurchFlow is using the deterministic transactional email template because no AI email provider is configured or the primary provider failed.");
+  return fallbackDraft();
 }
 function buildAccountStatusNotice(input: { actionLabel: string; recipientName?: string; reason: string; timeframe: string; facts: string }): { subject: string; body: string } {
   const name = String(input.recipientName || "ChurchFlow customer").trim().slice(0, 160) || "ChurchFlow customer";
