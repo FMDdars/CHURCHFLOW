@@ -5,10 +5,10 @@ const fromB64 = (value: string) => Uint8Array.from(atob(value), c => c.charCodeA
 const b64url = (value: string) => btoa(unescape(encodeURIComponent(value))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 
 Deno.serve(async (req) => {
-  if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  if (req.method !== "POST") return json({ error: "Method not allowed.", safe_to_fallback: true }, 405);
   const internalKey = Deno.env.get("GMAIL_INTERNAL_API_KEY") || "";
   const supplied = req.headers.get("x-churchflow-internal-key") || "";
-  if (!internalKey || supplied.length !== internalKey.length || !crypto.subtle) return json({ error: "Not authorised." }, 401);
+  if (!internalKey || supplied.length !== internalKey.length || !crypto.subtle) return json({ error: "Not authorised.", safe_to_fallback: true }, 401);
   const a = new TextEncoder().encode(supplied), b = new TextEncoder().encode(internalKey);
   const digestA = await crypto.subtle.digest("SHA-256", a), digestB = await crypto.subtle.digest("SHA-256", b);
   const left = new Uint8Array(digestA), right = new Uint8Array(digestB);
@@ -19,16 +19,16 @@ Deno.serve(async (req) => {
   try {
     const url = Deno.env.get("SUPABASE_URL"), service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
     const encryptionKey = Deno.env.get("GMAIL_TOKEN_ENCRYPTION_KEY"), clientId = Deno.env.get("GMAIL_OAUTH_CLIENT_ID"), clientSecret = Deno.env.get("GMAIL_OAUTH_CLIENT_SECRET");
-    if (!url || !service || !encryptionKey || !clientId || !clientSecret) return json({ error: "Gmail sender is not configured." }, 503);
+    if (!url || !service || !encryptionKey || !clientId || !clientSecret) return json({ error: "Gmail sender is not configured.", safe_to_fallback: true }, 503);
     const body = await req.json();
     const to = String(body.to || "").trim(), subject = String(body.subject || "").replace(/[\r\n]+/g, " ").trim(), html = String(body.html || "");
     const replyTo = String(body.reply_to || "").trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || subject.length < 1 || subject.length > 180 || html.length > 50000 || !html) return json({ error: "Invalid email content." }, 400);
-    if (replyTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo)) return json({ error: "Invalid reply-to address." }, 400);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || subject.length < 1 || subject.length > 180 || html.length > 50000 || !html) return json({ error: "Invalid email content.", safe_to_fallback: true }, 400);
+    if (replyTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo)) return json({ error: "Invalid reply-to address.", safe_to_fallback: true }, 400);
 
     const admin = createClient(url, service, { auth: { persistSession: false } });
     const { data: connection, error } = await admin.from("gmail_oauth_connections").select("*").eq("singleton", true).maybeSingle();
-    if (error || !connection) return json({ error: "ChurchFlow Gmail has not been connected yet." }, 503);
+    if (error || !connection) return json({ error: "ChurchFlow Gmail has not been connected yet.", safe_to_fallback: true }, 503);
     const aesKey = await crypto.subtle.importKey("raw", fromB64(encryptionKey), "AES-GCM", false, ["decrypt"]);
     const refreshToken = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(connection.iv) }, aesKey, fromB64(connection.refresh_token_ciphertext)));
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     const tokenData = await tokenResponse.json();
     if (!tokenResponse.ok || !tokenData.access_token) {
       console.error("Gmail access-token refresh failed:", tokenResponse.status, tokenData.error || "unknown");
-      return json({ error: "Gmail authorization needs to be reconnected." }, 503);
+      return json({ error: "Gmail authorization needs to be reconnected.", safe_to_fallback: true }, 503);
     }
     const headers = ["To: " + to, "From: " + connection.connected_email, "Subject: " + subject, "MIME-Version: 1.0", "Content-Type: text/html; charset=UTF-8"];
     if (replyTo) headers.push("Reply-To: " + replyTo);
@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
     const result = await sendResponse.json().catch(() => ({}));
     if (!sendResponse.ok) {
       console.error("Gmail send failed:", sendResponse.status, result.error?.message || "unknown");
-      return json({ error: "Gmail rejected the message." }, 502);
+      return json({ error: "Gmail rejected the message.", safe_to_fallback: sendResponse.status >= 400 && sendResponse.status < 500 }, 502);
     }
     return json({ sent: true, id: result.id || null });
   } catch (error) {

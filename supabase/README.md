@@ -94,17 +94,20 @@ Supabase service/secret keys and Flutterwave secrets must remain server-side. Th
 
 ### ChurchFlow email and support contact
 
-The ChurchFlow automated sender and public support/reply address is `support.churchflow@gmail.com`. Support tickets are stored in Supabase. The Support Centre and Admin Dashboard use one central AI email writer to compose customer-ready messages from the administrator's reason, confirmed details and timeframe, then send from the connected `support.churchflow@gmail.com` Gmail mailbox. Resend is the delivery fallback. The public support form also generates an AI-written internal notification for the support inbox.
+The ChurchFlow automated sender and public support/reply address is `support.churchflow@gmail.com`. Support tickets are stored in Supabase. The Support Centre and Admin Dashboard use one central AI email writer to compose customer-ready messages from the administrator's reason, confirmed details and timeframe, then send from the connected `support.churchflow@gmail.com` Gmail mailbox. Mailjet is the first delivery backup and Resend is the final backup. The public support form also generates an AI-written internal notification for the support inbox.
 
 Configure these Supabase Edge Function secrets (an authorised administrator must manage them):
 - `CHURCHFLOW_OPENAI_API_KEY` (or `OPENAI_API_KEY`): central server-side AI provider key. Never expose it to website JavaScript or customers.
 - `CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY`: optional server-side Google Gemini backup key. OpenAI remains the primary provider; Gemini is called automatically only if the primary request fails or returns an unusable draft. Never expose this key to website JavaScript or customers.
 - `CHURCHFLOW_EMAIL_BACKUP_GEMINI_MODEL`: optional Gemini backup model override; defaults to `gemini-2.5-flash`.
 - `CHURCHFLOW_EMAIL_MODEL`: optional model override; defaults to `gpt-4o-mini`.
+- `MAILJET_API_KEY` and `MAILJET_SECRET_KEY`: Mailjet API credentials; keep both server-side.
+- `CHURCHFLOW_MAILJET_FROM_EMAIL`: sender address verified in Mailjet.
+- `CHURCHFLOW_MAILJET_FROM_NAME`: optional sender display name; defaults to `ChurchFlow`.
 - `RESEND_API_KEY`: Resend API key with permission to send from the verified ChurchFlow sender.
 - `CHURCHFLOW_RESEND_FROM_EMAIL` (preferred) or `CHURCHFLOW_ADMIN_FROM_EMAIL`: sender address on a domain verified in Resend. Do not use the public Gmail support address as the Resend From address; it belongs in Reply-To only.
 
-A Resend HTTP 403 usually means the sender/domain is not verified for the selected account/API key or the key lacks the required sending permission. Check the Resend Domains page and email logs. The exact provider response is recorded in Supabase Edge Function logs; do not place API keys in Git or browser code.
+Mailjet sender domains/addresses must be verified in Mailjet, and Resend sender domains/addresses must be verified in Resend. Keep provider credentials and sender configuration only in Supabase Edge Function secrets, never in Git or browser code.
 
 Supabase Auth confirmation and password-reset messages remain security-managed Supabase Auth templates and use the Auth SMTP configuration. Keep their secure action links in the Auth templates; do not ask the AI writer to invent or rewrite security tokens. Team invitations and admin-issued account invitations use generated Supabase action links, appended server-side to AI-composed messages.
 
@@ -212,7 +215,7 @@ All application-generated transactional email uses `supabase/functions/_shared/e
 This shared route covers Admin Dashboard customer messages and account-action notices, administrator invitations, Pro access/subscription notices, team invitations, and public Support Centre notifications. Keep `gmail-send` deployed with the other Edge Functions.
 
 Required server-side configuration:
-- Keep the existing Resend API key and verified sender configuration as the secondary delivery route.
+- Configure Mailjet credentials and a verified Mailjet sender as the first backup route.\n- Keep the existing Resend API key and verified sender configuration as the final backup route.
 - Complete the one-time Gmail OAuth connection using `GMAIL_OAUTH_SETUP.md`.
 - Configure the Gmail OAuth client, token encryption and internal-call secrets documented in that guide, including `GMAIL_INTERNAL_API_KEY`.
 - Do not put provider credentials in Git, website JavaScript, or chat.
