@@ -63,7 +63,8 @@ Deno.serve(async (req) => {
   let notificationProvider: string | null = null;
   const openAiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
   const geminiKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY");
-  if (openAiKey || geminiKey) {
+  const groqKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GROQ_API_KEY") || Deno.env.get("GROQ_API_KEY");
+  if (openAiKey || geminiKey || groqKey) {
     try {
       const systemPrompt = "Write a concise internal ChurchFlow Support notification email. Return JSON with subject and body strings. Summarise the customer's message accurately, do not invent facts, and tell the team to review the ticket in the Admin Support Centre.";
       const userPrompt = JSON.stringify({ reference, type, subject, customerName: name || "Visitor", customerEmail: email, message });
@@ -89,17 +90,33 @@ Deno.serve(async (req) => {
         }
       }
       if (!draft && geminiKey) {
-        const model = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_MODEL") || "gemini-2.5-flash";
-        const generated = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
-          method: "POST", headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-            generationConfig: { responseMimeType: "application/json" } }),
+        try {
+          const model = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_MODEL") || "gemini-2.5-flash";
+          const generated = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+            method: "POST", headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+              generationConfig: { responseMimeType: "application/json" } }),
+          });
+          const generatedData = await generated.json().catch(() => ({}));
+          if (!generated.ok) throw new Error("Gemini HTTP " + generated.status);
+          const raw = (generatedData?.candidates?.[0]?.content?.parts || []).map((part: any) => String(part?.text || "")).join("\n");
+          draft = JSON.parse(raw || "{}");
+        } catch (error) {
+          console.warn("Support notification Gemini writer failed; trying Groq:", error instanceof Error ? error.message : "provider error");
+          draft = null;
+        }
+      }
+      if (!draft && groqKey) {
+        const generated = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST", headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ model: Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GROQ_MODEL") || "openai/gpt-oss-20b",
+            temperature: 0.2, response_format: { type: "json_object" },
+            messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userPrompt }] }),
         });
-        const generatedData = await generated.json().catch(() => ({}));
-        if (!generated.ok) throw new Error("Gemini backup failed (HTTP " + generated.status + ").");
-        const raw = (generatedData?.candidates?.[0]?.content?.parts || []).map((part: any) => String(part?.text || "")).join("\n");
-        draft = JSON.parse(raw || "{}");
+        const data = await generated.json().catch(() => ({}));
+        if (!generated.ok) throw new Error("Groq backup failed (HTTP " + generated.status + ").");
+        draft = JSON.parse(data?.choices?.[0]?.message?.content || "{}");
       }
       if (!draft) throw new Error("AI email generation unavailable. " + primaryFailure);
       const mailSubject = String(draft.subject || "").trim().slice(0, 180);
