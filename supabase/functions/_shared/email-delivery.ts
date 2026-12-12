@@ -23,7 +23,7 @@ export async function sendChurchFlowTransactionalEmail(input: {
   const gmailInternalKey = Deno.env.get("GMAIL_INTERNAL_API_KEY");
   if (supabaseUrl && gmailInternalKey) {
     try {
-      const response = await fetch(supabaseUrl.replace(/\\/+$/, "") + "/functions/v1/gmail-send", {
+      const response = await fetch(supabaseUrl.replace(/\/+$/, "") + "/functions/v1/gmail-send", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-churchflow-internal-key": gmailInternalKey },
         body: JSON.stringify({ to, subject, html, reply_to: replyTo }),
