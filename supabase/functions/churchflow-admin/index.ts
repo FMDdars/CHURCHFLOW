@@ -38,7 +38,7 @@ async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: s
     ].filter((line) => line !== undefined);
     return {
       subject: String(input.requestedSubject || "ChurchFlow account update").trim().slice(0, 180) || "ChurchFlow account update",
-      body: lines.join("\\n"),
+      body: lines.join("\n"),
     };
   };
   if (!openAiKey && !geminiKey) {
