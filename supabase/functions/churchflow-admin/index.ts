@@ -126,13 +126,55 @@ function emailHtml(body: string) {
   return "<div style='font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#172033;line-height:1.65;white-space:pre-wrap'>" + escaped + "<p style='margin-top:28px;color:#52647a'>ChurchFlow Support</p></div>";
 }
 async function sendChurchFlowEmail(to: string, subject: string, body: string) {
-  const resendKey = Deno.env.get("RESEND_API_KEY"), from = Deno.env.get("CHURCHFLOW_RESEND_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
-  if (!resendKey || !from) throw new Error("Email delivery is not configured. Set RESEND_API_KEY and a verified ChurchFlow sender address in Supabase.");
+  const gmailInternalKey = Deno.env.get("GMAIL_INTERNAL_API_KEY") || "";
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const html = emailHtml(body);
+
+  // Gmail is the preferred delivery route when its private server-side connection is configured.
+  // Only fall back after an explicit response proving Gmail did not accept the message. A
+  // network/5xx ambiguity must fail closed to avoid sending the same email twice.
+  if (gmailInternalKey && supabaseUrl) {
+    let gmail: Response;
+    try {
+      gmail = await fetch(supabaseUrl.replace(/\\/+$/, "") + "/functions/v1/gmail-send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-churchflow-internal-key": gmailInternalKey },
+        body: JSON.stringify({ to, subject, html, reply_to: "churchflow.support@gmail.com" }),
+      });
+    } catch (error) {
+      console.error("ChurchFlow Gmail delivery outcome is unknown; duplicate-safe fallback was withheld:", error instanceof Error ? error.name : "network error");
+      throw new Error("Gmail delivery could not be confirmed. ChurchFlow did not retry through another sender to avoid a duplicate email. Check the Gmail delivery logs before retrying.");
+    }
+    const gmailResult = await gmail.json().catch(() => ({}));
+    if (gmail.ok && gmailResult?.sent === true) return { id: gmailResult.id || null, provider: "gmail" };
+    if (![400, 401, 403, 404, 409, 422, 502, 503].includes(gmail.status)) {
+      console.error("ChurchFlow Gmail delivery outcome may be ambiguous:", gmail.status);
+      throw new Error("Gmail delivery could not be confirmed (HTTP " + gmail.status + "). No backup attempt was made to avoid a duplicate email.");
+    }
+    console.warn("ChurchFlow Gmail sender did not accept the message; trying configured Resend backup:", gmail.status);
+  }
+
+  const resendKey = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("CHURCHFLOW_RESEND_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
+  if (!resendKey || !from) throw new Error("Neither the Gmail primary sender nor the Resend backup sender is ready. Configure Gmail OAuth and/or RESEND_API_KEY with a verified ChurchFlow sender address in Supabase.");
   let mail: Response;
-  try { mail = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [to], reply_to: ["churchflow.support@gmail.com"], subject, html: emailHtml(body), text: body }) }); }
-  catch (error) { console.error("ChurchFlow email provider request failed:", error); throw new Error("The email provider could not be reached. No email was sent."); }
-  if (!mail.ok) { const providerError = await mail.text().catch(() => ""); console.error("ChurchFlow Resend rejection:", mail.status, providerError.slice(0, 1200)); throw new Error("Resend rejected the email (HTTP " + mail.status + "). Check the verified sender domain, API-key permissions and Resend logs. No email was sent."); }
-  return await mail.json().catch(() => ({}));
+  try {
+    mail = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [to], reply_to: ["churchflow.support@gmail.com"], subject, html, text: body }),
+    });
+  } catch (error) {
+    console.error("ChurchFlow Resend backup request failed:", error instanceof Error ? error.name : "network error");
+    throw new Error("The backup email provider could not be reached. No delivery was confirmed.");
+  }
+  if (!mail.ok) {
+    const providerError = await mail.text().catch(() => "");
+    console.error("ChurchFlow Resend backup rejected the email:", mail.status, providerError.slice(0, 1200));
+    throw new Error("Both configured email delivery routes failed. Resend rejected the backup (HTTP " + mail.status + "). Check provider logs.");
+  }
+  const result = await mail.json().catch(() => ({}));
+  return { ...result, provider: "resend" };
 }
 
 
