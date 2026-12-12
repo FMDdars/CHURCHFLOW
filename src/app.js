@@ -279,13 +279,33 @@ function renderOnlineResults() {
 }
 
 function renderService() {
-  const box = $('#serviceList'); box.innerHTML = '';
-  data.service.forEach((id, index) => {
-    const item = data.items.find((entry) => entry.id === id); if (!item) return;
-    const element = document.createElement('div'); element.className = `service-item${id === selected ? ' selected' : ''}`;
+  const box = $('#serviceList');
+  box.replaceChildren();
+  const entries = data.service.map((id) => ({ id, item: data.items.find((entry) => entry.id === id) })).filter((entry) => entry.item);
+  const count = $('#serviceOrderCount');
+  if (count) count.textContent = `${entries.length} ${entries.length === 1 ? 'ITEM' : 'ITEMS'}`;
+
+  if (!entries.length) {
+    const empty = document.createElement('div');
+    empty.className = 'service-order-empty';
+    const title = document.createElement('strong');
+    title.textContent = 'Your service is empty';
+    const hint = document.createElement('span');
+    hint.textContent = 'Add songs, announcements or presentations from your library to build the running order.';
+    empty.append(title, hint);
+    box.append(empty);
+    return;
+  }
+
+  entries.forEach(({ id, item }, index) => {
+    const element = document.createElement('div');
+    const isSelected = id === selected;
+    const isLive = !liveBlank && id === liveItem?.id;
+    element.className = `service-item${isSelected ? ' selected' : ''}${isLive ? ' is-live' : ''}`;
     element.draggable = true;
     element.dataset.serviceId = id;
     element.title = 'Drag to reorder this service item';
+
     element.addEventListener('dragstart', (event) => {
       draggedServiceId = id;
       event.dataTransfer.effectAllowed = 'move';
@@ -317,16 +337,77 @@ function renderService() {
     });
     element.addEventListener('dragend', () => {
       draggedServiceId = null;
-      box.querySelectorAll('.dragging, .drag-over').forEach((node) => { node.classList.remove('dragging', 'drag-over'); delete node.dataset.dropPosition; });
+      box.querySelectorAll('.dragging, .drag-over').forEach((node) => {
+        node.classList.remove('dragging', 'drag-over');
+        delete node.dataset.dropPosition;
+      });
     });
-    const drag = document.createElement('span'); drag.className = 'drag'; drag.textContent = '⠿'; drag.title = 'Drag to reorder';
+
+    const drag = document.createElement('span');
+    drag.className = 'drag';
+    drag.textContent = '⠿';
+    drag.title = 'Drag to reorder';
+
+    const number = document.createElement('span');
+    number.className = 'service-step-number';
+    number.textContent = String(index + 1).padStart(2, '0');
+
     const content = document.createElement('div');
-    const type = document.createElement('div'); type.className = 'service-type'; type.textContent = item.type === 'presentation' ? 'POWERPOINT' : item.type.toUpperCase();
-    const name = document.createElement('div'); name.className = 'service-name'; name.textContent = item.title;
-    content.append(type, name);
-    const remove = document.createElement('button'); remove.className = 'icon-btn remove'; remove.type = 'button'; remove.title = 'Remove from service'; remove.textContent = '×';
-    remove.onclick = (event) => { event.stopPropagation(); data.service.splice(index, 1); save(); renderService(); };
-    element.append(drag, content, remove);
+    content.className = 'service-item-content';
+    const type = document.createElement('div');
+    type.className = 'service-type';
+    type.textContent = item.type === 'presentation' ? 'PRESENTATION' : item.type.toUpperCase();
+    const name = document.createElement('div');
+    name.className = 'service-name';
+    name.textContent = item.title;
+    const state = document.createElement('span');
+    state.className = 'service-item-state';
+    state.textContent = isLive ? 'ON AIR' : isSelected ? 'SELECTED' : '';
+    state.hidden = !isLive && !isSelected;
+    content.append(type, name, state);
+
+    const tools = document.createElement('div');
+    tools.className = 'service-item-tools';
+    const moveButton = (direction, label, disabled) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'service-move-button';
+      button.textContent = direction === 'up' ? '↑' : '↓';
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      button.disabled = disabled;
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const from = data.service.indexOf(id);
+        const to = from + (direction === 'up' ? -1 : 1);
+        if (from < 0 || to < 0 || to >= data.service.length) return;
+        [data.service[from], data.service[to]] = [data.service[to], data.service[from]];
+        save();
+        renderService();
+      });
+      return button;
+    };
+    tools.append(
+      moveButton('up', `Move ${item.title} up`, index === 0),
+      moveButton('down', `Move ${item.title} down`, index === entries.length - 1)
+    );
+
+    const remove = document.createElement('button');
+    remove.className = 'icon-btn remove service-remove-button';
+    remove.type = 'button';
+    remove.title = 'Remove from service';
+    remove.setAttribute('aria-label', `Remove ${item.title} from service`);
+    remove.textContent = '×';
+    remove.onclick = (event) => {
+      event.stopPropagation();
+      const currentIndex = data.service.indexOf(id);
+      if (currentIndex >= 0) data.service.splice(currentIndex, 1);
+      save();
+      renderService();
+    };
+    tools.append(remove);
+
+    element.append(drag, number, content, tools);
     element.onclick = () => { selected = id; slideIndex = 0; render(); };
     box.append(element);
   });
