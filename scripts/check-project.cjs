@@ -106,6 +106,10 @@ if (adminFunction.includes('fallbackDraft') || !adminFunction.includes('AI email
 
 const supportPage = fs.readFileSync(path.join(root, 'website/support.js'), 'utf8');
 if (!supportFunction.includes('churchflow_support_tickets') || !supportFunction.includes('SUPABASE_SERVICE_ROLE_KEY') || !supportFunction.includes('Access-Control-Allow-Origin')) problems.push('The public Support Centre intake must write tickets server-side and enforce its configured browser origin.');
+const teamAccountsFunction = fs.readFileSync(path.join(root, 'supabase/functions/team-accounts/index.ts'), 'utf8');
+if (!supportFunction.includes('CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY') || !supportFunction.includes('generativelanguage.googleapis.com/v1beta/models/') || !teamAccountsFunction.includes('CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY') || !teamAccountsFunction.includes('generativelanguage.googleapis.com/v1beta/models/')) problems.push('Support notifications and team invitations must fall back from OpenAI to Gemini when configured.');
+const gmailStateMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261212000100_gmail_oauth_state_nullable.sql'), 'utf8');
+if (!gmailStateMigration.includes('alter column user_id drop not null')) problems.push('The owner-only Gmail OAuth start flow must be able to store a state without a signed-in ChurchFlow user.');
 if (!adminFunction.includes('support-list') || !adminFunction.includes('support-update') || !adminFunction.includes('churchflow_support_tickets')) problems.push('The protected admin API must expose the Support Centre inbox and ticket update actions.');
 if (!supportPage.includes('support-intake') || !supportPage.includes('supabaseAnonKey')) problems.push('The public Support Centre page must invoke the configured Supabase intake endpoint.');
 if (!supabaseDeployHelper.includes('Read-Host') || !supabaseDeployHelper.includes('DEPLOY') || !supabaseDeployWorkflow.includes("inputs.confirm_deployment == 'DEPLOY'")) problems.push('Production Supabase deployment must require explicit DEPLOY confirmation.');
