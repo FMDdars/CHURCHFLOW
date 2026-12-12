@@ -1,7 +1,19 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const html = (message: string, status = 200) => new Response("<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>ChurchFlow Gmail setup</title></head><body style=\"font:16px system-ui;max-width:620px;margin:12vh auto;padding:24px;color:#172033\"><h1>ChurchFlow Gmail setup</h1><p>" + message + "</p><p>You can close this page after reading the result.</p></body></html>", { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
-const fromB64url = (value: string) => Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4)), c => c.charCodeAt(0));
+const fromB64url = (value: string) => {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/g, "");
+  if (!/^[A-Za-z0-9+/]*$/.test(normalized) || normalized.length % 4 === 1) throw new Error("Invalid Base64URL value.");
+  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+  return Uint8Array.from(binary, c => c.charCodeAt(0));
+};
+const decodeEncryptionKey = (value: string) => {
+  const normalized = value.trim();
+  if (/^[0-9a-fA-F]{64}$/.test(normalized)) {
+    return Uint8Array.from(normalized.match(/.{2}/g)!, byte => parseInt(byte, 16));
+  }
+  return fromB64url(normalized);
+};
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const b64url = (bytes: Uint8Array) => b64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 const digest = async (value: string) => b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
@@ -64,7 +76,7 @@ Deno.serve(async (req) => {
       return html("The Google account selected does not match the configured ChurchFlow support mailbox. No connection was saved.", 403);
     }
 
-    const rawKey = fromB64url(encryptionKey);
+    const rawKey = decodeEncryptionKey(encryptionKey);
     if (rawKey.length !== 32) return html("The Gmail token encryption key must decode to exactly 32 bytes.", 503);
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const aesKey = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["encrypt"]);
