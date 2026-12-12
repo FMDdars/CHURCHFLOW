@@ -48,7 +48,7 @@ The dashboard reads account creation/sign-in metadata from Supabase Auth, Pro li
 
 The PRO CONTROLLER account-management panel supports:
 - Creating accounts through Supabase Auth email invitations; administrators never choose or store customer passwords.
-- Temporary account bans (1 hour to 365 days), permanent account bans, account suspension, and restoring account access.
+- Temporary account bans (1 hour to 365 days), permanent account bans, account suspension, restoring account access, and permanent deletion of customer accounts.\n- Account deletion is PRO_CONTROLLER-only, requires a reason and typing `DELETE`, rejects the signed-in administrator and every account with an administrator role, and records the target Auth user ID in the append-only audit trail. The audit row survives account deletion; database-linked customer records follow their configured foreign-key deletion rules. Confirmation email is attempted after deletion and may fail independently.
 - A mandatory reason for every action. Ban/suspension notices are sent to the affected account's registered email before the Auth restriction is applied. If the email provider rejects the notice, the restriction is not applied.
 - Append-only audit entries recording the administrator, affected account, action, reason, duration, status and email provider delivery ID. Account and financial records are retained.
 
