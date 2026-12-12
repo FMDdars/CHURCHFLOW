@@ -48,8 +48,7 @@ async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: s
     };
   };
   if (!openAiKey && !geminiKey) {
-    console.warn("ChurchFlow AI email providers are not configured; using the deterministic transactional email template.");
-    return fallbackDraft();
+    throw new Error("AI email composition is not configured. Add CHURCHFLOW_OPENAI_API_KEY (or OPENAI_API_KEY) or CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY. No generic template was substituted.");
   }
 
   const systemPrompt = "You are ChurchFlow’s professional customer-communications writer. Compose a complete, natural email tailored to the selected email action and purpose. Return JSON with exactly two string fields: subject and body. The body must read like a real email written by a thoughtful support or product-communications team member, not a form, report, data dump, or merged list of input fields. Start with an appropriate greeting, then write a clear opening that explains why the recipient is being contacted. Weave the supplied reason and confirmed facts into well-formed paragraphs in a logical order; rewrite fragments and ALL-CAPS notes into polished prose while preserving their meaning. Include the timeframe naturally only when supplied. Explain what the information means for the recipient and give a practical next step when the supplied facts support one. Use a tone suited to the action: welcoming for onboarding, reassuring and helpful for support, clear and factual for account/licence notices, and engaging but restrained for product announcements. Do not use labels such as Details:, Reason:, Facts:, or Additional information:. Do not merely repeat the purpose as the opening. Do not invent features, benefits, policies, payment status, promises, dates, deadlines, or actions. If the supplied notes are too brief to support extra claims, write a concise but complete message without adding unsupported details. End courteously as ChurchFlow Support. Do not include a second duplicate signature. Do not mention AI or internal systems. The body is plain text.";
@@ -129,13 +128,11 @@ async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: s
       return parseDraft(raw, "The backup AI email provider");
     } catch (error) {
       console.error("ChurchFlow backup AI email provider could not produce a usable draft:", error instanceof Error ? error.name : "provider error");
-      console.warn("ChurchFlow is using the deterministic transactional email template because AI composition failed.");
-      return fallbackDraft();
+      throw new Error("AI email composition failed with both configured providers. No generic template was substituted.");
     }
   }
 
-  console.warn("ChurchFlow is using the deterministic transactional email template because no AI email provider is configured or the primary provider failed.");
-  return fallbackDraft();
+  throw new Error("AI email composition failed: " + primaryFailure + ". Configure or restore the AI provider before generating this email. No generic template was substituted.");
 }
 function buildAccountStatusNotice(input: { actionLabel: string; recipientName?: string; reason: string; timeframe: string; facts: string }): { subject: string; body: string } {
   const name = String(input.recipientName || "ChurchFlow customer").trim().slice(0, 160) || "ChurchFlow customer";
