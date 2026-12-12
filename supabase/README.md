@@ -17,7 +17,7 @@ The public website is hosted on GitHub Pages. It is static hosting; passwords, p
 
 The payment processor account, business verification and payout accounts must be owned and managed by an eligible adult or authorised business owner. Start with Flutterwave test mode. Do not enable live keys until the business owner has completed the provider's approval process.
 
-A Nigerian business's ability to accept and settle NGN and USD depends on merchant eligibility and current Flutterwave terms. Confirm USD availability before advertising USD checkout.
+ChurchFlow Pro checkout is NGN-only. USD pricing and checkout are not offered because the connected Flutterwave merchant account does not support USD payments.
 
 ## 1. Supabase project and migrations
 
@@ -113,34 +113,29 @@ Supabase Auth confirmation and password-reset messages remain security-managed S
 
 ### Price catalogue
 
-Prices use the smallest currency unit: kobo for NGN and cents for USD. An authorised business owner must approve every amount and verify merchant currency support before enabling it. Zero amounts and disabled plans are placeholders, not sale prices.
+Prices use the smallest currency unit (kobo for NGN). An authorised business owner must approve every amount before enabling it. Zero amounts and disabled plans are placeholders, not sale prices.
 
 The approved ChurchFlow Pro price schedule is:
 
-| Plan | NGN | USD |
-|---|---:|---:|
-| Monthly | ₦4,500 | $6.99 |
-| Annual | ₦45,000 | $69.99 |
-| Lifetime | ₦125,000 | $179.00 |
+| Plan | NGN |
+|---|---:|
+| Monthly | ₦4,500 |
+| Annual | ₦45,000 |
+| Lifetime | ₦125,000 |
 
 Use this exact JSON as the value of the Supabase Edge Function secret `CHURCHFLOW_PRO_PRICE_CATALOG`. Amounts are stored in kobo/cents:
 
 ```json
 {
   "NGN": {
-    "monthly": { "amountMinor": 450000, "displayPrice": "₦4,500", "flutterwaveEnabled": false },
-    "annual": { "amountMinor": 4500000, "displayPrice": "₦45,000", "flutterwaveEnabled": false },
-    "lifetime": { "amountMinor": 12500000, "displayPrice": "₦125,000", "flutterwaveEnabled": false }
-  },
-  "USD": {
-    "monthly": { "amountMinor": 699, "displayPrice": "$6.99", "flutterwaveEnabled": false },
-    "annual": { "amountMinor": 6999, "displayPrice": "$69.99", "flutterwaveEnabled": false },
-    "lifetime": { "amountMinor": 17900, "displayPrice": "$179.00", "flutterwaveEnabled": false }
+    "monthly": { "amountMinor": 450000, "displayPrice": "₦4,500", "flutterwaveEnabled": true },
+    "annual": { "amountMinor": 4500000, "displayPrice": "₦45,000", "flutterwaveEnabled": true },
+    "lifetime": { "amountMinor": 12500000, "displayPrice": "₦125,000", "flutterwaveEnabled": true }
   }
 }
 ```
 
-Keep `flutterwaveEnabled` false until the authorised merchant administrator has confirmed that the Flutterwave account can accept and settle the corresponding currency and completed test-mode checkout and webhook verification. Enable each plan/currency pair only after those checks. The displayed prices are approved, but this does not itself activate live payments.
+Keep each `flutterwaveEnabled` flag aligned with the merchant administrator’s approved NGN plans. The production catalogue is configured separately in Supabase Edge Function secrets; updating this documentation does not change production settings.
 
 ChurchFlow Pro currently uses one-time Flutterwave payments. Monthly and annual access periods are 30 and 365 days; customers renew manually. Do not describe these as automatically recurring subscriptions.
 
@@ -150,11 +145,11 @@ The public account page is `website/account.html`. The public browser config is 
 
 Before accepting payments:
 
-1. The authorised business owner configures the Flutterwave merchant account and confirms NGN/USD acceptance and settlement.
+1. The authorised business owner configures the Flutterwave merchant account and confirms NGN acceptance and settlement.
 2. Add the Flutterwave test secret and webhook secret hash to Supabase.
 3. Configure the payment webhook URL as `https://owbmfwnkkcrkeaxetktc.supabase.co/functions/v1/flutterwave-webhook`.
 4. Configure the refund webhook URL as `https://owbmfwnkkcrkeaxetktc.supabase.co/functions/v1/flutterwave-refund-webhook` and enable V3 refund notifications.
-5. Configure only approved test catalogue entries supported by the merchant account.
+5. Configure only approved NGN test catalogue entries supported by the merchant account.
 6. Test successful and failed purchases, webhook signature rejection, webhook retries/duplicate events, amount/currency mismatches, user/order matching, entitlement activation, expiry, device limits, signed-download expiry, partial refunds and full refunds.
 7. Confirm the website can retrieve the active entitlement, request a signed private download and verify every downloaded chunk.
 
