@@ -33,7 +33,7 @@ Do not reuse the Google client secret as either encryption or internal API key. 
 5. Sign in to that account at `https://fmddars.github.io/CHURCHFLOW/account.html`.
 6. Open `https://fmddars.github.io/CHURCHFLOW/gmail-connect.html` and choose **Connect automated sender**.
 7. On Google's page, choose `support.churchflow@gmail.com` and approve the Gmail send permission.
-7. The callback verifies the signed, one-use state, checks the returned Gmail account, encrypts the refresh token with AES-256-GCM and stores it in a table inaccessible to anon/authenticated roles.
+8. The callback verifies the signed, one-use state, checks the returned Gmail account, encrypts the refresh token with AES-256-GCM and stores it in a table inaccessible to anon/authenticated roles.
 
 All application-generated transactional messages try the connected support.churchflow@gmail.com Gmail mailbox first. If Gmail is unavailable or rejects delivery, the shared dispatcher falls back to the configured Resend sender. Supabase Auth verification and password-reset messages remain separately controlled by Auth SMTP.
 
