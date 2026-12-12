@@ -9,7 +9,6 @@ const dashboardPanel = document.getElementById("dashboardPanel");
 const signupForm = document.getElementById("signupForm");
 const loginForm = document.getElementById("loginForm");
 const planGrid = document.getElementById("planGrid");
-const currencySelect = document.getElementById("currencySelect");
 let supabase = null;
 let currentUser = null;
 let prices = {};
@@ -114,8 +113,8 @@ async function loadPrices() {
 }
 
 function renderPlans() {
-  const currency = currencySelect.value;
-  const currencyPlans = prices[currency] || {};
+  const currency = "NGN";
+  const currencyPlans = prices.NGN || {};
   const definitions = [
     { id: "monthly", title: "Monthly Pro", note: "30 days of ChurchFlow Pro access." },
     { id: "annual", title: "Annual Pro", note: "365 days of ChurchFlow Pro access.", featured: true },
@@ -607,7 +606,6 @@ document.getElementById("signOut").addEventListener("click", async () => {
   showNotice("You have signed out.");
 });
 
-currencySelect.addEventListener("change", renderPlans);
 
 document.getElementById("downloadPro").addEventListener("click", async () => {
   const button = document.getElementById("downloadPro");
