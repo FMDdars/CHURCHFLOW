@@ -277,7 +277,8 @@ async function importBackground() {
   const videoTypes = ['.mp4', '.webm'];
   if (![...imageTypes, ...videoTypes].includes(extension)) throw new Error('Choose a PNG, JPG, WEBP, GIF, MP4 or WEBM file.');
   const stat = await fsp.stat(source);
-  if (stat.size > 50 * 1024 * 1024) throw new Error('The selected background is larger than 300 MB.');
+  const MAX_BACKGROUND_BYTES = 1024 * 1024 * 1024;
+  if (stat.size > MAX_BACKGROUND_BYTES) throw new Error('The selected background is larger than 1 GB.');
   const directory = backgroundRoot();
   await fsp.mkdir(directory, { recursive: true });
   const target = path.join(directory, `${crypto.randomUUID()}${extension}`);
