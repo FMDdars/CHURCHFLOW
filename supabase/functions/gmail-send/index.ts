@@ -16,6 +16,15 @@ const decodeEncryptionKey = (value: string) => {
 };
 const b64url = (value: string) => btoa(unescape(encodeURIComponent(value))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 
+const brandEmailHtml = (html: string) => {
+  if (html.includes("CHURCHFLOW MONOGRAM")) return html;
+  const logo = '<div style="text-align:center;padding:26px 0 18px"><img src="https://fmddars.github.io/CHURCHFLOW/assets/CHURCHFLOW%20MONOGRAM.svg" width="72" height="72" alt="ChurchFlow" style="display:inline-block;width:72px;height:72px;border:0;outline:none;text-decoration:none" /></div>';
+  if (/<body\\b[^>]*>/i.test(html)) {
+    return html.replace(/<body\\b[^>]*>/i, (body) => body + logo);
+  }
+  return '<!doctype html><html><body style="margin:0;background:#f4f6fb;font-family:Arial,sans-serif;color:#172033">' + logo + html + '</body></html>';
+};
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed.", safe_to_fallback: true }, 405);
   const internalKey = Deno.env.get("GMAIL_INTERNAL_API_KEY") || "";
