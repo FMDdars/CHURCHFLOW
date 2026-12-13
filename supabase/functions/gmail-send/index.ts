@@ -37,10 +37,10 @@ Deno.serve(async (req) => {
 
     stage = "request_validation";
     const body = await req.json();
-    const to = String(body.to || "").trim(), subject = String(body.subject || "").replace(/[\\r\\n]+/g, " ").trim(), html = String(body.html || "");
+    const to = String(body.to || "").trim(), subject = String(body.subject || "").replace(/[\r\n]+/g, " ").trim(), html = String(body.html || "");
     const replyTo = String(body.reply_to || "").trim();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(to) || subject.length < 1 || subject.length > 180 || html.length > 50000 || !html) return json({ error: "Invalid email content.", safe_to_fallback: true }, 400);
-    if (replyTo && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(replyTo)) return json({ error: "Invalid reply-to address.", safe_to_fallback: true }, 400);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || subject.length < 1 || subject.length > 180 || html.length > 50000 || !html) return json({ error: "Invalid email content.", safe_to_fallback: true }, 400);
+    if (replyTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo)) return json({ error: "Invalid reply-to address.", safe_to_fallback: true }, 400);
 
     stage = "gmail_connection_lookup";
     const admin = createClient(url, service, { auth: { persistSession: false } });
@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
     stage = "gmail_message_build";
     const headers = ["To: " + to, "From: " + connection.connected_email, "Subject: " + subject, "MIME-Version: 1.0", "Content-Type: text/html; charset=UTF-8"];
     if (replyTo) headers.push("Reply-To: " + replyTo);
-    const raw = b64url(headers.join("\\r\\n") + "\\r\\n\\r\\n" + html);
+    const raw = b64url(headers.join("\r\n") + "\r\n\r\n" + html);
 
     stage = "gmail_api_send";
     const sendResponse = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
