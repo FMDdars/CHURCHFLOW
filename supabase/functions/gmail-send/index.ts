@@ -16,6 +16,13 @@ const decodeEncryptionKey = (value: string) => {
 };
 const b64url = (value: string) => btoa(unescape(encodeURIComponent(value))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 
+const withChurchFlowBranding = (content: string) => {
+  if (content.includes("data-churchflow-email-brand")) return content;
+  const logo = '<div data-churchflow-email-brand="true" style="text-align:center;padding:24px 0 18px"><img src="https://fmddars.github.io/CHURCHFLOW/assets/CHURCHFLOW%20MONOGRAM.svg" width="68" height="68" alt="ChurchFlow" style="display:block;width:68px;height:68px;margin:0 auto;border:0" /></div>';
+  if (/<body\\b[^>]*>/i.test(content)) return content.replace(/<body\\b[^>]*>/i, (tag) => tag + logo);
+  return '<!doctype html><html><body style="margin:0;font-family:Arial,sans-serif;color:#172033">' + logo + content + '</body></html>';
+};
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed.", safe_to_fallback: true }, 405);
   const internalKey = Deno.env.get("GMAIL_INTERNAL_API_KEY") || "";
@@ -37,7 +44,7 @@ Deno.serve(async (req) => {
 
     stage = "request_validation";
     const body = await req.json();
-    const to = String(body.to || "").trim(), subject = String(body.subject || "").replace(/[\r\n]+/g, " ").trim(), html = String(body.html || "");
+    const to = String(body.to || "").trim(), subject = String(body.subject || "").replace(/[\r\n]+/g, " ").trim(), html = withChurchFlowBranding(String(body.html || ""));
     const replyTo = String(body.reply_to || "").trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || subject.length < 1 || subject.length > 180 || html.length > 50000 || !html) return json({ error: "Invalid email content.", safe_to_fallback: true }, 400);
     if (replyTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo)) return json({ error: "Invalid reply-to address.", safe_to_fallback: true }, 400);
