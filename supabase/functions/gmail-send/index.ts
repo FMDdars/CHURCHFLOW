@@ -2,6 +2,18 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const fromB64 = (value: string) => Uint8Array.from(atob(value), c => c.charCodeAt(0));
+const decodeEncryptionKey = (value: string) => {
+  const normalized = value.trim();
+  if (/^[0-9a-fA-F]{64}$/.test(normalized)) {
+    return Uint8Array.from(normalized.match(/.{2}/g)!, byte => parseInt(byte, 16));
+  }
+  const base64url = normalized.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/g, "");
+  if (!/^[A-Za-z0-9+/]*$/.test(base64url) || base64url.length % 4 === 1) {
+    throw new Error("Invalid Gmail token encryption key encoding.");
+  }
+  const decoded = atob(base64url + "=".repeat((4 - base64url.length % 4) % 4));
+  return Uint8Array.from(decoded, c => c.charCodeAt(0));
+};
 const b64url = (value: string) => btoa(unescape(encodeURIComponent(value))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 
 Deno.serve(async (req) => {
@@ -25,10 +37,10 @@ Deno.serve(async (req) => {
 
     stage = "request_validation";
     const body = await req.json();
-    const to = String(body.to || "").trim(), subject = String(body.subject || "").replace(/[\r\n]+/g, " ").trim(), html = String(body.html || "");
+    const to = String(body.to || "").trim(), subject = String(body.subject || "").replace(/[\\r\\n]+/g, " ").trim(), html = String(body.html || "");
     const replyTo = String(body.reply_to || "").trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || subject.length < 1 || subject.length > 180 || html.length > 50000 || !html) return json({ error: "Invalid email content.", safe_to_fallback: true }, 400);
-    if (replyTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo)) return json({ error: "Invalid reply-to address.", safe_to_fallback: true }, 400);
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(to) || subject.length < 1 || subject.length > 180 || html.length > 50000 || !html) return json({ error: "Invalid email content.", safe_to_fallback: true }, 400);
+    if (replyTo && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(replyTo)) return json({ error: "Invalid reply-to address.", safe_to_fallback: true }, 400);
 
     stage = "gmail_connection_lookup";
     const admin = createClient(url, service, { auth: { persistSession: false } });
@@ -36,7 +48,9 @@ Deno.serve(async (req) => {
     if (error || !connection) return json({ error: "ChurchFlow Gmail has not been connected yet.", safe_to_fallback: true }, 503);
 
     stage = "refresh_token_decryption";
-    const aesKey = await crypto.subtle.importKey("raw", fromB64(encryptionKey), "AES-GCM", false, ["decrypt"]);
+    const rawKey = decodeEncryptionKey(encryptionKey);
+    if (rawKey.length !== 32) throw new Error("Gmail token encryption key must decode to exactly 32 bytes.");
+    const aesKey = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["decrypt"]);
     const refreshToken = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(connection.iv) }, aesKey, fromB64(connection.refresh_token_ciphertext)));
 
     stage = "google_access_token_refresh";
@@ -53,7 +67,7 @@ Deno.serve(async (req) => {
     stage = "gmail_message_build";
     const headers = ["To: " + to, "From: " + connection.connected_email, "Subject: " + subject, "MIME-Version: 1.0", "Content-Type: text/html; charset=UTF-8"];
     if (replyTo) headers.push("Reply-To: " + replyTo);
-    const raw = b64url(headers.join("\r\n") + "\r\n\r\n" + html);
+    const raw = b64url(headers.join("\\r\\n") + "\\r\\n\\r\\n" + html);
 
     stage = "gmail_api_send";
     const sendResponse = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
