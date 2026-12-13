@@ -19,7 +19,9 @@ const b64url = (value: string) => btoa(unescape(encodeURIComponent(value))).repl
 const withChurchFlowBranding = (content: string) => {
   if (content.includes("data-churchflow-email-brand")) return content;
   const logo = '<div data-churchflow-email-brand="true" style="text-align:center;padding:24px 0 18px"><img src="https://fmddars.github.io/CHURCHFLOW/assets/CHURCHFLOW%20MONOGRAM.svg" width="68" height="68" alt="ChurchFlow" style="display:block;width:68px;height:68px;margin:0 auto;border:0" /></div>';
-  if (/<body\\b[^>]*>/i.test(content)) return content.replace(/<body\\b[^>]*>/i, (tag) => tag + logo);
+  const bodyStart = content.toLowerCase().indexOf("<body");
+  const bodyEnd = bodyStart >= 0 ? content.indexOf(">", bodyStart) : -1;
+  if (bodyEnd >= 0) return content.slice(0, bodyEnd + 1) + logo + content.slice(bodyEnd + 1);
   return '<!doctype html><html><body style="margin:0;font-family:Arial,sans-serif;color:#172033">' + logo + content + '</body></html>';
 };
 
