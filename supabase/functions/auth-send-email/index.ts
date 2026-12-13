@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
     }
 
     for (const job of jobs) await deliver(job.to, job.subject, job.html, internalKey, supabaseUrl);
-    return new Response(null, { status: 200, headers: { "Cache-Control": "no-store" } });
+    return json({}, 200);
   } catch (error) {
     console.error("ChurchFlow Auth email hook failed:", error instanceof Error ? error.message : "unknown error");
     return json({ error: { http_code: 500, message: "ChurchFlow could not send the authentication email. Please try again later." } }, 500);
