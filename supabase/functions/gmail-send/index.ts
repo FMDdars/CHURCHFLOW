@@ -2,6 +2,18 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const fromB64 = (value: string) => Uint8Array.from(atob(value), c => c.charCodeAt(0));
+const decodeEncryptionKey = (value: string) => {
+  const normalized = value.trim();
+  if (/^[0-9a-fA-F]{64}$/.test(normalized)) {
+    return Uint8Array.from(normalized.match(/.{2}/g)!, byte => parseInt(byte, 16));
+  }
+  const base64url = normalized.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/g, "");
+  if (!/^[A-Za-z0-9+/]*$/.test(base64url) || base64url.length % 4 === 1) {
+    throw new Error("Invalid Gmail token encryption key encoding.");
+  }
+  const decoded = atob(base64url + "=".repeat((4 - base64url.length % 4) % 4));
+  return Uint8Array.from(decoded, c => c.charCodeAt(0));
+};
 const b64url = (value: string) => btoa(unescape(encodeURIComponent(value))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 
 Deno.serve(async (req) => {
@@ -36,7 +48,9 @@ Deno.serve(async (req) => {
     if (error || !connection) return json({ error: "ChurchFlow Gmail has not been connected yet.", safe_to_fallback: true }, 503);
 
     stage = "refresh_token_decryption";
-    const aesKey = await crypto.subtle.importKey("raw", fromB64(encryptionKey), "AES-GCM", false, ["decrypt"]);
+    const rawKey = decodeEncryptionKey(encryptionKey);
+    if (rawKey.length !== 32) throw new Error("Gmail token encryption key must decode to exactly 32 bytes.");
+    const aesKey = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["decrypt"]);
     const refreshToken = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(connection.iv) }, aesKey, fromB64(connection.refresh_token_ciphertext)));
 
     stage = "google_access_token_refresh";
