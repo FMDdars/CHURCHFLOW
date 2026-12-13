@@ -78,7 +78,7 @@ function emailContent(actionType: string, link?: string, otp?: string, extra?: s
   } as Record<string, string>)[actionType] || "This is a security notification about your ChurchFlow account.";
   return {
     subject: heading,
-    html: '<!doctype html><html><body style="margin:0;background:#f4f6fb;font-family:Arial,sans-serif;color:#172033"><div style="max-width:560px;margin:32px auto;padding:32px;background:#fff;border-radius:14px"><p style="color:#2563eb;font-weight:700;letter-spacing:1px">CHURCHFLOW</p><h2>' + heading + '</h2><p>' + intro + '</p>' + button + code + details + '<p style="font-size:13px;color:#64748b">If you did not request this, you can ignore this email. For help, contact churchflow.support@gmail.com.</p><p style="font-size:12px;color:#94a3b8">ChurchFlow · Made for Church Presentations</p></div></body></html>',
+    html: '<!doctype html><html><body style="margin:0;background:#f4f6fb;font-family:Arial,sans-serif;color:#172033"><div style="max-width:560px;margin:32px auto;padding:32px;background:#fff;border-radius:14px"><h2>' + heading + '</h2><p>' + intro + '</p>' + button + code + details + '<p style="font-size:13px;color:#64748b">If you did not request this, you can ignore this email. For help, contact churchflow.support@gmail.com.</p><p style="font-size:12px;color:#94a3b8">ChurchFlow · Made for Church Presentations</p></div></body></html>',
   };
 }
 
