@@ -49,7 +49,7 @@ export async function sendChurchFlowTransactionalEmail(input: {
     const reason = safeProviderMessage(result.error);
     if (result.safe_to_fallback !== true) {
       console.error("Gmail outcome not confirmed safe for failover:", response.status, reason);
-      throw new Error("Gmail did not confirm whether the message was sent (HTTP " + response.status + "). Backups were stopped to prevent duplicates. Check Gmail logs before retrying.");
+      throw new Error("Gmail did not confirm whether the message was sent (HTTP " + response.status + "). " + reason + " Backups were stopped to prevent duplicates. Check Gmail logs before retrying.");
     }
     failures.push("Gmail: rejected (HTTP " + response.status + "): " + reason);
   }
