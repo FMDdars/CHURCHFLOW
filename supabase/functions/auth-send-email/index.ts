@@ -26,17 +26,17 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 }[char] || char));
 
-function actionUrl(data: EmailData, tokenHash: string, actionType: string) {
-  if (!data.site_url || !data.redirect_to) throw new Error("Auth email link metadata is incomplete.");
-  const site = new URL(data.site_url);
-  if (site.protocol !== "https:" || site.hostname !== "owbmfwnkkcrkeaxetktc.supabase.co") {
-    throw new Error("Unexpected Supabase Auth site URL.");
+function actionUrl(data: EmailData, tokenHash: string, actionType: string, supabaseUrl: string) {
+  if (!data.redirect_to) throw new Error("Auth email redirect metadata is incomplete.");
+  const authOrigin = new URL(supabaseUrl);
+  if (authOrigin.protocol !== "https:") {
+    throw new Error("Supabase Auth URL must use HTTPS.");
   }
   const redirect = new URL(data.redirect_to);
   if (redirect.protocol !== "https:" && redirect.hostname !== "localhost") {
     throw new Error("Auth redirect URL must use HTTPS.");
   }
-  const url = new URL("/auth/v1/verify", site);
+  const url = new URL("/auth/v1/verify", authOrigin);
   url.searchParams.set("token", tokenHash);
   url.searchParams.set("type", actionType);
   url.searchParams.set("redirect_to", redirect.toString());
@@ -118,7 +118,7 @@ Deno.serve(async (req) => {
     const action = data.email_action_type;
     const jobs: Array<{ to: string; subject: string; html: string }> = [];
     const addLinkEmail = (to: string, tokenHash: string, type: string, otp?: string) => {
-      const link = actionUrl(data, tokenHash, type);
+      const link = actionUrl(data, tokenHash, type, supabaseUrl);
       const content = emailContent(action, link, otp);
       jobs.push({ to, ...content });
     };
