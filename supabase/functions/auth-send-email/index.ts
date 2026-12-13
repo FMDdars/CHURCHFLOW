@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
       jobs.push({ to, ...content });
     };
 
-    if (action === "email_change" && data.token_hash_new && data.token_new && user.email) {
+    if (action === "email_change" && data.token_hash_new && data.token_new && data.token_hash && user.email) {
       addLinkEmail(user.email, data.token_hash_new, action, data.token);
       const newAddress = user.new_email;
       if (newAddress) addLinkEmail(newAddress, data.token_hash, action, data.token_new);
