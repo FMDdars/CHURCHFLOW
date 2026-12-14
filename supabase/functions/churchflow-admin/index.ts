@@ -440,7 +440,7 @@ Deno.serve(async (req) => {
         recipientName: String(target.user.user_metadata?.full_name || target.user.user_metadata?.name || "ChurchFlow customer"),
         reason,
         timeframe,
-        facts: "This message is sent before the account access change is applied. New account status: " + status + ". " + (expiresAt ? "Scheduled expiry (UTC): " + expiresAt + "." : status === "active" ? "No restriction remains." : "There is no automatic expiry; an authorised administrator must review or restore access."),
+        facts: "The account access change will take effect after this notice is sent. " + (expiresAt ? "The temporary restriction is scheduled to end on " + expiresAt + " UTC." : status === "active" ? "Your account access has been restored." : "This restriction has no automatic end date and must be reviewed or restored by an authorised administrator."),
       });
       mailResult = await sendChurchFlowEmail(target.user.email, notice.subject, notice.body);
     } catch (error) { return reply({ error: (error instanceof Error ? error.message : "Customer notice could not be delivered.") + " No account restriction was applied." }, 502); }
