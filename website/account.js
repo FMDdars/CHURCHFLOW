@@ -11,6 +11,7 @@ const loginForm = document.getElementById("loginForm");
 const verificationForm = document.getElementById("verificationForm");
 const verificationEmail = document.getElementById("verificationEmail");
 const verificationCode = document.getElementById("verificationCode");
+const openVerificationForm = document.getElementById("openVerificationForm");
 const planGrid = document.getElementById("planGrid");
 let supabase = null;
 let currentUser = null;
@@ -94,12 +95,26 @@ function setAuthTab(tab) {
   signupForm.hidden = !signup;
   loginForm.hidden = signup;
   if (verificationForm) verificationForm.hidden = true;
+  if (openVerificationForm) openVerificationForm.hidden = false;
   document.getElementById("showSignup").classList.toggle("active", signup);
   document.getElementById("showLogin").classList.toggle("active", !signup);
 }
 
 document.getElementById("showSignup").addEventListener("click", () => setAuthTab("signup"));
 document.getElementById("showLogin").addEventListener("click", () => setAuthTab("login"));
+
+openVerificationForm?.addEventListener("click", () => {
+  const activeEmail = document.getElementById("loginEmail")?.value.trim()
+    || document.getElementById("signupEmail")?.value.trim() || "";
+  verificationEmail.value = activeEmail;
+  signupForm.hidden = true;
+  loginForm.hidden = true;
+  verificationForm.hidden = false;
+  openVerificationForm.hidden = true;
+  document.getElementById("showSignup").classList.remove("active");
+  document.getElementById("showLogin").classList.add("active");
+  verificationCode.focus();
+});
 
 function formatPrice(currency, minor) {
   return new Intl.NumberFormat(undefined, {
@@ -575,6 +590,7 @@ signupForm.addEventListener("submit", async (event) => {
     signupForm.hidden = true;
     loginForm.hidden = true;
     verificationForm.hidden = false;
+    openVerificationForm.hidden = true;
     document.getElementById("showSignup").classList.remove("active");
     document.getElementById("showLogin").classList.add("active");
     verificationCode.focus();
@@ -632,6 +648,7 @@ loginForm.addEventListener("submit", async (event) => {
       signupForm.hidden = true;
       loginForm.hidden = true;
       verificationForm.hidden = false;
+      openVerificationForm.hidden = true;
       showNotice("This email address still needs confirmation. Enter the 8-digit code from your email or request a new one.", "warning");
       return;
     }
