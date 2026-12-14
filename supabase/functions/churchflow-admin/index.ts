@@ -565,6 +565,37 @@ Deno.serve(async (req) => {
     } catch (error) { return reply({ error: error instanceof Error ? error.message : "Email could not be sent." }, 502); }
   }
 
+
+  if (action === "delete-account") {
+    if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can permanently delete customer accounts." }, 403);
+    const targetUserId = String(body.userId || "");
+    const reason = String(body.reason || "").trim();
+    if (!/^[0-9a-f-]{36}$/i.test(targetUserId)) return reply({ error: "Choose a valid account." }, 400);
+    if (targetUserId === authData.user.id) return reply({ error: "You cannot delete the account you are currently using from the Admin Dashboard. Use the account page instead." }, 409);
+    if (!reason || reason.length > 2000) return reply({ error: "A reason of no more than 2,000 characters is required." }, 400);
+    const { data: target, error: targetError } = await admin.auth.admin.getUserById(targetUserId);
+    if (targetError || !target?.user) return reply({ error: "The selected account no longer exists." }, 404);
+    const { data: ownedTeams, error: teamError } = await admin.from("church_teams").select("id").eq("owner_user_id", targetUserId).limit(1);
+    if (teamError) return reply({ error: "Team ownership could not be checked. No account was deleted." }, 503);
+    if (ownedTeams?.length) return reply({ error: "This account owns a Church Team. Transfer team ownership to another member before deleting this account." }, 409);
+    const { data: targetRole, error: targetRoleError } = await admin.from("churchflow_admin_roles").select("role").eq("user_id", targetUserId).maybeSingle();
+    if (targetRoleError) return reply({ error: "Administrator access could not be checked. No account was deleted." }, 503);
+    if (targetRole?.role === "PRO_CONTROLLER") {
+      const { count, error: countError } = await admin.from("churchflow_admin_roles").select("user_id", { count: "exact", head: true }).eq("role", "PRO_CONTROLLER");
+      if (countError || (count || 0) <= 1) return reply({ error: "The last PRO CONTROLLER account is protected and cannot be deleted." }, 409);
+    }
+    const targetEmail = String(target.user.email || "");
+    const { error: deleteError } = await admin.auth.admin.deleteUser(targetUserId);
+    if (deleteError) return reply({ error: "The account could not be deleted. " + deleteError.message }, 500);
+    const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({
+      actor_user_id: authData.user.id, actor_email: authData.user.email || null,
+      affected_user_id: null, affected_email: targetEmail || null,
+      action: "admin-delete-account", reason, previous_status: "existing", new_status: "deleted",
+    });
+    if (auditError) return reply({ deleted: true, email: targetEmail, warning: "The account was deleted, but the audit record could not be saved. Review the administration logs." }, 200);
+    return reply({ deleted: true, email: targetEmail });
+  }
+
   if (action !== "dashboard") return reply({ error: "Unsupported administration action." }, 400);
 
   const [{ data: entitlements, error: entitlementError }, { count: deviceCount, error: deviceError }, { data: adminRoles, error: rolesError }] = await Promise.all([
