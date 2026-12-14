@@ -24,6 +24,16 @@ alter table public.churchflow_admin_audit_log
   add column if not exists actor_email text,
   add column if not exists affected_email text;
 
+-- Snapshot identities on historical audit rows before Auth-user references are nulled.
+update public.churchflow_admin_audit_log log
+set actor_email = users.email
+from auth.users users
+where log.actor_user_id = users.id and log.actor_email is null;
+update public.churchflow_admin_audit_log log
+set affected_email = users.email
+from auth.users users
+where log.affected_user_id = users.id and log.affected_email is null;
+
 alter table public.church_team_invitations
   alter column invited_by drop not null;
 alter table public.church_team_invitations
