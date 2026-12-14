@@ -13,7 +13,7 @@ const required = [
   ['Scripture module loaded by app', html.includes('src/scripture-display.js')],
   ['offline local Bible persistence', moduleSource.includes('indexedDB.open(DB_NAME, 1)')],
   ['Bible schema validation', moduleSource.includes('function validBible(value)')],
-  ['source and translation metadata', moduleSource.includes('translation: String(passage.translation') && moduleSource.includes('source: String(passage.source')],
+  ['source and translation metadata', app.includes('translation: String(passage.translation') && app.includes('source: String(passage.source')],
   ['service order event integration', app.includes("churchflow:add-scripture-to-service")],
   ['Scripture slide output support', app.includes("item?.type==='scripture'?8")],
   ['no default Bible text bundled', !moduleSource.includes('In the beginning God created')]
