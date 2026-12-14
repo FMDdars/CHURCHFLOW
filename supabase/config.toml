@@ -50,5 +50,5 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.scripture-service]
-# Public Scripture lookup proxy; provider key remains server-side.
+# Public no-key Scripture lookup proxy; it does not require a provider credential.
 verify_jwt = false
