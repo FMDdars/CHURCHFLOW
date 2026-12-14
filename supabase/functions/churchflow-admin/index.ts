@@ -242,9 +242,26 @@ Deno.serve(async (req) => {
       if (inviteError || !inviteLink?.user || !actionLink) return reply({ error: inviteError?.message || "Administrator invitation link could not be generated." }, 502);
       let invitedEmail: any;
       try {
-        const draft = await composeChurchFlowEmail({ purpose: "Invite a person to join the ChurchFlow administration team. Clearly explain the assigned role and the permissions described, and tell them to use the secure invitation link.", recipientName: email, reason, timeframe: "Invitation link expiry is controlled by the ChurchFlow account security settings.", facts: "Administrator role: " + nextRole + ". Secure invitation link: " + actionLink + ". The invitee must verify their email and complete the invitation." });
-        invitedEmail = await sendChurchFlowEmail(email, "ChurchFlow administrator invitation · " + nextRole + " · " + draft.subject, draft.body + "\\n\\nAccept your invitation securely: " + actionLink);
-      } catch (error) { return reply({ error: (error instanceof Error ? error.message : "AI invitation email failed.") + " Administrator access was not assigned." }, 502); }
+        const subject = "You are invited to ChurchFlow administration · " + nextRole;
+        const bodyText = [
+          "Hello,", "",
+          "You have been invited to join the ChurchFlow administration team.", "",
+          "Your assigned role is " + nextRole + ".",
+          nextRole === "CONTROLLER"
+            ? "This role provides the customer account and licence oversight permissions selected by the platform owner."
+            : "This role provides the account-directory access selected by the platform owner.",
+          "", "Reason for this invitation: " + reason, "",
+          "To securely accept your invitation and set up your access, use this personal invitation link:",
+          actionLink, "",
+          "This link is issued by ChurchFlow account security and expires according to the configured invitation policy. Do not forward it to anyone else.", "",
+          "If you were not expecting this invitation, you can ignore this email and contact ChurchFlow Support at support.churchflow@gmail.com.", "",
+          "ChurchFlow Support",
+        ].join("\\n");
+        invitedEmail = await sendChurchFlowEmail(email, subject, bodyText);
+      } catch (error) {
+        console.error("ChurchFlow administrator invitation delivery failed:", error instanceof Error ? error.message : "unknown error");
+        return reply({ error: "The secure invitation was created, but the invitation email could not be delivered. Check the configured Gmail/Mailjet sender and Edge Function logs before retrying." }, 502);
+      }
       const invited = inviteLink;
       const requested = body.permissions && typeof body.permissions === "object" ? body.permissions as Record<string, unknown> : {};
       const nextPermissions = {
