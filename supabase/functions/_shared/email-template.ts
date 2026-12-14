@@ -29,7 +29,7 @@ export function renderChurchFlowEmail(input: ChurchFlowEmailTemplateInput): stri
   const preheader = input.preheader
     ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">' + escapeChurchFlowEmailHtml(input.preheader) + "</div>"
     : "";
-  const logo = "https://fmddars.github.io/CHURCHFLOW/assets/CHURCHFLOW%20MONOGRAM.svg";
+  const logo = "https://fmddars.github.io/CHURCHFLOW/assets/churchflow.png";
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + heading + '</title></head>' +
     '<body style="margin:0;padding:0;background:#f4f6fb;font-family:Arial,Helvetica,sans-serif;color:#172033">' + preheader +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background:#f4f6fb"><tr><td align="center" style="padding:28px 14px">' +
