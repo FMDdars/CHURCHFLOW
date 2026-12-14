@@ -164,7 +164,7 @@
     referenceInput?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); findPassage(); } });
     findReference?.addEventListener('click', findPassage);
     bookSelect?.addEventListener('change', () => {
-      activeBook = bible?.books[Number(bookSelect.value)] || null;
+      activeBook = bookSelect.value === '' ? null : (bible?.books[Number(bookSelect.value)] || null);
       chapterSelect.replaceChildren();
       option(chapterSelect, 'Choose chapter', '');
       (activeBook?.chapters || []).forEach((_, index) => option(chapterSelect, String(index + 1), index + 1));
