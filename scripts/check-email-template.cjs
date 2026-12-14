@@ -6,6 +6,7 @@ const template = read("supabase/functions/_shared/email-template.ts");
 const delivery = read("supabase/functions/_shared/email-delivery.ts");
 const auth = read("supabase/functions/auth-send-email/index.ts");
 const gmail = read("supabase/functions/gmail-send/index.ts");
+const admin = read("supabase/functions/churchflow-admin/index.ts");
 
 const transactionalFunctions = [
   "supabase/functions/churchflow-admin/index.ts",
@@ -27,9 +28,13 @@ assert(delivery.includes('from "./email-template.ts"'), "transactional delivery 
 assert(gmail.includes('from "../_shared/email-template.ts"'), "automated Gmail sender must use the shared Supabase email template");
 assert(gmail.includes("renderChurchFlowEmail({ heading: subject, preheader: subject, contentHtml: suppliedHtml })"), "automated sender must wrap untemplated HTML in the shared template");
 assert(!gmail.includes("multipart/related") && !gmail.includes("Content-ID: <churchflow-logo>") && !gmail.includes("Content-Disposition: inline"), "automated sender must not create a logo MIME attachment");
-assert(gmail.includes("Content-Type: text/html; charset=UTF-8"), "automated sender must send the shared template as HTML");
+assert(gmail.includes("Content-Type: multipart/alternative; boundary="), "automated sender must use multipart/alternative MIME");
+assert(gmail.includes("Content-Type: text/plain; charset=UTF-8") && gmail.includes("Content-Type: text/html; charset=UTF-8"), "automated sender must include plain-text and branded HTML alternatives");
+assert(gmail.includes("Content-Transfer-Encoding: base64") && gmail.includes('"Date: " + new Date().toUTCString()'), "automated sender must safely encode MIME parts and include a Date header");
+assert(gmail.includes("htmlToPlainText(html)") && delivery.includes("body: JSON.stringify({ to, subject, text, html, reply_to: replyTo })"), "Gmail delivery must include a plain-text alternative");
 assert(delivery.includes("churchFlowEmailHtml(text, subject)"), "transactional email subject must become the template heading");
 assert(!delivery.includes("RESEND_API_KEY") && !delivery.includes("api.resend.com"), "Resend must remain disabled; Gmail and Mailjet only");
+assert(admin.includes('const subject = "ChurchFlow account access update";') && admin.includes('"Update: " + input.actionLabel + "."') && !admin.includes("The account action is applied only after this notice is accepted."), "account notices must use a neutral, accurate subject and clear action wording");
 assert(auth.includes('from "../_shared/email-template.ts"'), "Supabase Auth emails must use the shared template");
 assert(auth.includes("renderChurchFlowEmail({ heading, intro, contentHtml, preheader: intro })"), "Auth email actions must be wrapped in the shared template");
 for (const file of transactionalFunctions) {
