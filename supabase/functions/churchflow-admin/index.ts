@@ -20,7 +20,7 @@ async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: s
   const groqKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GROQ_API_KEY") || Deno.env.get("GROQ_API_KEY");
   const claudeKey = Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_CLAUDE_API_KEY") || Deno.env.get("ANTHROPIC_API_KEY");
   if (!openAiKey && !geminiKey && !groqKey && !claudeKey) {
-    throw new Error("AI email composition is not configured. Add CHURCHFLOW_OPENAI_API_KEY (or OPENAI_API_KEY) or CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY. No generic template was substituted.");
+    throw new Error("AI email composition is not configured. Add at least one server-side key for OpenAI, Gemini, Groq or Claude. No generic template was substituted.");
   }
 
   const systemPrompt = "You are ChurchFlow’s professional customer-communications writer. Compose a complete, natural email tailored to the selected email action and purpose. Return JSON with exactly two string fields: subject and body. The body must read like a real email written by a thoughtful support or product-communications team member, not a form, report, data dump, or merged list of input fields. Start with an appropriate greeting, then write a clear opening that explains why the recipient is being contacted. Weave the supplied reason and confirmed facts into well-formed paragraphs in a logical order; rewrite fragments and ALL-CAPS notes into polished prose while preserving their meaning. Include the timeframe naturally only when supplied. Explain what the information means for the recipient and give a practical next step when the supplied facts support one. Use a tone suited to the action: welcoming for onboarding, reassuring and helpful for support, clear and factual for account/licence notices, and engaging but restrained for product announcements. Do not use labels such as Details:, Reason:, Facts:, or Additional information:. Do not merely repeat the purpose as the opening. Do not invent features, benefits, policies, payment status, promises, dates, deadlines, or actions. If the supplied notes are too brief to support extra claims, write a concise but complete message without adding unsupported details. End courteously as ChurchFlow Support. Do not include a second duplicate signature. Do not mention AI or internal systems. The body is plain text.";
@@ -40,6 +40,13 @@ async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: s
     const subject = String(draft?.subject || "").trim().slice(0, 180);
     const body = String(draft?.body || "").trim().slice(0, 12000);
     if (!subject || !body) throw new Error(provider + " returned an incomplete email draft.");
+    if (/^\\s*(details|reason|facts|additional information)\\s*:/im.test(body)) {
+      throw new Error(provider + " returned a field-dump instead of a composed email.");
+    }
+    const roughNotes = [input.reason, input.facts].map((value) => String(value || "").trim()).filter(Boolean);
+    if (roughNotes.some((note) => note.length >= 4 && /^[A-Z0-9\\s!?.,'’()-]+$/.test(note) && body.includes(note))) {
+      throw new Error(provider + " repeated rough notes instead of rewriting them.");
+    }
     return { subject, body };
   };
 
