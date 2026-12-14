@@ -8,6 +8,7 @@ const required = [
   ['general Settings no longer has account/licence section', !html.includes('id="proAccountSettingsSection"') || hub.includes("getElementById('proAccountSettingsSection')?.remove()")],
   ['general Settings no longer has broadcast section', !html.includes('id="broadcastSettingsSection"') || hub.includes("getElementById('broadcastSettingsSection')?.remove()")],
   ['premium controls are parked outside Settings on startup', hub.includes("id = 'proFeatureParking'") && hub.includes("parking.append(node)")],
+  ['Pro Hub runs before general Settings initialise', html.indexOf('src/pro-hub.js') < html.indexOf('src/app.js')],
   ['premium controls stay parked after closing tool dialogs', hub.includes('parking.append(dialog._proMovedContent)')],
   ['account and licence has its own Pro Studio entry', html.includes('data-pro-target="#proAccountAccessPanel"')],
   ['cloud backup has its own Pro Studio entry', html.includes('data-pro-target="#cloudBackupTools"')],
