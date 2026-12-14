@@ -142,6 +142,7 @@
     <details class="settings-section">
       <summary><h3>ChurchFlow account &amp; Pro licence</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
       <div class="settings-section-content"><div class="output-card pro-account-card">
+        <div id="proAccountAccessPanel">
         <div class="output-title"><strong>ChurchFlow Pro</strong><span id="proAccountStatus" class="pro-account-status">Checking…</span></div>
         <p id="proAccountNotice" class="pro-account-notice" aria-live="polite">Checking account status…</p>
         <form id="proSignInForm" class="pro-account-form" autocomplete="on" hidden>
@@ -151,7 +152,8 @@
         </form>
         <div class="pro-account-actions"><button id="proActivateDevice" class="btn btn-primary" type="button" hidden>Activate this computer</button><button id="proSignOut" class="btn btn-subtle" type="button" hidden>Sign out</button></div>
         <p class="muted">Your session is stored using Windows secure credential storage. Device activation requires an active Pro purchase.</p>
-        <div class="cloud-backup-tools">
+        </div>
+        <div id="cloudBackupTools" class="cloud-backup-tools">
           <h4>Encrypted cloud backup</h4>
           <p class="muted">Back up your songs, service plan, imported PowerPoint/PDF files and background media. Backups are encrypted before upload. By default, ChurchFlow does not store your passphrase. If you enable automatic backup, it is encrypted with Windows secure storage on this computer only and is never uploaded. Use the same passphrase to restore on another computer.</p>
           <label for="cloudBackupPassphrase">Backup passphrase</label>
@@ -161,14 +163,14 @@
           <p id="cloudBackupAutoStatus" class="pro-account-notice" aria-live="polite">Automatic backup is off.</p>
           <p id="cloudBackupStatus" class="pro-account-notice" aria-live="polite">Sign in and activate ChurchFlow Pro to use cloud backup.</p>
         </div>
-        <div class="cloud-backup-tools team-media-tools">
+        <div id="teamMediaTools" class="cloud-backup-tools team-media-tools">
           <h4>Share media between church computers</h4>
           <p class="muted">Share PowerPoint, PDF, image and video files with members of your ChurchFlow Pro team. Files are stored privately and can be up to 50 MB each. Team storage limit: 1 GB.</p>
           <div class="pro-account-actions"><button id="teamMediaShare" class="btn btn-primary" type="button" disabled>＋ Share a file</button><button id="teamMediaRefresh" class="btn btn-subtle" type="button" disabled>Refresh library</button><button id="teamMediaFolder" class="btn btn-subtle" type="button">Open downloaded files</button></div>
           <p id="teamMediaStatus" class="pro-account-notice" aria-live="polite">Sign in, activate this computer and use a ChurchFlow Pro team account.</p>
           <div id="teamMediaList" class="team-media-list" aria-live="polite"></div>
         </div>
-        <div class="pro-ai-tools">
+        <div id="proAiTools" class="pro-ai-tools">
           <h4>ChurchFlow AI assistants · Pro</h4>
           <p class="muted">Configure your own OpenAI API key. ChurchFlow encrypts it using this computer's secure storage; it is never sent to ChurchFlow servers or returned to the interface.</p>
           <label class="compact-label">OpenAI API key<input id="proAiApiKey" type="password" autocomplete="new-password" maxlength="512" placeholder="Paste your API key here"></label>
@@ -201,7 +203,7 @@
     <details class="settings-section" open>
       <summary><h3>Display windows</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
       <div class="settings-section-content"><p class="muted">Open a separate output window for each connected screen. Your computer and graphics hardware determine the number of simultaneous displays.</p>
-      <label class="compact-label">Layout for next display<select id="displayOutputMode"><option value="inherit">Match main output (Free)</option><option value="full">Independent full-screen layout (Pro)</option><option value="lower-third">Independent transparent lower-thirds layout (Pro)</option><option value="confidence">Confidence monitor: current, next &amp; notes (Pro)</option></select></label><p id="displayLayoutStatus" class="muted">Additional displays normally mirror the main output. Independent layouts require ChurchFlow Pro.</p><button id="openAnother" class="btn btn-subtle">＋ Open another display</button><section id="displayRoutingPanel" class="display-routing-panel" hidden><h4>Independent content routing</h4><p class="muted">Assign a different song, announcement or presentation to each screen. Screen navigation will not change the main audience output or other screens.</p><div id="displayRoutingList"></div></section></div>
+      <div id="displayProControls" class="output-card"><label class="compact-label">Layout for next display<select id="displayOutputMode"><option value="inherit">Match main output (Free)</option><option value="full">Independent full-screen layout (Pro)</option><option value="lower-third">Independent transparent lower-thirds layout (Pro)</option><option value="confidence">Confidence monitor: current, next &amp; notes (Pro)</option></select></label><p id="displayLayoutStatus" class="muted">Additional displays normally mirror the main output. Independent layouts require ChurchFlow Pro.</p><section id="displayRoutingPanel" class="display-routing-panel" hidden><h4>Independent content routing</h4><p class="muted">Assign a different song, announcement or presentation to each screen. Screen navigation will not change the main audience output or other screens.</p><div id="displayRoutingList"></div></section></div><button id="openAnother" class="btn btn-subtle">＋ Open another display</button>
     </details>
 
     <details class="settings-section">
@@ -300,7 +302,7 @@
         <p class="muted">Scan the QR code with your phone camera while connected to the same trusted church Wi-Fi router as this computer. The code is generated for this session and changes whenever the controller is restarted. Only share it with trusted operators. ChurchFlow listens only on private network addresses; do not use public Wi-Fi.</p>
         <p id="controllerRemoteStatus" class="muted">Wi-Fi access: connect your phone or tablet to the same router as the ChurchFlow computer. The computer may be connected by Wi-Fi or Ethernet.</p>
 
-        <div class="divider"></div>
+        <div id="cloudControllerTools"><div class="divider"></div>
         <div class="output-title"><strong>Internet controller · Pro</strong><span id="cloudControllerPill" class="state-pill pending">Off</span></div>
         <p class="muted">Control this presentation computer from anywhere using the secure ChurchFlow cloud relay. Internet traffic uses HTTPS; this does not expose the local Wi-Fi controller port to the internet.</p>
         <button id="enableCloudController" class="btn btn-primary full" type="button">Enable internet control</button>
@@ -320,7 +322,7 @@
             </div>
           </div>
           <footer class="controller-pair-footer"><a href="https://fmddars.github.io/CHURCHFLOW/remote-controller.html" target="_blank" rel="noreferrer">Open Internet Controller</a><span>Code can be used once. Generate a new code if it expires.</span></footer>
-        </section>
+        </section></div>
 
       </div></div>
     </details>
@@ -343,7 +345,7 @@
         <button id="chooseBackground" class="btn btn-subtle full" type="button">＋ Upload default background</button>
         <button id="removeBackground" class="btn btn-subtle full" type="button" hidden>Remove default background</button>
         <p id="backgroundStatus" class="muted">No default background selected.</p>
-        <div class="background-scheduler" hidden>
+        <div id="backgroundScheduler" class="background-scheduler" hidden>
           <h4>Daily background schedule · Pro</h4>
           <p class="muted">Choose an image or looping video and the local times when it should appear. Overnight time ranges are supported. Schedules run on this computer and are saved locally.</p>
           <div class="background-schedule-times">
@@ -419,22 +421,29 @@
       <button class="pro-hub-card" data-pro-target="#commandCentrePanel" type="button"><span class="pro-hub-icon">◉</span><strong>Command Centre</strong><span>Monitor live output, screens, operators and service progress.</span><em>Open monitoring →</em></button>
       <button class="pro-hub-card" data-pro-target="#serviceAutomationPanel" type="button"><span class="pro-hub-icon">◷</span><strong>Service automation</strong><span>Segment timers, operator cues and service activity.</span><em>Open automation →</em></button>
       <button class="pro-hub-card" data-pro-target="#serviceOrderHistoryPanel" type="button"><span class="pro-hub-icon">↶</span><strong>Service history</strong><span>Review and restore previously prepared service orders.</span><em>Open history →</em></button>
-      <button class="pro-hub-card" data-pro-target="#displayOutputMode" type="button"><span class="pro-hub-icon">▣</span><strong>Multi-screen outputs</strong><span>Independent audience, stage and confidence layouts.</span><em>Manage displays →</em></button>
+      <button class="pro-hub-card" data-pro-target="#proAccountAccessPanel" type="button"><span class="pro-hub-icon">♙</span><strong>Pro account &amp; licence</strong><span>Sign in, activate this computer and manage your ChurchFlow Pro session.</span><em>Manage account →</em></button>
+      <button class="pro-hub-card" data-pro-target="#cloudBackupTools" type="button"><span class="pro-hub-icon">☁</span><strong>Cloud backup</strong><span>Back up and restore your presentation library securely.</span><em>Manage backups →</em></button>
+      <button class="pro-hub-card" data-pro-target="#teamMediaTools" type="button"><span class="pro-hub-icon">⇧</span><strong>Team media library</strong><span>Share presentation files with your ChurchFlow Pro team.</span><em>Open shared media →</em></button>
+      <button class="pro-hub-card" data-pro-target="#proAiTools" type="button"><span class="pro-hub-icon">✧</span><strong>AI assistants</strong><span>Configure and use the ChurchFlow AI assistants.</span><em>Open AI tools →</em></button>
+      <button class="pro-hub-card" data-pro-target="#proLiveCaptionsPanel" type="button"><span class="pro-hub-icon">≋</span><strong>Live sermon captions</strong><span>Consent-based microphone transcription for live services.</span><em>Open captions →</em></button>
+      <button class="pro-hub-card" data-pro-target="#controllerRoleCodes" type="button"><span class="pro-hub-icon">⌘</span><strong>Operator roles</strong><span>Manage role-specific local controller pairing codes.</span><em>Manage roles →</em></button>
+      <button class="pro-hub-card" data-pro-target="#backgroundScheduler" type="button"><span class="pro-hub-icon">▧</span><strong>Scheduled backgrounds</strong><span>Schedule still or looping video backgrounds by time.</span><em>Manage schedules →</em></button>
+      <button class="pro-hub-card" data-pro-target="#displayProControls" type="button"><span class="pro-hub-icon">▣</span><strong>Multi-screen outputs</strong><span>Independent audience, stage and confidence layouts.</span><em>Manage displays →</em></button>
     </div></section>
     <section class="pro-hub-group"><div class="pro-hub-group-heading"><h3>Media &amp; broadcast</h3><p class="muted">Connect your church production setup</p></div><div class="pro-hub-grid">
       <button class="pro-hub-card" data-pro-target="#ndiCard" type="button"><span class="pro-hub-icon">◌</span><strong>NDI output</strong><span>Configure network video output and check receiver status.</span><em>Configure NDI →</em></button>
       <button class="pro-hub-card" data-pro-target="#obsControlPanel" type="button"><span class="pro-hub-icon">▤</span><strong>OBS &amp; RTMP</strong><span>Connect OBS or configure the standalone streaming studio.</span><em>Open broadcast tools →</em></button>
       <button class="pro-hub-card" data-pro-target="#cameraInputSection" type="button"><span class="pro-hub-icon">▣</span><strong>Camera production</strong><span>Add a camera source and configure the program overlay.</span><em>Configure camera →</em></button>
-      <button class="pro-hub-card" data-pro-target="#enableCloudController" type="button"><span class="pro-hub-icon">⌁</span><strong>Internet controller</strong><span>Pair trusted remote operators over the secure cloud relay.</span><em>Set up remote control →</em></button>
+      <button class="pro-hub-card" data-pro-target="#cloudControllerTools" type="button"><span class="pro-hub-icon">⌁</span><strong>Internet controller</strong><span>Pair trusted remote operators over the secure cloud relay.</span><em>Set up remote control →</em></button>
     </div></section>
     <section class="pro-hub-group"><div class="pro-hub-group-heading"><h3>Creative tools &amp; team</h3><p class="muted">Create, caption and share service content</p></div><div class="pro-hub-grid">
-      <button class="pro-hub-card" data-pro-target=".pro-ai-tools" type="button"><span class="pro-hub-icon">✧</span><strong>AI assistants</strong><span>Slide design, scripture study and song identification support.</span><em>Open AI tools →</em></button>
+      <button class="pro-hub-card" data-pro-target="#proAiTools" type="button"><span class="pro-hub-icon">✧</span><strong>AI assistants</strong><span>Slide design, scripture study and song identification support.</span><em>Open AI tools →</em></button>
       <button class="pro-hub-card" data-pro-target="#proLiveCaptionsPanel" type="button"><span class="pro-hub-icon">≋</span><strong>Live sermon captions</strong><span>Consent-based microphone transcription for live services.</span><em>Open captions →</em></button>
-      <button class="pro-hub-card" data-pro-target=".team-media-tools" type="button"><span class="pro-hub-icon">⇧</span><strong>Team media library</strong><span>Share presentation and media files with your church team.</span><em>Open shared media →</em></button>
-      <button class="pro-hub-card" data-pro-target=".cloud-backup-tools" type="button"><span class="pro-hub-icon">☁</span><strong>Encrypted cloud backup</strong><span>Back up and restore your local ChurchFlow library securely.</span><em>Manage backups →</em></button>
+      <button class="pro-hub-card" data-pro-target="#teamMediaTools" type="button"><span class="pro-hub-icon">⇧</span><strong>Team media library</strong><span>Share presentation and media files with your church team.</span><em>Open shared media →</em></button>
+      <button class="pro-hub-card" data-pro-target="#cloudBackupTools" type="button"><span class="pro-hub-icon">☁</span><strong>Encrypted cloud backup</strong><span>Back up and restore your local ChurchFlow library securely.</span><em>Manage backups →</em></button>
     </div></section>
     <section class="pro-hub-group"><div class="pro-hub-group-heading"><h3>Presentation design</h3><p class="muted">Make every screen fit your service</p></div><div class="pro-hub-grid">
-      <button class="pro-hub-card" data-pro-target=".background-scheduler" type="button"><span class="pro-hub-icon">▧</span><strong>Scheduled backgrounds</strong><span>Schedule still or looping video backgrounds by time.</span><em>Manage schedules →</em></button>
+      <button class="pro-hub-card" data-pro-target="#backgroundScheduler" type="button"><span class="pro-hub-icon">▧</span><strong>Scheduled backgrounds</strong><span>Schedule still or looping video backgrounds by time.</span><em>Manage schedules →</em></button>
       <button class="pro-hub-card" data-pro-target="#churchBrandingPanel" type="button"><span class="pro-hub-icon">✦</span><strong>Church branding</strong><span>Apply your church identity to announcement slides.</span><em>Configure branding →</em></button>
     </div></section>
     <p class="pro-hub-footnote">Some tools require an active Pro licence, an internet connection, or separately configured services such as OBS, NDI or an AI provider. Open a tool to see its access status and setup requirements.</p>
