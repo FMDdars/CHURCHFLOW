@@ -657,6 +657,9 @@ window.setInterval(refreshCommandCentre, 2500);
 
 function render() {
   renderLibrary(); renderService();
+  const mediaControls=$('#mediaPlaybackControls');
+  if(mediaControls)mediaControls.hidden=!(liveItem?.type==='media'&&liveItem.mediaType==='video'&&!liveBlank&&!liveCleared);
+  if(mediaControls&&liveItem?.type==='media'){ $('#mediaMute').checked=Boolean(liveItem.muted); $('#mediaLoop').checked=liveItem.loop!==false; $('#mediaPlayPause').textContent=liveItem.paused?'Play':'Pause'; }
   const item = current(); const count = item ? slides(item).length : 0;
   $('#previewItemTitle').textContent = item?.title || '';
   $('#previewItemTitle').hidden = !item?.title;
@@ -960,9 +963,10 @@ function startBackgroundRefreshLoop(){
  const cameraOverlay=Boolean(cameraStream&&data.camera?.overlay);
  const directVideo=Boolean(liveItem?.type==='media'&&liveItem.mediaType==='video');
  const shouldRun=Boolean(videoUrl||cameraOverlay||directVideo);
- if(!shouldRun){if(backgroundRefreshTimer)clearInterval(backgroundRefreshTimer);backgroundRefreshTimer=null;backgroundRefreshUrl='';if(video?.src){video.pause();video.removeAttribute('src');video.load();}backgroundVideoReadyUrl=null;return;}
+ if(!shouldRun){if(backgroundRefreshTimer)clearInterval(backgroundRefreshTimer);backgroundRefreshTimer=null;backgroundRefreshUrl='';if(video?.src){video.pause();video.removeAttribute('src');video.load();}if(programMediaVideo){programMediaVideo.pause();programMediaVideo.removeAttribute('src');programMediaVideo.load();programMediaVideo.dataset.mediaUrl='';}backgroundVideoReadyUrl=null;return;}
+ if(!directVideo&&programMediaVideo&&!programMediaVideo.paused)programMediaVideo.pause();
  if(!videoUrl&&video?.src){video.pause();video.removeAttribute('src');video.load();backgroundVideoReadyUrl=null;}
- const key=[videoUrl,cameraOverlay?String(data.camera.deviceId||'camera'):'',data.camera?.position||'',data.camera?.size||''].join('|');
+ const key=[videoUrl,cameraOverlay?String(data.camera.deviceId||'camera'):'',data.camera?.position||'',data.camera?.size||'',directVideo?String(liveItem.url||''):''].join('|');
  if(backgroundRefreshTimer&&backgroundRefreshUrl===key)return;
  if(backgroundRefreshTimer)clearInterval(backgroundRefreshTimer);
  backgroundRefreshUrl=key;
@@ -979,6 +983,8 @@ function startBackgroundRefreshLoop(){
   animatedBackgroundBusy=true;
   try{
    const frame=await createOutputCanvas(liveItem,liveIndex,false);
+   const preview=$('#livePreview');
+   if(preview){let previewCanvas=preview.querySelector('canvas');if(!previewCanvas){preview.replaceChildren();previewCanvas=document.createElement('canvas');previewCanvas.className='preview-output-canvas';preview.append(previewCanvas);}if(previewCanvas.width!==frame.width||previewCanvas.height!==frame.height){previewCanvas.width=frame.width;previewCanvas.height=frame.height;}previewCanvas.getContext('2d',{alpha:true}).drawImage(frame,0,0);}
    const dataUrl=frame.toDataURL('image/jpeg',0.82);
    for(const display of displayWindows){if(display.closed||display.__churchflowOutputRole==='confidence')continue;try{display.postMessage({type:'renderImage',dataUrl,blank:false},'*');}catch{}}
    await publishNdiFrame(frame);
