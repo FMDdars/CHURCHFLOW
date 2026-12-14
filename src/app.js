@@ -27,6 +27,7 @@ let editingLyricsStyle = null;
 let controllerPreviewDataUrl = '';
 let controllerPreviewBusy = false;
 let animatedBackgroundBusy = false;
+let ndiFrameBusy = false;
 let backgroundRefreshUrl = '';
 let cameraStream = null;
 let cameraInputAllowed = false;
@@ -530,9 +531,13 @@ function paint(element, item, index, blank = false) {
       previewVideo.className = 'preview-media-video';
       previewVideo.src = item.url;
       previewVideo.muted = true;
+      previewVideo.autoplay = true;
+      previewVideo.loop = true;
+      previewVideo.controls = true;
       previewVideo.playsInline = true;
       previewVideo.preload = 'auto';
       previewVideo.setAttribute('playsinline', '');
+      previewVideo.addEventListener('loadedmetadata', () => previewVideo.play().catch(() => {}), { once: true });
       previewVideo.addEventListener('error', () => {
         if (element.isConnected) element.textContent = 'Video preview unavailable. Check that the file uses a video format supported by this computer.';
       }, { once: true });
@@ -1037,9 +1042,10 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
     try {
       if (activeBackground.type === 'video') {
         const video = $('#backgroundVideo');
-        if (video && video.src !== activeBackground.url) {
+        if (video && video.dataset.churchflowSourceUrl !== activeBackground.url) {
           video.pause();video.src=activeBackground.url;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.load();
           backgroundVideoReadyUrl=activeBackground.url;
+          video.dataset.churchflowSourceUrl=activeBackground.url;
           await video.play().catch(()=>{});
         }
         if(video?.paused)video.play().catch(()=>{});
@@ -1178,18 +1184,18 @@ function startBackgroundRefreshLoop(){
  const shouldRun=Boolean(videoUrl||cameraOverlay||directVideoPlaying);
  if(!shouldRun){
   stopBackgroundFramePump();backgroundRefreshUrl='';backgroundOutputCanvas=null;
-  if(video?.src){video.pause();video.removeAttribute('src');video.load();}
+  if(video?.src){video.pause();video.removeAttribute('src');video.dataset.churchflowSourceUrl='';video.load();}
   if(programMediaVideo){programMediaVideo.pause();programMediaVideo.removeAttribute('src');programMediaVideo.load();programMediaVideo.dataset.mediaUrl='';}
   backgroundVideoReadyUrl=null;return;
  }
  if(!directVideoPlaying&&programMediaVideo&&!programMediaVideo.paused)programMediaVideo.pause();
- if(!videoUrl&&video?.src){video.pause();video.removeAttribute('src');video.load();backgroundVideoReadyUrl=null;}
+ if(!videoUrl&&video?.src){video.pause();video.removeAttribute('src');video.dataset.churchflowSourceUrl='';video.load();backgroundVideoReadyUrl=null;}
  if(directVideoPlaying)ensureProgramMediaVideo(liveItem);
  const key=[videoUrl,cameraOverlay?String(data.camera.deviceId||'camera'):'',data.camera?.position||'',data.camera?.size||'',directVideoPlaying?String(liveItem.url||''):''].join('|');
  if(backgroundRefreshUrl===key&&(backgroundRefreshTimer!==null||backgroundFrameSource))return;
  stopBackgroundFramePump();
  backgroundRefreshUrl=key;
- if(videoUrl&&video&&video.src!==videoUrl){video.pause();video.src=videoUrl;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.setAttribute('playsinline','');video.load();}
+ if(videoUrl&&video&&video.dataset.churchflowSourceUrl!==videoUrl){video.pause();video.src=videoUrl;video.dataset.churchflowSourceUrl=videoUrl;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.setAttribute('playsinline','');video.load();}
  if(videoUrl&&video?.paused)video.play().catch((error)=>console.warn('Background video playback could not start:',error));
  if(directVideoPlaying&&programMediaVideo?.paused)programMediaVideo.play().catch((error)=>console.warn('Direct video playback could not start:',error));
  const cameraVideo=$('#cameraInputVideo');
@@ -1211,9 +1217,23 @@ function startBackgroundRefreshLoop(){
    const frame=await createOutputCanvas(liveItem,liveIndex,false,data.outputMode,backgroundOutputCanvas);
    const preview=$('#livePreview');
    if(preview){let previewCanvas=preview.querySelector('canvas');if(!previewCanvas){preview.replaceChildren();previewCanvas=document.createElement('canvas');previewCanvas.className='preview-output-canvas';preview.append(previewCanvas);}if(previewCanvas.width!==frame.width||previewCanvas.height!==frame.height){previewCanvas.width=frame.width;previewCanvas.height=frame.height;}previewCanvas.getContext('2d',{alpha:true}).drawImage(frame,0,0);}
-   const frameBlob=await new Promise((resolve,reject)=>frame.toBlob((blob)=>blob?resolve(blob):reject(new Error('Could not encode the live video frame.')),'image/jpeg',0.94));
-   for(const display of displayWindows){if(display.closed||display.__churchflowOutputRole==='confidence')continue;try{display.postMessage({type:'renderVideoFrame',blob:frameBlob},'*');}catch{}}
-   await publishNdiFrame(frame);
+   // Transfer decoded frames directly; JPEG encode/decode and object URLs added latency.
+   const targets=displayWindows.filter(display=>!display.closed&&display.__churchflowOutputRole!=='confidence');
+   if(targets.length){
+    try{
+     const bitmap=await createImageBitmap(frame);
+     for(const display of targets){
+      try{display.postMessage({type:'renderVideoFrame',bitmap},'*');}
+      catch(error){console.warn('Audience video frame transfer failed:',error);}
+     }
+     bitmap.close?.();
+    }catch(error){console.warn('Audience video frame preparation failed:',error);}
+   }
+   // A slow native NDI send must never stall the audience frame loop.
+   if(ndiActive&&!ndiFrameBusy){
+    ndiFrameBusy=true;
+    publishNdiFrame(frame).catch(error=>console.warn('NDI frame publish failed:',error)).finally(()=>{ndiFrameBusy=false;});
+   }
   }catch(error){console.warn('Production frame update failed:',error);}
   finally{animatedBackgroundBusy=false;}
  };
@@ -1222,13 +1242,20 @@ function startBackgroundRefreshLoop(){
   if(frameSource&&typeof frameSource.requestVideoFrameCallback==='function'&&!frameSource.paused){
    backgroundVideoFrameCallback=frameSource.requestVideoFrameCallback(()=>{
     backgroundVideoFrameCallback=null;
-    renderFrame().finally(scheduleNextFrame);
+    // Serialize rendering with the decoded video-frame cadence. Scheduling
+    // immediately used to let callbacks collide with an unfinished render,
+    // causing avoidable dropped output frames under load.
+    renderFrame()
+     .catch(error=>console.warn('Video frame render failed:',error))
+     .finally(()=>scheduleNextFrame());
    });
    return;
   }
   backgroundRefreshTimer=window.setTimeout(()=>{
    backgroundRefreshTimer=null;
-   renderFrame().finally(scheduleNextFrame);
+   renderFrame()
+    .catch(error=>console.warn('Video frame render failed:',error))
+    .finally(()=>scheduleNextFrame());
   },33);
  };
  scheduleNextFrame();
@@ -2044,10 +2071,11 @@ $('#chooseBackground').onclick = async () => {
     data.background = background;
     backgroundImageCache = null; backgroundVideoReadyUrl = null;
     const video = $('#backgroundVideo');
-    if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
+    if (video) { video.pause(); video.removeAttribute('src'); video.dataset.churchflowSourceUrl=''; video.load(); }
     if (background.type === 'video') {
-      video.src = background.url; video.loop = true; video.muted = true; video.playsInline = true;
+      video.src = background.url; video.dataset.churchflowSourceUrl=background.url; video.loop = true; video.muted = true; video.playsInline = true;
       video.preload = 'auto';
+      backgroundVideoReadyUrl=background.url;
       await video.play().catch(() => {});
     } else {
       stopBackgroundFramePump();
