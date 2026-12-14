@@ -731,3 +731,5 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .pro-feature-dialog-body{display:grid;gap:14px;min-width:0}
 .pro-feature-dialog-body>.pro-feature-content{min-width:0;width:100%;max-width:100%}
 .pro-feature-dialog .settings-section-content{display:grid;gap:12px}
+
+.pro-hub-button[hidden]{display:none!important}
