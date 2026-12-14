@@ -27,6 +27,7 @@ let editingLyricsStyle = null;
 let controllerPreviewDataUrl = '';
 let controllerPreviewBusy = false;
 let animatedBackgroundBusy = false;
+let ndiFrameBusy = false;
 let backgroundRefreshUrl = '';
 let cameraStream = null;
 let cameraInputAllowed = false;
@@ -1037,9 +1038,10 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
     try {
       if (activeBackground.type === 'video') {
         const video = $('#backgroundVideo');
-        if (video && video.src !== activeBackground.url) {
+        if (video && video.dataset.churchflowSourceUrl !== activeBackground.url) {
           video.pause();video.src=activeBackground.url;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.load();
           backgroundVideoReadyUrl=activeBackground.url;
+          video.dataset.churchflowSourceUrl=activeBackground.url;
           await video.play().catch(()=>{});
         }
         if(video?.paused)video.play().catch(()=>{});
@@ -1189,7 +1191,7 @@ function startBackgroundRefreshLoop(){
  if(backgroundRefreshUrl===key&&(backgroundRefreshTimer!==null||backgroundFrameSource))return;
  stopBackgroundFramePump();
  backgroundRefreshUrl=key;
- if(videoUrl&&video&&video.src!==videoUrl){video.pause();video.src=videoUrl;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.setAttribute('playsinline','');video.load();}
+ if(videoUrl&&video&&video.dataset.churchflowSourceUrl!==videoUrl){video.pause();video.src=videoUrl;video.dataset.churchflowSourceUrl=videoUrl;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.setAttribute('playsinline','');video.load();}
  if(videoUrl&&video?.paused)video.play().catch((error)=>console.warn('Background video playback could not start:',error));
  if(directVideoPlaying&&programMediaVideo?.paused)programMediaVideo.play().catch((error)=>console.warn('Direct video playback could not start:',error));
  const cameraVideo=$('#cameraInputVideo');
@@ -1211,9 +1213,19 @@ function startBackgroundRefreshLoop(){
    const frame=await createOutputCanvas(liveItem,liveIndex,false,data.outputMode,backgroundOutputCanvas);
    const preview=$('#livePreview');
    if(preview){let previewCanvas=preview.querySelector('canvas');if(!previewCanvas){preview.replaceChildren();previewCanvas=document.createElement('canvas');previewCanvas.className='preview-output-canvas';preview.append(previewCanvas);}if(previewCanvas.width!==frame.width||previewCanvas.height!==frame.height){previewCanvas.width=frame.width;previewCanvas.height=frame.height;}previewCanvas.getContext('2d',{alpha:true}).drawImage(frame,0,0);}
-   const frameBlob=await new Promise((resolve,reject)=>frame.toBlob((blob)=>blob?resolve(blob):reject(new Error('Could not encode the live video frame.')),'image/jpeg',0.94));
-   for(const display of displayWindows){if(display.closed||display.__churchflowOutputRole==='confidence')continue;try{display.postMessage({type:'renderVideoFrame',blob:frameBlob},'*');}catch{}}
-   await publishNdiFrame(frame);
+   // Transfer decoded frames directly; JPEG encode/decode and object URLs added latency.
+   const targets=displayWindows.filter(display=>!display.closed&&display.__churchflowOutputRole!=='confidence');
+   for(const display of targets){
+    try{
+     const bitmap=await createImageBitmap(frame);
+     display.postMessage({type:'renderVideoFrame',bitmap},'*',[bitmap]);
+    }catch(error){console.warn('Audience video frame transfer failed:',error);}
+   }
+   // A slow native NDI send must never stall the audience frame loop.
+   if(ndiActive&&!ndiFrameBusy){
+    ndiFrameBusy=true;
+    publishNdiFrame(frame).catch(error=>console.warn('NDI frame publish failed:',error)).finally(()=>{ndiFrameBusy=false;});
+   }
   }catch(error){console.warn('Production frame update failed:',error);}
   finally{animatedBackgroundBusy=false;}
  };
