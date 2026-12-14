@@ -675,6 +675,38 @@ document.getElementById("forgotPassword").addEventListener("click", async () => 
   showNotice(error ? error.message : "If an account exists for that email, a password reset link has been sent.", error ? "error" : "success");
 });
 
+
+document.getElementById("deleteOwnAccount")?.addEventListener("click", async () => {
+  if (!currentUser || !supabase) return;
+  const email = String(currentUser.email || "");
+  const confirmation = window.prompt("This permanently deletes your ChurchFlow account. Type DELETE to confirm:");
+  if (confirmation !== "DELETE") {
+    showNotice("Account deletion was cancelled.");
+    return;
+  }
+  if (!window.confirm("Permanently delete " + email + "? Your account, Pro entitlement and device activations will be removed. This cannot be undone.")) return;
+  const button = document.getElementById("deleteOwnAccount");
+  const status = document.getElementById("deleteAccountStatus");
+  button.disabled = true;
+  status.textContent = "Deleting your account securely…";
+  try {
+    const { data, error } = await supabase.functions.invoke("account-self-delete", { body: {} });
+    if (error || !data?.deleted) throw new Error(await getFunctionErrorMessage(error, data, "Your account could not be deleted."));
+    if (accountPresenceTimer) clearInterval(accountPresenceTimer);
+    accountPresenceTimer = null;
+    await supabase.auth.signOut().catch(() => {});
+    currentUser = null;
+    entitlement = null;
+    dashboardPanel.hidden = true;
+    authPanel.hidden = false;
+    setAuthTab("signup");
+    showNotice("Your ChurchFlow account has been permanently deleted.", "success");
+  } catch (error) {
+    status.textContent = error.message || "Your account could not be deleted.";
+    button.disabled = false;
+  }
+});
+
 document.getElementById("signOut").addEventListener("click", async () => {
   await supabase.auth.signOut();
   currentUser = null;

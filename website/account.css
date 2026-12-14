@@ -39,3 +39,9 @@
 .account-page select option, .account-page select optgroup { color: #f4f8ff; background: #10243d; }
 .account-page select[multiple], .account-page select[size]:not([size="1"]) { appearance: auto; -webkit-appearance: auto; padding: 10px 14px; background-image: none; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .account-page select { transition: none; } }
+
+
+.account-danger-zone{margin-top:2rem;padding:1.25rem;border:1px solid rgba(190,72,72,.42);border-radius:16px;background:rgba(120,28,36,.08)}
+.account-danger-zone h3{margin:.35rem 0}
+.account-delete-button,.admin-delete-button{border:1px solid #b94b55!important;background:#7d2630!important;color:#fff!important}
+.account-delete-status{margin:.75rem 0 0;color:var(--muted,#718096);font-size:.9rem}

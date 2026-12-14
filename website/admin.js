@@ -208,6 +208,7 @@ function openAccountModal(userId) {
   const status = document.getElementById("accountModalStatus");
   message(status, account.emailVerified ? "Verified account" : "Email is not verified; complimentary Pro cannot be granted.");
   document.getElementById("modalGrantProForm").querySelector("button[type=submit]").disabled = !account.emailVerified;
+  document.getElementById("adminDeleteAccountPanel").hidden = snapshot?.role !== "PRO_CONTROLLER" || account.id === snapshot?.currentAdminUserId;
   document.getElementById("accountManageModal").hidden = false;
   document.getElementById("closeAccountModal").focus();
 }
@@ -245,6 +246,27 @@ document.getElementById("modalAccountActionForm").addEventListener("submit", asy
     message(document.getElementById("accountModalStatus"), error.message, true);
   } finally { button.disabled = false; }
 });
+document.getElementById("adminDeleteAccount").addEventListener("click", async () => {
+  const account = snapshot?.accounts?.find((item) => item.id === window.currentManagedAccountId);
+  if (!account) return;
+  const typed = window.prompt("Permanently delete " + (account.email || "this account") + "? Type DELETE to continue:");
+  if (typed !== "DELETE") return message(document.getElementById("accountModalStatus"), "Account deletion cancelled.");
+  const reason = window.prompt("Enter the reason for this permanent account deletion:");
+  if (!reason || !reason.trim()) return message(document.getElementById("accountModalStatus"), "A deletion reason is required.", true);
+  if (!window.confirm("This action cannot be undone. Delete the account and its associated ChurchFlow access now?")) return;
+  const button = document.getElementById("adminDeleteAccount");
+  button.disabled = true;
+  message(document.getElementById("accountModalStatus"), "Deleting account securely…");
+  try {
+    const result = await invokeAdmin({ action: "delete-account", userId: account.id, reason: reason.trim() });
+    closeAccountModal();
+    message(notice, result.warning || "Account permanently deleted.");
+    await loadDashboard();
+  } catch (error) {
+    message(document.getElementById("accountModalStatus"), error.message, true);
+  } finally { button.disabled = false; }
+});
+
 document.getElementById("modalGrantProForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget, button = form.querySelector("button[type=submit]");
@@ -264,7 +286,9 @@ document.getElementById("modalGrantProForm").addEventListener("submit", async (e
 });
 
 async function loadDashboard() {
+  const { data: currentSession } = await supabase.auth.getUser();
   const data = await invokeAdmin({ action: "dashboard" });
+  data.currentAdminUserId = currentSession?.user?.id || null;
   root.hidden = false; loginPanel.hidden = true;
   startAdminPresence();
   renderDashboard(data);
@@ -384,12 +408,11 @@ document.getElementById("inviteAdminForm").addEventListener("submit", async (eve
   if (!reason) { message(notice, "A reason is required to invite an administrator.", true); return; }
   button.disabled = true;
   try {
-    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: {
+    const data = await invokeAdmin({
       action: "invite-admin", email: document.getElementById("inviteAdminEmail").value.trim(),
       role: document.getElementById("inviteAdminRole").value, reason,
       permissions: { viewAccounts: true, viewContactDetails: document.getElementById("inviteViewContact").checked, viewDeviceDetails: document.getElementById("inviteViewDevices").checked },
-    }});
-    if (error || data?.error) throw new Error(data?.error || error?.message || "Administrator invitation failed.");
+    });
     form.reset(); message(notice, "Administrator invitation sent and access assigned."); await loadDashboard();
   } catch (err) { message(notice, err.message, true); }
   finally { button.disabled = false; }
@@ -403,11 +426,10 @@ document.getElementById("grantExistingAdminForm").addEventListener("submit", asy
   if (!userId || !reason) { message(notice, "Choose a verified account and enter a reason.", true); return; }
   button.disabled = true;
   try {
-    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: {
+    const data = await invokeAdmin({
       action: "grant-admin-access", userId, role: document.getElementById("grantAdminRole").value, reason,
       permissions: { viewContactDetails: document.getElementById("grantViewContact").checked, viewDeviceDetails: document.getElementById("grantViewDevices").checked },
-    }});
-    if (error || data?.error) throw new Error(data?.error || error?.message || "Administrator access could not be granted.");
+    });
     form.reset(); message(notice, "Administrator access granted to the existing account."); await loadDashboard();
   } catch (err) { message(notice, err.message, true); }
   finally { button.disabled = false; }
@@ -429,11 +451,10 @@ document.getElementById("editAdminForm").addEventListener("submit", async (event
   if (!userId || !reason) { message(notice, "Choose an administrator and enter a reason.", true); return; }
   button.disabled = true;
   try {
-    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: {
+    const data = await invokeAdmin({
       action: "set-admin-access", operation: "update", userId, role: document.getElementById("editAdminRole").value, reason,
       permissions: { viewAccounts: true, viewContactDetails: document.getElementById("editViewContact").checked, viewDeviceDetails: document.getElementById("editViewDevices").checked },
-    }});
-    if (error || data?.error) throw new Error(data?.error || error?.message || "Administrator access update failed.");
+    });
     form.reset(); message(notice, "Administrator role and permissions updated."); await loadDashboard();
   } catch (err) { message(notice, err.message, true); }
   finally { button.disabled = false; }
@@ -446,8 +467,7 @@ document.getElementById("revokeAdminAccess").addEventListener("click", async () 
   if (!confirm("This immediately removes this administrator’s ChurchFlow admin access. Continue?")) return;
   const button = document.getElementById("revokeAdminAccess"); button.disabled = true;
   try {
-    const { data, error } = await supabase.functions.invoke("churchflow-admin", { body: { action: "set-admin-access", operation: "revoke", userId, reason }});
-    if (error || data?.error) throw new Error(data?.error || error?.message || "Administrator access could not be revoked.");
+    await invokeAdmin({ action: "set-admin-access", operation: "revoke", userId, reason });
     document.getElementById("editAdminForm").reset(); message(notice, "Administrator access revoked."); await loadDashboard();
   } catch (err) { message(notice, err.message, true); }
   finally { button.disabled = false; }

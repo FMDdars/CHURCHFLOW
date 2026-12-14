@@ -242,9 +242,26 @@ Deno.serve(async (req) => {
       if (inviteError || !inviteLink?.user || !actionLink) return reply({ error: inviteError?.message || "Administrator invitation link could not be generated." }, 502);
       let invitedEmail: any;
       try {
-        const draft = await composeChurchFlowEmail({ purpose: "Invite a person to join the ChurchFlow administration team. Clearly explain the assigned role and the permissions described, and tell them to use the secure invitation link.", recipientName: email, reason, timeframe: "Invitation link expiry is controlled by the ChurchFlow account security settings.", facts: "Administrator role: " + nextRole + ". Secure invitation link: " + actionLink + ". The invitee must verify their email and complete the invitation." });
-        invitedEmail = await sendChurchFlowEmail(email, "ChurchFlow administrator invitation · " + nextRole + " · " + draft.subject, draft.body + "\\n\\nAccept your invitation securely: " + actionLink);
-      } catch (error) { return reply({ error: (error instanceof Error ? error.message : "AI invitation email failed.") + " Administrator access was not assigned." }, 502); }
+        const subject = "You are invited to ChurchFlow administration · " + nextRole;
+        const bodyText = [
+          "Hello,", "",
+          "You have been invited to join the ChurchFlow administration team.", "",
+          "Your assigned role is " + nextRole + ".",
+          nextRole === "CONTROLLER"
+            ? "This role provides the customer account and licence oversight permissions selected by the platform owner."
+            : "This role provides the account-directory access selected by the platform owner.",
+          "", "Reason for this invitation: " + reason, "",
+          "To securely accept your invitation and set up your access, use this personal invitation link:",
+          actionLink, "",
+          "This link is issued by ChurchFlow account security and expires according to the configured invitation policy. Do not forward it to anyone else.", "",
+          "If you were not expecting this invitation, you can ignore this email and contact ChurchFlow Support at support.churchflow@gmail.com.", "",
+          "ChurchFlow Support",
+        ].join("\\n");
+        invitedEmail = await sendChurchFlowEmail(email, subject, bodyText);
+      } catch (error) {
+        console.error("ChurchFlow administrator invitation delivery failed:", error instanceof Error ? error.message : "unknown error");
+        return reply({ error: "The secure invitation was created, but the invitation email could not be delivered. Check the configured Gmail/Mailjet sender and Edge Function logs before retrying." }, 502);
+      }
       const invited = inviteLink;
       const requested = body.permissions && typeof body.permissions === "object" ? body.permissions as Record<string, unknown> : {};
       const nextPermissions = {
@@ -563,6 +580,37 @@ Deno.serve(async (req) => {
       if (auditError) return reply({ sent: true, recipient: recipient.email, emailDeliveryId: sent?.id || null, warning: "Email was accepted by the provider, but the audit entry could not be saved. Contact support." }, 200);
       return reply({ sent: true, recipient: recipient.email, emailDeliveryId: sent?.id || null });
     } catch (error) { return reply({ error: error instanceof Error ? error.message : "Email could not be sent." }, 502); }
+  }
+
+
+  if (action === "delete-account") {
+    if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can permanently delete customer accounts." }, 403);
+    const targetUserId = String(body.userId || "");
+    const reason = String(body.reason || "").trim();
+    if (!/^[0-9a-f-]{36}$/i.test(targetUserId)) return reply({ error: "Choose a valid account." }, 400);
+    if (targetUserId === authData.user.id) return reply({ error: "You cannot delete the account you are currently using from the Admin Dashboard. Use the account page instead." }, 409);
+    if (!reason || reason.length > 2000) return reply({ error: "A reason of no more than 2,000 characters is required." }, 400);
+    const { data: target, error: targetError } = await admin.auth.admin.getUserById(targetUserId);
+    if (targetError || !target?.user) return reply({ error: "The selected account no longer exists." }, 404);
+    const { data: ownedTeams, error: teamError } = await admin.from("church_teams").select("id").eq("owner_user_id", targetUserId).limit(1);
+    if (teamError) return reply({ error: "Team ownership could not be checked. No account was deleted." }, 503);
+    if (ownedTeams?.length) return reply({ error: "This account owns a Church Team. Transfer team ownership to another member before deleting this account." }, 409);
+    const { data: targetRole, error: targetRoleError } = await admin.from("churchflow_admin_roles").select("role").eq("user_id", targetUserId).maybeSingle();
+    if (targetRoleError) return reply({ error: "Administrator access could not be checked. No account was deleted." }, 503);
+    if (targetRole?.role === "PRO_CONTROLLER") {
+      const { count, error: countError } = await admin.from("churchflow_admin_roles").select("user_id", { count: "exact", head: true }).eq("role", "PRO_CONTROLLER");
+      if (countError || (count || 0) <= 1) return reply({ error: "The last PRO CONTROLLER account is protected and cannot be deleted." }, 409);
+    }
+    const targetEmail = String(target.user.email || "");
+    const { error: deleteError } = await admin.auth.admin.deleteUser(targetUserId);
+    if (deleteError) return reply({ error: "The account could not be deleted. " + deleteError.message }, 500);
+    const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({
+      actor_user_id: authData.user.id, actor_email: authData.user.email || null,
+      affected_user_id: null, affected_email: targetEmail || null,
+      action: "admin-delete-account", reason, previous_status: "existing", new_status: "deleted",
+    });
+    if (auditError) return reply({ deleted: true, email: targetEmail, warning: "The account was deleted, but the audit record could not be saved. Review the administration logs." }, 200);
+    return reply({ deleted: true, email: targetEmail });
   }
 
   if (action !== "dashboard") return reply({ error: "Unsupported administration action." }, 400);

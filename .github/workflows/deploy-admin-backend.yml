@@ -43,6 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           npx --yes supabase@latest functions deploy churchflow-admin --project-ref "$PROJECT_REF" --yes
+          npx --yes supabase@latest functions deploy account-self-delete --project-ref "$PROJECT_REF" --yes
           npx --yes supabase@latest functions deploy support-intake --project-ref "$PROJECT_REF" --yes
           npx --yes supabase@latest functions deploy team-accounts --project-ref "$PROJECT_REF" --yes
           npx --yes supabase@latest functions deploy gmail-send --project-ref "$PROJECT_REF" --yes

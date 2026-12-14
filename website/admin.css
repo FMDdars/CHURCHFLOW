@@ -55,3 +55,8 @@
   [data-admin-panel="subscriptions"] .admin-table-wrap { overflow-x: auto; }
   [data-admin-panel="subscriptions"] table { min-width: 760px; }
 }
+
+
+.admin-delete-zone{margin-top:1.25rem;padding:1rem 1.1rem;border:1px solid rgba(190,72,72,.45);border-radius:14px;background:rgba(120,28,36,.07)}
+.admin-delete-zone h3{margin:.1rem 0 .45rem}
+.admin-delete-zone p{color:var(--muted,#718096);font-size:.9rem;line-height:1.55}
