@@ -158,35 +158,35 @@
   async function loadOnlineTranslations() {
     if (!onlineTranslation || !onlineStatus) return;
     try {
-      onlineStatus.textContent = 'Loading translations available to ChurchFlow…';
+      onlineStatus.textContent = 'Loading Bible versions available to ChurchFlow…';
       const result = await scriptureRequest({ action: 'list-bibles' });
       const translations = Array.isArray(result.data) ? result.data : [];
       onlineTranslation.replaceChildren();
       const placeholder = document.createElement('option');
       placeholder.value = '';
-      placeholder.textContent = translations.length ? 'Choose a Bible translation' : 'No translations currently available';
+      placeholder.textContent = translations.length ? 'Choose a Bible version' : 'No Bible versions currently available';
       onlineTranslation.append(placeholder);
       translations.forEach((item) => {
         const optionNode = document.createElement('option');
         optionNode.value = item.id;
         const language = item.language?.nameLocal || item.language?.name || 'Unknown language';
         const abbreviation = item.abbreviationLocal || item.abbreviation || '';
-        optionNode.textContent = (item.nameLocal || item.name || abbreviation || 'Bible') + ' · ' + language;
+        optionNode.textContent = (item.nameLocal || item.name || abbreviation || 'Bible') + (abbreviation ? ' (' + abbreviation + ')' : '') + ' · ' + language;
         optionNode.dataset.name = item.nameLocal || item.name || abbreviation || 'Bible';
         optionNode.dataset.abbreviation = abbreviation;
         optionNode.dataset.copyright = item.copyright || '';
         onlineTranslation.append(optionNode);
       });
       onlineStatus.textContent = translations.length
-        ? translations.length + ' openly licensed translations are available. More versions can be added when their distribution rights are verified.'
-        : 'The Scripture provider returned no translations for this account.';
+        ? translations.length + ' Bible versions with verified commercial-use and redistribution permissions are available.'
+        : 'The Scripture provider returned no eligible Bible versions.';
     } catch (error) {
       onlineTranslation.replaceChildren();
       const optionNode = document.createElement('option');
       optionNode.value = '';
       optionNode.textContent = 'Scripture service unavailable';
       onlineTranslation.append(optionNode);
-      onlineStatus.textContent = error.message || 'Could not load Bible translations. The public Scripture source may be temporarily unavailable. Please try again.';
+      onlineStatus.textContent = error.message || 'Could not load Bible versions. The public Scripture source may be temporarily unavailable. Please try again.';
       onlineTranslation.dataset.loaded = 'false';
     }
     updateOnlineSearchState();
@@ -235,7 +235,7 @@
         reference: String(passage.reference || reference),
         translation,
         body: text + (copyright ? '\n\n' + copyright : ''),
-        source: 'GetBible',
+        source: 'Free Use Bible API',
         copyright,
       };
       onlinePreviewTitle.textContent = onlineSelection.reference + ' · ' + translation;
@@ -264,7 +264,7 @@
     onlinePreview.textContent = 'Searching…';
     onlineCopyright.textContent = '';
     updateOnlineSearchState();
-    onlineStatus.textContent = 'Searching the selected translation…';
+    onlineStatus.textContent = 'Searching the selected Bible version…';
     try {
       const referenceQuery = query.match(/^(?:[1-3]\s*)?[A-Za-z][A-Za-z .'-]*\s+\d+:\d+(?:\s*[-–]\s*\d+)?$/);
       if (referenceQuery) {
@@ -280,7 +280,7 @@
           reference: String(passage.reference || query),
           translation,
           body: text + (copyright ? '\n\n' + copyright : ''),
-          source: 'GetBible',
+          source: 'Free Use Bible API',
           copyright,
         };
         onlinePreviewTitle.textContent = onlineSelection.reference + ' · ' + translation;
@@ -301,7 +301,7 @@
       onlinePreview.textContent = matches.length ? 'Select a result above to preview the complete passage.' : 'No results found.';
       onlineStatus.textContent = matches.length
         ? 'Found ' + (data.total ?? matches.length) + ' result(s). Select one to preview it.'
-        : 'No results found in this translation.';
+        : 'No results found in this Bible version, or keyword search is not indexed for this edition. Try a direct reference such as John 3:16.';
     } catch (error) {
       onlineResults.textContent = error.message || 'Scripture search failed.';
       onlinePreview.textContent = 'Search could not be completed.';
