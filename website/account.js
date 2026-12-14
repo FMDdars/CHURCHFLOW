@@ -17,6 +17,7 @@ let supabase = null;
 let currentUser = null;
 let prices = {};
 let entitlement = null;
+let verificationReturnTab = "signup";
 let accountPresenceTimer = null;
 let accountPresenceClientId = sessionStorage.getItem('churchflow.presence.client') || crypto.randomUUID();
 sessionStorage.setItem('churchflow.presence.client', accountPresenceClientId);
@@ -104,8 +105,10 @@ document.getElementById("showSignup").addEventListener("click", () => setAuthTab
 document.getElementById("showLogin").addEventListener("click", () => setAuthTab("login"));
 
 openVerificationForm?.addEventListener("click", () => {
-  const activeEmail = document.getElementById("loginEmail")?.value.trim()
-    || document.getElementById("signupEmail")?.value.trim() || "";
+  verificationReturnTab = document.getElementById("showSignup").classList.contains("active") ? "signup" : "login";
+  const activeEmail = verificationReturnTab === "signup"
+    ? document.getElementById("signupEmail")?.value.trim()
+    : document.getElementById("loginEmail")?.value.trim();
   verificationEmail.value = activeEmail;
   signupForm.hidden = true;
   loginForm.hidden = true;
@@ -586,6 +589,8 @@ signupForm.addEventListener("submit", async (event) => {
     showNotice("Your account has been created and your email is verified.", "success");
     await showDashboard(data.user);
   } else {
+    verificationReturnTab = "signup";
+    document.getElementById("backToSignup").textContent = "Back to create account";
     verificationEmail.value = String(form.get("email")).trim();
     signupForm.hidden = true;
     loginForm.hidden = true;
@@ -630,7 +635,7 @@ document.getElementById("resendVerification").addEventListener("click", async ()
   showNotice(error ? error.message : "A new confirmation email has been requested. Use the newest 8-digit code.", error ? "error" : "success");
 });
 
-document.getElementById("backToSignup").addEventListener("click", () => setAuthTab("signup"));
+document.getElementById("backToSignup").addEventListener("click", () => setAuthTab(verificationReturnTab));
 
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -644,6 +649,8 @@ loginForm.addEventListener("submit", async (event) => {
   setBusy(loginForm, false);
   if (error) {
     if (/email not confirmed/i.test(error.message || "")) {
+      verificationReturnTab = "login";
+      document.getElementById("backToSignup").textContent = "Back to sign in";
       verificationEmail.value = String(form.get("email")).trim();
       signupForm.hidden = true;
       loginForm.hidden = true;
