@@ -1,0 +1,45 @@
+name: Deploy ChurchFlow Scripture provider
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deployment:
+        description: "Type DEPLOY to transfer the API key to Supabase and deploy the Scripture function"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: churchflow-scripture-provider-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_deployment == 'DEPLOY' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      API_BIBLE_API_KEY: ${{ secrets.API_BIBLE_API_KEY }}
+      PROJECT_REF: owbmfwnkkcrkeaxetktc
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Verify provider and deployment credentials
+        shell: bash
+        run: |
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN repository secret."; exit 1; }
+          test -n "$API_BIBLE_API_KEY" || { echo "::error::Missing API_BIBLE_API_KEY repository secret. An authorised administrator must complete commercial provider setup first."; exit 1; }
+      - name: Install Supabase CLI
+        run: npx --yes supabase@latest --version
+      - name: Store API.Bible key as a Supabase secret
+        shell: bash
+        run: npx --yes supabase@latest secrets set "API_BIBLE_API_KEY=$API_BIBLE_API_KEY" --project-ref "$PROJECT_REF"
+      - name: Deploy Scripture service
+        run: npx --yes supabase@latest functions deploy scripture-service --project-ref "$PROJECT_REF" --yes
+      - name: Deployment summary
+        run: echo "The Scripture proxy is deployed. The app receives translation and passage data only; the API.Bible key remains server-side."
