@@ -1648,7 +1648,7 @@ $('#addMedia')?.addEventListener('click', async () => {
   try {
     const media = await window.churchflowDesktop?.importMedia?.();
     if (!media) return;
-    const item = { id: `media-${crypto.randomUUID()}`, type: 'media', mediaType: media.type, url: media.url, mediaName: media.name, title: media.name.replace(/\\.[^.]+$/, ''), loop: media.type === 'video', muted: true, paused: false };
+    const item = { id: `media-${crypto.randomUUID()}`, type: 'media', mediaType: media.type, url: media.url, mediaName: media.name, title: media.name.replace(/\.[^.]+$/, ''), loop: media.type === 'video', muted: true, paused: false };
     data.items.push(item); data.service.push(item.id); selected = item.id; slideIndex = 0; tab = 'songs';
     document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
     save(); render();
@@ -1710,8 +1710,8 @@ $('#goLive').onclick = async () => {
   if (liveItem?.type === 'media' && liveItem.mediaType === 'video') { liveItem.paused = false; startBackgroundRefreshLoop(); }
   render(); await sendDisplays();
 };
-$('#clearInterface').onclick = async () => { liveCleared = true; liveBlank = false; render(); await sendDisplays(); publishWebControllerState(); };
-$('#blackout').onclick = async () => { liveBlank = true; liveCleared = false; render(); await sendDisplays(); };
+$('#clearInterface').onclick = async () => { liveCleared = true; liveBlank = false; if(programMediaVideo){programMediaVideo.pause();if(liveItem?.type==='media')liveItem.paused=true;} render(); await sendDisplays(); publishWebControllerState(); };
+$('#blackout').onclick = async () => { liveBlank = true; liveCleared = false; if(programMediaVideo){programMediaVideo.pause();if(liveItem?.type==='media')liveItem.paused=true;} render(); await sendDisplays(); };
 $('#mediaPlayPause')?.addEventListener('click', async () => { if (!programMediaVideo) return; if (programMediaVideo.paused) { await programMediaVideo.play().catch(() => {}); if (liveItem) liveItem.paused = false; } else { programMediaVideo.pause(); if (liveItem) liveItem.paused = true; } $('#mediaPlayPause').textContent = programMediaVideo.paused ? 'Play' : 'Pause'; });
 $('#mediaRestart')?.addEventListener('click', () => { if (!programMediaVideo) return; programMediaVideo.currentTime = 0; if (liveItem) liveItem.paused = false; programMediaVideo.play().catch(() => {}); });
 $('#mediaMute')?.addEventListener('change', () => { if (programMediaVideo) programMediaVideo.muted = $('#mediaMute').checked; if (liveItem) liveItem.muted = $('#mediaMute').checked; });
