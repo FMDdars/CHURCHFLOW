@@ -19,6 +19,7 @@ const required = [
   ['parallel passages are requested together', moduleSource.includes('Promise.all(versions.map') && moduleSource.includes('renderPassages(responses)')],
   ['operator can move to previous and next verse', html.includes('id="scripturePreviousVerse"') && html.includes('id="scriptureNextVerse"') && moduleSource.includes('async function moveVerse(direction)')],
   ['direct verse references are supported', moduleSource.includes('function parseReference(ref)') && moduleSource.includes("action:'passage'")],
+  ['verse navigation crosses chapter and book boundaries', moduleSource.includes("action:'navigate-verse'") && provider.includes('action === "navigate-verse"') && provider.includes('books.json')],
   ['background library includes image and video choices', html.includes('scripture-background-library') && html.includes('Browse images') && html.includes('Browse videos')],
   ['background library identifies external media licensing', html.includes('Check the individual asset licence')],
   ['Scripture module loaded by app', html.includes('src/scripture-display.js')],
