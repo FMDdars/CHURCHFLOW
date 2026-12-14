@@ -100,8 +100,8 @@ if (!(mailDelivery.indexOf('/functions/v1/gmail-send') < mailDelivery.indexOf('a
 if ((!supportFunction.includes('CHURCHFLOW_OPENAI_API_KEY') && !supportFunction.includes('OPENAI_API_KEY')) || !supportFunction.includes('sendChurchFlowTransactionalEmail')) problems.push('Support notifications must use the central AI email writer and shared Gmail-first, Mailjet-only transactional delivery.');
 if (!gmailSetup.includes('gmail-oauth-callback') || !gmailSetup.includes('support.churchflow@gmail.com')) problems.push('The optional Gmail OAuth setup guide must document the support mailbox callback.');
 
-const appJs = fs.readFileSync(path.join(root, 'src/app.js'), 'utf8');
-if (!html.includes('id="serviceOrderCount"') || !appJs.includes('service-order-empty') || !appJs.includes('service-move-button') || !appJs.includes("isLive ? 'ON AIR'")) problems.push('The service order must show its item count, empty state, accessible reorder controls and on-air state.');
+const serviceOrderSource = fs.readFileSync(path.join(root, 'src/app.js'), 'utf8');
+if (!html.includes('id="serviceOrderCount"') || !serviceOrderSource.includes('service-order-empty') || !serviceOrderSource.includes('service-move-button') || !serviceOrderSource.includes("isLive ? 'ON AIR'")) problems.push('The service order must show its item count, empty state, accessible reorder controls and on-air state.');
 const adminFunction = fs.readFileSync(path.join(root, 'supabase/functions/churchflow-admin/index.ts'), 'utf8');
 if (!adminFunction.includes('CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY') || !adminFunction.includes('generativelanguage.googleapis.com/v1beta/models/') || !adminFunction.includes('CHURCHFLOW_EMAIL_BACKUP_GEMINI_MODEL')) problems.push('The central AI email writer must support a server-side Gemini backup provider and configurable model.');
 if (adminFunction.indexOf('api.openai.com/v1/chat/completions') < 0 || adminFunction.indexOf('api.openai.com/v1/chat/completions') > adminFunction.indexOf('generativelanguage.googleapis.com/v1beta/models/')) problems.push('OpenAI must remain the first-choice central AI email provider, with Gemini used only as fallback.');
