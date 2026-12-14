@@ -1,4 +1,6 @@
-export type ChurchFlowMailResult = { id: string | null; provider: "gmail" | "mailjet" | "resend" };
+import { churchFlowPlainTextToHtml, renderChurchFlowEmail } from "./email-template.ts";
+
+export type ChurchFlowMailResult = { id: string | null; provider: "gmail" | "mailjet" };
 
 const SAFE_REJECTION_STATUSES = new Set([400, 401, 403, 404, 409, 422, 429]);
 function isExplicitRejection(status: number): boolean {
@@ -8,13 +10,16 @@ function safeProviderMessage(value: unknown): string {
   return String(value || "No provider explanation was returned.").replace(/[\\r\\n\\t]+/g, " ").slice(0, 240);
 }
 
-export function churchFlowEmailHtml(body: string): string {
-  const escaped = body.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-  return "<div style='font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#172033;line-height:1.65;white-space:pre-wrap'>" + escaped + "<p style='margin-top:28px;color:#52647a'>ChurchFlow Support</p></div>";
+export function churchFlowEmailHtml(body: string, subject = "ChurchFlow notification"): string {
+  return renderChurchFlowEmail({
+    heading: subject,
+    preheader: subject,
+    contentHtml: churchFlowPlainTextToHtml(body),
+  });
 }
 
 /**
- * Gmail primary, Mailjet first backup, Resend final backup.
+ * Gmail primary, Mailjet as the only backup. Resend is intentionally disabled.
  * Fail over only after an explicit rejection. Network errors and ambiguous
  * server responses stop immediately to avoid duplicate customer messages.
  */
@@ -22,7 +27,7 @@ export async function sendChurchFlowTransactionalEmail(input: {
   to: string; subject: string; text: string; html?: string; replyTo?: string;
 }): Promise<ChurchFlowMailResult> {
   const { to, subject, text } = input;
-  const html = input.html || churchFlowEmailHtml(text);
+  const html = input.html || churchFlowEmailHtml(text, subject);
   const replyTo = input.replyTo || "support.churchflow@gmail.com";
   const failures: string[] = [];
   let mayTryBackup = true;
@@ -86,30 +91,9 @@ export async function sendChurchFlowTransactionalEmail(input: {
     failures.push("Mailjet: rejected (HTTP " + response.status + "): " + detail);
   }
 
-  const resendKey = Deno.env.get("RESEND_API_KEY");
-  const resendFrom = Deno.env.get("CHURCHFLOW_RESEND_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
-  if (!resendKey || !resendFrom) {
-    failures.push("Resend: not configured (RESEND_API_KEY or CHURCHFLOW_RESEND_FROM_EMAIL/CHURCHFLOW_ADMIN_FROM_EMAIL is missing).");
-  } else {
-    let response: Response;
-    let result: Record<string, unknown> = {};
-    try {
-      response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: resendFrom, to: [to], reply_to: [replyTo], subject, text, html }),
-      });
-      result = await response.json().catch(() => ({}));
-    } catch (error) {
-      console.error("Resend outcome ambiguous:", error instanceof Error ? error.name : "network error");
-      throw new Error("Resend delivery outcome is unknown. Check Resend logs before retrying.");
-    }
-    if (response.ok && result.id) return { id: String(result.id), provider: "resend" };
-    if (!response.ok && !isExplicitRejection(response.status)) {
-      throw new Error("Resend delivery outcome is ambiguous (HTTP " + response.status + "). Check Resend logs before retrying.");
-    }
-    failures.push("Resend: rejected (HTTP " + response.status + "): " + safeProviderMessage(result.message || result.error));
-  }
+  // Resend is intentionally disabled for ChurchFlow. Gmail is primary and
+  // Mailjet is the only configured fallback, per the product's delivery policy.
+
 
   console.error("ChurchFlow email delivery failed:", failures);
   throw new Error("ChurchFlow could not confirm email delivery. " + failures.join(" | "));
