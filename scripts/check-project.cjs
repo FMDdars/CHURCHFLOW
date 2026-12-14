@@ -107,6 +107,8 @@ const mediaRenderingSource = fs.readFileSync(path.join(root, 'src/app.js'), 'utf
 const mediaStyles = fs.readFileSync(path.join(root, 'src/styles.css'), 'utf8');
 if (!mediaRenderingSource.includes('requestVideoFrameCallback') || !mediaRenderingSource.includes('backgroundOutputCanvas') || !mediaRenderingSource.includes('toDataURL(\'image/jpeg\',0.94)')) problems.push('Live video rendering must use decoded-frame scheduling, a reusable 1080p output canvas and higher-quality display frames.');
 if (!mediaRenderingSource.includes('ensureProgramMediaVideo') || !mediaRenderingSource.includes('preview-media-video') || !mediaStyles.includes('.slide-preview .preview-media-video')) problems.push('Direct video previews must not start the program video and must fit the preview area correctly.');
+const displaySource = fs.readFileSync(path.join(root, 'display.html'), 'utf8');
+if (!displaySource.includes("data.type === 'renderVideoFrame'") || !displaySource.includes('URL.createObjectURL(data.blob)') || !displaySource.includes('churchflow-output-frame')) problems.push('Audience windows must reuse a single image element for encoded live video frames.');
 
 const adminFunction = fs.readFileSync(path.join(root, 'supabase/functions/churchflow-admin/index.ts'), 'utf8');
 if (!adminFunction.includes('CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY') || !adminFunction.includes('generativelanguage.googleapis.com/v1beta/models/') || !adminFunction.includes('CHURCHFLOW_EMAIL_BACKUP_GEMINI_MODEL')) problems.push('The central AI email writer must support a server-side Gemini backup provider and configurable model.');
