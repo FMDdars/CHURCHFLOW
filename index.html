@@ -476,16 +476,16 @@
     </div>
   </dialog>
   <dialog id="scriptureDisplayDialog" class="scripture-display-dialog" aria-labelledby="scriptureDisplayTitle">
-    <div class="dialog-head"><div><h2 id="scriptureDisplayTitle">Scripture Display</h2><p class="muted">Choose a translation and search Scripture. No Bible upload or API key is required from the operator.</p></div><button id="closeScriptureDisplay" class="icon-btn" type="button" aria-label="Close Scripture Display">×</button></div>
+    <div class="dialog-head"><div><h2 id="scriptureDisplayTitle">Scripture Display</h2><p class="muted">Choose a Bible version and find Scripture. No Bible upload or API key is required. No Bible upload or API key is required from the operator.</p></div><button id="closeScriptureDisplay" class="icon-btn" type="button" aria-label="Close Scripture Display">×</button></div>
     <section class="scripture-online-library">
-      <label class="compact-label">Bible translation<select id="scriptureOnlineTranslation"><option value="">Loading available translations…</option></select></label>
+      <label class="compact-label">Bible version<select id="scriptureOnlineTranslation"><option value="">Loading available Bible versions…</option></select></label>
       <div class="scripture-reference-search">
-        <label class="compact-label" for="scriptureOnlineQuery">Find a reference or search words<input id="scriptureOnlineQuery" type="text" placeholder="e.g. John 3:16-18 or faith" autocomplete="off"></label>
+        <label class="compact-label" for="scriptureOnlineQuery">Find a Bible reference or search words<input id="scriptureOnlineQuery" type="text" placeholder="e.g. John 3:16-18 or faith" autocomplete="off"></label>
         <button id="scriptureOnlineSearch" class="btn btn-primary" type="button" disabled>Search Scripture</button>
       </div>
       <p id="scriptureOnlineStatus" class="muted" role="status">Connecting to the ChurchFlow Scripture service…</p>
       <div id="scriptureOnlineResults" class="scripture-online-results" aria-live="polite"></div>
-      <div class="scripture-preview"><div class="scripture-preview-heading"><strong id="scriptureOnlinePreviewTitle">Passage preview</strong><span id="scriptureOnlineCopyright" class="muted"></span></div><div id="scriptureOnlinePreview" class="scripture-passage-preview" aria-live="polite">Select a translation and search for a passage.</div></div>
+      <div class="scripture-preview"><div class="scripture-preview-heading"><strong id="scriptureOnlinePreviewTitle">Passage preview</strong><span id="scriptureOnlineCopyright" class="muted"></span></div><div id="scriptureOnlinePreview" class="scripture-passage-preview" aria-live="polite">Select a Bible version and enter a reference or search term.</div></div>
       <button id="addOnlineScriptureToService" class="btn btn-primary full" type="button" disabled>Add passage to service</button>
     </section>
     <details class="scripture-library-import">
@@ -493,11 +493,11 @@
       <label class="compact-label">Import Bible JSON<input id="scriptureBibleFile" type="file" accept=".json,application/json"></label>
       <p id="scriptureBibleStatus" class="muted" role="status">Optional local Bible file import.</p>
       <div class="scripture-reference-search">
-        <label class="compact-label" for="scriptureReferenceInput">Find a reference in imported Bible<input id="scriptureReferenceInput" type="text" placeholder="e.g. John 3:16-18" autocomplete="off"></label>
+        <label class="compact-label" for="scriptureReferenceInput">Find a reference in imported Bible version<input id="scriptureReferenceInput" type="text" placeholder="e.g. John 3:16-18" autocomplete="off"></label>
         <button id="scriptureFindReference" class="btn btn-subtle" type="button" disabled>Find passage</button>
       </div>
       <div class="scripture-reference-grid">
-        <label class="compact-label">Imported translation<select id="scriptureTranslation" disabled><option value="">No local Bible imported</option></select></label>
+        <label class="compact-label">Imported Bible version<select id="scriptureTranslation" disabled><option value="">No local Bible imported</option></select></label>
         <label class="compact-label">Book<select id="scriptureBook" disabled><option value="">Choose a book</option></select></label>
         <label class="compact-label">Chapter<select id="scriptureChapter" disabled><option value="">Chapter</option></select></label>
         <label class="compact-label">From verse<select id="scriptureStartVerse" disabled><option value="">Start</option></select></label>
