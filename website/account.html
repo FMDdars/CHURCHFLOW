@@ -48,6 +48,19 @@
           <p class="form-footnote">You may need to verify your email address before signing in.</p>
         </form>
 
+        <form id="verificationForm" class="account-form" hidden>
+          <h2>Verify your email address</h2>
+          <p class="form-footnote">Enter the 8-digit code from the ChurchFlow confirmation email. You can also confirm using the button in that email.</p>
+          <label for="verificationEmail">Email address</label>
+          <input id="verificationEmail" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
+          <label for="verificationCode">8-digit verification code</label>
+          <input id="verificationCode" name="token" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" minlength="8" maxlength="8" required placeholder="00000000" aria-describedby="verificationHelp">
+          <p id="verificationHelp" class="form-footnote">Use the code from the latest confirmation email. Codes expire; request a new one if needed.</p>
+          <button class="button button-primary account-submit" type="submit">Verify email <span>→</span></button>
+          <button class="text-action" id="resendVerification" type="button">Resend confirmation email</button>
+          <button class="text-action" id="backToSignup" type="button">Back to create account</button>
+        </form>
+
         <form id="loginForm" class="account-form" hidden>
           <h2>Welcome back</h2>
           <label for="loginEmail">Email address</label>
