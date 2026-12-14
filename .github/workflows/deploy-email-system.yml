@@ -42,4 +42,4 @@ jobs:
           npx --yes supabase@latest functions deploy support-intake --project-ref "$PROJECT_REF" --yes
           npx --yes supabase@latest functions deploy team-accounts --project-ref "$PROJECT_REF" --yes
       - name: Deployment summary
-        run: echo "Shared ChurchFlow email branding and Gmail inline-logo delivery deployed to Supabase Auth messages, account/admin notices, support replies, and team invitations. Gmail remains the configured sender; existing delivery fallback policy is unchanged."
+        run: echo "Shared ChurchFlow email template and attachment-free hosted-logo rendering deployed to Supabase Auth messages, account/admin notices, support replies, and team invitations. Gmail remains the configured sender; existing delivery fallback policy is unchanged."
