@@ -183,6 +183,8 @@ Deno.serve(async (req) => {
       const entries = Array.isArray(catalogue?.translations) ? catalogue.translations : [];
       const selected = entries.find((item: Record<string, any>) => String(item.id || item.shortName || "") === bibleId);
       if (!selected || !isRedistributable(selected)) return reply({ error: "This Bible version is not available for ChurchFlow's commercial distribution." }, 403);
+      const parsedReference = parseReference(passageId);
+      if (!parsedReference) return reply({ error: "Enter a supported Bible reference, for example John 3:16 or John 3:16-18." }, 400);
       const attribution = versionAttribution(selected);
       const passage = await fetchPassage(bibleId, passageId, attribution);
       return reply({ data: passage, provider: "Free Use Bible API" }, 200, "public, max-age=0, s-maxage=300");
