@@ -174,6 +174,7 @@
         optionNode.textContent = (item.nameLocal || item.name || abbreviation || 'Bible') + ' · ' + language;
         optionNode.dataset.name = item.nameLocal || item.name || abbreviation || 'Bible';
         optionNode.dataset.abbreviation = abbreviation;
+        optionNode.dataset.copyright = item.copyright || '';
         onlineTranslation.append(optionNode);
       });
       onlineStatus.textContent = translations.length
@@ -227,7 +228,7 @@
       const selectedOption = onlineTranslation.selectedOptions[0];
       const translation = selectedOption?.dataset.name || selectedOption?.textContent || 'Bible';
       const text = safePassageText(passage.content || '');
-      const copyright = String(passage.copyright || '');
+      const copyright = String(selectedOption?.dataset.copyright || passage.copyright || '');
       if (!text) throw new Error('The provider returned an empty passage.');
       onlineSelection = {
         title: String(passage.reference || reference),
