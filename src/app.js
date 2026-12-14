@@ -531,9 +531,13 @@ function paint(element, item, index, blank = false) {
       previewVideo.className = 'preview-media-video';
       previewVideo.src = item.url;
       previewVideo.muted = true;
+      previewVideo.autoplay = true;
+      previewVideo.loop = true;
+      previewVideo.controls = true;
       previewVideo.playsInline = true;
       previewVideo.preload = 'auto';
       previewVideo.setAttribute('playsinline', '');
+      previewVideo.addEventListener('loadedmetadata', () => previewVideo.play().catch(() => {}), { once: true });
       previewVideo.addEventListener('error', () => {
         if (element.isConnected) element.textContent = 'Video preview unavailable. Check that the file uses a video format supported by this computer.';
       }, { once: true });
@@ -1180,12 +1184,12 @@ function startBackgroundRefreshLoop(){
  const shouldRun=Boolean(videoUrl||cameraOverlay||directVideoPlaying);
  if(!shouldRun){
   stopBackgroundFramePump();backgroundRefreshUrl='';backgroundOutputCanvas=null;
-  if(video?.src){video.pause();video.removeAttribute('src');video.load();}
+  if(video?.src){video.pause();video.removeAttribute('src');video.dataset.churchflowSourceUrl='';video.load();}
   if(programMediaVideo){programMediaVideo.pause();programMediaVideo.removeAttribute('src');programMediaVideo.load();programMediaVideo.dataset.mediaUrl='';}
   backgroundVideoReadyUrl=null;return;
  }
  if(!directVideoPlaying&&programMediaVideo&&!programMediaVideo.paused)programMediaVideo.pause();
- if(!videoUrl&&video?.src){video.pause();video.removeAttribute('src');video.load();backgroundVideoReadyUrl=null;}
+ if(!videoUrl&&video?.src){video.pause();video.removeAttribute('src');video.dataset.churchflowSourceUrl='';video.load();backgroundVideoReadyUrl=null;}
  if(directVideoPlaying)ensureProgramMediaVideo(liveItem);
  const key=[videoUrl,cameraOverlay?String(data.camera.deviceId||'camera'):'',data.camera?.position||'',data.camera?.size||'',directVideoPlaying?String(liveItem.url||''):''].join('|');
  if(backgroundRefreshUrl===key&&(backgroundRefreshTimer!==null||backgroundFrameSource))return;
@@ -1245,7 +1249,8 @@ function startBackgroundRefreshLoop(){
   }
   backgroundRefreshTimer=window.setTimeout(()=>{
    backgroundRefreshTimer=null;
-   renderFrame().finally(scheduleNextFrame);
+   renderFrame().catch(error=>console.warn('Video frame render failed:',error));
+   scheduleNextFrame();
   },33);
  };
  scheduleNextFrame();
