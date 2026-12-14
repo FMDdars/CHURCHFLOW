@@ -139,7 +139,7 @@
       <button id="closeSettings" class="icon-btn" type="button" aria-label="Close settings">×</button>
     </div>
 
-    <details class="settings-section">
+    <details class="settings-section" id="proAccountSettingsSection">
       <summary><h3>ChurchFlow account &amp; Pro licence</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
       <div class="settings-section-content"><div class="output-card pro-account-card">
         <div id="proAccountAccessPanel">
@@ -218,7 +218,7 @@
       <p id="shortcutStatus" class="muted" aria-live="polite">Default shortcuts are active.</p></div>
     </details>
 
-    <details class="settings-section">
+    <details class="settings-section" id="broadcastSettingsSection">
       <summary><h3>Broadcast output</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
       <div class="settings-section-content"><div class="output-card" id="ndiCard">
         <div class="output-title"><strong>NDI sender</strong><span id="ndiState" class="state-pill pending">SDK required</span></div>
@@ -422,12 +422,7 @@
       <button class="pro-hub-card" data-pro-target="#serviceAutomationPanel" type="button"><span class="pro-hub-icon">◷</span><strong>Service automation</strong><span>Segment timers, operator cues and service activity.</span><em>Open automation →</em></button>
       <button class="pro-hub-card" data-pro-target="#serviceOrderHistoryPanel" type="button"><span class="pro-hub-icon">↶</span><strong>Service history</strong><span>Review and restore previously prepared service orders.</span><em>Open history →</em></button>
       <button class="pro-hub-card" data-pro-target="#proAccountAccessPanel" type="button"><span class="pro-hub-icon">♙</span><strong>Pro account &amp; licence</strong><span>Sign in, activate this computer and manage your ChurchFlow Pro session.</span><em>Manage account →</em></button>
-      <button class="pro-hub-card" data-pro-target="#cloudBackupTools" type="button"><span class="pro-hub-icon">☁</span><strong>Cloud backup</strong><span>Back up and restore your presentation library securely.</span><em>Manage backups →</em></button>
-      <button class="pro-hub-card" data-pro-target="#teamMediaTools" type="button"><span class="pro-hub-icon">⇧</span><strong>Team media library</strong><span>Share presentation files with your ChurchFlow Pro team.</span><em>Open shared media →</em></button>
-      <button class="pro-hub-card" data-pro-target="#proAiTools" type="button"><span class="pro-hub-icon">✧</span><strong>AI assistants</strong><span>Configure and use the ChurchFlow AI assistants.</span><em>Open AI tools →</em></button>
-      <button class="pro-hub-card" data-pro-target="#proLiveCaptionsPanel" type="button"><span class="pro-hub-icon">≋</span><strong>Live sermon captions</strong><span>Consent-based microphone transcription for live services.</span><em>Open captions →</em></button>
       <button class="pro-hub-card" data-pro-target="#controllerRoleCodes" type="button"><span class="pro-hub-icon">⌘</span><strong>Operator roles</strong><span>Manage role-specific local controller pairing codes.</span><em>Manage roles →</em></button>
-      <button class="pro-hub-card" data-pro-target="#backgroundScheduler" type="button"><span class="pro-hub-icon">▧</span><strong>Scheduled backgrounds</strong><span>Schedule still or looping video backgrounds by time.</span><em>Manage schedules →</em></button>
       <button class="pro-hub-card" data-pro-target="#displayProControls" type="button"><span class="pro-hub-icon">▣</span><strong>Multi-screen outputs</strong><span>Independent audience, stage and confidence layouts.</span><em>Manage displays →</em></button>
     </div></section>
     <section class="pro-hub-group"><div class="pro-hub-group-heading"><h3>Media &amp; broadcast</h3><p class="muted">Connect your church production setup</p></div><div class="pro-hub-grid">
