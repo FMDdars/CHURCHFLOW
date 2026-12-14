@@ -190,6 +190,51 @@ Deno.serve(async (req) => {
       return reply({ data: { passages, total: payload.query?.total ?? passages.length } }, 200, "public, max-age=0, s-maxage=60");
     }
 
+    if (action === "navigate-verse") {
+      const direction = Number(body.direction);
+      if (!validVersionId(bibleId) || ![-1, 1].includes(direction)) {
+        return reply({ error: "Choose a Bible version and a valid verse direction." }, 400);
+      }
+      const parsed = parseReference(passageId);
+      if (!parsed || !/^\d+:\d+$/.test(parsed.startChapter + ":" + parsed.startVerse)) {
+        return reply({ error: "Select a single verse before navigating." }, 400);
+      }
+      const booksPayload = await getJson(BIBLE_API_ROOT + "/" + encodeURIComponent(bibleId) + "/books.json");
+      const books = Array.isArray(booksPayload?.books) ? booksPayload.books : [];
+      const bookIndex = books.findIndex((item: Record<string, any>) => String(item.id || "").toUpperCase() === parsed.book.code);
+      if (bookIndex < 0) return reply({ error: "This book is not available in the selected Bible version." }, 404);
+      const currentChapterPayload = await getJson(BIBLE_API_ROOT + "/" + encodeURIComponent(bibleId) + "/" + parsed.book.code + "/" + parsed.startChapter + ".simple.json");
+      const currentVerses = extractSimpleVerses(currentChapterPayload).filter((item: any) => item.text.trim());
+      const verseIndex = currentVerses.findIndex((item: any) => item.number === parsed.startVerse);
+      if (verseIndex < 0) return reply({ error: "The selected verse is not available in this Bible version." }, 404);
+      let targetBook = books[bookIndex];
+      let targetChapter = parsed.startChapter;
+      let targetVerse = parsed.startVerse;
+      if (direction > 0 && verseIndex < currentVerses.length - 1) {
+        targetVerse = currentVerses[verseIndex + 1].number;
+      } else if (direction < 0 && verseIndex > 0) {
+        targetVerse = currentVerses[verseIndex - 1].number;
+      } else {
+        targetChapter += direction;
+        const chapterCount = Number(targetBook.numberOfChapters || targetBook.lastChapterNumber || 0);
+        if (targetChapter < 1 || targetChapter > chapterCount) {
+          const nextBookIndex = bookIndex + direction;
+          if (nextBookIndex < 0 || nextBookIndex >= books.length) {
+            return reply({ data: { reference: passageId, boundary: true, direction } });
+          }
+          targetBook = books[nextBookIndex];
+          targetChapter = direction > 0
+            ? Number(targetBook.firstChapterNumber || 1)
+            : Number(targetBook.lastChapterNumber || targetBook.numberOfChapters || 1);
+        }
+        const targetPayload = await getJson(BIBLE_API_ROOT + "/" + encodeURIComponent(bibleId) + "/" + encodeURIComponent(String(targetBook.id)) + "/" + targetChapter + ".simple.json");
+        const targetVerses = extractSimpleVerses(targetPayload).filter((item: any) => item.text.trim());
+        if (!targetVerses.length) return reply({ error: "The adjacent chapter is unavailable in this Bible version." }, 404);
+        targetVerse = direction > 0 ? targetVerses[0].number : targetVerses[targetVerses.length - 1].number;
+      }
+      return reply({ data: { reference: String(targetBook.name || targetBook.commonName || parsed.book.name) + " " + targetChapter + ":" + targetVerse } }, 200, "public, max-age=0, s-maxage=300");
+    }
+
     if (action === "passage") {
       if (!validVersionId(bibleId) || !passageId || passageId.length > 160 || /[<>]/.test(passageId)) {
         return reply({ error: "The selected Bible version or passage reference is invalid." }, 400);
