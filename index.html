@@ -176,12 +176,18 @@
 
     <details class="settings-section">
       <summary><h3>Keyboard shortcuts</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
-      <div class="settings-section-content"><p class="muted">Choose a button, then press the key to assign. Escape cancels. While editing lyrics, Ctrl + Left / Right browses slides without moving the text cursor. Shortcuts are saved on this device.</p>
+      <div class="settings-section-content"><p class="muted">Choose a button, then press a key combination to assign it. Escape cancels assignment except when assigning Clear Interface. Shortcuts are saved on this device. While an editor is open, Alt + Left / Right advances the live presentation.</p>
       <div class="shortcut-grid">
-        <label>Previous<button id="shortcutPrevious" class="btn btn-subtle full" type="button">ArrowLeft</button></label>
-        <label>Next<button id="shortcutNext" class="btn btn-subtle full" type="button">ArrowRight</button></label>
+        <label>Previous verse/slide<button id="shortcutPrevious" class="btn btn-subtle full" type="button">ArrowLeft</button></label>
+        <label>Next verse/slide<button id="shortcutNext" class="btn btn-subtle full" type="button">ArrowRight</button></label>
         <label>Go live<button id="shortcutGoLive" class="btn btn-subtle full" type="button">F5</button></label>
         <label>Black screen<button id="shortcutBlackout" class="btn btn-subtle full" type="button">b</button></label>
+        <label>Clear interface<button id="shortcutClear" class="btn btn-subtle full" type="button">Escape</button></label>
+        <label>Save changes<button id="shortcutSave" class="btn btn-subtle full" type="button">Ctrl+S</button></label>
+        <label>Focus search<button id="shortcutSearch" class="btn btn-subtle full" type="button">Ctrl+F</button></label>
+        <label>Focus song editor<button id="shortcutFocus" class="btn btn-subtle full" type="button">F6</button></label>
+        <label>First slide/verse<button id="shortcutFirst" class="btn btn-subtle full" type="button">Home</button></label>
+        <label>Last slide/verse<button id="shortcutLast" class="btn btn-subtle full" type="button">End</button></label>
       </div>
       <p id="shortcutStatus" class="muted" aria-live="polite">Default shortcuts are active.</p></div>
     </details>
