@@ -179,10 +179,23 @@
     finally { busy=false; updateControls(); }
   }
   async function moveVerse(direction) {
-    const parsed=parseReference(selectedReference);
-    if (!parsed) return;
-    const target=parsed.book+' '+parsed.chapter+':'+Math.max(1,parsed.verse+direction);
-    await loadReference(target);
+    if (!selectedReference || !primary.value || busy) return;
+    busy = true;
+    updateControls();
+    try {
+      const result = await request({action:'navigate-verse',bibleId:primary.value,passageId:selectedReference,direction});
+      const target = result.data?.reference;
+      if (!target || result.data?.boundary) {
+        status.textContent = direction > 0 ? 'You have reached the end of this Bible.' : 'You have reached the beginning of this Bible.';
+        return;
+      }
+      await loadReference(target);
+    } catch (error) {
+      status.textContent = error.message || 'Could not move to the adjacent verse.';
+    } finally {
+      busy = false;
+      updateControls();
+    }
   }
   function addToService() {
     if (!loadedPassages.length || add.disabled) return;
