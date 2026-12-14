@@ -309,12 +309,26 @@ function renderOnlineResults() {
   });
 }
 
+function getServiceItemTitle(item) {
+  const candidates = [item?.title, item?.name, item?.songTitle, item?.hymnTitle, item?.reference, item?.fileName, item?.originalName];
+  const title = candidates.find((value) => typeof value === 'string' && value.trim());
+  if (title) return title.trim();
+  if (item?.type === 'song') return 'Untitled song';
+  if (item?.type === 'scripture') return 'Scripture passage';
+  if (item?.type === 'presentation') return 'Presentation';
+  if (item?.type === 'media') return item?.mediaType === 'video' ? 'Video' : 'Media item';
+  return 'Untitled service item';
+}
+
 function renderService() {
   const box = $('#serviceList');
   box.replaceChildren();
   const entries = data.service.map((id) => ({ id, item: data.items.find((entry) => entry.id === id) })).filter((entry) => entry.item);
   const count = $('#serviceOrderCount');
-  if (count) count.textContent = `${entries.length} ${entries.length === 1 ? 'ITEM' : 'ITEMS'}`;
+  if (count) {
+    count.hidden = entries.length === 0;
+    count.textContent = `${entries.length} ${entries.length === 1 ? 'ITEM' : 'ITEMS'}`;
+  }
 
   if (!entries.length) {
     const empty = document.createElement('div');
@@ -328,7 +342,9 @@ function renderService() {
     return;
   }
 
+  const typeLabels = { song: 'LYRICS', slide: 'ANNOUNCEMENT', scripture: 'SCRIPTURE', presentation: 'PRESENTATION', media: 'MEDIA' };
   entries.forEach(({ id, item }, index) => {
+    const titleText = getServiceItemTitle(item);
     const element = document.createElement('div');
     const isSelected = id === selected;
     const isLive = !liveBlank && id === liveItem?.id;
@@ -377,13 +393,26 @@ function renderService() {
     drag.className = 'drag';
     drag.textContent = '⠿';
     drag.title = 'Drag to reorder';
+    drag.setAttribute('aria-hidden', 'true');
+
+    const step = document.createElement('span');
+    step.className = 'service-step-number';
+    step.textContent = String(index + 1).padStart(2, '0');
+    step.setAttribute('aria-hidden', 'true');
 
     const content = document.createElement('div');
     content.className = 'service-item-content';
+    const type = document.createElement('div');
+    type.className = 'service-type';
+    type.textContent = typeLabels[item.type] || String(item.type || 'ITEM').replace(/[_-]+/g, ' ').toUpperCase();
     const name = document.createElement('div');
     name.className = 'service-name';
-    name.textContent = item.title;
-    content.append(name);
+    name.textContent = titleText;
+    name.title = titleText;
+    const state = document.createElement('span');
+    state.className = 'service-item-state';
+    state.textContent = isLive ? 'ON AIR' : isSelected ? 'SELECTED' : 'READY';
+    content.append(type, name, state);
 
     const tools = document.createElement('div');
     tools.className = 'service-item-tools';
@@ -407,15 +436,15 @@ function renderService() {
       return button;
     };
     tools.append(
-      moveButton('up', `Move ${item.title} up`, index === 0),
-      moveButton('down', `Move ${item.title} down`, index === entries.length - 1)
+      moveButton('up', `Move ${titleText} up`, index === 0),
+      moveButton('down', `Move ${titleText} down`, index === entries.length - 1)
     );
 
     const remove = document.createElement('button');
     remove.className = 'icon-btn remove service-remove-button';
     remove.type = 'button';
     remove.title = 'Remove from service';
-    remove.setAttribute('aria-label', `Remove ${item.title} from service`);
+    remove.setAttribute('aria-label', `Remove ${titleText} from service`);
     remove.textContent = '×';
     remove.onclick = (event) => {
       event.stopPropagation();
@@ -426,8 +455,8 @@ function renderService() {
     };
     tools.append(remove);
 
-    element.setAttribute('aria-label', item.title + (isLive ? ', on air' : isSelected ? ', selected' : ''));
-    element.append(drag, content, tools);
+    element.setAttribute('aria-label', `${index + 1}. ${titleText}, ${type.textContent.toLowerCase()}${isLive ? ', on air' : isSelected ? ', selected' : ''}`);
+    element.append(drag, step, content, tools);
     element.onclick = () => { selected = id; slideIndex = 0; render(); };
     box.append(element);
   });
