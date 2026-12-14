@@ -16,6 +16,11 @@ alter table public.churchflow_admin_audit_log
   add constraint churchflow_admin_audit_log_actor_user_id_fkey
   foreign key (actor_user_id) references auth.users(id) on delete set null;
 alter table public.churchflow_admin_audit_log
+  drop constraint if exists churchflow_admin_audit_log_affected_user_id_fkey;
+alter table public.churchflow_admin_audit_log
+  add constraint churchflow_admin_audit_log_affected_user_id_fkey
+  foreign key (affected_user_id) references auth.users(id) on delete set null;
+alter table public.churchflow_admin_audit_log
   add column if not exists actor_email text,
   add column if not exists affected_email text;
 
