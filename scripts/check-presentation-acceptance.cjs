@@ -68,6 +68,8 @@ console.log('Passed live-edit isolation and keyboard shortcut acceptance checks.
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const proHub = fs.readFileSync(path.join(__dirname, '..', 'src', 'pro-hub.js'), 'utf8');
 assert.match(html, /id="openProHub"[^>]*hidden/, 'Pro Studio button must start hidden until licence verification');
+const styles = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
+assert.match(styles, /\.pro-hub-button\[hidden\]\s*\{\s*display:\s*none\s*!important/, 'CSS must not override the hidden state of the Pro Studio button');
 assert.match(proHub, /state\?\.entitlement\?\.active === true/, 'Pro Studio requires an active Pro entitlement');
 assert.match(proHub, /state\?\.deviceActive === true/, 'Pro Studio requires this device to be activated');
 assert.match(proHub, /createElement\('dialog'\)/, 'Each Pro Studio feature must open in a dedicated dialog');
