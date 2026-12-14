@@ -201,7 +201,7 @@
     <details class="settings-section" open>
       <summary><h3>Display windows</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
       <div class="settings-section-content"><p class="muted">Open a separate output window for each connected screen. Your computer and graphics hardware determine the number of simultaneous displays.</p>
-      <label class="compact-label">Layout for next display<select id="displayOutputMode"><option value="inherit">Match main output (Free)</option><option value="full">Independent full-screen layout (Pro)</option><option value="lower-third">Independent transparent lower-thirds layout (Pro)</option><option value="confidence">Confidence monitor: current, next &amp; notes (Pro)</option></select></label><p id="displayLayoutStatus" class="muted">Additional displays normally mirror the main output. Independent layouts require ChurchFlow Pro.</p><button id="openAnother" class="btn btn-subtle">＋ Open another display</button><section id="displayRoutingPanel" class="display-routing-panel" hidden><h4>Independent content routing</h4><p class="muted">Assign a different song, announcement or presentation to each screen. Screen navigation will not change the main audience output or other screens.</p><div id="displayRoutingList"></div></section></div>
+      <section id="independentDisplayProPanel" aria-label="Pro independent display layouts"><label class="compact-label">Layout for next display<select id="displayOutputMode"><option value="inherit">Match main output (Free)</option><option value="full">Independent full-screen layout (Pro)</option><option value="lower-third">Independent transparent lower-thirds layout (Pro)</option><option value="confidence">Confidence monitor: current, next &amp; notes (Pro)</option></select></label><p id="displayLayoutStatus" class="muted">Additional displays normally mirror the main output. Independent layouts require ChurchFlow Pro.</p><section id="displayRoutingPanel" class="display-routing-panel" hidden><h4>Independent content routing</h4><p class="muted">Assign a different song, announcement or presentation to each screen. Screen navigation will not change the main audience output or other screens.</p><div id="displayRoutingList"></div></section></section><button id="openAnother" class="btn btn-subtle">＋ Open another display</button></div>
     </details>
 
     <details class="settings-section">
@@ -306,7 +306,7 @@
         <p class="muted">Scan the QR code with your phone camera while connected to the same trusted church Wi-Fi router as this computer. The code is generated for this session and changes whenever the controller is restarted. Only share it with trusted operators. ChurchFlow listens only on private network addresses; do not use public Wi-Fi.</p>
         <p id="controllerRemoteStatus" class="muted">Wi-Fi access: connect your phone or tablet to the same router as the ChurchFlow computer. The computer may be connected by Wi-Fi or Ethernet.</p>
 
-        <div class="divider"></div>
+        <section id="cloudControllerProPanel" aria-label="Pro internet controller"><div class="divider"></div>
         <div class="output-title"><strong>Internet controller · Pro</strong><span id="cloudControllerPill" class="state-pill pending">Off</span></div>
         <p class="muted">Control this presentation computer from anywhere using the secure ChurchFlow cloud relay. Internet traffic uses HTTPS; this does not expose the local Wi-Fi controller port to the internet.</p>
         <button id="enableCloudController" class="btn btn-primary full" type="button">Enable internet control</button>
@@ -326,7 +326,7 @@
             </div>
           </div>
           <footer class="controller-pair-footer"><a href="https://fmddars.github.io/CHURCHFLOW/remote-controller.html" target="_blank" rel="noreferrer">Open Internet Controller</a><span>Code can be used once. Generate a new code if it expires.</span></footer>
-        </section>
+        </section></section>
 
       </div></div>
     </details>
@@ -425,13 +425,13 @@
       <button class="pro-hub-card" data-pro-target="#commandCentrePanel" type="button"><span class="pro-hub-icon">◉</span><strong>Command Centre</strong><span>Monitor live output, screens, operators and service progress.</span><em>Open monitoring →</em></button>
       <button class="pro-hub-card" data-pro-target="#serviceAutomationPanel" type="button"><span class="pro-hub-icon">◷</span><strong>Service automation</strong><span>Segment timers, operator cues and service activity.</span><em>Open automation →</em></button>
       <button class="pro-hub-card" data-pro-target="#serviceOrderHistoryPanel" type="button"><span class="pro-hub-icon">↶</span><strong>Service history</strong><span>Review and restore previously prepared service orders.</span><em>Open history →</em></button>
-      <button class="pro-hub-card" data-pro-target="#displayOutputMode" type="button"><span class="pro-hub-icon">▣</span><strong>Multi-screen outputs</strong><span>Independent audience, stage and confidence layouts.</span><em>Manage displays →</em></button>
+      <button class="pro-hub-card" data-pro-target="#independentDisplayProPanel" type="button"><span class="pro-hub-icon">▣</span><strong>Multi-screen outputs</strong><span>Independent audience, stage and confidence layouts.</span><em>Manage displays →</em></button>
     </div></section>
     <section class="pro-hub-group"><div class="pro-hub-group-heading"><h3>Media &amp; broadcast</h3><p class="muted">Connect your church production setup</p></div><div class="pro-hub-grid">
       <button class="pro-hub-card" data-pro-target="#ndiCard" type="button"><span class="pro-hub-icon">◌</span><strong>NDI output</strong><span>Configure network video output and check receiver status.</span><em>Configure NDI →</em></button>
       <button class="pro-hub-card" data-pro-target="#obsControlPanel,#rtmpStudioPanel" type="button"><span class="pro-hub-icon">▤</span><strong>OBS &amp; RTMP</strong><span>Connect OBS or configure the standalone streaming studio.</span><em>Open broadcast tools →</em></button>
       <button class="pro-hub-card" data-pro-target="#cameraInputSection" type="button"><span class="pro-hub-icon">▣</span><strong>Camera production</strong><span>Add a camera source and configure the program overlay.</span><em>Configure camera →</em></button>
-      <button class="pro-hub-card" data-pro-target="#enableCloudController" type="button"><span class="pro-hub-icon">⌁</span><strong>Internet controller</strong><span>Pair trusted remote operators over the secure cloud relay.</span><em>Set up remote control →</em></button>
+      <button class="pro-hub-card" data-pro-target="#cloudControllerProPanel,#controllerRoleCodes,#controllerSessionsList" type="button"><span class="pro-hub-icon">⌁</span><strong>Internet controller</strong><span>Pair trusted remote operators over the secure cloud relay.</span><em>Set up remote control →</em></button>
     </div></section>
     <section class="pro-hub-group"><div class="pro-hub-group-heading"><h3>Creative tools &amp; team</h3><p class="muted">Create, caption and share service content</p></div><div class="pro-hub-grid">
       <button class="pro-hub-card" data-pro-target=".pro-ai-tools" type="button"><span class="pro-hub-icon">✧</span><strong>AI assistants</strong><span>Slide design, scripture study and song identification support.</span><em>Open AI tools →</em></button>
