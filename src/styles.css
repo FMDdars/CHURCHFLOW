@@ -724,3 +724,10 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 select option, select optgroup { color: #e9edf6; background: #111c2e; }
 select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appearance: auto; padding: 9px 12px; background-image: none; cursor: default; }
 @media (prefers-reduced-motion: reduce) { select { transition: none; } }
+
+.pro-hub-configuration{margin:20px 0 8px;padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.pro-hub-configuration[hidden]{display:none}
+.pro-hub-configuration-content{display:grid;gap:12px;min-width:0}
+.pro-hub-configuration-content>.settings-section{margin:0;border:1px solid var(--border);border-radius:10px;background:var(--surface-dark)}
+.pro-hub-configuration-content>.settings-section>.settings-section-content{padding:14px}
+.pro-hub-access-notice{margin:0;padding:12px;border:1px solid #667eea55;border-radius:9px;background:#526fe51a;color:var(--text-primary);font-size:12px;line-height:1.55}
