@@ -9,6 +9,7 @@ const required = [
   ['dedicated Scripture Display dialog', html.includes('id="scriptureDisplayDialog"')],
   ['Bible JSON import control', html.includes('id="scriptureBibleFile"')],
   ['book/chapter/verse selectors', ['scriptureBook','scriptureChapter','scriptureStartVerse','scriptureEndVerse'].every((id) => html.includes('id="' + id + '"'))],
+  ['direct reference lookup', html.includes('id="scriptureReferenceInput"') && moduleSource.includes('function findPassage()')],
   ['Scripture module loaded by app', html.includes('src/scripture-display.js')],
   ['offline local Bible persistence', moduleSource.includes('indexedDB.open(DB_NAME, 1)')],
   ['Bible schema validation', moduleSource.includes('function validBible(value)')],
