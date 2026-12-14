@@ -6,6 +6,25 @@
   const expandCommandCentre = document.getElementById('commandCentreExpand');
   if (!hub || !open) return;
 
+  // Keep premium controls out of the general Settings dialog from startup onward.
+  let parking = document.getElementById('proFeatureParking');
+  if (!parking) {
+    parking = document.createElement('div');
+    parking.id = 'proFeatureParking';
+    parking.hidden = true;
+    document.body.append(parking);
+  }
+  const parkedSelectors = [
+    '#proAccountAccessPanel', '#cloudBackupTools', '#teamMediaTools', '#proAiTools',
+    '#proLiveCaptionsPanel', '#displayProControls', '#ndiCard', '#obsControlPanel',
+    '#rtmpStudioPanel', '#controllerRoleCodes', '#cloudControllerTools',
+    '#backgroundScheduler', '#churchBrandingPanel', '#cameraInputSection'
+  ];
+  parkedSelectors.forEach(selector => {
+    const node = document.querySelector(selector);
+    if (node && node.parentElement !== parking) parking.append(node);
+  });
+
   function setCommandCentreExpanded(expanded) {
     if (!commandCentre || commandCentre.hidden) return;
     commandCentre.classList.toggle('is-expanded', expanded);
@@ -56,7 +75,9 @@
       dialog.addEventListener('close', () => {
         const content = dialog.querySelector('.pro-feature-dialog-content');
         const placeholder = dialog._proPlaceholder;
-        if (placeholder?.parentNode) placeholder.parentNode.insertBefore(dialog._proMovedContent, placeholder);
+        const parking = document.getElementById('proFeatureParking');
+        if (dialog._proMovedContent && parking) parking.append(dialog._proMovedContent);
+        else if (placeholder?.parentNode) placeholder.parentNode.insertBefore(dialog._proMovedContent, placeholder);
         placeholder?.remove();
         dialog._proPlaceholder = null;
         dialog._proMovedContent = null;
@@ -74,7 +95,8 @@
     const content = dialog.querySelector('.pro-feature-dialog-content');
     const access = dialog.querySelector('.pro-feature-access');
     const accountButton = dialog.querySelector('.pro-feature-account');
-    const isLocked = target.hidden || Boolean(target.closest('[hidden]'));
+    const hiddenAncestor = target.closest('[hidden]');
+    const isLocked = target.hidden || Boolean(hiddenAncestor && hiddenAncestor !== parking && !hiddenAncestor.closest('#proFeatureParking'));
     access.hidden = !isLocked;
     accountButton.hidden = !isLocked;
     access.textContent = isLocked
