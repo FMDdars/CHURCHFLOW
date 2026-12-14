@@ -208,6 +208,7 @@ function openAccountModal(userId) {
   const status = document.getElementById("accountModalStatus");
   message(status, account.emailVerified ? "Verified account" : "Email is not verified; complimentary Pro cannot be granted.");
   document.getElementById("modalGrantProForm").querySelector("button[type=submit]").disabled = !account.emailVerified;
+  document.getElementById("adminDeleteAccountPanel").hidden = snapshot?.role !== "PRO_CONTROLLER" || account.id === snapshot?.currentAdminUserId;
   document.getElementById("accountManageModal").hidden = false;
   document.getElementById("closeAccountModal").focus();
 }
@@ -245,6 +246,27 @@ document.getElementById("modalAccountActionForm").addEventListener("submit", asy
     message(document.getElementById("accountModalStatus"), error.message, true);
   } finally { button.disabled = false; }
 });
+document.getElementById("adminDeleteAccount").addEventListener("click", async () => {
+  const account = snapshot?.accounts?.find((item) => item.id === window.currentManagedAccountId);
+  if (!account) return;
+  const typed = window.prompt("Permanently delete " + (account.email || "this account") + "? Type DELETE to continue:");
+  if (typed !== "DELETE") return message(document.getElementById("accountModalStatus"), "Account deletion cancelled.");
+  const reason = window.prompt("Enter the reason for this permanent account deletion:");
+  if (!reason || !reason.trim()) return message(document.getElementById("accountModalStatus"), "A deletion reason is required.", true);
+  if (!window.confirm("This action cannot be undone. Delete the account and its associated ChurchFlow access now?")) return;
+  const button = document.getElementById("adminDeleteAccount");
+  button.disabled = true;
+  message(document.getElementById("accountModalStatus"), "Deleting account securely…");
+  try {
+    const result = await invokeAdmin({ action: "delete-account", userId: account.id, reason: reason.trim() });
+    closeAccountModal();
+    message(notice, result.warning || "Account permanently deleted.");
+    await loadDashboard();
+  } catch (error) {
+    message(document.getElementById("accountModalStatus"), error.message, true);
+  } finally { button.disabled = false; }
+});
+
 document.getElementById("modalGrantProForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget, button = form.querySelector("button[type=submit]");
