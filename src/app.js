@@ -857,7 +857,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
    lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});drawCaptionOverlay(ctx);return canvas;
   }
 
-  if (!isSong) {
+  if (!isSong && !activeBackground?.url) {
     const gradient = ctx.createRadialGradient(1320, 250, 30, 1000, 540, 1250);
     gradient.addColorStop(0, '#263a65'); gradient.addColorStop(1, '#050914');
     ctx.fillStyle = gradient; ctx.fillRect(0, 0, 1920, 1080);
