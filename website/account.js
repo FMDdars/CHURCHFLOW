@@ -586,7 +586,7 @@ verificationForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!supabase) return;
   const email = verificationEmail.value.trim();
-  const token = verificationCode.value.replace(/\\s/g, "");
+  const token = verificationCode.value.trim();
   if (!email || !/^[0-9]{8}$/.test(token)) return showNotice("Enter the email address and the complete 8-digit code.", "error");
   setBusy(verificationForm, true);
   const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "signup" });
