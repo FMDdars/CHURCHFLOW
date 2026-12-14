@@ -3,401 +3,210 @@
   const $ = (id) => document.getElementById(id);
   const dialog = $('scriptureDisplayDialog');
   const openButton = $('openScriptureDisplay');
-  const fileInput = $('scriptureBibleFile');
-  const bookSelect = $('scriptureBook');
-  const chapterSelect = $('scriptureChapter');
-  const startSelect = $('scriptureStartVerse');
-  const endSelect = $('scriptureEndVerse');
-  const previewTitle = $('scriptureReferencePreview');
-  const previewBody = $('scripturePassagePreview');
-  const status = $('scriptureBibleStatus');
-  const addButton = $('addScriptureToService');
-  const DB_NAME = 'churchflow-scripture-library';
-  const STORE = 'bibles';
-  let bible = null;
-  let activeBook = null;
+  const primary = $('scriptureOnlineTranslation');
+  const query = $('scriptureOnlineQuery');
+  const search = $('scriptureOnlineSearch');
+  const status = $('scriptureOnlineStatus');
+  const results = $('scriptureOnlineResults');
+  const preview = $('scriptureOnlinePreview');
+  const add = $('addOnlineScriptureToService');
+  const retry = $('scriptureOnlineRetry');
+  const count = $('scriptureCompareCount');
+  const compare2 = $('scriptureCompareVersion2');
+  const compare3 = $('scriptureCompareVersion3');
+  const slot2 = $('scriptureCompareSlot2');
+  const slot3 = $('scriptureCompareSlot3');
+  const previous = $('scripturePreviousVerse');
+  const next = $('scriptureNextVerse');
+  const currentReference = $('scriptureCurrentReference');
+  const API = 'https://owbmfwnkkcrkeaxetktc.supabase.co/functions/v1/scripture-service';
+  let catalogue = [];
+  let selectedReference = '';
+  let loadedPassages = [];
+  let busy = false;
 
-  function openDatabase() {
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.open(DB_NAME, 1);
-      request.onupgradeneeded = () => {
-        if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error || new Error('Could not open the local Scripture library.'));
-    });
-  }
-  async function storeBible(value) {
-    const db = await openDatabase();
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put(value, 'active');
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error || new Error('Could not save the Bible file locally.'));
-      tx.onabort = () => reject(tx.error || new Error('The local Bible save was cancelled.'));
-    });
-    db.close();
-  }
-  async function readBible() {
-    const db = await openDatabase();
-    const value = await new Promise((resolve, reject) => {
-      const request = db.transaction(STORE, 'readonly').objectStore(STORE).get('active');
-      request.onsuccess = () => resolve(request.result || null);
-      request.onerror = () => reject(request.error || new Error('Could not read the local Scripture library.'));
-    });
-    db.close();
-    return value;
-  }
-  function validBible(value) {
-    if (!value || typeof value.translation !== 'string' || !value.translation.trim() || !Array.isArray(value.books) || !value.books.length) return false;
-    return value.books.every((book) => book && typeof book.name === 'string' && book.name.trim() && Array.isArray(book.chapters) && book.chapters.length > 0
-      && book.chapters.every((chapter) => Array.isArray(chapter) && chapter.length > 0 && chapter.every((verse) => typeof verse === 'string' && verse.trim())));
-  }
-  function option(select, label, value) {
-    const item = document.createElement('option');
-    item.textContent = label;
-    item.value = String(value);
-    select.append(item);
-  }
-  function fillVerses() {
-    const chapter = activeBook?.chapters[Number(chapterSelect.value) - 1] || [];
-    startSelect.replaceChildren();
-    endSelect.replaceChildren();
-    chapter.forEach((_, index) => {
-      option(startSelect, String(index + 1), index + 1);
-      option(endSelect, String(index + 1), index + 1);
-    });
-    startSelect.disabled = endSelect.disabled = !chapter.length;
-    if (chapter.length) { startSelect.value = '1'; endSelect.value = String(chapter.length); }
-    updatePreview();
-  }
-  function updatePreview() {
-    if (!bible || !activeBook || !chapterSelect.value || !startSelect.value || !endSelect.value) {
-      previewTitle.textContent = 'Passage preview';
-      previewBody.textContent = 'Choose a Bible book, chapter and verse range.';
-      addButton.disabled = true;
-      return;
-    }
-    const chapterNumber = Number(chapterSelect.value);
-    const verses = activeBook.chapters[chapterNumber - 1] || [];
-    let from = Number(startSelect.value), to = Number(endSelect.value);
-    if (to < from) { to = from; endSelect.value = String(from); }
-    const selected = verses.slice(from - 1, to);
-    const bookName = activeBook.name;
-    const reference = bookName + ' ' + chapterNumber + ':' + from + (to > from ? '–' + to : '');
-    previewTitle.textContent = reference;
-    previewBody.textContent = selected.map((verse, index) => bookName + ' ' + chapterNumber + ':' + (from + index) + ' · ' + bible.translation + '\n' + verse).join('\n\n');
-    $('scriptureSourceLabel').textContent = bible.translation;
-    addButton.disabled = selected.length === 0;
-    addButton.dataset.reference = reference;
-    addButton.dataset.translation = bible.translation;
-    addButton.dataset.body = selected.map((verse, index) => bookName + ' ' + chapterNumber + ':' + (from + index) + ' · ' + bible.translation + '\n' + verse).join('\n---\n');
-  }
-  function renderBible() {
-    $('scriptureTranslation').replaceChildren();
-    option($('scriptureTranslation'), bible.translation, bible.translation);
-    $('scriptureTranslation').disabled = false;
-    if ($('scriptureFindReference')) $('scriptureFindReference').disabled = false;
-    bookSelect.replaceChildren();
-    option(bookSelect, 'Choose a book', '');
-    bible.books.forEach((book, index) => option(bookSelect, book.name, index));
-    bookSelect.disabled = false;
-    chapterSelect.replaceChildren();
-    option(chapterSelect, 'Choose chapter', '');
-    chapterSelect.disabled = true;
-    startSelect.disabled = endSelect.disabled = true;
-    previewTitle.textContent = 'Passage preview';
-    previewBody.textContent = 'Choose a Bible book, chapter and verse range.';
-    addButton.disabled = true;
-    status.textContent = bible.translation + ' loaded and saved on this computer for offline use.';
-  }
-  async function importFile(file) {
-    if (!file) return;
-    if (file.size > 30 * 1024 * 1024) throw new Error('The Bible JSON file is larger than 30 MB. Split it into a smaller file and import again.');
-    const parsed = JSON.parse(await file.text());
-    if (!validBible(parsed)) throw new Error('Invalid Bible JSON. Expected a translation name and books containing chapters with verse text arrays.');
-    const normalized = { translation: parsed.translation.trim().slice(0, 80), books: parsed.books.map((book) => ({
-      name: book.name.trim().slice(0, 80),
-      chapters: book.chapters.map((chapter) => chapter.map((verse) => verse.trim()))
-    })) };
-    await storeBible(normalized);
-    bible = normalized;
-    renderBible();
-  }
-  const SCRIPTURE_API = 'https://owbmfwnkkcrkeaxetktc.supabase.co/functions/v1/scripture-service';
-  const onlineTranslation = $('scriptureOnlineTranslation');
-  const onlineQuery = $('scriptureOnlineQuery');
-  const onlineSearch = $('scriptureOnlineSearch');
-  const onlineStatus = $('scriptureOnlineStatus');
-  const onlineResults = $('scriptureOnlineResults');
-  const onlinePreviewTitle = $('scriptureOnlinePreviewTitle');
-  const onlinePreview = $('scriptureOnlinePreview');
-  const onlineCopyright = $('scriptureOnlineCopyright');
-  const onlineAdd = $('addOnlineScriptureToService');
-  const onlineRetry = $('scriptureOnlineRetry');
-  let onlineSelection = null;
-  let onlineBusy = false;
-
-  async function scriptureRequest(payload) {
-    const response = await fetch(SCRIPTURE_API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+  async function request(payload) {
+    const response = await fetch(API, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'The Scripture service request failed.');
     return data;
   }
-  function safePassageText(value) {
-    const parser = new DOMParser();
-    const documentValue = parser.parseFromString(String(value || ''), 'text/html');
-    return (documentValue.body.textContent || '').replace(/\s+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  function plainText(value) {
+    const parsed = new DOMParser().parseFromString(String(value || ''), 'text/html');
+    return (parsed.body.textContent || '').replace(/\s+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
   }
-  function updateOnlineSearchState() {
-    onlineSearch.disabled = onlineBusy || !onlineTranslation.value || onlineQuery.value.trim().length < 2;
+  function selectedVersions() {
+    const ids = [primary.value];
+    if (Number(count.value) >= 2) ids.push(compare2.value);
+    if (Number(count.value) >= 3) ids.push(compare3.value);
+    return [...new Set(ids.filter(Boolean))].map(id => catalogue.find(item => item.id === id)).filter(Boolean);
   }
-  async function loadOnlineTranslations() {
-    if (!onlineTranslation || !onlineStatus) return;
+  function updateControls() {
+    const amount = Number(count.value || 1);
+    slot2.hidden = amount < 2;
+    slot3.hidden = amount < 3;
+    const valid = selectedVersions().length === amount;
+    search.disabled = busy || !primary.value || query.value.trim().length < 2;
+    add.disabled = busy || !loadedPassages.length || !valid;
+    previous.disabled = next.disabled = busy || !selectedReference || !isSingleVerse(selectedReference);
+  }
+  function isSingleVerse(ref) {
+    return /^(?:[1-3]\s*)?[A-Za-z][A-Za-z .'-]*\s+\d+:\d+$/.test(ref.trim());
+  }
+  function parseReference(ref) {
+    const match = String(ref).trim().match(/^(.*?)\s+(\d+):(\d+)$/);
+    return match ? {book:match[1].trim(),chapter:Number(match[2]),verse:Number(match[3])} : null;
+  }
+  function setCatalogueOptions(select, placeholder) {
+    const old = select.value;
+    select.replaceChildren();
+    const first = document.createElement('option'); first.value=''; first.textContent=placeholder; select.append(first);
+    catalogue.forEach(item => {
+      const option = document.createElement('option');
+      option.value = item.id;
+      const abbr = item.abbreviationLocal || item.abbreviation || '';
+      option.textContent = (item.nameLocal || item.name || abbr || 'Bible') + (abbr ? ' ('+abbr+')' : '') + ' · ' + (item.language?.nameLocal || item.language?.name || 'Unknown language');
+      select.append(option);
+    });
+    if ([...select.options].some(option => option.value === old)) select.value = old;
+  }
+  async function loadCatalogue() {
+    status.textContent = 'Loading available Bible versions…';
     try {
-      onlineStatus.textContent = 'Loading Bible versions available to ChurchFlow…';
-      const result = await scriptureRequest({ action: 'list-bibles' });
-      const translations = Array.isArray(result.data) ? result.data : [];
-      onlineTranslation.replaceChildren();
-      const placeholder = document.createElement('option');
-      placeholder.value = '';
-      placeholder.textContent = translations.length ? 'Choose a Bible version' : 'No Bible versions currently available';
-      onlineTranslation.append(placeholder);
-      translations.forEach((item) => {
-        const optionNode = document.createElement('option');
-        optionNode.value = item.id;
-        const language = item.language?.nameLocal || item.language?.name || 'Unknown language';
-        const abbreviation = item.abbreviationLocal || item.abbreviation || '';
-        optionNode.textContent = (item.nameLocal || item.name || abbreviation || 'Bible') + (abbreviation ? ' (' + abbreviation + ')' : '') + ' · ' + language;
-        optionNode.dataset.name = item.nameLocal || item.name || abbreviation || 'Bible';
-        optionNode.dataset.abbreviation = abbreviation;
-        optionNode.dataset.copyright = item.copyright || '';
-        onlineTranslation.append(optionNode);
-      });
-      onlineTranslation.dataset.loaded = 'true';
-      if (onlineRetry) onlineRetry.hidden = true;
-      onlineStatus.textContent = translations.length
-        ? translations.length + ' Bible versions with verified commercial-use and redistribution permissions are available.'
-        : 'The Scripture provider returned no eligible Bible versions.';
+      const response = await request({action:'list-bibles'});
+      catalogue = Array.isArray(response.data) ? response.data : [];
+      [primary,compare2,compare3].forEach((select,index) => setCatalogueOptions(select,index===0?'Choose a Bible version':'Choose another Bible version'));
+      if (catalogue.length) status.textContent = catalogue.length + ' eligible Bible versions are available. Select one, two or three editions.';
+      else status.textContent = 'No eligible Bible versions were returned by the provider.';
+      retry.hidden = true;
     } catch (error) {
-      onlineTranslation.replaceChildren();
-      const optionNode = document.createElement('option');
-      optionNode.value = '';
-      optionNode.textContent = 'Scripture service unavailable';
-      onlineTranslation.append(optionNode);
-      onlineStatus.textContent = error.message || 'Could not load Bible versions. The public Scripture source may be temporarily unavailable. Please try again.';
-      onlineTranslation.dataset.loaded = 'false';
-      if (onlineRetry) onlineRetry.hidden = false;
+      status.textContent = error.message || 'Could not load Bible versions. Try again.';
+      retry.hidden = false;
     }
-    updateOnlineSearchState();
+    updateControls();
   }
-  function renderOnlineResults(items, kind) {
-    onlineResults.replaceChildren();
-    if (!items.length) {
-      onlineResults.textContent = 'No matching passages were found. Check the reference or try another search.';
+  function renderPassages(passages) {
+    preview.replaceChildren();
+    passages.forEach((passage,index) => {
+      const card = document.createElement('article');
+      card.className = 'scripture-parallel-card';
+      const heading = document.createElement('header');
+      const name = document.createElement('strong');
+      name.textContent = passage.version;
+      const ref = document.createElement('span');
+      ref.textContent = passage.reference;
+      heading.append(name,ref);
+      const body = document.createElement('p');
+      body.textContent = passage.text;
+      card.append(heading,body);
+      if (passage.copyright) {
+        const rights = document.createElement('small');
+        rights.textContent = passage.copyright;
+        card.append(rights);
+      }
+      preview.append(card);
+    });
+    preview.classList.toggle('has-two',passages.length===2);
+    preview.classList.toggle('has-three',passages.length===3);
+  }
+  async function loadReference(reference) {
+    const versions = selectedVersions();
+    if (!versions.length || versions.length !== Number(count.value)) {
+      status.textContent = 'Choose a different Bible version for each comparison column.';
+      updateControls();
       return;
     }
-    items.forEach((item) => {
-      const reference = String(item.reference || 'Scripture result');
-      const passageId = String(item.id || '');
-      if (!passageId) return;
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'scripture-online-result';
-      const title = document.createElement('strong');
-      title.textContent = reference;
-      const excerpt = document.createElement('span');
-      excerpt.textContent = safePassageText(item.content || item.text || '').slice(0, 220);
-      button.append(title, excerpt);
-      button.addEventListener('click', () => loadOnlinePassage(passageId, reference));
-      onlineResults.append(button);
-    });
-  }
-  async function loadOnlinePassage(passageId, reference) {
-    onlineBusy = true;
-    updateOnlineSearchState();
-    onlineStatus.textContent = 'Loading ' + reference + '…';
-    onlineAdd.disabled = true;
+    busy = true; loadedPassages=[]; add.disabled=true; updateControls();
+    status.textContent = 'Loading ' + reference + ' in ' + versions.length + ' Bible version(s)…';
     try {
-      const result = await scriptureRequest({
-        action: 'passage',
-        bibleId: onlineTranslation.value,
-        passageId,
-      });
-      const passage = result.data || {};
-      const selectedOption = onlineTranslation.selectedOptions[0];
-      const translation = selectedOption?.dataset.name || selectedOption?.textContent || 'Bible';
-      const text = safePassageText(passage.content || '');
-      const copyright = String(selectedOption?.dataset.copyright || passage.copyright || '');
-      if (!text) throw new Error('The provider returned an empty passage.');
-      onlineSelection = {
-        title: String(passage.reference || reference),
-        reference: String(passage.reference || reference),
-        translation,
-        body: text + (copyright ? '\n\n' + copyright : ''),
-        source: 'Free Use Bible API',
-        copyright,
-      };
-      onlinePreviewTitle.textContent = onlineSelection.reference + ' · ' + translation;
-      onlinePreview.textContent = text;
-      onlineCopyright.textContent = copyright;
-      onlineAdd.disabled = false;
-      onlineStatus.textContent = 'Passage ready. Review the wording and attribution before adding it to the service.';
-    } catch (error) {
-      onlineSelection = null;
-      onlinePreview.textContent = error.message || 'Could not load this passage.';
-      onlineCopyright.textContent = '';
-      onlineStatus.textContent = error.message || 'Could not load the selected passage.';
-    } finally {
-      onlineBusy = false;
-      updateOnlineSearchState();
-    }
-  }
-  function queryLooksLikeReference(value) { return /^(?:[1-3]\s*)?[A-Za-z][A-Za-z .'-]*\s+\d+:\d+(?:\s*[-–]\s*\d+(?::\d+)?)?$/.test(String(value || '').trim()); }
-
-  async function searchOnlineScripture() {
-    const query = onlineQuery.value.trim();
-    if (!onlineTranslation.value || query.length < 2 || onlineBusy) return;
-    onlineBusy = true;
-    onlineSelection = null;
-    onlineAdd.disabled = true;
-    onlineResults.replaceChildren();
-    onlinePreviewTitle.textContent = 'Passage preview';
-    onlinePreview.textContent = 'Searching…';
-    onlineCopyright.textContent = '';
-    updateOnlineSearchState();
-    onlineStatus.textContent = 'Searching the selected Bible version…';
-    try {
-      const referenceQuery = query.match(/^(?:[1-3]\s*)?[A-Za-z][A-Za-z .'-]*\s+\d+:\d+(?:\s*[-–]\s*\d+(?::\d+)?)?$/);
-      if (referenceQuery) {
-        const result = await scriptureRequest({ action: 'passage', bibleId: onlineTranslation.value, passageId: query });
+      const responses = await Promise.all(versions.map(async version => {
+        const result = await request({action:'passage',bibleId:version.id,passageId:reference});
         const passage = result.data || {};
-        const selectedOption = onlineTranslation.selectedOptions[0];
-        const translation = selectedOption?.dataset.name || selectedOption?.textContent || 'Bible';
-        const text = safePassageText(passage.content || '');
-        const copyright = String(selectedOption?.dataset.copyright || passage.copyright || '');
-        if (!text) throw new Error('The provider returned an empty passage.');
-        onlineSelection = {
-          title: String(passage.reference || query),
-          reference: String(passage.reference || query),
-          translation,
-          body: text + (copyright ? '\n\n' + copyright : ''),
-          source: 'Free Use Bible API',
-          copyright,
+        const text = plainText(passage.content || '');
+        if (!text) throw new Error((version.nameLocal || version.name || 'A selected version') + ' returned no verse text.');
+        return {
+          reference:String(passage.reference || reference),
+          version:String(version.nameLocal || version.name || version.abbreviation || 'Bible'),
+          text,
+          copyright:String(version.copyright || passage.copyright || '')
         };
-        onlinePreviewTitle.textContent = onlineSelection.reference + ' · ' + translation;
-        onlinePreview.textContent = text;
-        onlineCopyright.textContent = copyright;
-        onlineAdd.disabled = false;
-        onlineResults.textContent = 'Reference found. Review the passage and attribution below.';
-        onlineStatus.textContent = 'Passage ready. Review the wording and attribution before adding it to the service.';
-        return;
-      }
-
-      const result = await scriptureRequest({ action: 'search', bibleId: onlineTranslation.value, query });
-      const data = result.data || {};
-      const passages = Array.isArray(data.passages) ? data.passages : [];
-      const verses = Array.isArray(data.verses) ? data.verses : [];
-      const matches = passages.length ? passages : verses;
-      renderOnlineResults(matches, passages.length ? 'passage' : 'verse');
-      onlinePreview.textContent = matches.length ? 'Select a result above to preview the complete passage.' : 'No results found.';
-      onlineStatus.textContent = matches.length
-        ? 'Found ' + (data.total ?? matches.length) + ' result(s). Select one to preview it.'
-        : (data.notice || 'No results found in this Bible version, or keyword search is not indexed for this edition. Try a direct reference such as John 3:16.');
+      }));
+      selectedReference = reference;
+      loadedPassages = responses;
+      renderPassages(responses);
+      currentReference.textContent = responses[0].reference;
+      status.textContent = 'Loaded ' + responses.length + ' version(s). Use Previous verse and Next verse to move through the passage.';
+      query.value = responses[0].reference;
     } catch (error) {
-      onlineResults.textContent = error.message || 'Scripture search failed.';
-      onlinePreview.textContent = 'Search could not be completed.';
-      onlineStatus.textContent = error.message || 'Scripture search failed.';
+      selectedReference = reference;
+      loadedPassages = [];
+      preview.textContent = error.message || 'Could not load the selected verse in every chosen version.';
+      status.textContent = error.message || 'Could not load the selected verse.';
     } finally {
-      onlineBusy = false;
-      updateOnlineSearchState();
+      busy=false; updateControls();
     }
   }
-
-  async function init() {
-    openButton?.addEventListener('click', () => { dialog.showModal(); if (onlineTranslation && onlineTranslation.dataset.loaded !== 'true') { onlineTranslation.dataset.loaded = 'loading'; loadOnlineTranslations(); } });
-    onlineTranslation?.addEventListener('change', () => { const previousReference = onlineSelection?.reference || (queryLooksLikeReference(onlineQuery?.value || '') ? onlineQuery.value.trim() : ''); onlineSelection = null; onlineAdd.disabled = true; updateOnlineSearchState(); if (previousReference && onlineTranslation.value) loadOnlinePassage(previousReference, previousReference); });
-    onlineRetry?.addEventListener('click', () => { onlineTranslation.dataset.loaded = 'loading'; loadOnlineTranslations(); });
-    onlineQuery?.addEventListener('input', updateOnlineSearchState);
-    onlineQuery?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); searchOnlineScripture(); } });
-    onlineSearch?.addEventListener('click', searchOnlineScripture);
-    onlineAdd?.addEventListener('click', () => {
-      if (!onlineSelection || onlineAdd.disabled) return;
-      window.dispatchEvent(new CustomEvent('churchflow:add-scripture-to-service', { detail: onlineSelection }));
-      onlineStatus.textContent = onlineSelection.reference + ' added to the service order.';
-      dialog.close();
+  function renderSearchResults(items) {
+    results.replaceChildren();
+    if (!items.length) { results.textContent='No matching passages were found.'; return; }
+    items.forEach(item => {
+      const button=document.createElement('button');
+      button.type='button'; button.className='scripture-online-result';
+      const title=document.createElement('strong'); title.textContent=String(item.reference || 'Scripture result');
+      const excerpt=document.createElement('span'); excerpt.textContent=plainText(item.content || item.text || '').slice(0,200);
+      button.append(title,excerpt);
+      button.addEventListener('click',()=>loadReference(String(item.reference || '')));
+      results.append(button);
     });
-    $('closeScriptureDisplay')?.addEventListener('click', () => dialog.close());
-    $('cancelScriptureDisplay')?.addEventListener('click', () => dialog.close());
-    fileInput?.addEventListener('change', async () => {
-      try { status.textContent = 'Validating and saving the Bible file locally…'; await importFile(fileInput.files?.[0]); }
-      catch (error) { status.textContent = error.message || 'Could not import this Bible file.'; }
-      finally { fileInput.value = ''; }
-    });
-    const referenceInput = $('scriptureReferenceInput');
-    const findReference = $('scriptureFindReference');
-    if (findReference) findReference.disabled = true;
-    function findPassage() {
-      if (!bible) return;
-      const match = referenceInput.value.trim().match(/^(.+?)\s+(\d+):(\d+)(?:-(\d+))?$/);
-      if (!match) { status.textContent = 'Enter a reference such as John 3:16 or John 3:16-18.'; return; }
-      const bookIndex = bible.books.findIndex((book) => book.name.toLocaleLowerCase() === match[1].trim().toLocaleLowerCase());
-      const chapterNumber = Number(match[2]), from = Number(match[3]), to = Number(match[4] || match[3]);
-      const book = bible.books[bookIndex];
-      const verses = book?.chapters[chapterNumber - 1];
-      if (!book || !verses || from < 1 || to < from || to > verses.length) {
-        status.textContent = 'That reference is not present in the imported Bible file. Check the book, chapter and verse range.';
-        return;
-      }
-      bookSelect.value = String(bookIndex);
-      activeBook = book;
-      chapterSelect.replaceChildren();
-      option(chapterSelect, 'Choose chapter', '');
-      book.chapters.forEach((_, index) => option(chapterSelect, String(index + 1), index + 1));
-      chapterSelect.disabled = false;
-      chapterSelect.value = String(chapterNumber);
-      fillVerses();
-      startSelect.value = String(from);
-      endSelect.value = String(to);
-      updatePreview();
-      status.textContent = 'Reference found in ' + bible.translation + '. Review the passage before adding it to the service.';
+  }
+  async function searchScripture() {
+    const value=query.value.trim();
+    if (!value || busy) return;
+    if (isSingleVerse(value) || /^(?:[1-3]\s*)?[A-Za-z][A-Za-z .'-]*\s+\d+:\d+(?:\s*[-–]\s*\d+(?::\d+)?)?$/.test(value)) {
+      await loadReference(value); return;
     }
-    referenceInput?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); findPassage(); } });
-    findReference?.addEventListener('click', findPassage);
-    bookSelect?.addEventListener('change', () => {
-      activeBook = bookSelect.value === '' ? null : (bible?.books[Number(bookSelect.value)] || null);
-      chapterSelect.replaceChildren();
-      option(chapterSelect, 'Choose chapter', '');
-      (activeBook?.chapters || []).forEach((_, index) => option(chapterSelect, String(index + 1), index + 1));
-      chapterSelect.disabled = !activeBook;
-      startSelect.disabled = endSelect.disabled = true;
-      updatePreview();
-    });
-    chapterSelect?.addEventListener('change', fillVerses);
-    startSelect?.addEventListener('change', updatePreview);
-    endSelect?.addEventListener('change', updatePreview);
-    addButton?.addEventListener('click', () => {
-      if (addButton.disabled) return;
-      const reference = addButton.dataset.reference;
-      const translation = addButton.dataset.translation;
-      const body = addButton.dataset.body;
-      window.dispatchEvent(new CustomEvent('churchflow:add-scripture-to-service', { detail: {
-        title: reference + ' · ' + translation, reference, translation, body,
-        source: 'Imported local Bible JSON'
-      }}));
-      status.textContent = reference + ' added to the service order.';
-      dialog.close();
-    });
+    if (!primary.value) return;
+    busy=true; updateControls(); results.textContent='Searching the primary Bible version…';
     try {
-      bible = await readBible();
-      if (bible && validBible(bible)) renderBible();
-      else status.textContent = 'Import a licensed Bible JSON file to enable offline book, chapter and verse selection.';
-    } catch (error) { status.textContent = error.message || 'The local Scripture library is unavailable.'; }
+      const response=await request({action:'search',bibleId:primary.value,query:value});
+      const data=response.data || {};
+      const found=Array.isArray(data.passages) && data.passages.length ? data.passages : (Array.isArray(data.verses)?data.verses:[]);
+      renderSearchResults(found);
+      status.textContent=found.length ? 'Choose a result to compare it across your selected versions.' : (data.notice || 'No results found. Try a direct reference such as John 3:16.');
+    } catch(error) { results.textContent=error.message || 'Scripture search failed.'; status.textContent=error.message || 'Scripture search failed.'; }
+    finally { busy=false; updateControls(); }
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
-  else init();
+  async function moveVerse(direction) {
+    const parsed=parseReference(selectedReference);
+    if (!parsed) return;
+    const target=parsed.book+' '+parsed.chapter+':'+Math.max(1,parsed.verse+direction);
+    await loadReference(target);
+  }
+  function addToService() {
+    if (!loadedPassages.length || add.disabled) return;
+    const reference=loadedPassages[0].reference;
+    const body=loadedPassages.map(item => item.reference+' · '+item.version+'\n'+item.text+(item.copyright?'\n'+item.copyright:'')).join('\n\n──────────\n\n');
+    const versions=loadedPassages.map(item=>item.version);
+    window.dispatchEvent(new CustomEvent('churchflow:add-scripture-to-service',{detail:{
+      title:reference+' · '+versions.join(' / '),reference,translation:versions.join(' / '),body,
+      source:'ChurchFlow online Bible versions',versions
+    }}));
+    status.textContent=reference+' added to the service order.';
+    dialog.close();
+  }
+  function init() {
+    openButton?.addEventListener('click',()=>{dialog.showModal();if(!catalogue.length)loadCatalogue();});
+    $('closeScriptureDisplay')?.addEventListener('click',()=>dialog.close());
+    $('cancelScriptureDisplay')?.addEventListener('click',()=>dialog.close());
+    retry?.addEventListener('click',loadCatalogue);
+    [primary,compare2,compare3,count].forEach(el=>el?.addEventListener('change',()=>{updateControls();if(selectedReference)loadReference(selectedReference);}));
+    query?.addEventListener('input',updateControls);
+    query?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchScripture();}});
+    search?.addEventListener('click',searchScripture);
+    previous?.addEventListener('click',()=>moveVerse(-1));
+    next?.addEventListener('click',()=>moveVerse(1));
+    add?.addEventListener('click',addToService);
+    updateControls();
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true}); else init();
 })();
