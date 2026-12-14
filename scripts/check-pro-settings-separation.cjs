@@ -23,7 +23,11 @@ const required = [
   ['branding controls have their own Pro Studio entry', html.includes('data-pro-target="#churchBrandingPanel"')],
   ['scheduled backgrounds have their own Pro Studio entry', html.includes('data-pro-target="#backgroundScheduler"')],
   ['internet controller controls have their own Pro Studio entry', html.includes('data-pro-target="#cloudControllerTools"')],
-  ['local Wi-Fi controller remains in general Settings', html.includes('id="enableWebController"') && html.includes('id="disableWebController"')]
+  ['local Wi-Fi controller remains in general Settings', html.includes('id="enableWebController"') && html.includes('id="disableWebController"')],
+  ['Pro Studio refreshes the server-verified account and device entitlement', hub.includes('getProAccountStatus') && hub.includes('hasProAccess === true')],
+  ['Pro feature dialogs are locked without active account and device access', hub.includes('!hasActivePro') && hub.includes('isAccountPanel')],
+  ['Pro account settings remain reachable while other Pro tools are locked', hub.includes("target.id === 'proAccountAccessPanel'")],
+  ['Pro entitlement is refreshed when the app regains focus', hub.includes("window.addEventListener('focus', refreshProAccess)")]
 ];
 const failed = required.filter(([, ok]) => !ok);
 if (failed.length) {
