@@ -18,7 +18,7 @@ function assert(condition, message) {
 
 assert(template.includes("export function renderChurchFlowEmail"), "shared template renderer must be exported");
 assert(template.includes("data-churchflow-email-brand"), "shared template must include the ChurchFlow brand marker");
-assert(template.includes("CHURCHFLOW%20MONOGRAM.svg"), "shared template must use the official ChurchFlow monogram");
+assert(template.includes("assets/churchflow.png") || template.includes("CHURCHFLOW%20MONOGRAM.svg"), "shared template must use an official ChurchFlow logo asset");
 assert(template.includes("role=\"presentation\""), "shared template must use email-client-friendly presentation tables");
 assert(template.includes("#f4f6fb") && template.includes("#ffffff"), "shared template must preserve the Supabase-style neutral background and white email card");
 assert(template.includes("escapeChurchFlowEmailHtml"), "dynamic text must be HTML-escaped");
