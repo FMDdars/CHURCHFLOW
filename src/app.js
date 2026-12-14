@@ -1171,8 +1171,8 @@ function startBackgroundRefreshLoop(){
    const frame=await createOutputCanvas(liveItem,liveIndex,false,data.outputMode,backgroundOutputCanvas);
    const preview=$('#livePreview');
    if(preview){let previewCanvas=preview.querySelector('canvas');if(!previewCanvas){preview.replaceChildren();previewCanvas=document.createElement('canvas');previewCanvas.className='preview-output-canvas';preview.append(previewCanvas);}if(previewCanvas.width!==frame.width||previewCanvas.height!==frame.height){previewCanvas.width=frame.width;previewCanvas.height=frame.height;}previewCanvas.getContext('2d',{alpha:true}).drawImage(frame,0,0);}
-   const dataUrl=frame.toDataURL('image/jpeg',0.94);
-   for(const display of displayWindows){if(display.closed||display.__churchflowOutputRole==='confidence')continue;try{display.postMessage({type:'renderImage',dataUrl,blank:false},'*');}catch{}}
+   const frameBlob=await new Promise((resolve,reject)=>frame.toBlob((blob)=>blob?resolve(blob):reject(new Error('Could not encode the live video frame.')),'image/jpeg',0.94));
+   for(const display of displayWindows){if(display.closed||display.__churchflowOutputRole==='confidence')continue;try{display.postMessage({type:'renderVideoFrame',blob:frameBlob},'*');}catch{}}
    await publishNdiFrame(frame);
   }catch(error){console.warn('Production frame update failed:',error);}
   finally{animatedBackgroundBusy=false;}
