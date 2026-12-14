@@ -86,12 +86,12 @@
     const bookName = activeBook.name;
     const reference = bookName + ' ' + chapterNumber + ':' + from + (to > from ? '–' + to : '');
     previewTitle.textContent = reference;
-    previewBody.textContent = selected.map((verse, index) => bookName + ' ' + chapterNumber + ':' + (from + index) + '\n' + verse).join('\n\n');
+    previewBody.textContent = selected.map((verse, index) => bookName + ' ' + chapterNumber + ':' + (from + index) + ' · ' + bible.translation + '\n' + verse).join('\n\n');
     $('scriptureSourceLabel').textContent = bible.translation;
     addButton.disabled = selected.length === 0;
     addButton.dataset.reference = reference;
     addButton.dataset.translation = bible.translation;
-    addButton.dataset.body = selected.map((verse, index) => bookName + ' ' + chapterNumber + ':' + (from + index) + '\n' + verse).join('\n---\n');
+    addButton.dataset.body = selected.map((verse, index) => bookName + ' ' + chapterNumber + ':' + (from + index) + ' · ' + bible.translation + '\n' + verse).join('\n---\n');
   }
   function renderBible() {
     $('scriptureTranslation').replaceChildren();
@@ -138,7 +138,7 @@
     if (findReference) findReference.disabled = true;
     function findPassage() {
       if (!bible) return;
-      const match = referenceInput.value.trim().match(/^(.+?)\\s+(\\d+):(\\d+)(?:-(\\d+))?$/);
+      const match = referenceInput.value.trim().match(/^(.+?)\s+(\d+):(\d+)(?:-(\d+))?$/);
       if (!match) { status.textContent = 'Enter a reference such as John 3:16 or John 3:16-18.'; return; }
       const bookIndex = bible.books.findIndex((book) => book.name.toLocaleLowerCase() === match[1].trim().toLocaleLowerCase());
       const chapterNumber = Number(match[2]), from = Number(match[3]), to = Number(match[4] || match[3]);
