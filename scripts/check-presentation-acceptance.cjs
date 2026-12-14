@@ -32,3 +32,27 @@ for (const [label, query] of cases) {
 assert.equal(searchApi.normalize('  GREAT—Is   Thy! '), 'great is thy');
 assert.ok(searchApi.editDistance('faithfullness', 'faithfulness') <= 1);
 console.log(`Passed ${cases.length} song-search acceptance cases.`);
+assert.ok(cases.every(([label, query]) => searchApi.searchScore(song, query) >= 75),
+  'Every supported title/lyric variation should rank as a strong match');
+
+// Guard the core multitasking contract against regressions in each save path.
+const inlineSaveStart = source.indexOf("$('#saveInlineSongEdit').onclick");
+const inlineSaveEnd = source.indexOf("$('#addSlide').onclick", inlineSaveStart);
+assert.ok(inlineSaveStart >= 0 && inlineSaveEnd > inlineSaveStart, 'Inline song save handler must exist');
+const inlineSave = source.slice(inlineSaveStart, inlineSaveEnd);
+assert.doesNotMatch(inlineSave, /liveItem\s*=|sendDisplays\s*\(/,
+  'Saving inline edits must not replace or transmit the live snapshot');
+
+const dialogSaveStart = source.indexOf("$('#saveItem').onclick");
+const dialogSaveEnd = source.indexOf("$('#prevSlide').onclick", dialogSaveStart);
+assert.ok(dialogSaveStart >= 0 && dialogSaveEnd > dialogSaveStart, 'Dialog save handler must exist');
+const dialogSave = source.slice(dialogSaveStart, dialogSaveEnd);
+assert.doesNotMatch(dialogSave, /liveItem\s*=|sendDisplays\s*\(/,
+  'Saving dialog edits must not replace or transmit the live snapshot');
+
+assert.match(source, /shortcuts:\s*\{[^}]*next:\s*'ArrowRight'[^}]*previous:\s*'ArrowLeft'[^}]*blackout:\s*'b'[^}]*clear:\s*'Escape'[^}]*save:\s*'Ctrl\+S'[^}]*search:\s*'Ctrl\+F'[^}]*goLive:\s*'F5'[^}]*focus:\s*'F6'[^}]*first:\s*'Home'[^}]*last:\s*'End'/,
+  'All requested default keyboard shortcuts must be configured');
+assert.match(source, /event\.code === 'Space'/, 'Space must remain a next-slide shortcut');
+assert.match(source, /editorOpen && event\.altKey/, 'Alt+Arrow navigation must remain available while editing');
+console.log('Passed live-edit isolation and keyboard shortcut acceptance checks.');
+
