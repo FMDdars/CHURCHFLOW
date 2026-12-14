@@ -476,40 +476,43 @@
     </div>
   </dialog>
   <dialog id="scriptureDisplayDialog" class="scripture-display-dialog" aria-labelledby="scriptureDisplayTitle">
-    <div class="dialog-head"><div><h2 id="scriptureDisplayTitle">Scripture Display</h2><p class="muted">Choose a translation and search Scripture. No Bible upload or API key is required from the operator.</p></div><button id="closeScriptureDisplay" class="icon-btn" type="button" aria-label="Close Scripture Display">×</button></div>
-    <section class="scripture-online-library">
-      <label class="compact-label">Bible translation<select id="scriptureOnlineTranslation"><option value="">Loading available translations…</option></select></label>
-      <div class="scripture-reference-search">
-        <label class="compact-label" for="scriptureOnlineQuery">Find a reference or search words<input id="scriptureOnlineQuery" type="text" placeholder="e.g. John 3:16-18 or faith" autocomplete="off"></label>
-        <button id="scriptureOnlineSearch" class="btn btn-primary" type="button" disabled>Search Scripture</button>
-      </div>
-      <p id="scriptureOnlineStatus" class="muted" role="status">Connecting to the ChurchFlow Scripture service…</p>
-      <div id="scriptureOnlineResults" class="scripture-online-results" aria-live="polite"></div>
-      <div class="scripture-preview"><div class="scripture-preview-heading"><strong id="scriptureOnlinePreviewTitle">Passage preview</strong><span id="scriptureOnlineCopyright" class="muted"></span></div><div id="scriptureOnlinePreview" class="scripture-passage-preview" aria-live="polite">Select a translation and search for a passage.</div></div>
-      <button id="addOnlineScriptureToService" class="btn btn-primary full" type="button" disabled>Add passage to service</button>
-    </section>
-    <details class="scripture-library-import">
-      <summary>Advanced: import a licensed Bible file for offline use</summary>
-      <label class="compact-label">Import Bible JSON<input id="scriptureBibleFile" type="file" accept=".json,application/json"></label>
-      <p id="scriptureBibleStatus" class="muted" role="status">Optional local Bible file import.</p>
-      <div class="scripture-reference-search">
-        <label class="compact-label" for="scriptureReferenceInput">Find a reference in imported Bible<input id="scriptureReferenceInput" type="text" placeholder="e.g. John 3:16-18" autocomplete="off"></label>
-        <button id="scriptureFindReference" class="btn btn-subtle" type="button" disabled>Find passage</button>
-      </div>
-      <div class="scripture-reference-grid">
-        <label class="compact-label">Imported translation<select id="scriptureTranslation" disabled><option value="">No local Bible imported</option></select></label>
-        <label class="compact-label">Book<select id="scriptureBook" disabled><option value="">Choose a book</option></select></label>
-        <label class="compact-label">Chapter<select id="scriptureChapter" disabled><option value="">Chapter</option></select></label>
-        <label class="compact-label">From verse<select id="scriptureStartVerse" disabled><option value="">Start</option></select></label>
-        <label class="compact-label">To verse<select id="scriptureEndVerse" disabled><option value="">End</option></select></label>
-      </div>
-      <div class="scripture-preview"><div class="scripture-preview-heading"><strong id="scriptureReferencePreview">Local passage preview</strong><span id="scriptureSourceLabel" class="muted"></span></div><div id="scripturePassagePreview" class="scripture-passage-preview" aria-live="polite">Import a licensed Bible file to preview a passage.</div></div>
-      <button id="addScriptureToService" class="btn btn-subtle full" type="button" disabled>Add imported passage to service</button>
-    </details>
-    <p class="scripture-rights-note">Available translations depend on ChurchFlow’s provider agreements. Copyright and publisher attribution are retained with each passage. Offline availability is enabled only where the translation licence permits it.</p>
-    <div class="dialog-actions"><button id="cancelScriptureDisplay" class="btn btn-subtle" type="button">Close</button></div>
-  </dialog>
-  <dialog id="onlineHymnDialog" class="online-dialog">
+  <div class="dialog-head"><div><h2 id="scriptureDisplayTitle">Scripture Display</h2><p class="muted">Choose Bible versions, move verse by verse, and compare up to three editions. No Bible files or API keys required.</p></div><button id="closeScriptureDisplay" class="icon-btn" type="button" aria-label="Close Scripture Display">×</button></div>
+  <section class="scripture-online-library">
+    <label class="compact-label">Primary Bible version<select id="scriptureOnlineTranslation"><option value="">Loading Bible versions…</option></select></label>
+    <div class="scripture-reference-search">
+      <label class="compact-label" for="scriptureOnlineQuery">Bible reference or keyword<input id="scriptureOnlineQuery" type="text" placeholder="e.g. John 3:16" autocomplete="off"></label>
+      <button id="scriptureOnlineSearch" class="btn btn-primary" type="button" disabled>Load Scripture</button>
+    </div>
+    <div class="scripture-compare-controls">
+      <label class="compact-label">Versions shown<select id="scriptureCompareCount"><option value="1">1 version</option><option value="2">2 versions</option><option value="3">3 versions</option></select></label>
+      <label class="compact-label scripture-compare-select" id="scriptureCompareSlot2" hidden>Second Bible version<select id="scriptureCompareVersion2"><option value="">Choose a second version</option></select></label>
+      <label class="compact-label scripture-compare-select" id="scriptureCompareSlot3" hidden>Third Bible version<select id="scriptureCompareVersion3"><option value="">Choose a third version</option></select></label>
+    </div>
+    <div class="scripture-verse-controls">
+      <button id="scripturePreviousVerse" class="btn btn-subtle" type="button" disabled>← Previous verse</button>
+      <strong id="scriptureCurrentReference" aria-live="polite">No verse selected</strong>
+      <button id="scriptureNextVerse" class="btn btn-subtle" type="button" disabled>Next verse →</button>
+    </div>
+    <div class="scripture-online-status-row"><p id="scriptureOnlineStatus" class="muted" role="status">Connecting to the ChurchFlow Scripture service…</p><button id="scriptureOnlineRetry" class="btn btn-subtle" type="button" hidden>Retry loading versions</button></div>
+    <div id="scriptureOnlineResults" class="scripture-online-results" aria-live="polite"></div>
+    <div id="scriptureOnlinePreview" class="scripture-parallel-preview" aria-live="polite"><p>Select a Bible version and enter a reference.</p></div>
+    <button id="addOnlineScriptureToService" class="btn btn-primary full" type="button" disabled>Add selected verse(s) to service</button>
+  </section>
+  <section class="scripture-background-library" aria-labelledby="scriptureBackgroundTitle">
+    <div class="scripture-background-heading"><div><h3 id="scriptureBackgroundTitle">Scripture backgrounds</h3><p class="muted">Browse calm images and looping videos for verses, sermons and worship.</p></div></div>
+    <div class="scripture-background-grid">
+      <a class="scripture-background-card" href="https://pixabay.com/images/search/bible%20nature/" target="_blank" rel="noopener noreferrer"><strong>Nature &amp; creation</strong><span>Still images · mountains, oceans, forests and skies</span><em>Browse images ↗</em></a>
+      <a class="scripture-background-card" href="https://pixabay.com/videos/search/sunrise%20clouds/" target="_blank" rel="noopener noreferrer"><strong>Sunrise &amp; clouds</strong><span>Motion backgrounds · gentle light and moving skies</span><em>Browse videos ↗</em></a>
+      <a class="scripture-background-card" href="https://pixabay.com/images/search/cross%20sunlight/" target="_blank" rel="noopener noreferrer"><strong>Cross &amp; light</strong><span>Still images · silhouettes, warm light and worship scenes</span><em>Browse images ↗</em></a>
+      <a class="scripture-background-card" href="https://pixabay.com/videos/search/ocean%20waves/" target="_blank" rel="noopener noreferrer"><strong>Water &amp; reflection</strong><span>Motion backgrounds · waves, rivers and reflections</span><em>Browse videos ↗</em></a>
+      <a class="scripture-background-card" href="https://www.pexels.com/search/videos/soft%20light%20nature/" target="_blank" rel="noopener noreferrer"><strong>Soft light &amp; bokeh</strong><span>Motion backgrounds · subtle light with room for text</span><em>Browse videos ↗</em></a>
+      <a class="scripture-background-card" href="https://freebiblemedia.com/" target="_blank" rel="noopener noreferrer"><strong>Bible-themed media</strong><span>Ministry media collection with its own published licence</span><em>Browse collection ↗</em></a>
+    </div>
+    <p class="scripture-rights-note">Choose and download an asset from its source, then add it through ChurchFlow’s Media Library. Check the individual asset licence before using it in a livestream or redistributing it. Background files are not Bible imports.</p>
+  </section>
+  <div class="dialog-actions"><button id="cancelScriptureDisplay" class="btn btn-subtle" type="button">Close</button></div>
+</dialog>
+<dialog id="onlineHymnDialog" class="online-dialog">
     <div class="dialog-head"><div><h2 id="onlineHymnTitle">Online hymn</h2><p id="onlineHymnMeta" class="muted"></p><p class="muted"><a id="onlineSourceLink" href="https://lrc.red/" target="_blank" rel="noreferrer">Lyrics source</a></p></div><button id="closeOnlineHymn" class="icon-btn" type="button">×</button></div>
     <pre id="onlineHymnLyrics" class="online-lyrics">Loading…</pre>
     <div class="dialog-actions"><button id="cancelOnlineHymn" class="btn btn-subtle" type="button">Close</button><button id="importOnlineHymn" class="btn btn-subtle" type="button" disabled>Add to my library</button><button id="addOnlineHymnToService" class="btn btn-primary" type="button" disabled>Add to service</button></div>

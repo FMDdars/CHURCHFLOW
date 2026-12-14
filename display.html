@@ -47,7 +47,9 @@
       if (data.type === 'health-sync-request') return;
       if (data.type === 'renderConfidence') {
         document.body.style.visibility = 'visible';
-        document.querySelector('img')?.remove();
+        const previousOutputImage = document.querySelector('img');
+        if (previousOutputImage?.dataset.objectUrl) URL.revokeObjectURL(previousOutputImage.dataset.objectUrl);
+        previousOutputImage?.remove();
         let main = document.querySelector('main');
         if (!main) { main = document.createElement('main'); main.id = 'screen'; document.body.append(main); }
         main.className = 'confidence';
@@ -85,10 +87,30 @@
         main.append(head, grid, notes);
         return;
       }
+      if (data.type === 'renderVideoFrame') {
+        if (!data.blob) return;
+        document.body.style.visibility = 'visible';
+        const main = document.querySelector('main');
+        if (main) main.remove();
+        const frames = [...document.querySelectorAll('body > img.churchflow-output-frame')];
+        let image = frames[frames.length - 1];
+        if (!image) {
+          image = document.createElement('img');
+          image.className = 'churchflow-output-frame';
+          image.alt = 'ChurchFlow live video output';
+          document.body.append(image);
+        }
+        const previousUrl = image.dataset.objectUrl || '';
+        const nextUrl = URL.createObjectURL(data.blob);
+        image.src = nextUrl;
+        image.dataset.objectUrl = nextUrl;
+        if (previousUrl) image.addEventListener('load', () => URL.revokeObjectURL(previousUrl), { once: true });
+        return;
+      }
       if (data.type === 'renderImage') {
         if (data.blank) {
           document.body.style.visibility = 'hidden';
-          document.querySelectorAll('body > img').forEach((image) => image.remove());
+          document.querySelectorAll('body > img').forEach((image) => { if (image.dataset.objectUrl) URL.revokeObjectURL(image.dataset.objectUrl); image.remove(); });
           return;
         }
         document.body.style.visibility = 'visible';
@@ -97,23 +119,24 @@
         const previousImages = [...document.querySelectorAll('body > img')];
         const image = document.createElement('img');
         image.alt = 'ChurchFlow presentation slide';
+        image.classList.add('churchflow-output-frame');
         image.src = data.dataUrl;
         const transition = ['fade', 'slide-left', 'slide-right', 'zoom'].includes(data.transition) ? data.transition : 'none';
         const duration = Math.max(100, Math.min(1200, Number(data.transitionDuration) || 320));
         image.style.transitionDuration = duration + 'ms';
         const motionAllowed = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (transition !== 'none' && motionAllowed) {
-          image.className = 'presentation-frame transition-' + transition;
+          image.classList.add('presentation-frame', 'transition-' + transition);
           document.body.append(image);
           requestAnimationFrame(() => { image.classList.remove('transition-' + transition); });
           previousImages.forEach((oldImage) => {
             oldImage.classList.add('presentation-frame');
             oldImage.style.transitionDuration = duration + 'ms';
             oldImage.style.opacity = '0';
-            window.setTimeout(() => oldImage.remove(), duration + 20);
+            window.setTimeout(() => { if (oldImage.dataset.objectUrl) URL.revokeObjectURL(oldImage.dataset.objectUrl); oldImage.remove(); }, duration + 20);
           });
         } else {
-          previousImages.forEach((oldImage) => oldImage.remove());
+          previousImages.forEach((oldImage) => { if (oldImage.dataset.objectUrl) URL.revokeObjectURL(oldImage.dataset.objectUrl); oldImage.remove(); });
           document.body.append(image);
         }
         return;
@@ -122,7 +145,9 @@
       document.querySelector('main')?.classList.remove('confidence');
       if (data.blank) { document.body.style.visibility = 'hidden'; return; }
       document.body.style.visibility = 'visible';
-      document.querySelector('img')?.remove();
+      const previousOutputImage = document.querySelector('img');
+      if (previousOutputImage?.dataset.objectUrl) URL.revokeObjectURL(previousOutputImage.dataset.objectUrl);
+      previousOutputImage?.remove();
       let main = document.querySelector('main');
       if (!main) { main = document.createElement('main'); main.id = 'screen'; document.body.append(main); }
       const item = data.item;

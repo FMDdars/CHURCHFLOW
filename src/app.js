@@ -48,6 +48,9 @@ let programMediaImage = null;
 let programMediaImageUrl = '';
 let presentationFrameCache = null;
 let backgroundRefreshTimer = null;
+let backgroundFrameSource = null;
+let backgroundVideoFrameCallback = null;
+let backgroundOutputCanvas = null;
 let backgroundScheduleTimer = null;
 let activeBackgroundScheduleId = null;
 let motionBackgroundAllowed = false;
@@ -306,12 +309,26 @@ function renderOnlineResults() {
   });
 }
 
+function getServiceItemTitle(item) {
+  const candidates = [item?.title, item?.name, item?.songTitle, item?.hymnTitle, item?.metadata?.title, item?.song?.title, item?.reference, item?.fileName, item?.originalName];
+  const title = candidates.find((value) => typeof value === 'string' && value.trim());
+  if (title) return title.trim();
+  if (item?.type === 'song') return 'Untitled song';
+  if (item?.type === 'scripture') return 'Scripture passage';
+  if (item?.type === 'presentation') return 'Presentation';
+  if (item?.type === 'media') return item?.mediaType === 'video' ? 'Video' : 'Media item';
+  return 'Untitled service item';
+}
+
 function renderService() {
   const box = $('#serviceList');
   box.replaceChildren();
   const entries = data.service.map((id) => ({ id, item: data.items.find((entry) => entry.id === id) })).filter((entry) => entry.item);
   const count = $('#serviceOrderCount');
-  if (count) count.textContent = `${entries.length} ${entries.length === 1 ? 'ITEM' : 'ITEMS'}`;
+  if (count) {
+    count.hidden = entries.length === 0;
+    count.textContent = `${entries.length} ${entries.length === 1 ? 'ITEM' : 'ITEMS'}`;
+  }
 
   if (!entries.length) {
     const empty = document.createElement('div');
@@ -325,7 +342,9 @@ function renderService() {
     return;
   }
 
+  const typeLabels = { song: 'LYRICS', slide: 'ANNOUNCEMENT', scripture: 'SCRIPTURE', presentation: 'PRESENTATION', media: 'MEDIA' };
   entries.forEach(({ id, item }, index) => {
+    const titleText = getServiceItemTitle(item);
     const element = document.createElement('div');
     const isSelected = id === selected;
     const isLive = !liveBlank && id === liveItem?.id;
@@ -374,13 +393,26 @@ function renderService() {
     drag.className = 'drag';
     drag.textContent = '⠿';
     drag.title = 'Drag to reorder';
+    drag.setAttribute('aria-hidden', 'true');
+
+    const step = document.createElement('span');
+    step.className = 'service-step-number';
+    step.textContent = String(index + 1).padStart(2, '0');
+    step.setAttribute('aria-hidden', 'true');
 
     const content = document.createElement('div');
     content.className = 'service-item-content';
+    const type = document.createElement('div');
+    type.className = 'service-type';
+    type.textContent = typeLabels[item.type] || String(item.type || 'ITEM').replace(/[_-]+/g, ' ').toUpperCase();
     const name = document.createElement('div');
     name.className = 'service-name';
-    name.textContent = item.title;
-    content.append(name);
+    name.textContent = titleText;
+    name.title = titleText;
+    const state = document.createElement('span');
+    state.className = 'service-item-state';
+    state.textContent = isLive ? 'ON AIR' : isSelected ? 'SELECTED' : 'READY';
+    content.append(type, name, state);
 
     const tools = document.createElement('div');
     tools.className = 'service-item-tools';
@@ -404,15 +436,15 @@ function renderService() {
       return button;
     };
     tools.append(
-      moveButton('up', `Move ${item.title} up`, index === 0),
-      moveButton('down', `Move ${item.title} down`, index === entries.length - 1)
+      moveButton('up', `Move ${titleText} up`, index === 0),
+      moveButton('down', `Move ${titleText} down`, index === entries.length - 1)
     );
 
     const remove = document.createElement('button');
     remove.className = 'icon-btn remove service-remove-button';
     remove.type = 'button';
     remove.title = 'Remove from service';
-    remove.setAttribute('aria-label', `Remove ${item.title} from service`);
+    remove.setAttribute('aria-label', `Remove ${titleText} from service`);
     remove.textContent = '×';
     remove.onclick = (event) => {
       event.stopPropagation();
@@ -423,8 +455,8 @@ function renderService() {
     };
     tools.append(remove);
 
-    element.setAttribute('aria-label', item.title + (isLive ? ', on air' : isSelected ? ', selected' : ''));
-    element.append(drag, content, tools);
+    element.setAttribute('aria-label', `${index + 1}. ${titleText}, ${type.textContent.toLowerCase()}${isLive ? ', on air' : isSelected ? ', selected' : ''}`);
+    element.append(drag, step, content, tools);
     element.onclick = () => { selected = id; slideIndex = 0; render(); };
     box.append(element);
   });
@@ -482,6 +514,20 @@ function paint(element, item, index, blank = false) {
   element.innerHTML = '';
   if (blank) return;
   if (item?.type === 'media') {
+    if (item.mediaType === 'video' && item.id !== liveItem?.id) {
+      const previewVideo = document.createElement('video');
+      previewVideo.className = 'preview-media-video';
+      previewVideo.src = item.url;
+      previewVideo.muted = true;
+      previewVideo.playsInline = true;
+      previewVideo.preload = 'auto';
+      previewVideo.setAttribute('playsinline', '');
+      previewVideo.addEventListener('error', () => {
+        if (element.isConnected) element.textContent = 'Video preview unavailable. Check that the file uses a video format supported by this computer.';
+      }, { once: true });
+      element.append(previewVideo);
+      return;
+    }
     const canvas = document.createElement('canvas'); canvas.className = 'preview-output-canvas'; canvas.width = 1920; canvas.height = 1080; element.append(canvas);
     createOutputCanvas(item, index).then((frame) => { if (element.isConnected && canvas.isConnected) canvas.getContext('2d', { alpha: true }).drawImage(frame, 0, 0); }).catch((error) => { element.textContent = `Could not render media: ${error.message}`; });
     return;
@@ -890,8 +936,35 @@ async function drawChurchBranding(ctx, item) {
   ctx.restore();
 }
 
-async function createOutputCanvas(item, index, blank = false, outputMode = data.outputMode) {
-  const canvas = document.createElement('canvas'); canvas.width = 1920; canvas.height = 1080;
+function ensureProgramMediaVideo(item) {
+  if (!programMediaVideo) {
+    programMediaVideo = document.createElement('video');
+    programMediaVideo.muted = Boolean(item.muted);
+    programMediaVideo.volume = Math.max(0, Math.min(1, Number(item.volume ?? 1)));
+    programMediaVideo.playsInline = true;
+    programMediaVideo.preload = 'auto';
+    programMediaVideo.loop = item.loop !== false;
+    programMediaVideo.disablePictureInPicture = true;
+    programMediaVideo.setAttribute('playsinline', '');
+  }
+  if (programMediaVideo.dataset.mediaUrl !== item.url) {
+    programMediaVideo.pause();
+    programMediaVideo.src = item.url;
+    programMediaVideo.dataset.mediaUrl = item.url;
+    programMediaVideo.loop = item.loop !== false;
+    programMediaVideo.muted = Boolean(item.muted);
+    programMediaVideo.volume = Math.max(0, Math.min(1, Number(item.volume ?? 1)));
+    programMediaVideo.load();
+  }
+  programMediaVideo.loop = item.loop !== false;
+  programMediaVideo.muted = Boolean(item.muted);
+  programMediaVideo.volume = Math.max(0, Math.min(1, Number(item.volume ?? 1)));
+  return programMediaVideo;
+}
+
+async function createOutputCanvas(item, index, blank = false, outputMode = data.outputMode, targetCanvas = null) {
+  const canvas = targetCanvas || document.createElement('canvas');
+  if (canvas.width !== 1920 || canvas.height !== 1080) { canvas.width = 1920; canvas.height = 1080; }
   // Keep alpha enabled so the lower-third overlay can be composited by vMix / NDI.
   const ctx = canvas.getContext('2d', { alpha: true });
   ctx.clearRect(0, 0, 1920, 1080);
@@ -900,13 +973,14 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
     ctx.fillStyle = '#050914'; ctx.fillRect(0, 0, 1920, 1080);
     try {
       if (item.mediaType === 'video') {
-        if (!programMediaVideo) { programMediaVideo = document.createElement('video'); programMediaVideo.muted = Boolean(item.muted); programMediaVideo.volume = Math.max(0, Math.min(1, Number(item.volume ?? 1))); programMediaVideo.playsInline = true; programMediaVideo.preload = 'auto'; programMediaVideo.loop = item.loop !== false; }
-        if (programMediaVideo.dataset.mediaUrl !== item.url) { programMediaVideo.pause(); programMediaVideo.src = item.url; programMediaVideo.dataset.mediaUrl = item.url; programMediaVideo.loop = item.loop !== false; programMediaVideo.muted = Boolean(item.muted); programMediaVideo.volume = Math.max(0, Math.min(1, Number(item.volume ?? 1))); programMediaVideo.load(); }
-        if (programMediaVideo.paused && !item.paused) programMediaVideo.play().catch(() => {});
+        const mediaVideo = ensureProgramMediaVideo(item);
+        if (mediaVideo.paused && !item.paused) mediaVideo.play().catch((error) => console.warn('Direct video playback could not start:', error));
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         if (programMediaVideo.readyState >= 2) {
-          const scale = Math.min(1920 / programMediaVideo.videoWidth, 1080 / programMediaVideo.videoHeight);
-          const width = programMediaVideo.videoWidth * scale, height = programMediaVideo.videoHeight * scale;
-          ctx.drawImage(programMediaVideo, (1920 - width) / 2, (1080 - height) / 2, width, height);
+          const scale = Math.min(1920 / mediaVideo.videoWidth, 1080 / mediaVideo.videoHeight);
+          const width = mediaVideo.videoWidth * scale, height = mediaVideo.videoHeight * scale;
+          ctx.drawImage(mediaVideo, (1920 - width) / 2, (1080 - height) / 2, width, height);
         }
       } else {
         if (!programMediaImage || programMediaImageUrl !== item.url) {
@@ -958,7 +1032,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
           await video.play().catch(()=>{});
         }
         if(video?.paused)video.play().catch(()=>{});
-        if(video?.readyState>=2)ctx.drawImage(video,0,0,1920,1080);
+        if(video?.readyState>=2){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(video,0,0,1920,1080);}
       } else {
         if (!backgroundImageCache || backgroundImageCache.src !== activeBackground.url) {
           const image = new Image(); image.src = activeBackground.url;
@@ -1075,42 +1149,78 @@ $('#cameraInputSelect')?.addEventListener('change',()=>{if(data.camera)data.came
 $('#cameraProgramOverlay')?.addEventListener('change',()=>{data.camera={...(data.camera||{}),overlay:$('#cameraProgramOverlay').checked};save();render();startBackgroundRefreshLoop();});
 $('#cameraOverlayPosition')?.addEventListener('change',()=>{data.camera={...(data.camera||{}),position:$('#cameraOverlayPosition').value};save();render();startBackgroundRefreshLoop();});
 $('#cameraOverlaySize')?.addEventListener('change',()=>{data.camera={...(data.camera||{}),size:$('#cameraOverlaySize').value};save();render();startBackgroundRefreshLoop();});
-window.addEventListener('beforeunload',()=>{if(cameraStream)cameraStream.getTracks().forEach(track=>track.stop());});
+window.addEventListener('beforeunload',()=>{stopBackgroundFramePump();if(cameraStream)cameraStream.getTracks().forEach(track=>track.stop());});
 
+function stopBackgroundFramePump(){
+ if(backgroundRefreshTimer!==null){window.clearTimeout(backgroundRefreshTimer);backgroundRefreshTimer=null;}
+ if(backgroundFrameSource&&backgroundVideoFrameCallback!==null&&typeof backgroundFrameSource.cancelVideoFrameCallback==='function'){
+  try{backgroundFrameSource.cancelVideoFrameCallback(backgroundVideoFrameCallback);}catch{}
+ }
+ backgroundVideoFrameCallback=null;backgroundFrameSource=null;
+}
 function startBackgroundRefreshLoop(){
  const activeBackground=getActiveBackground();
  const video=$('#backgroundVideo'),videoUrl=activeBackground?.type==='video'?activeBackground.url:'';
  const cameraOverlay=Boolean(cameraStream&&data.camera?.overlay);
  const directVideo=Boolean(liveItem?.type==='media'&&liveItem.mediaType==='video');
- const shouldRun=Boolean(videoUrl||cameraOverlay||directVideo);
- if(!shouldRun){if(backgroundRefreshTimer)clearInterval(backgroundRefreshTimer);backgroundRefreshTimer=null;backgroundRefreshUrl='';if(video?.src){video.pause();video.removeAttribute('src');video.load();}if(programMediaVideo){programMediaVideo.pause();programMediaVideo.removeAttribute('src');programMediaVideo.load();programMediaVideo.dataset.mediaUrl='';}backgroundVideoReadyUrl=null;return;}
- if(!directVideo&&programMediaVideo&&!programMediaVideo.paused)programMediaVideo.pause();
+ const directVideoPlaying=directVideo&&!liveItem?.paused;
+ const shouldRun=Boolean(videoUrl||cameraOverlay||directVideoPlaying);
+ if(!shouldRun){
+  stopBackgroundFramePump();backgroundRefreshUrl='';backgroundOutputCanvas=null;
+  if(video?.src){video.pause();video.removeAttribute('src');video.load();}
+  if(programMediaVideo){programMediaVideo.pause();programMediaVideo.removeAttribute('src');programMediaVideo.load();programMediaVideo.dataset.mediaUrl='';}
+  backgroundVideoReadyUrl=null;return;
+ }
+ if(!directVideoPlaying&&programMediaVideo&&!programMediaVideo.paused)programMediaVideo.pause();
  if(!videoUrl&&video?.src){video.pause();video.removeAttribute('src');video.load();backgroundVideoReadyUrl=null;}
- const key=[videoUrl,cameraOverlay?String(data.camera.deviceId||'camera'):'',data.camera?.position||'',data.camera?.size||'',directVideo?String(liveItem.url||''):''].join('|');
- if(backgroundRefreshTimer&&backgroundRefreshUrl===key)return;
- if(backgroundRefreshTimer)clearInterval(backgroundRefreshTimer);
+ if(directVideoPlaying)ensureProgramMediaVideo(liveItem);
+ const key=[videoUrl,cameraOverlay?String(data.camera.deviceId||'camera'):'',data.camera?.position||'',data.camera?.size||'',directVideoPlaying?String(liveItem.url||''):''].join('|');
+ if(backgroundRefreshUrl===key&&(backgroundRefreshTimer!==null||backgroundFrameSource))return;
+ stopBackgroundFramePump();
  backgroundRefreshUrl=key;
- if(videoUrl&&video&&video.src!==videoUrl){video.pause();video.src=videoUrl;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.load();}
- if(videoUrl&&video?.paused)video.play().catch(()=>{});
- backgroundRefreshTimer=window.setInterval(async()=>{
-  if(!liveItem||liveBlank||liveCleared||animatedBackgroundBusy)return;
+ if(videoUrl&&video&&video.src!==videoUrl){video.pause();video.src=videoUrl;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.setAttribute('playsinline','');video.load();}
+ if(videoUrl&&video?.paused)video.play().catch((error)=>console.warn('Background video playback could not start:',error));
+ if(directVideoPlaying&&programMediaVideo?.paused)programMediaVideo.play().catch((error)=>console.warn('Direct video playback could not start:',error));
+ const cameraVideo=$('#cameraInputVideo');
+ const frameSource=directVideoPlaying?programMediaVideo:(videoUrl?video:(cameraOverlay?cameraVideo:null));
+ backgroundFrameSource=frameSource;
+ backgroundOutputCanvas=document.createElement('canvas');
+ backgroundOutputCanvas.width=1920;backgroundOutputCanvas.height=1080;
+ const renderFrame=async()=>{
+  if(backgroundRefreshUrl!==key||!liveItem||liveBlank||liveCleared)return;
   if(videoUrl&&video?.paused)video.play().catch(()=>{});
-  if(directVideo&&programMediaVideo?.paused&&!liveItem.paused)programMediaVideo.play().catch(()=>{});
-  if(videoUrl&&(!video||video.readyState<2)&&!cameraOverlay&&!directVideo)return;
-  if(directVideo&&(!programMediaVideo||programMediaVideo.readyState<2)&&!cameraOverlay)return;
-  if(cameraOverlay&&$('#cameraInputVideo')?.readyState<2&&!videoUrl&&!directVideo)return;
+  if(directVideoPlaying&&programMediaVideo?.paused&&!liveItem.paused)programMediaVideo.play().catch(()=>{});
+  if(videoUrl&&(!video||video.readyState<2)&&!cameraOverlay&&!directVideoPlaying)return;
+  if(directVideoPlaying&&(!programMediaVideo||programMediaVideo.readyState<2)&&!cameraOverlay)return;
+  if(cameraOverlay&&cameraVideo?.readyState<2&&!videoUrl&&!directVideoPlaying)return;
   if(!ndiActive&&!displayWindows.some(display=>!display.closed)&&!$('#livePreview'))return;
+  if(animatedBackgroundBusy)return;
   animatedBackgroundBusy=true;
   try{
-   const frame=await createOutputCanvas(liveItem,liveIndex,false);
+   const frame=await createOutputCanvas(liveItem,liveIndex,false,data.outputMode,backgroundOutputCanvas);
    const preview=$('#livePreview');
    if(preview){let previewCanvas=preview.querySelector('canvas');if(!previewCanvas){preview.replaceChildren();previewCanvas=document.createElement('canvas');previewCanvas.className='preview-output-canvas';preview.append(previewCanvas);}if(previewCanvas.width!==frame.width||previewCanvas.height!==frame.height){previewCanvas.width=frame.width;previewCanvas.height=frame.height;}previewCanvas.getContext('2d',{alpha:true}).drawImage(frame,0,0);}
-   const dataUrl=frame.toDataURL('image/jpeg',0.82);
-   for(const display of displayWindows){if(display.closed||display.__churchflowOutputRole==='confidence')continue;try{display.postMessage({type:'renderImage',dataUrl,blank:false},'*');}catch{}}
+   const frameBlob=await new Promise((resolve,reject)=>frame.toBlob((blob)=>blob?resolve(blob):reject(new Error('Could not encode the live video frame.')),'image/jpeg',0.94));
+   for(const display of displayWindows){if(display.closed||display.__churchflowOutputRole==='confidence')continue;try{display.postMessage({type:'renderVideoFrame',blob:frameBlob},'*');}catch{}}
    await publishNdiFrame(frame);
   }catch(error){console.warn('Production frame update failed:',error);}
   finally{animatedBackgroundBusy=false;}
- },40);
+ };
+ const scheduleNextFrame=()=>{
+  if(backgroundRefreshUrl!==key)return;
+  if(frameSource&&typeof frameSource.requestVideoFrameCallback==='function'&&!frameSource.paused){
+   backgroundVideoFrameCallback=frameSource.requestVideoFrameCallback(()=>{
+    backgroundVideoFrameCallback=null;
+    renderFrame().finally(scheduleNextFrame);
+   });
+   return;
+  }
+  backgroundRefreshTimer=window.setTimeout(()=>{
+   backgroundRefreshTimer=null;
+   renderFrame().finally(scheduleNextFrame);
+  },33);
+ };
+ scheduleNextFrame();
 }
 
 async function renderDisplayPayload() {
@@ -1940,8 +2050,8 @@ $('#chooseBackground').onclick = async () => {
       video.src = background.url; video.loop = true; video.muted = true; video.playsInline = true;
       video.preload = 'auto';
       await video.play().catch(() => {});
-    } else if (backgroundRefreshTimer) {
-      clearInterval(backgroundRefreshTimer); backgroundRefreshTimer = null;
+    } else {
+      stopBackgroundFramePump();
     }
     // Sample the continuously playing video from one output loop. A second
     // sendDisplays timer can repeatedly rebuild the frame on slide navigation.
@@ -1977,9 +2087,9 @@ $('#addScheduledBackground')?.addEventListener('click', async () => {
 });
 $('#removeBackground').onclick = async () => {
   data.background = null; backgroundImageCache = null; backgroundVideoReadyUrl = null;
-  if (backgroundRefreshTimer) clearInterval(backgroundRefreshTimer); backgroundRefreshTimer = null;
+  stopBackgroundFramePump();
   const video = $('#backgroundVideo'); if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
-  save(); refreshBackgroundControls(); render(); await sendDisplays();
+  save(); refreshBackgroundControls(); render(); startBackgroundRefreshLoop(); await sendDisplays();
 };
 refreshBackgroundControls();
 configureBackgroundSchedulerEdition();
