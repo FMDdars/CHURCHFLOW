@@ -159,7 +159,15 @@ Deno.serve(async (req) => {
       const url = GETBIBLE_SEARCH_ROOT + "/" + encodeURIComponent(bibleId.toLowerCase()) + "?" + new URLSearchParams({
         q: query, limit: "20", sort: "relevance",
       }).toString();
-      const payload = await getJson(url);
+      let payload: Record<string, any>;
+      try {
+        payload = await getJson(url);
+      } catch (error) {
+        if ((error as Error & { status?: number }).status === 404) {
+          return reply({ data: { passages: [], total: 0, keywordSearchAvailable: false, notice: "Keyword search is not indexed for this Bible version. Enter a direct reference such as John 3:16." } });
+        }
+        throw error;
+      }
       const matches = Array.isArray(payload.matches) ? payload.matches : [];
       const chapters = payload.results || {};
       const passages = matches.map((match: Record<string, any>) => {
