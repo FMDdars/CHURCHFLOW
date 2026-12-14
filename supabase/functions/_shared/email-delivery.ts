@@ -19,7 +19,7 @@ export function churchFlowEmailHtml(body: string, subject = "ChurchFlow notifica
 }
 
 /**
- * Gmail primary, Mailjet first backup, Resend final backup.
+ * Gmail primary, Mailjet as the only backup. Resend is intentionally disabled.
  * Fail over only after an explicit rejection. Network errors and ambiguous
  * server responses stop immediately to avoid duplicate customer messages.
  */
@@ -91,30 +91,9 @@ export async function sendChurchFlowTransactionalEmail(input: {
     failures.push("Mailjet: rejected (HTTP " + response.status + "): " + detail);
   }
 
-  const resendKey = Deno.env.get("RESEND_API_KEY");
-  const resendFrom = Deno.env.get("CHURCHFLOW_RESEND_FROM_EMAIL") || Deno.env.get("CHURCHFLOW_ADMIN_FROM_EMAIL");
-  if (!resendKey || !resendFrom) {
-    failures.push("Resend: not configured (RESEND_API_KEY or CHURCHFLOW_RESEND_FROM_EMAIL/CHURCHFLOW_ADMIN_FROM_EMAIL is missing).");
-  } else {
-    let response: Response;
-    let result: Record<string, unknown> = {};
-    try {
-      response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: resendFrom, to: [to], reply_to: [replyTo], subject, text, html }),
-      });
-      result = await response.json().catch(() => ({}));
-    } catch (error) {
-      console.error("Resend outcome ambiguous:", error instanceof Error ? error.name : "network error");
-      throw new Error("Resend delivery outcome is unknown. Check Resend logs before retrying.");
-    }
-    if (response.ok && result.id) return { id: String(result.id), provider: "resend" };
-    if (!response.ok && !isExplicitRejection(response.status)) {
-      throw new Error("Resend delivery outcome is ambiguous (HTTP " + response.status + "). Check Resend logs before retrying.");
-    }
-    failures.push("Resend: rejected (HTTP " + response.status + "): " + safeProviderMessage(result.message || result.error));
-  }
+  // Resend is intentionally disabled for ChurchFlow. Gmail is primary and
+  // Mailjet is the only configured fallback, per the product's delivery policy.
+
 
   console.error("ChurchFlow email delivery failed:", failures);
   throw new Error("ChurchFlow could not confirm email delivery. " + failures.join(" | "));
