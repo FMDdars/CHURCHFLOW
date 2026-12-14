@@ -33,12 +33,22 @@ assert(referenceText.includes("John 3:16") && referenceText.includes("John 3:18"
 assert(String(reference.data?.copyright || "").trim().length > 0, "Reference lookup did not return source/licence attribution.");
 console.log("PASS: John 3:16-18 returned passage text and licence attribution.");
 
-const secondVersion = versions.find((item) => item.id === "KJV" && item.id !== selected.id);
-if (secondVersion) {
-  const alternate = await request({ action: "passage", bibleId: secondVersion.id, passageId: "John 3:16" });
-  assert(String(alternate.data?.content || "").trim().length > 0, "Switching to KJV did not return passage text.");
-  console.log("PASS: switching to KJV returned a distinct version selection and passage.");
-}
+const comparisonVersions = englishVersions.slice(0, 2);
+const comparisonPassages = await Promise.all(comparisonVersions.map(async (version) => {
+  const result = await request({ action: "passage", bibleId: version.id, passageId: "John 3:16" });
+  const content = String(result.data?.content || "").trim();
+  assert(content.includes("John 3:16"), "Comparison edition " + version.id + " did not return John 3:16.");
+  assert(String(result.data?.copyright || "").trim().length > 0, "Comparison edition " + version.id + " omitted attribution.");
+  return { id: version.id, content };
+}));
+assert(comparisonPassages[0].id !== comparisonPassages[1].id, "Comparison test did not select two distinct editions.");
+console.log("PASS: two distinct English Bible editions returned John 3:16 with attribution (parallel comparison requests).");
+
+const forward = await request({ action: "navigate-verse", bibleId: selected.id, passageId: "John 3:16", direction: 1 });
+assert(forward.data?.reference === "John 3:17", "Next-verse navigation expected John 3:17; received " + String(forward.data?.reference || "no reference") + ".");
+const backward = await request({ action: "navigate-verse", bibleId: selected.id, passageId: forward.data.reference, direction: -1 });
+assert(backward.data?.reference === "John 3:16", "Previous-verse navigation expected John 3:16; received " + String(backward.data?.reference || "no reference") + ".");
+console.log("PASS: next/previous verse navigation returned John 3:17 and John 3:16.");
 
 const searchable = versions.find((item) => item.id === "ASV");
 if (searchable) {
