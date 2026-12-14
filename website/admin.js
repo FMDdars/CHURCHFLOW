@@ -414,6 +414,8 @@ for (const [roleId, contactId, devicesId] of [
 ]) {
   const roleSelect = document.getElementById(roleId);
   roleSelect.addEventListener("change", () => syncProControllerPermissionControls(roleId, contactId, devicesId));
+  const form = roleSelect.closest("form");
+  form.addEventListener("reset", () => queueMicrotask(() => syncProControllerPermissionControls(roleId, contactId, devicesId)));
   syncProControllerPermissionControls(roleId, contactId, devicesId);
 }
 
