@@ -2139,8 +2139,11 @@ window.addEventListener('keydown', async (event) => {
   }
   if (shortcutMatches(event, data.shortcuts?.focus)) {
     event.preventDefault();
-    if ($('#inlineSongEditor').hidden) $('#editSelectedSong').click();
-    ($('#inlineSongEditor').hidden ? $('#itemBody') : $('#inlineSongTitle'))?.focus();
+    if (editorOpen) $('#itemBody')?.focus();
+    else {
+      if ($('#inlineSongEditor').hidden) $('#editSelectedSong').click();
+      if (!$('#inlineSongEditor').hidden) $('#inlineSongTitle')?.focus();
+    }
     return;
   }
   if (isTyping || editorOpen) return;
