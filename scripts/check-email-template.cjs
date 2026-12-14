@@ -1,0 +1,31 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const root = path.resolve(__dirname, "..");
+const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+const template = read("supabase/functions/_shared/email-template.ts");
+const delivery = read("supabase/functions/_shared/email-delivery.ts");
+const auth = read("supabase/functions/auth-send-email/index.ts");
+const transactionalFunctions = [
+  "supabase/functions/churchflow-admin/index.ts",
+  "supabase/functions/support-intake/index.ts",
+  "supabase/functions/team-accounts/index.ts",
+];
+
+function assert(condition, message) {
+  if (!condition) throw new Error("Email template acceptance failed: " + message);
+}
+
+assert(template.includes("export function renderChurchFlowEmail"), "shared template renderer must be exported");
+assert(template.includes("data-churchflow-email-brand"), "shared template must include the ChurchFlow brand marker");
+assert(template.includes("CHURCHFLOW%20MONOGRAM.svg"), "shared template must use the official ChurchFlow monogram");
+assert(template.includes("role=\"presentation\""), "shared template must use email-client-friendly presentation tables");
+assert(template.includes("#f4f6fb") && template.includes("#ffffff"), "shared template must preserve the Supabase-style neutral background and white email card");
+assert(template.includes("escapeChurchFlowEmailHtml"), "dynamic text must be HTML-escaped");
+assert(delivery.includes('from "./email-template.ts"'), "transactional delivery must use the shared template");
+assert(delivery.includes("churchFlowEmailHtml(text, subject)"), "transactional email subject must become the template heading");
+assert(auth.includes('from "../_shared/email-template.ts"'), "Supabase Auth emails must use the shared template");
+assert(auth.includes("renderChurchFlowEmail({ heading, intro, contentHtml, preheader: intro })"), "Auth email actions must be wrapped in the shared template");
+for (const file of transactionalFunctions) {
+  assert(read(file).includes('../_shared/email-delivery.ts'), file + " must route through shared transactional delivery");
+}
+console.log("ChurchFlow unified email template checks passed.");
