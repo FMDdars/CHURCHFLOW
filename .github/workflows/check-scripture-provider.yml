@@ -1,0 +1,26 @@
+name: Verify ChurchFlow Scripture provider
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - Deploy ChurchFlow Scripture provider
+    types:
+      - completed
+
+permissions:
+  contents: read
+
+jobs:
+  verify-live-provider:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out ChurchFlow
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify production Scripture catalogue, reference lookup and search
+        run: node scripts/check-scripture-provider-live.mjs
