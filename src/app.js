@@ -1242,15 +1242,20 @@ function startBackgroundRefreshLoop(){
   if(frameSource&&typeof frameSource.requestVideoFrameCallback==='function'&&!frameSource.paused){
    backgroundVideoFrameCallback=frameSource.requestVideoFrameCallback(()=>{
     backgroundVideoFrameCallback=null;
-    renderFrame().catch(error=>console.warn('Video frame render failed:',error));
-    scheduleNextFrame();
+    // Serialize rendering with the decoded video-frame cadence. Scheduling
+    // immediately used to let callbacks collide with an unfinished render,
+    // causing avoidable dropped output frames under load.
+    renderFrame()
+     .catch(error=>console.warn('Video frame render failed:',error))
+     .finally(()=>scheduleNextFrame());
    });
    return;
   }
   backgroundRefreshTimer=window.setTimeout(()=>{
    backgroundRefreshTimer=null;
-   renderFrame().catch(error=>console.warn('Video frame render failed:',error));
-   scheduleNextFrame();
+   renderFrame()
+    .catch(error=>console.warn('Video frame render failed:',error))
+    .finally(()=>scheduleNextFrame());
   },33);
  };
  scheduleNextFrame();
