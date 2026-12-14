@@ -33,12 +33,38 @@ assert(referenceText.includes("John 3:16") && referenceText.includes("John 3:18"
 assert(String(reference.data?.copyright || "").trim().length > 0, "Reference lookup did not return source/licence attribution.");
 console.log("PASS: John 3:16-18 returned passage text and licence attribution.");
 
-const secondVersion = versions.find((item) => item.id === "KJV" && item.id !== selected.id);
-if (secondVersion) {
-  const alternate = await request({ action: "passage", bibleId: secondVersion.id, passageId: "John 3:16" });
-  assert(String(alternate.data?.content || "").trim().length > 0, "Switching to KJV did not return passage text.");
-  console.log("PASS: switching to KJV returned a distinct version selection and passage.");
+const comparisonVersions = englishVersions.slice(0, 2);
+const comparisonPassages = await Promise.all(comparisonVersions.map(async (version) => {
+  const result = await request({ action: "passage", bibleId: version.id, passageId: "John 3:16" });
+  const content = String(result.data?.content || "").trim();
+  assert(content.includes("John 3:16"), "Comparison edition " + version.id + " did not return John 3:16.");
+  assert(String(result.data?.copyright || "").trim().length > 0, "Comparison edition " + version.id + " omitted attribution.");
+  return { id: version.id, content };
+}));
+assert(comparisonPassages[0].id !== comparisonPassages[1].id, "Comparison test did not select two distinct editions.");
+console.log("PASS: two distinct English Bible editions returned John 3:16 with attribution (parallel comparison requests).");
+
+if (englishVersions.length >= 3) {
+  const third = englishVersions[2];
+  const result = await request({ action: "passage", bibleId: third.id, passageId: "John 3:16" });
+  assert(String(result.data?.content || "").includes("John 3:16"), "Third comparison edition " + third.id + " did not return John 3:16.");
+  assert(String(result.data?.copyright || "").trim().length > 0, "Third comparison edition " + third.id + " omitted attribution.");
+  console.log("PASS: a third distinct English edition returned John 3:16 with attribution.");
+} else {
+  throw new Error("Three-version display cannot be live-verified: fewer than three eligible English editions are currently available.");
 }
+
+const forward = await request({ action: "navigate-verse", bibleId: selected.id, passageId: "John 3:16", direction: 1 });
+assert(forward.data?.reference === "John 3:17", "Next-verse navigation expected John 3:17; received " + String(forward.data?.reference || "no reference") + ".");
+const backward = await request({ action: "navigate-verse", bibleId: selected.id, passageId: forward.data.reference, direction: -1 });
+assert(backward.data?.reference === "John 3:16", "Previous-verse navigation expected John 3:16; received " + String(backward.data?.reference || "no reference") + ".");
+console.log("PASS: next/previous verse navigation returned John 3:17 and John 3:16.");
+
+const chapterForward = await request({ action: "navigate-verse", bibleId: selected.id, passageId: "John 3:36", direction: 1 });
+assert(chapterForward.data?.reference === "John 4:1", "Chapter-boundary navigation expected John 4:1; received " + String(chapterForward.data?.reference || "no reference") + ".");
+const chapterBackward = await request({ action: "navigate-verse", bibleId: selected.id, passageId: "John 4:1", direction: -1 });
+assert(chapterBackward.data?.reference === "John 3:36", "Reverse chapter-boundary navigation expected John 3:36; received " + String(chapterBackward.data?.reference || "no reference") + ".");
+console.log("PASS: verse navigation crossed the John 3/4 chapter boundary in both directions.");
 
 const searchable = versions.find((item) => item.id === "ASV");
 if (searchable) {

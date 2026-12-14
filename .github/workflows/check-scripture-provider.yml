@@ -1,6 +1,10 @@
 name: Verify ChurchFlow Scripture provider
 
 on:
+  pull_request:
+    paths:
+      - 'scripts/check-scripture-provider-live.mjs'
+      - '.github/workflows/check-scripture-provider.yml'
   workflow_dispatch:
   workflow_run:
     workflows:
@@ -13,7 +17,7 @@ permissions:
 
 jobs:
   verify-live-provider:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     steps:
       - name: Check out ChurchFlow
