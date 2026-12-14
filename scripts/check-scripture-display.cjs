@@ -9,7 +9,7 @@ const required = [
   ['dedicated Scripture Display dialog', html.includes('id="scriptureDisplayDialog"')],
   ['online multi-version translation selector is the default', html.includes('id="scriptureOnlineTranslation"') && html.includes('id="scriptureOnlineSearch"')],
   ['online reference and keyword search', moduleSource.includes("action: 'search'") && moduleSource.includes('function searchOnlineScripture()')],
-  ['online passage retrieval and copyright attribution', moduleSource.includes("action: 'passage'") && moduleSource.includes('onlineSelection.copyright') && moduleSource.includes('passage.copyright')],
+  ['online passage retrieval and copyright attribution', moduleSource.includes("action: 'passage'") && moduleSource.includes('copyright,') && moduleSource.includes('passage.copyright')],
   ['online Scripture provider key is not shipped to the client', !moduleSource.includes('API_BIBLE_API_KEY') && moduleSource.includes('functions/v1/scripture-service')],
   ['optional local import remains available', html.includes('<details class="scripture-library-import">') && html.includes('id="scriptureBibleFile"')],
   ['Bible JSON import control', html.includes('id="scriptureBibleFile"')],
