@@ -303,7 +303,7 @@
       onlinePreview.textContent = matches.length ? 'Select a result above to preview the complete passage.' : 'No results found.';
       onlineStatus.textContent = matches.length
         ? 'Found ' + (data.total ?? matches.length) + ' result(s). Select one to preview it.'
-        : 'No results found in this Bible version, or keyword search is not indexed for this edition. Try a direct reference such as John 3:16.';
+        : (data.notice || 'No results found in this Bible version, or keyword search is not indexed for this edition. Try a direct reference such as John 3:16.');
     } catch (error) {
       onlineResults.textContent = error.message || 'Scripture search failed.';
       onlinePreview.textContent = 'Search could not be completed.';
