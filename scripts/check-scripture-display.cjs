@@ -9,6 +9,7 @@ const provider = fs.readFileSync(path.join(root, 'supabase/functions/scripture-s
 const required = [
   ['dedicated Scripture Display dialog', html.includes('id="scriptureDisplayDialog"')],
   ['online Bible version selector is the default', html.includes('Bible version<select id="scriptureOnlineTranslation"') && html.includes('id="scriptureOnlineSearch"')],
+  ['Bible version catalogue can be retried after a network/provider failure', html.includes('id="scriptureOnlineRetry"') && moduleSource.includes("onlineTranslation.dataset.loaded !== 'true'") && moduleSource.includes('onlineRetry?.addEventListener')],
   ['online reference and optional keyword search', moduleSource.includes("action: 'search'") && moduleSource.includes('function searchOnlineScripture()')],
   ['direct online reference lookup bypasses full-text search', moduleSource.includes('const referenceQuery = query.match') && moduleSource.includes('passageId: query')],
   ['online passage retrieval and copyright attribution', moduleSource.includes("action: 'passage'") && moduleSource.includes('copyright,') && moduleSource.includes('passage.copyright')],
