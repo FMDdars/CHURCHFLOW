@@ -1740,7 +1740,15 @@ ipcMain.handle('churchflow:delete-media', async (_event, mediaUrl) => {
   }
   // Resolve symlinks before deletion so a crafted library entry cannot remove
   // a file outside the managed media directory.
-  const [realRoot, realTarget] = await Promise.all([fsp.realpath(root), fsp.realpath(target)]);
+  let realRoot;
+  let realTarget;
+  try {
+    realRoot = await fsp.realpath(root);
+    realTarget = await fsp.realpath(target);
+  } catch (error) {
+    if (error.code === 'ENOENT') return true;
+    throw error;
+  }
   const realRelative = path.relative(realRoot, realTarget);
   if (!realRelative || realRelative.startsWith('..') || path.isAbsolute(realRelative)) {
     throw new Error('The selected file is outside ChurchFlow media storage.');
