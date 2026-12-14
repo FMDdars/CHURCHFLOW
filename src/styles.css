@@ -822,3 +822,62 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .service-order-empty span{font-size:10px;line-height:1.5;color:var(--text-muted)}
 .service-item button:focus-visible{outline:2px solid var(--accent-light);outline-offset:2px}
 @media(max-width:1100px){.service-item{gap:5px;padding:8px 5px}.service-item .drag{font-size:13px}.service-step-number{width:24px;height:24px}.service-move-button{width:22px;height:23px}}
+
+
+/* Launch-readiness fixes: keep the service order readable at narrow sidebar widths. */
+.workspace{grid-template-columns:minmax(285px,300px) minmax(420px,1fr) 320px}
+.service-order-panel .service-list{gap:8px;padding:10px 10px 14px}
+.service-order-panel .service-item{
+  display:grid;
+  grid-template-columns:14px 25px minmax(0,1fr) auto;
+  align-items:center;
+  gap:7px;
+  min-height:66px;
+  padding:9px 8px;
+}
+.service-order-panel .service-item .service-name{
+  display:block!important;
+  visibility:visible!important;
+  min-width:0;
+  margin:3px 0 0;
+  color:var(--text-primary);
+  font-size:12px;
+  font-weight:700;
+  line-height:1.35;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+.service-order-panel .service-item .service-type,
+.service-order-panel .service-item .service-step-number,
+.service-order-panel .service-item .service-item-state{
+  display:inline-flex!important;
+  visibility:visible!important;
+}
+.service-order-panel .service-item .service-type{
+  color:var(--accent-light);
+  font-size:8px;
+  line-height:1.2;
+  font-weight:800;
+  letter-spacing:.09em;
+}
+.service-order-panel .service-item .service-step-number{
+  width:25px;
+  height:25px;
+  align-self:center;
+}
+.service-order-panel .service-item-content{display:block;min-width:0}
+.service-order-panel .service-item-state{margin-top:5px;font-size:8px;line-height:1.2}
+.service-order-panel .service-item-tools{gap:3px}
+.service-order-panel .service-move-button,
+.service-order-panel .service-remove-button{width:23px;height:25px;min-width:23px}
+.service-order-panel .service-item.is-live .service-item-state{color:#8ce0b6}
+.service-order-panel .service-item .service-name[title]{cursor:inherit}
+.scripture-online-status-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:8px 0}
+.scripture-online-status-row p{margin:0;flex:1;min-width:180px}
+.scripture-online-status-row button[hidden]{display:none!important}
+@media(max-width:1050px){
+  .workspace{grid-template-columns:minmax(250px,270px) minmax(360px,1fr) 280px}
+  .service-order-panel .service-item{grid-template-columns:12px 23px minmax(0,1fr) auto;gap:5px;padding:8px 6px}
+  .service-order-panel .service-move-button,.service-order-panel .service-remove-button{width:21px;min-width:21px}
+}
