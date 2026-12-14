@@ -100,11 +100,6 @@
     if (!action) return;
     const target = document.querySelector(action.dataset.proTarget);
     if (!target) return;
-    if (target.id === 'commandCentrePanel' && !target.hidden) {
-      closeHub();
-      setCommandCentreExpanded(true);
-      return;
-    }
     closeHub();
     openFeatureDialog(action, target);
   });
