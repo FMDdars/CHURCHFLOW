@@ -113,7 +113,8 @@
       if (data.type === 'renderImage') {
         if (data.blank) {
           document.body.style.visibility = 'hidden';
-          document.querySelectorAll('body > img,body > canvas.churchflow-output-frame').forEach((image) => { if (image.dataset.objectUrl) URL.revokeObjectURL(image.dataset.objectUrl); image.remove(); });
+          document.querySelectorAll('body > img').forEach((image) => { if (image.dataset.objectUrl) URL.revokeObjectURL(image.dataset.objectUrl); image.remove(); });
+          document.querySelectorAll('body > canvas.churchflow-output-frame').forEach((canvas) => canvas.remove());
           return;
         }
         document.body.style.visibility = 'visible';
