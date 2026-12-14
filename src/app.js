@@ -2443,7 +2443,8 @@ window.addEventListener('keydown', async (event) => {
   const target = event.target;
   const isTyping = target && (target.matches('input, textarea, select') || target.isContentEditable);
   const editorOpen = $('#editor').open;
-  if ($('#onlineHymnDialog').open) return;
+  // Do not let presentation shortcuts steal Escape or other keys from modal dialogs.
+  if (Array.from(document.querySelectorAll('dialog[open]')).some((dialog) => dialog.id !== 'editor')) return;
 
   // Alt+Arrow advances the live presentation while leaving the editor open.
   if (editorOpen && event.altKey && !event.ctrlKey && !event.metaKey
