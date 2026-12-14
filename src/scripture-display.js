@@ -49,7 +49,7 @@
     search.disabled = busy || !primary.value || query.value.trim().length < 2;
     add.disabled = busy || !loadedPassages.length || !valid;
     const parsedReference = parseReference(selectedReference);
-    previous.disabled = busy || !parsedReference || parsedReference.verse <= 1;
+    previous.disabled = busy || !parsedReference;
     next.disabled = busy || !parsedReference;
   }
   function isSingleVerse(ref) {
