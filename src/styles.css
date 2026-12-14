@@ -862,6 +862,8 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
   letter-spacing:.09em;
 }
 .service-order-panel .service-item .service-step-number{
+  justify-content:center;
+  align-items:center;
   width:25px;
   height:25px;
   align-self:center;
