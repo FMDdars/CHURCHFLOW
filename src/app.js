@@ -2151,7 +2151,7 @@ window.addEventListener('keydown', async (event) => {
   const selectedItem = current();
   const activeLiveItem = liveItem || selectedItem;
   const liveCount = activeLiveItem ? slides(activeLiveItem).length : 0;
-  if (shortcutMatches(event, data.shortcuts?.next)) {
+  if (shortcutMatches(event, data.shortcuts?.next) || (event.code === 'Space' && !event.ctrlKey && !event.altKey && !event.metaKey)) {
     event.preventDefault(); await moveLiveSlide(1);
   } else if (shortcutMatches(event, data.shortcuts?.previous)) {
     event.preventDefault(); await moveLiveSlide(-1);
