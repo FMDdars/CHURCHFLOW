@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
         .filter((item) => item && typeof item === "object" && isRedistributable(item))
         .map((item) => {
           const id = String(item.abbreviation || item.id || "").toLowerCase();
-          const language = String(item.language || item.lang || item.language_name || "Unknown language");
+          const rawLanguage = item.language;\n          const language = typeof rawLanguage === "string" ? rawLanguage : String((rawLanguage as Record<string, unknown> | undefined)?.nameLocal || (rawLanguage as Record<string, unknown> | undefined)?.name || item.lang || item.language_name || "Unknown language");
           const name = translationName(item, id);
           return {
             id, name, nameLocal: name, abbreviation: id, abbreviationLocal: id,
