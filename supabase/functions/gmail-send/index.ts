@@ -15,10 +15,19 @@ const decodeEncryptionKey = (value: string) => {
   return Uint8Array.from(decoded, c => c.charCodeAt(0));
 };
 const b64url = (value: string) => btoa(unescape(encodeURIComponent(value))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+const CHURCHFLOW_LOGO_URL = "https://raw.githubusercontent.com/FMDdars/CHURCHFLOW/main/assets/churchflow.png";
+const bytesToBase64 = (bytes: Uint8Array) => {
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+};
+const wrapBase64 = (value: string) => value.match(/.{1,76}/g)?.join("\r\n") || value;
 
 const withChurchFlowBranding = (content: string) => {
   if (content.includes("data-churchflow-email-brand")) return content;
-  const logo = '<div data-churchflow-email-brand="true" style="text-align:center;padding:24px 0 18px"><img src="https://fmddars.github.io/CHURCHFLOW/assets/CHURCHFLOW%20MONOGRAM.svg" width="68" height="68" alt="ChurchFlow" style="display:block;width:68px;height:68px;margin:0 auto;border:0" /></div>';
+  const logo = '<div style="text-align:center;padding:24px 0 18px"><img data-churchflow-email-brand="true" src="' + CHURCHFLOW_LOGO_URL + '" width="180" alt="ChurchFlow" style="display:block;width:180px;max-width:100%;height:auto;margin:0 auto;border:0" /></div>';
   const bodyStart = content.toLowerCase().indexOf("<body");
   const bodyEnd = bodyStart >= 0 ? content.indexOf(">", bodyStart) : -1;
   if (bodyEnd >= 0) return content.slice(0, bodyEnd + 1) + logo + content.slice(bodyEnd + 1);
@@ -74,9 +83,52 @@ Deno.serve(async (req) => {
     }
 
     stage = "gmail_message_build";
-    const headers = ["To: " + to, "From: " + connection.connected_email, "Subject: " + subject, "MIME-Version: 1.0", "Content-Type: text/html; charset=UTF-8"];
+    let messageHtml = html;
+    let logoBytes: Uint8Array | null = null;
+    if (messageHtml.includes("data-churchflow-email-brand")) {
+      try {
+        const logoResponse = await fetch(CHURCHFLOW_LOGO_URL, { headers: { Accept: "image/png" } });
+        if (logoResponse.ok) {
+          const candidate = new Uint8Array(await logoResponse.arrayBuffer());
+          const isPng = candidate.length > 8 && candidate[0] === 0x89 && candidate[1] === 0x50 &&
+            candidate[2] === 0x4e && candidate[3] === 0x47 && candidate[4] === 0x0d &&
+            candidate[5] === 0x0a && candidate[6] === 0x1a && candidate[7] === 0x0a;
+          if (isPng && candidate.length <= 2_000_000) {
+            logoBytes = candidate;
+            messageHtml = messageHtml.replaceAll(CHURCHFLOW_LOGO_URL, "cid:churchflow-logo");
+          } else {
+            console.error("ChurchFlow logo asset was not a valid PNG or exceeded the size limit.");
+          }
+        } else {
+          console.error("ChurchFlow logo fetch failed:", logoResponse.status);
+        }
+      } catch (logoError) {
+        console.error("ChurchFlow logo fetch failed:", logoError instanceof Error ? logoError.name : "UnknownError");
+      }
+    }
+
+    const headers = ["To: " + to, "From: " + connection.connected_email, "Subject: " + subject, "MIME-Version: 1.0"];
     if (replyTo) headers.push("Reply-To: " + replyTo);
-    const raw = b64url(headers.join("\r\n") + "\r\n\r\n" + html);
+    let mimeBody: string;
+    if (logoBytes) {
+      const boundary = "churchflow_related_" + crypto.randomUUID().replace(/-/g, "");
+      headers.push('Content-Type: multipart/related; boundary="' + boundary + '"');
+      mimeBody = "--" + boundary + "\r\n" +
+        "Content-Type: text/html; charset=UTF-8\r\n" +
+        "Content-Transfer-Encoding: base64\r\n\r\n" +
+        wrapBase64(bytesToBase64(new TextEncoder().encode(messageHtml))) + "\r\n" +
+        "--" + boundary + "\r\n" +
+        'Content-Type: image/png; name="churchflow.png"\r\n' +
+        "Content-Transfer-Encoding: base64\r\n" +
+        "Content-ID: <churchflow-logo>\r\n" +
+        'Content-Disposition: inline; filename="churchflow.png"\r\n\r\n' +
+        wrapBase64(bytesToBase64(logoBytes)) + "\r\n" +
+        "--" + boundary + "--";
+    } else {
+      headers.push("Content-Type: text/html; charset=UTF-8");
+      mimeBody = messageHtml;
+    }
+    const raw = b64url(headers.join("\r\n") + "\r\n\r\n" + mimeBody);
 
     stage = "gmail_api_send";
     const sendResponse = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
