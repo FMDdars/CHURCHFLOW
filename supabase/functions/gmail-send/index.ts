@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { renderChurchFlowEmail } from "../_shared/email-template.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const fromB64 = (value: string) => Uint8Array.from(atob(value), c => c.charCodeAt(0));
@@ -15,25 +16,6 @@ const decodeEncryptionKey = (value: string) => {
   return Uint8Array.from(decoded, c => c.charCodeAt(0));
 };
 const b64url = (value: string) => btoa(unescape(encodeURIComponent(value))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-const CHURCHFLOW_LOGO_URL = "https://raw.githubusercontent.com/FMDdars/CHURCHFLOW/main/assets/cf%20BLUE.png";
-const bytesToBase64 = (bytes: Uint8Array) => {
-  let binary = "";
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  }
-  return btoa(binary);
-};
-const wrapBase64 = (value: string) => value.match(/.{1,76}/g)?.join("\r\n") || value;
-
-const withChurchFlowBranding = (content: string) => {
-  if (content.includes("data-churchflow-email-brand")) return content;
-  const logo = '<div style="text-align:center;padding:24px 0 18px"><img data-churchflow-email-brand="true" src="' + CHURCHFLOW_LOGO_URL + '" width="180" alt="ChurchFlow" style="display:block;width:180px;max-width:100%;height:auto;margin:0 auto;border:0" /></div>';
-  const bodyStart = content.toLowerCase().indexOf("<body");
-  const bodyEnd = bodyStart >= 0 ? content.indexOf(">", bodyStart) : -1;
-  if (bodyEnd >= 0) return content.slice(0, bodyEnd + 1) + logo + content.slice(bodyEnd + 1);
-  return '<!doctype html><html><body style="margin:0;font-family:Arial,sans-serif;color:#172033">' + logo + content + '</body></html>';
-};
-
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed.", safe_to_fallback: true }, 405);
   const internalKey = Deno.env.get("GMAIL_INTERNAL_API_KEY") || "";
@@ -55,7 +37,11 @@ Deno.serve(async (req) => {
 
     stage = "request_validation";
     const body = await req.json();
-    const to = String(body.to || "").trim(), subject = String(body.subject || "").replace(/[\r\n]+/g, " ").trim(), html = withChurchFlowBranding(String(body.html || ""));
+    const to = String(body.to || "").trim(), subject = String(body.subject || "").replace(/[\r\n]+/g, " ").trim();
+    const suppliedHtml = String(body.html || "");
+    const html = suppliedHtml.includes("data-churchflow-email-brand")
+      ? suppliedHtml
+      : renderChurchFlowEmail({ heading: subject, preheader: subject, contentHtml: suppliedHtml });
     const replyTo = String(body.reply_to || "").trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || subject.length < 1 || subject.length > 180 || html.length > 50000 || !html) return json({ error: "Invalid email content.", safe_to_fallback: true }, 400);
     if (replyTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo)) return json({ error: "Invalid reply-to address.", safe_to_fallback: true }, 400);
@@ -83,53 +69,11 @@ Deno.serve(async (req) => {
     }
 
     stage = "gmail_message_build";
-    let messageHtml = html;
-    let logoBytes: Uint8Array | null = null;
-    if (messageHtml.includes("data-churchflow-email-brand")) {
-      try {
-        const logoResponse = await fetch(CHURCHFLOW_LOGO_URL, { headers: { Accept: "image/png" } });
-        if (logoResponse.ok) {
-          const candidate = new Uint8Array(await logoResponse.arrayBuffer());
-          const isPng = candidate.length > 8 && candidate[0] === 0x89 && candidate[1] === 0x50 &&
-            candidate[2] === 0x4e && candidate[3] === 0x47 && candidate[4] === 0x0d &&
-            candidate[5] === 0x0a && candidate[6] === 0x1a && candidate[7] === 0x0a;
-          if (isPng && candidate.length <= 2_000_000) {
-            logoBytes = candidate;
-            messageHtml = messageHtml.replaceAll(CHURCHFLOW_LOGO_URL, "cid:churchflow-logo");
-          } else {
-            console.error("ChurchFlow logo asset was not a valid PNG or exceeded the size limit.");
-          }
-        } else {
-          console.error("ChurchFlow logo fetch failed:", logoResponse.status);
-        }
-      } catch (logoError) {
-        console.error("ChurchFlow logo fetch failed:", logoError instanceof Error ? logoError.name : "UnknownError");
-      }
-    }
-
-    const headers = ["To: " + to, "From: " + connection.connected_email, "Subject: " + subject, "MIME-Version: 1.0"];
+    // Use the same Supabase-style HTML template as Auth and transactional
+    // emails. Keep the logo as a normal remote <img>, never a MIME attachment.
+    const headers = ["To: " + to, "From: " + connection.connected_email, "Subject: " + subject, "MIME-Version: 1.0", "Content-Type: text/html; charset=UTF-8"];
     if (replyTo) headers.push("Reply-To: " + replyTo);
-    let mimeBody: string;
-    if (logoBytes) {
-      const boundary = "churchflow_related_" + crypto.randomUUID().replace(/-/g, "");
-      headers.push('Content-Type: multipart/related; type="text/html"; start="<churchflow-html>"; boundary="' + boundary + '"');
-      mimeBody = "--" + boundary + "\r\n" +
-        "Content-Type: text/html; charset=UTF-8\r\n" +
-        "Content-Transfer-Encoding: base64\r\n" +
-        "Content-ID: <churchflow-html>\r\n\r\n" +
-        wrapBase64(bytesToBase64(new TextEncoder().encode(messageHtml))) + "\r\n" +
-        "--" + boundary + "\r\n" +
-        "Content-Type: image/png\r\n" +
-        "Content-Transfer-Encoding: base64\r\n" +
-        "Content-ID: <churchflow-logo>\r\n" +
-        "Content-Disposition: inline\r\n" +
-        "X-Attachment-Id: churchflow-logo\r\n\r\n" +
-        wrapBase64(bytesToBase64(logoBytes)) + "\r\n" +
-        "--" + boundary + "--";
-    } else {
-      headers.push("Content-Type: text/html; charset=UTF-8");
-      mimeBody = messageHtml;
-    }
+    const mimeBody = html;
     const raw = b64url(headers.join("\r\n") + "\r\n\r\n" + mimeBody);
 
     stage = "gmail_api_send";
