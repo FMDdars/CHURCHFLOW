@@ -1,26 +1,37 @@
 # ChurchFlow Scripture provider setup
 
-ChurchFlow Scripture Display uses the public GetBible v3 Bible, Query and Search APIs through the Supabase Edge Function `scripture-service`.
+ChurchFlow Scripture Display uses the Free Use Bible API by AO Lab through the Supabase Edge Function `scripture-service`.
 
-## No provider API key or user upload required
+## Built-in Bible versions — no key and no upload
 
-The integration uses public GetBible endpoints:
-- `https://api.getbible.net/v3/translations.json` for translation discovery.
-- `https://search.getbible.net/v3/{translation}` for reference and keyword search.
-- `https://query.getbible.net/v3/{translation}/{reference}` for passage retrieval.
+The provider is a public, static JSON API:
+- Catalogue: `https://bible.helloao.org/api/available_translations.json`
+- Books: `https://bible.helloao.org/api/{version}/books.json`
+- Chapter text: `https://bible.helloao.org/api/{version}/{USFM_BOOK}/{chapter}.simple.json`
 
-GetBible documents anonymous public access without registration or a consumer API key. Anonymous traffic is metered and may be rate-limited; ChurchFlow handles provider errors and should reuse cached responses. A token is optional and is not required for the normal integration.
+It requires no account, API key, provider secret, or end-user upload. The catalogue contains more than 1,500 published editions across more than 1,100 languages. ChurchFlow filters this catalogue before showing choices.
 
-## Translation licensing
+## Version rights and attribution
 
-The service filters the live translation catalogue and only exposes translations whose published distribution metadata explicitly identifies a public-domain or compatible Creative Commons licence. It excludes non-commercial and no-derivatives terms. Missing or unclear licence metadata is not treated as permission. The source catalogue remains authoritative and may change.
+ChurchFlow Pro is a commercial product. The Edge Function exposes a version only when its metadata explicitly states either:
+- `license.publicDomain === true`; or
+- `license.commercialUse === "allowed"` and `license.derivatives === "allowed"`.
 
-The app displays source/licence attribution with the selected passage. Do not add a translation merely because its text can be downloaded; confirm the underlying text's distribution rights first.
+Versions with missing/unknown rights, non-commercial restrictions, or no-derivatives restrictions are excluded. Each passage carries the resource's licence notice and/or licence URL. Do not manually add a copyrighted edition just because its text endpoint responds.
+
+The API's terms permit commercial use subject to each resource's own licence notice. The API itself is provided without an API key or published usage limit, but availability is not guaranteed. The source licence remains authoritative. See:
+- https://bible.helloao.org/docs/guide/getting-started.html
+- https://bible.helloao.org/docs/terms.html
+- https://bible.helloao.org/docs/reference/translations/
+
+## Reference lookup and keyword search
+
+Reference lookup uses the Free Use Bible API for all versions ChurchFlow lists. It supports references such as `John 3:16`, verse ranges such as `John 3:16-18`, and short cross-chapter ranges. Keyword search remains an optional indexed search path where the public GetBible search index has the selected edition; if an edition is not indexed, use direct reference lookup.
 
 ## Deployment
 
-The standard Supabase deployment workflow deploys `scripture-service` with the rest of ChurchFlow's Edge Functions. A focused manual workflow is also available: **Deploy ChurchFlow Scripture provider**. It requires only the existing `SUPABASE_ACCESS_TOKEN` secret and the input `confirm_deployment=DEPLOY`. No Bible-provider secret is needed.
+The focused workflow **Deploy ChurchFlow Scripture provider** deploys `scripture-service`. It runs automatically when the provider function changes on `main`, and can also be started manually with `confirm_deployment=DEPLOY`. It requires the existing `SUPABASE_ACCESS_TOKEN` repository secret only. No Bible-provider credential is needed.
 
 ## Offline use
 
-Online passages are not bulk-downloaded or stored as a complete Bible. The existing local licensed JSON import remains optional for churches that already have an authorised offline Bible file. Persistent offline caching of online passages must follow the individual translation's licence and GetBible cache policy; the normal online Scripture workflow does not require uploads.
+Online versions work without a local Bible file but require internet access. The optional local licensed JSON import remains for churches that need an offline edition. ChurchFlow does not bundle copyrighted Bible text or persistently cache an edition unless its licence and the provider's terms permit it.
