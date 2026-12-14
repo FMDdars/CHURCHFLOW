@@ -310,7 +310,7 @@ function renderOnlineResults() {
 }
 
 function getServiceItemTitle(item) {
-  const candidates = [item?.title, item?.name, item?.songTitle, item?.hymnTitle, item?.reference, item?.fileName, item?.originalName];
+  const candidates = [item?.title, item?.name, item?.songTitle, item?.hymnTitle, item?.metadata?.title, item?.song?.title, item?.reference, item?.fileName, item?.originalName];
   const title = candidates.find((value) => typeof value === 'string' && value.trim());
   if (title) return title.trim();
   if (item?.type === 'song') return 'Untitled song';
