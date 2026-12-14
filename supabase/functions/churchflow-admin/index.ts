@@ -40,11 +40,11 @@ async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: s
     const subject = String(draft?.subject || "").trim().slice(0, 180);
     const body = String(draft?.body || "").trim().slice(0, 12000);
     if (!subject || !body) throw new Error(provider + " returned an incomplete email draft.");
-    if (/^\\s*(details|reason|facts|additional information)\\s*:/im.test(body)) {
+    if (/^\s*(details|reason|facts|additional information)\s*:/im.test(body)) {
       throw new Error(provider + " returned a field-dump instead of a composed email.");
     }
     const roughNotes = [input.reason, input.facts].map((value) => String(value || "").trim()).filter(Boolean);
-    if (roughNotes.some((note) => note.length >= 4 && /^[A-Z0-9\\s!?.,'’()-]+$/.test(note) && body.includes(note))) {
+    if (roughNotes.some((note) => note.length >= 4 && /^[A-Z0-9\s!?.,'’()-]+$/.test(note) && body.includes(note))) {
       throw new Error(provider + " repeated rough notes instead of rewriting them.");
     }
     return { subject, body };
