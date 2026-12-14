@@ -235,7 +235,7 @@
         reference: String(passage.reference || reference),
         translation,
         body: text + (copyright ? '\n\n' + copyright : ''),
-        source: 'API.Bible',
+        source: 'GetBible',
         copyright,
       };
       onlinePreviewTitle.textContent = onlineSelection.reference + ' · ' + translation;
