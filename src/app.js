@@ -1215,11 +1215,15 @@ function startBackgroundRefreshLoop(){
    if(preview){let previewCanvas=preview.querySelector('canvas');if(!previewCanvas){preview.replaceChildren();previewCanvas=document.createElement('canvas');previewCanvas.className='preview-output-canvas';preview.append(previewCanvas);}if(previewCanvas.width!==frame.width||previewCanvas.height!==frame.height){previewCanvas.width=frame.width;previewCanvas.height=frame.height;}previewCanvas.getContext('2d',{alpha:true}).drawImage(frame,0,0);}
    // Transfer decoded frames directly; JPEG encode/decode and object URLs added latency.
    const targets=displayWindows.filter(display=>!display.closed&&display.__churchflowOutputRole!=='confidence');
-   for(const display of targets){
+   if(targets.length){
     try{
      const bitmap=await createImageBitmap(frame);
-     display.postMessage({type:'renderVideoFrame',bitmap},'*',[bitmap]);
-    }catch(error){console.warn('Audience video frame transfer failed:',error);}
+     for(const display of targets){
+      try{display.postMessage({type:'renderVideoFrame',bitmap},'*');}
+      catch(error){console.warn('Audience video frame transfer failed:',error);}
+     }
+     bitmap.close?.();
+    }catch(error){console.warn('Audience video frame preparation failed:',error);}
    }
    // A slow native NDI send must never stall the audience frame loop.
    if(ndiActive&&!ndiFrameBusy){
@@ -1234,7 +1238,8 @@ function startBackgroundRefreshLoop(){
   if(frameSource&&typeof frameSource.requestVideoFrameCallback==='function'&&!frameSource.paused){
    backgroundVideoFrameCallback=frameSource.requestVideoFrameCallback(()=>{
     backgroundVideoFrameCallback=null;
-    renderFrame().finally(scheduleNextFrame);
+    renderFrame().catch(error=>console.warn('Video frame render failed:',error));
+    scheduleNextFrame();
    });
    return;
   }
