@@ -770,3 +770,13 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .scripture-reference-search label{margin:0}
 .scripture-reference-search input{width:100%;box-sizing:border-box}
 @media(max-width:560px){.scripture-reference-search{grid-template-columns:1fr}.scripture-reference-search button{width:100%}}
+
+.scripture-online-library{padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.scripture-online-library>.compact-label{display:block}
+.scripture-online-results{display:grid;gap:8px;margin:12px 0}
+.scripture-online-result{display:grid;gap:5px;text-align:left;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--text-primary);cursor:pointer}
+.scripture-online-result:hover{border-color:var(--accent)}
+.scripture-online-result span{font-size:12px;line-height:1.5;color:var(--text-muted)}
+.scripture-display-dialog details.scripture-library-import>summary{cursor:pointer;font-weight:600}
+.scripture-display-dialog details.scripture-library-import[open]>summary{margin-bottom:12px}
+#scriptureOnlineCopyright{font-size:11px;text-align:right;max-width:48%}

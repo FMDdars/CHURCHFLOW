@@ -124,8 +124,180 @@
     bible = normalized;
     renderBible();
   }
+  const SCRIPTURE_API = 'https://owbmfwnkkcrkeaxetktc.supabase.co/functions/v1/scripture-service';
+  const onlineTranslation = $('scriptureOnlineTranslation');
+  const onlineQuery = $('scriptureOnlineQuery');
+  const onlineSearch = $('scriptureOnlineSearch');
+  const onlineStatus = $('scriptureOnlineStatus');
+  const onlineResults = $('scriptureOnlineResults');
+  const onlinePreviewTitle = $('scriptureOnlinePreviewTitle');
+  const onlinePreview = $('scriptureOnlinePreview');
+  const onlineCopyright = $('scriptureOnlineCopyright');
+  const onlineAdd = $('addOnlineScriptureToService');
+  let onlineSelection = null;
+  let onlineBusy = false;
+
+  async function scriptureRequest(payload) {
+    const response = await fetch(SCRIPTURE_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'The Scripture service request failed.');
+    return data;
+  }
+  function safePassageText(value) {
+    const parser = new DOMParser();
+    const documentValue = parser.parseFromString(String(value || ''), 'text/html');
+    return (documentValue.body.textContent || '').replace(/\s+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function updateOnlineSearchState() {
+    onlineSearch.disabled = onlineBusy || !onlineTranslation.value || onlineQuery.value.trim().length < 2;
+  }
+  async function loadOnlineTranslations() {
+    if (!onlineTranslation || !onlineStatus) return;
+    try {
+      onlineStatus.textContent = 'Loading translations available to ChurchFlow…';
+      const result = await scriptureRequest({ action: 'list-bibles' });
+      const translations = Array.isArray(result.data) ? result.data : [];
+      onlineTranslation.replaceChildren();
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = translations.length ? 'Choose a Bible translation' : 'No translations currently available';
+      onlineTranslation.append(placeholder);
+      translations.forEach((item) => {
+        const optionNode = document.createElement('option');
+        optionNode.value = item.id;
+        const language = item.language?.nameLocal || item.language?.name || 'Unknown language';
+        const abbreviation = item.abbreviationLocal || item.abbreviation || '';
+        optionNode.textContent = (item.nameLocal || item.name || abbreviation || 'Bible') + ' · ' + language;
+        optionNode.dataset.name = item.nameLocal || item.name || abbreviation || 'Bible';
+        optionNode.dataset.abbreviation = abbreviation;
+        optionNode.dataset.copyright = item.copyright || '';
+        onlineTranslation.append(optionNode);
+      });
+      onlineStatus.textContent = translations.length
+        ? translations.length + ' openly licensed translations are available. More versions can be added when their distribution rights are verified.'
+        : 'The Scripture provider returned no translations for this account.';
+    } catch (error) {
+      onlineTranslation.replaceChildren();
+      const optionNode = document.createElement('option');
+      optionNode.value = '';
+      optionNode.textContent = 'Scripture service unavailable';
+      onlineTranslation.append(optionNode);
+      onlineStatus.textContent = error.message || 'Could not load Bible translations. The public Scripture source may be temporarily unavailable. Please try again.';
+      onlineTranslation.dataset.loaded = 'false';
+    }
+    updateOnlineSearchState();
+  }
+  function renderOnlineResults(items, kind) {
+    onlineResults.replaceChildren();
+    if (!items.length) {
+      onlineResults.textContent = 'No matching passages were found. Check the reference or try another search.';
+      return;
+    }
+    items.forEach((item) => {
+      const reference = String(item.reference || 'Scripture result');
+      const passageId = String(item.id || '');
+      if (!passageId) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'scripture-online-result';
+      const title = document.createElement('strong');
+      title.textContent = reference;
+      const excerpt = document.createElement('span');
+      excerpt.textContent = safePassageText(item.content || item.text || '').slice(0, 220);
+      button.append(title, excerpt);
+      button.addEventListener('click', () => loadOnlinePassage(passageId, reference));
+      onlineResults.append(button);
+    });
+  }
+  async function loadOnlinePassage(passageId, reference) {
+    onlineBusy = true;
+    updateOnlineSearchState();
+    onlineStatus.textContent = 'Loading ' + reference + '…';
+    onlineAdd.disabled = true;
+    try {
+      const result = await scriptureRequest({
+        action: 'passage',
+        bibleId: onlineTranslation.value,
+        passageId,
+      });
+      const passage = result.data || {};
+      const selectedOption = onlineTranslation.selectedOptions[0];
+      const translation = selectedOption?.dataset.name || selectedOption?.textContent || 'Bible';
+      const text = safePassageText(passage.content || '');
+      const copyright = String(selectedOption?.dataset.copyright || passage.copyright || '');
+      if (!text) throw new Error('The provider returned an empty passage.');
+      onlineSelection = {
+        title: String(passage.reference || reference),
+        reference: String(passage.reference || reference),
+        translation,
+        body: text + (copyright ? '\n\n' + copyright : ''),
+        source: 'GetBible',
+        copyright,
+      };
+      onlinePreviewTitle.textContent = onlineSelection.reference + ' · ' + translation;
+      onlinePreview.textContent = text;
+      onlineCopyright.textContent = copyright;
+      onlineAdd.disabled = false;
+      onlineStatus.textContent = 'Passage ready. Review the wording and attribution before adding it to the service.';
+    } catch (error) {
+      onlineSelection = null;
+      onlinePreview.textContent = error.message || 'Could not load this passage.';
+      onlineCopyright.textContent = '';
+      onlineStatus.textContent = error.message || 'Could not load the selected passage.';
+    } finally {
+      onlineBusy = false;
+      updateOnlineSearchState();
+    }
+  }
+  async function searchOnlineScripture() {
+    const query = onlineQuery.value.trim();
+    if (!onlineTranslation.value || query.length < 2 || onlineBusy) return;
+    onlineBusy = true;
+    onlineSelection = null;
+    onlineAdd.disabled = true;
+    onlineResults.replaceChildren();
+    onlinePreviewTitle.textContent = 'Passage preview';
+    onlinePreview.textContent = 'Searching…';
+    onlineCopyright.textContent = '';
+    updateOnlineSearchState();
+    onlineStatus.textContent = 'Searching the selected translation…';
+    try {
+      const result = await scriptureRequest({ action: 'search', bibleId: onlineTranslation.value, query });
+      const data = result.data || {};
+      const passages = Array.isArray(data.passages) ? data.passages : [];
+      const verses = Array.isArray(data.verses) ? data.verses : [];
+      const matches = passages.length ? passages : verses;
+      renderOnlineResults(matches, passages.length ? 'passage' : 'verse');
+      onlinePreview.textContent = matches.length ? 'Select a result above to preview the complete passage.' : 'No results found.';
+      onlineStatus.textContent = matches.length
+        ? 'Found ' + (data.total ?? matches.length) + ' result(s). Select one to preview it.'
+        : 'No results found in this translation.';
+    } catch (error) {
+      onlineResults.textContent = error.message || 'Scripture search failed.';
+      onlinePreview.textContent = 'Search could not be completed.';
+      onlineStatus.textContent = error.message || 'Scripture search failed.';
+    } finally {
+      onlineBusy = false;
+      updateOnlineSearchState();
+    }
+  }
+
   async function init() {
-    openButton?.addEventListener('click', () => dialog.showModal());
+    openButton?.addEventListener('click', () => { dialog.showModal(); if (onlineTranslation && !onlineTranslation.dataset.loaded) { onlineTranslation.dataset.loaded = 'true'; loadOnlineTranslations(); } });
+    onlineTranslation?.addEventListener('change', () => { onlineSelection = null; onlineAdd.disabled = true; updateOnlineSearchState(); });
+    onlineQuery?.addEventListener('input', updateOnlineSearchState);
+    onlineQuery?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); searchOnlineScripture(); } });
+    onlineSearch?.addEventListener('click', searchOnlineScripture);
+    onlineAdd?.addEventListener('click', () => {
+      if (!onlineSelection || onlineAdd.disabled) return;
+      window.dispatchEvent(new CustomEvent('churchflow:add-scripture-to-service', { detail: onlineSelection }));
+      onlineStatus.textContent = onlineSelection.reference + ' added to the service order.';
+      dialog.close();
+    });
     $('closeScriptureDisplay')?.addEventListener('click', () => dialog.close());
     $('cancelScriptureDisplay')?.addEventListener('click', () => dialog.close());
     fileInput?.addEventListener('change', async () => {
