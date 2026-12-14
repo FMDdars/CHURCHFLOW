@@ -166,7 +166,6 @@ function buildAccountStatusNotice(input: { actionLabel: string; recipientName?: 
     "",
     "If you believe this action was made in error or need clarification, contact ChurchFlow Support at support.churchflow@gmail.com.",
     "",
-    "ChurchFlow Support",
   ].join("\n");
   return { subject, body };
 }
