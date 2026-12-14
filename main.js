@@ -264,9 +264,9 @@ function importRoot() {
 function backgroundRoot() {
   return path.join(app.getPath('userData'), 'backgrounds');
 }
-async function importBackground() {
+async function importBackground(title = 'Choose a background image or video') {
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Choose a background image or video',
+    title,
     properties: ['openFile'],
     filters: [{ name: 'Images and videos', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'mp4', 'webm'] }]
   });
@@ -1698,6 +1698,7 @@ ipcMain.handle('churchflow:pdfjs-paths', () => ({
 }));
 ipcMain.handle('churchflow:import-presentation', async () => importPresentation());
 ipcMain.handle('churchflow:import-background', async () => importBackground());
+ipcMain.handle('churchflow:import-media', async () => importBackground('Choose an image or video to display directly in the service'));
 ipcMain.handle('churchflow:get-presentation-pdf', async (_event, presentationId) => {
   const id = safeId(presentationId);
   const pdfPath = path.join(importRoot(), id, 'slides.pdf');
