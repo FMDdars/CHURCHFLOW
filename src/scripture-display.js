@@ -177,7 +177,7 @@
         onlineTranslation.append(optionNode);
       });
       onlineStatus.textContent = translations.length
-        ? translations.length + ' translations are available under the ChurchFlow provider account. Availability depends on the applicable translation licences.'
+        ? translations.length + ' openly licensed translations are available. More versions can be added when their distribution rights are verified.'
         : 'The Scripture provider returned no translations for this account.';
     } catch (error) {
       onlineTranslation.replaceChildren();
@@ -185,7 +185,7 @@
       optionNode.value = '';
       optionNode.textContent = 'Scripture service unavailable';
       onlineTranslation.append(optionNode);
-      onlineStatus.textContent = error.message || 'Could not load Bible translations. The administrator may need to finish provider setup.';
+      onlineStatus.textContent = error.message || 'Could not load Bible translations. The public Scripture source may be temporarily unavailable. Please try again.';
       onlineTranslation.dataset.loaded = 'false';
     }
     updateOnlineSearchState();
@@ -221,7 +221,7 @@
       const result = await scriptureRequest({
         action: 'passage',
         bibleId: onlineTranslation.value,
-        passageId: passageId.includes('-') ? passageId : passageId + '-' + passageId,
+        passageId,
       });
       const passage = result.data || {};
       const selectedOption = onlineTranslation.selectedOptions[0];
