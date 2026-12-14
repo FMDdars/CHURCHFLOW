@@ -29,6 +29,13 @@ function versionAttribution(item: Record<string, any>) {
   return [notice, notice ? "" : status, licenseUrl ? "Licence: " + licenseUrl : "", "Source: Free Use Bible API (AO Lab)"]
     .filter(Boolean).join(" · ");
 }
+let cachedCatalogue: { value: Record<string, any>; expiresAt: number } | null = null;
+async function getCatalogue() {
+  if (cachedCatalogue && cachedCatalogue.expiresAt > Date.now()) return cachedCatalogue.value;
+  const value = await getJson(BIBLE_API_ROOT + "/available_translations.json");
+  cachedCatalogue = { value, expiresAt: Date.now() + 60 * 60 * 1000 };
+  return value;
+}
 async function getJson(url: string) {
   const response = await fetch(url, {
     headers: { "Accept": "application/json" },
@@ -127,7 +134,7 @@ Deno.serve(async (req) => {
 
   try {
     if (action === "list-bibles") {
-      const catalogue = await getJson(BIBLE_API_ROOT + "/available_translations.json");
+      const catalogue = await getCatalogue();
       const entries = Array.isArray(catalogue?.translations) ? catalogue.translations : [];
       const versions = entries
         .filter((item: Record<string, any>) => item && typeof item === "object" && isRedistributable(item))
