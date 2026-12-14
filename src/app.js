@@ -830,8 +830,8 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
     ctx.fillStyle = '#050914'; ctx.fillRect(0, 0, 1920, 1080);
     try {
       if (item.mediaType === 'video') {
-        if (!programMediaVideo) { programMediaVideo = document.createElement('video'); programMediaVideo.muted = Boolean(item.muted); programMediaVideo.playsInline = true; programMediaVideo.preload = 'auto'; programMediaVideo.loop = item.loop !== false; }
-        if (programMediaVideo.dataset.mediaUrl !== item.url) { programMediaVideo.pause(); programMediaVideo.src = item.url; programMediaVideo.dataset.mediaUrl = item.url; programMediaVideo.loop = item.loop !== false; programMediaVideo.muted = Boolean(item.muted); programMediaVideo.load(); }
+        if (!programMediaVideo) { programMediaVideo = document.createElement('video'); programMediaVideo.muted = Boolean(item.muted); programMediaVideo.volume = Math.max(0, Math.min(1, Number(item.volume ?? 1))); programMediaVideo.playsInline = true; programMediaVideo.preload = 'auto'; programMediaVideo.loop = item.loop !== false; }
+        if (programMediaVideo.dataset.mediaUrl !== item.url) { programMediaVideo.pause(); programMediaVideo.src = item.url; programMediaVideo.dataset.mediaUrl = item.url; programMediaVideo.loop = item.loop !== false; programMediaVideo.muted = Boolean(item.muted); programMediaVideo.volume = Math.max(0, Math.min(1, Number(item.volume ?? 1))); programMediaVideo.load(); }
         if (programMediaVideo.paused && !item.paused) programMediaVideo.play().catch(() => {});
         if (programMediaVideo.readyState >= 2) {
           const scale = Math.min(1920 / programMediaVideo.videoWidth, 1080 / programMediaVideo.videoHeight);
