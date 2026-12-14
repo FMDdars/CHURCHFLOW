@@ -34,7 +34,7 @@ export function renderChurchFlowEmail(input: ChurchFlowEmailTemplateInput): stri
     '<body style="margin:0;padding:0;background:#f4f6fb;font-family:Arial,Helvetica,sans-serif;color:#172033">' + preheader +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background:#f4f6fb"><tr><td align="center" style="padding:28px 14px">' +
     '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #e7ebf2;border-radius:14px;border-collapse:separate">' +
-    '<tr><td align="center" style="padding:28px 28px 10px"><img data-churchflow-email-brand="true" src="' + logo + '" width="68" height="68" alt="ChurchFlow" style="display:block;width:68px;height:68px;border:0;outline:none;text-decoration:none"></td></tr>' +
+    '<tr><td align="center" style="padding:28px 28px 10px"><img data-churchflow-email-brand="true" src="' + logo + '" width="180" alt="ChurchFlow" style="display:block;width:180px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none"></td></tr>' +
     '<tr><td style="padding:12px 36px 34px"><h1 style="margin:0;color:#172033;font-size:23px;line-height:1.3;font-weight:700">' + heading + "</h1>" + intro +
     '<div style="font-size:15px;line-height:1.7;color:#243247">' + (input.contentHtml || "") + "</div>" +
     '<div style="margin-top:28px;padding-top:18px;border-top:1px solid #e8edf4;color:#64748b;font-size:12px;line-height:1.6">ChurchFlow · Made for Church Presentations<br>Need help? Contact <a href="mailto:support.churchflow@gmail.com" style="color:#2563eb;text-decoration:underline">ChurchFlow Support</a>.</div>' +
