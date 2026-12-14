@@ -106,6 +106,7 @@ document.getElementById("showLogin").addEventListener("click", () => setAuthTab(
 
 openVerificationForm?.addEventListener("click", () => {
   verificationReturnTab = document.getElementById("showSignup").classList.contains("active") ? "signup" : "login";
+  document.getElementById("backToSignup").textContent = verificationReturnTab === "login" ? "Back to sign in" : "Back to create account";
   const activeEmail = verificationReturnTab === "signup"
     ? document.getElementById("signupEmail")?.value.trim()
     : document.getElementById("loginEmail")?.value.trim();
