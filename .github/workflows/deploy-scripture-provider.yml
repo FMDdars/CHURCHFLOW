@@ -1,10 +1,16 @@
-name: Deploy ChurchFlow Scripture provider
+name: Deploy ChurchFlow no-key Bible versions provider
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/scripture-service/**'
+      - 'supabase/config.toml'
+      - '.github/workflows/deploy-scripture-provider.yml'
   workflow_dispatch:
     inputs:
       confirm_deployment:
-        description: "Type DEPLOY to deploy the no-key GetBible Scripture service"
+        description: "Type DEPLOY to deploy the no-key Bible versions service"
         required: true
         type: string
 
@@ -17,7 +23,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_deployment == 'DEPLOY' }}
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.confirm_deployment == 'DEPLOY') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -34,7 +40,7 @@ jobs:
           test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN repository secret."; exit 1; }
       - name: Install Supabase CLI
         run: npx --yes supabase@latest --version
-      - name: Deploy no-key Scripture service
+      - name: Deploy no-key Bible versions service
         run: npx --yes supabase@latest functions deploy scripture-service --project-ref "$PROJECT_REF" --yes
       - name: Deployment summary
-        run: echo "The GetBible Scripture proxy is deployed without a provider API key."
+        run: echo "The Free Use Bible API version catalogue and passage service is deployed without a provider API key."
