@@ -724,3 +724,10 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 select option, select optgroup { color: #e9edf6; background: #111c2e; }
 select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appearance: auto; padding: 9px 12px; background-image: none; cursor: default; }
 @media (prefers-reduced-motion: reduce) { select { transition: none; } }
+
+
+/* Pro Studio feature windows are independent dialogs, not Settings sections. */
+.pro-feature-dialog{width:min(900px,96vw)}
+.pro-feature-dialog-body{display:grid;gap:14px;min-width:0}
+.pro-feature-dialog-body>.pro-feature-content{min-width:0;width:100%;max-width:100%}
+.pro-feature-dialog .settings-section-content{display:grid;gap:12px}
