@@ -2132,7 +2132,15 @@ window.addEventListener('keydown', async (event) => {
 
   if (shortcutMatches(event, data.shortcuts?.save)) {
     event.preventDefault();
-    if (editorOpen) $('#saveItem').click(); else save();
+    if (editorOpen) $('#saveItem').click();
+    else if (!$('#inlineSongEditor').hidden) $('#saveInlineSongEdit').click();
+    else save();
+    return;
+  }
+  if (shortcutMatches(event, data.shortcuts?.focus)) {
+    event.preventDefault();
+    if ($('#inlineSongEditor').hidden) $('#editSelectedSong').click();
+    ($('#inlineSongEditor').hidden ? $('#itemBody') : $('#inlineSongTitle'))?.focus();
     return;
   }
   if (isTyping || editorOpen) return;
