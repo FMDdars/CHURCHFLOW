@@ -159,14 +159,14 @@ async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: s
 }
 function buildAccountStatusNotice(input: { actionLabel: string; recipientName?: string; reason: string; timeframe: string; facts: string }): { subject: string; body: string } {
   const name = String(input.recipientName || "ChurchFlow customer").trim().slice(0, 160) || "ChurchFlow customer";
-  const subject = "ChurchFlow account notice: " + input.actionLabel;
+  const subject = "ChurchFlow account access update";
   const body = [
     "Hello " + name + ",",
     "",
-    "This is an official notice about your ChurchFlow account.",
+    "We are writing to let you know about a change to your ChurchFlow account.",
     "",
-    "Account action: " + input.actionLabel + ".",
-    "Reason provided: " + input.reason,
+    "Update: " + input.actionLabel + ".",
+    "Reason: " + input.reason,
     "Duration / status: " + input.timeframe,
     "",
     input.facts,
@@ -440,7 +440,7 @@ Deno.serve(async (req) => {
         recipientName: String(target.user.user_metadata?.full_name || target.user.user_metadata?.name || "ChurchFlow customer"),
         reason,
         timeframe,
-        facts: "The account action is applied only after this notice is accepted. Account status: " + status + ". Exact expiry UTC: " + (expiresAt || "No automatic expiry") + ".",
+        facts: "This message is sent before the account access change is applied. New account status: " + status + ". " + (expiresAt ? "Scheduled expiry (UTC): " + expiresAt + "." : status === "active" ? "No restriction remains." : "There is no automatic expiry; an authorised administrator must review or restore access."),
       });
       mailResult = await sendChurchFlowEmail(target.user.email, notice.subject, notice.body);
     } catch (error) { return reply({ error: (error instanceof Error ? error.message : "Customer notice could not be delivered.") + " No account restriction was applied." }, 502); }
