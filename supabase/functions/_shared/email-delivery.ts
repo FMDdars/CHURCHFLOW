@@ -1,3 +1,5 @@
+import { churchFlowPlainTextToHtml, renderChurchFlowEmail } from "./email-template.ts";
+
 export type ChurchFlowMailResult = { id: string | null; provider: "gmail" | "mailjet" | "resend" };
 
 const SAFE_REJECTION_STATUSES = new Set([400, 401, 403, 404, 409, 422, 429]);
@@ -8,9 +10,12 @@ function safeProviderMessage(value: unknown): string {
   return String(value || "No provider explanation was returned.").replace(/[\\r\\n\\t]+/g, " ").slice(0, 240);
 }
 
-export function churchFlowEmailHtml(body: string): string {
-  const escaped = body.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-  return "<div style='font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#172033;line-height:1.65;white-space:pre-wrap'>" + escaped + "<p style='margin-top:28px;color:#52647a'>ChurchFlow Support</p></div>";
+export function churchFlowEmailHtml(body: string, subject = "ChurchFlow notification"): string {
+  return renderChurchFlowEmail({
+    heading: subject,
+    preheader: subject,
+    contentHtml: churchFlowPlainTextToHtml(body),
+  });
 }
 
 /**
@@ -22,7 +27,7 @@ export async function sendChurchFlowTransactionalEmail(input: {
   to: string; subject: string; text: string; html?: string; replyTo?: string;
 }): Promise<ChurchFlowMailResult> {
   const { to, subject, text } = input;
-  const html = input.html || churchFlowEmailHtml(text);
+  const html = input.html || churchFlowEmailHtml(text, subject);
   const replyTo = input.replyTo || "support.churchflow@gmail.com";
   const failures: string[] = [];
   let mayTryBackup = true;
