@@ -151,6 +151,7 @@
 
   window.addEventListener('churchflow:pro-status-updated', event => applyLicenceState(event.detail));
   window.addEventListener('focus', refreshLicence);
+  window.setInterval(refreshLicence, 30000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') refreshLicence();
   });
