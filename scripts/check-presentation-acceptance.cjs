@@ -62,3 +62,17 @@ assert.match(source, /event\.code === 'Space'/, 'Space must remain a next-slide 
 assert.match(source, /editorOpen && event\.altKey/, 'Alt+Arrow navigation must remain available while editing');
 console.log('Passed live-edit isolation and keyboard shortcut acceptance checks.');
 
+
+
+// Pro Studio must be licence-gated and each feature must have its own dialog.
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const proHub = fs.readFileSync(path.join(__dirname, '..', 'src', 'pro-hub.js'), 'utf8');
+assert.match(html, /id="openProHub"[^>]*hidden/, 'Pro Studio button must start hidden until licence verification');
+assert.match(proHub, /state\?\.entitlement\?\.active === true/, 'Pro Studio requires an active Pro entitlement');
+assert.match(proHub, /state\?\.deviceActive === true/, 'Pro Studio requires this device to be activated');
+assert.match(proHub, /createElement\('dialog'\)/, 'Each Pro Studio feature must open in a dedicated dialog');
+assert.match(proHub, /hub\.querySelectorAll\('\[data-pro-target\]'\)\.forEach\(action => createFeatureDialog\(action\)\)/,
+  'Pro feature panels must be moved out of Settings at startup');
+assert.doesNotMatch(proHub, /settingsDialog|showModal\(\).*settings/i,
+  'Pro Studio feature clicks must not route users to Settings');
+console.log('Passed Pro Studio licence-gating and dedicated-dialog acceptance checks.');
