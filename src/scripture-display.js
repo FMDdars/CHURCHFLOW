@@ -97,6 +97,7 @@
     $('scriptureTranslation').replaceChildren();
     option($('scriptureTranslation'), bible.translation, bible.translation);
     $('scriptureTranslation').disabled = false;
+    if ($('scriptureFindReference')) $('scriptureFindReference').disabled = false;
     bookSelect.replaceChildren();
     option(bookSelect, 'Choose a book', '');
     bible.books.forEach((book, index) => option(bookSelect, book.name, index));
@@ -132,6 +133,36 @@
       catch (error) { status.textContent = error.message || 'Could not import this Bible file.'; }
       finally { fileInput.value = ''; }
     });
+    const referenceInput = $('scriptureReferenceInput');
+    const findReference = $('scriptureFindReference');
+    if (findReference) findReference.disabled = true;
+    function findPassage() {
+      if (!bible) return;
+      const match = referenceInput.value.trim().match(/^(.+?)\\s+(\\d+):(\\d+)(?:-(\\d+))?$/);
+      if (!match) { status.textContent = 'Enter a reference such as John 3:16 or John 3:16-18.'; return; }
+      const bookIndex = bible.books.findIndex((book) => book.name.toLocaleLowerCase() === match[1].trim().toLocaleLowerCase());
+      const chapterNumber = Number(match[2]), from = Number(match[3]), to = Number(match[4] || match[3]);
+      const book = bible.books[bookIndex];
+      const verses = book?.chapters[chapterNumber - 1];
+      if (!book || !verses || from < 1 || to < from || to > verses.length) {
+        status.textContent = 'That reference is not present in the imported Bible file. Check the book, chapter and verse range.';
+        return;
+      }
+      bookSelect.value = String(bookIndex);
+      activeBook = book;
+      chapterSelect.replaceChildren();
+      option(chapterSelect, 'Choose chapter', '');
+      book.chapters.forEach((_, index) => option(chapterSelect, String(index + 1), index + 1));
+      chapterSelect.disabled = false;
+      chapterSelect.value = String(chapterNumber);
+      fillVerses();
+      startSelect.value = String(from);
+      endSelect.value = String(to);
+      updatePreview();
+      status.textContent = 'Reference found in ' + bible.translation + '. Review the passage before adding it to the service.';
+    }
+    referenceInput?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); findPassage(); } });
+    findReference?.addEventListener('click', findPassage);
     bookSelect?.addEventListener('change', () => {
       activeBook = bible?.books[Number(bookSelect.value)] || null;
       chapterSelect.replaceChildren();
