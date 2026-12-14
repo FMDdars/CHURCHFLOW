@@ -375,23 +375,12 @@ function renderService() {
     drag.textContent = '⠿';
     drag.title = 'Drag to reorder';
 
-    const number = document.createElement('span');
-    number.className = 'service-step-number';
-    number.textContent = String(index + 1).padStart(2, '0');
-
     const content = document.createElement('div');
     content.className = 'service-item-content';
-    const type = document.createElement('div');
-    type.className = 'service-type';
-    type.textContent = item.type === 'presentation' ? 'PRESENTATION' : item.type === 'media' ? `${String(item.mediaType || 'media').toUpperCase()} · MEDIA` : item.type.toUpperCase();
     const name = document.createElement('div');
     name.className = 'service-name';
     name.textContent = item.title;
-    const state = document.createElement('span');
-    state.className = 'service-item-state';
-    state.textContent = isLive ? 'ON AIR' : isSelected ? 'SELECTED' : '';
-    state.hidden = !isLive && !isSelected;
-    content.append(type, name, state);
+    content.append(name);
 
     const tools = document.createElement('div');
     tools.className = 'service-item-tools';
@@ -434,7 +423,8 @@ function renderService() {
     };
     tools.append(remove);
 
-    element.append(drag, number, content, tools);
+    element.setAttribute('aria-label', item.title + (isLive ? ', on air' : isSelected ? ', selected' : ''));
+    element.append(drag, content, tools);
     element.onclick = () => { selected = id; slideIndex = 0; render(); };
     box.append(element);
   });
