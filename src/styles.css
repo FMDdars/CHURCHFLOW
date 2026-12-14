@@ -731,3 +731,22 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .pro-hub-configuration-content>.settings-section{margin:0;border:1px solid var(--border);border-radius:10px;background:var(--surface-dark)}
 .pro-hub-configuration-content>.settings-section>.settings-section-content{padding:14px}
 .pro-hub-access-notice{margin:0;padding:12px;border:1px solid #667eea55;border-radius:9px;background:#526fe51a;color:var(--text-primary);font-size:12px;line-height:1.55}
+
+
+/* Each Pro Studio card opens an independent, self-contained tool dialog. */
+.pro-feature-dialog{width:min(820px,94vw);max-height:90vh;padding:20px;overflow:auto;overscroll-behavior:contain}
+.pro-feature-dialog>.dialog-head{position:sticky;top:-20px;z-index:3;margin:-20px -20px 14px;padding:18px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.pro-feature-dialog>.dialog-head h2{margin:4px 0}
+.pro-feature-dialog-content{min-width:0}
+.pro-feature-dialog-content>.settings-section-content{padding:0}
+.pro-feature-dialog-content>.output-card{margin:0}
+.pro-feature-dialog-content>.command-centre-panel{display:block}
+.pro-feature-dialog-content>.service-automation-panel,.pro-feature-dialog-content>.service-order-history-panel{margin:0}
+.pro-feature-access{margin:14px 0 0;padding:12px;border:1px solid var(--warning-border);border-radius:9px;background:var(--warning-background);color:var(--warning-text);font-size:12px;line-height:1.5}
+.pro-feature-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.pro-feature-dialog[open]{display:block}
+.pro-feature-dialog::backdrop{background:rgba(3,7,15,.78);backdrop-filter:blur(3px)}
+.pro-feature-dialog-content .settings-section{border:0}
+.pro-feature-dialog-content .settings-section-content{padding:0}
+.pro-feature-dialog-content .settings-section-content>p:first-child{margin-top:0}
+.pro-feature-dialog-content .output-card:first-child{margin-top:0}
