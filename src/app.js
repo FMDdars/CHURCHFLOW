@@ -234,6 +234,18 @@ function renderLibrary() {
         removeMedia.addEventListener('click', async (event) => {
           event.stopPropagation();
           if (!window.confirm(`Remove "${item.title}" from the media library and service?`)) return;
+          try {
+            if (!window.churchflowDesktop?.deleteMedia) throw new Error('Media-file cleanup is available in the ChurchFlow desktop app.');
+            if (liveItem?.id === item.id && programMediaVideo) {
+              programMediaVideo.pause();
+              programMediaVideo.removeAttribute('src');
+              programMediaVideo.load();
+            }
+            await window.churchflowDesktop.deleteMedia(item.url);
+          } catch (error) {
+            alert(error.message || 'Could not remove the imported media file.');
+            return;
+          }
           data.items = data.items.filter((entry) => entry.id !== item.id);
           data.service = data.service.filter((serviceId) => serviceId !== item.id);
           if (liveItem?.id === item.id) {

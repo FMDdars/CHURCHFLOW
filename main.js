@@ -6,7 +6,7 @@ const fsp = require('node:fs/promises');
 const os = require('node:os');
 const crypto = require('node:crypto');
 const { execFile, spawn } = require('node:child_process');
-const { pathToFileURL } = require('node:url');
+const { pathToFileURL, fileURLToPath } = require('node:url');
 const http = require('node:http');
 const QRCode = require('qrcode');
 const { promisify } = require('node:util');
@@ -1723,6 +1723,41 @@ ipcMain.handle('churchflow:pdfjs-paths', () => ({
 ipcMain.handle('churchflow:import-presentation', async () => importPresentation());
 ipcMain.handle('churchflow:import-background', async () => importBackground());
 ipcMain.handle('churchflow:import-media', async () => importMedia());
+ipcMain.handle('churchflow:delete-media', async (_event, mediaUrl) => {
+  if (typeof mediaUrl !== 'string' || !mediaUrl.trim()) throw new Error('Invalid media reference.');
+  let target;
+  try {
+    const parsed = new URL(mediaUrl);
+    if (parsed.protocol !== 'file:') throw new Error('Only locally imported media can be removed.');
+    target = path.resolve(fileURLToPath(parsed));
+  } catch (error) {
+    throw new Error(error.message || 'Invalid media reference.');
+  }
+  const root = path.resolve(mediaRoot());
+  const relative = path.relative(root, target);
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+    throw new Error('The selected file is outside ChurchFlow media storage.');
+  }
+  // Resolve symlinks before deletion so a crafted library entry cannot remove
+  // a file outside the managed media directory.
+  let realRoot;
+  let realTarget;
+  try {
+    realRoot = await fsp.realpath(root);
+    realTarget = await fsp.realpath(target);
+  } catch (error) {
+    if (error.code === 'ENOENT') return true;
+    throw error;
+  }
+  const realRelative = path.relative(realRoot, realTarget);
+  if (!realRelative || realRelative.startsWith('..') || path.isAbsolute(realRelative)) {
+    throw new Error('The selected file is outside ChurchFlow media storage.');
+  }
+  const stat = await fsp.stat(realTarget);
+  if (!stat.isFile()) throw new Error('The selected media is not a regular file.');
+  await fsp.unlink(realTarget);
+  return true;
+});
 ipcMain.handle('churchflow:get-presentation-pdf', async (_event, presentationId) => {
   const id = safeId(presentationId);
   const pdfPath = path.join(importRoot(), id, 'slides.pdf');
