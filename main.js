@@ -264,6 +264,30 @@ function importRoot() {
 function backgroundRoot() {
   return path.join(app.getPath('userData'), 'backgrounds');
 }
+function mediaRoot() {
+  return path.join(app.getPath('userData'), 'media');
+}
+async function importMedia() {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Choose an image or video to display directly in the service',
+    properties: ['openFile'],
+    filters: [{ name: 'Images and videos', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'mp4', 'webm'] }]
+  });
+  if (result.canceled || !result.filePaths.length) return null;
+  const source = result.filePaths[0];
+  const extension = path.extname(source).toLowerCase();
+  const imageTypes = ['.png', '.jpg', '.jpeg', '.webp', '.gif'];
+  const videoTypes = ['.mp4', '.webm'];
+  if (![...imageTypes, ...videoTypes].includes(extension)) throw new Error('Choose a PNG, JPG, WEBP, GIF, MP4 or WEBM file.');
+  const stat = await fsp.stat(source);
+  const MAX_MEDIA_BYTES = 1024 * 1024 * 1024;
+  if (stat.size > MAX_MEDIA_BYTES) throw new Error('The selected media file is larger than 1 GB.');
+  const directory = mediaRoot();
+  await fsp.mkdir(directory, { recursive: true });
+  const target = path.join(directory, `${crypto.randomUUID()}${extension}`);
+  await fsp.copyFile(source, target);
+  return { name: path.basename(source), type: videoTypes.includes(extension) ? 'video' : 'image', url: pathToFileURL(target).toString() };
+}
 async function importBackground(title = 'Choose a background image or video') {
   const result = await dialog.showOpenDialog(mainWindow, {
     title,
@@ -1698,7 +1722,7 @@ ipcMain.handle('churchflow:pdfjs-paths', () => ({
 }));
 ipcMain.handle('churchflow:import-presentation', async () => importPresentation());
 ipcMain.handle('churchflow:import-background', async () => importBackground());
-ipcMain.handle('churchflow:import-media', async () => importBackground('Choose an image or video to display directly in the service'));
+ipcMain.handle('churchflow:import-media', async () => importMedia());
 ipcMain.handle('churchflow:get-presentation-pdf', async (_event, presentationId) => {
   const id = safeId(presentationId);
   const pdfPath = path.join(importRoot(), id, 'slides.pdf');
