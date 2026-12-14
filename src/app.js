@@ -2085,7 +2085,7 @@ function captureShortcut(action) {
   const capture = (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if (event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+    if (event.key === 'Escape' && action !== 'clear' && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
       document.removeEventListener('keydown', capture, true);
       refreshShortcutLabels();
       status.textContent = 'Shortcut assignment cancelled.';
