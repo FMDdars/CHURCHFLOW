@@ -5,6 +5,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const template = read("supabase/functions/_shared/email-template.ts");
 const delivery = read("supabase/functions/_shared/email-delivery.ts");
 const auth = read("supabase/functions/auth-send-email/index.ts");
+const gmail = read("supabase/functions/gmail-send/index.ts");
 
 const transactionalFunctions = [
   "supabase/functions/churchflow-admin/index.ts",
@@ -23,6 +24,10 @@ assert(template.includes("role=\"presentation\""), "shared template must use ema
 assert(template.includes("#f4f6fb") && template.includes("#ffffff"), "shared template must preserve the Supabase-style neutral background and white email card");
 assert(template.includes("escapeChurchFlowEmailHtml"), "dynamic text must be HTML-escaped");
 assert(delivery.includes('from "./email-template.ts"'), "transactional delivery must use the shared template");
+assert(gmail.includes('from "../_shared/email-template.ts"'), "automated Gmail sender must use the shared Supabase email template");
+assert(gmail.includes("renderChurchFlowEmail({ heading: subject, preheader: subject, contentHtml: suppliedHtml })"), "automated sender must wrap untemplated HTML in the shared template");
+assert(!gmail.includes("multipart/related") && !gmail.includes("Content-ID: <churchflow-logo>") && !gmail.includes("Content-Disposition: inline"), "automated sender must not create a logo MIME attachment");
+assert(gmail.includes("Content-Type: text/html; charset=UTF-8"), "automated sender must send the shared template as HTML");
 assert(delivery.includes("churchFlowEmailHtml(text, subject)"), "transactional email subject must become the template heading");
 assert(!delivery.includes("RESEND_API_KEY") && !delivery.includes("api.resend.com"), "Resend must remain disabled; Gmail and Mailjet only");
 assert(auth.includes('from "../_shared/email-template.ts"'), "Supabase Auth emails must use the shared template");
