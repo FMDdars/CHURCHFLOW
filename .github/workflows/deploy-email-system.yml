@@ -1,6 +1,16 @@
 name: Deploy unified ChurchFlow email system
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/_shared/email-template.ts"
+      - "supabase/functions/auth-send-email/**"
+      - "supabase/functions/gmail-send/**"
+      - "supabase/functions/churchflow-admin/**"
+      - "supabase/functions/support-intake/**"
+      - "supabase/functions/team-accounts/**"
+      - ".github/workflows/deploy-email-system.yml"
   workflow_dispatch:
     inputs:
       confirm_deployment:
