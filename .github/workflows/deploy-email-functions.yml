@@ -1,0 +1,48 @@
+name: Deploy ChurchFlow email functions
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deployment:
+        description: "Type DEPLOY_EMAIL_FUNCTIONS to deploy both email functions to production"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: churchflow-email-functions-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: inputs.confirm_deployment == 'DEPLOY_EMAIL_FUNCTIONS'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: owbmfwnkkcrkeaxetktc
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Verify deployment credential
+        shell: bash
+        run: |
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN repository secret."; exit 1; }
+
+      - name: Deploy Gmail send function
+        run: npx --yes supabase@latest functions deploy gmail-send --project-ref "$PROJECT_REF" --yes
+
+      - name: Deploy Auth email function
+        run: npx --yes supabase@latest functions deploy auth-send-email --project-ref "$PROJECT_REF" --yes
+
+      - name: Deployment summary
+        run: |
+          echo "Both ChurchFlow email Edge Functions were deployed."
+          echo "- gmail-send"
+          echo "- auth-send-email"
+          echo "Verify a newly sent email in the target mail client."
