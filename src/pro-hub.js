@@ -45,6 +45,15 @@
     if (!configuration) return;
     configuration.hidden = false;
   }
+  document.getElementById('proHubOpenAccountSettings')?.addEventListener('click', () => {
+    closeHub();
+    const settingsDialog = document.getElementById('settingsDialog');
+    const accountSection = settingsDialog?.querySelector('.settings-section');
+    if (accountSection) accountSection.open = true;
+    if (settingsDialog && !settingsDialog.open) settingsDialog.showModal();
+    const notice = document.getElementById('proAccountNotice');
+    if (notice) notice.textContent = 'Sign in and activate your ChurchFlow Pro licence to access this feature.';
+  });
   close?.addEventListener('click', closeHub);
   hub.addEventListener('click', event => { if (event.target === hub) closeHub(); });
   hub.addEventListener('click', event => {
@@ -53,11 +62,15 @@
     const target = document.querySelector(action.dataset.proTarget);
     if (!target) return;
     if (target.hidden || target.closest('[hidden]')) {
-      const notice = document.getElementById('proAccountNotice');
-      if (notice) notice.textContent = 'Sign in and activate your ChurchFlow Pro licence to access this feature.';
-      const accountButton = document.getElementById('openProAccount');
-      closeHub();
-      accountButton?.click();
+      showConfiguration();
+      const accessNotice = document.getElementById('proHubAccessNotice');
+      if (accessNotice) {
+        accessNotice.hidden = false;
+        accessNotice.textContent = 'This tool requires an active ChurchFlow Pro licence and an activated computer. Sign in to your Pro account to unlock it.';
+      }
+      const accountButton = document.getElementById('proHubOpenAccountSettings');
+      if (accountButton) accountButton.hidden = false;
+      openHub();
       return;
     }
     if (target.id === 'commandCentrePanel') {
