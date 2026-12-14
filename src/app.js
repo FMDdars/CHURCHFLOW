@@ -209,6 +209,28 @@ function renderLibrary() {
       else meta.textContent = `${item.type === 'song' ? 'SONG' : 'ANNOUNCEMENT'} · ${slides(item).length} slides`;
       element.append(title, meta);
       const inService = data.service.includes(item.id);
+      if (item.type === 'media') {
+        const removeMedia = document.createElement('button');
+        removeMedia.type = 'button';
+        removeMedia.className = 'icon-btn remove';
+        removeMedia.textContent = '×';
+        removeMedia.title = 'Remove image or video from library';
+        removeMedia.setAttribute('aria-label', `Remove ${item.title} from library`);
+        removeMedia.addEventListener('click', async (event) => {
+          event.stopPropagation();
+          if (!window.confirm(`Remove "${item.title}" from the media library and service?`)) return;
+          data.items = data.items.filter((entry) => entry.id !== item.id);
+          data.service = data.service.filter((serviceId) => serviceId !== item.id);
+          if (liveItem?.id === item.id) {
+            programMediaVideo?.pause();
+            liveItem = null; liveIndex = 0; liveBlank = false; liveCleared = false;
+          }
+          if (selected === item.id) selected = null;
+          save(); render();
+          await sendDisplays().catch((error) => console.warn('Could not refresh displays after removing media:', error));
+        });
+        element.append(removeMedia);
+      }
       if (item.type === 'song') {
         const serviceAction = document.createElement('button');
         serviceAction.type = 'button';
@@ -679,7 +701,7 @@ function render() {
   renderLibrary(); renderService();
   const mediaControls=$('#mediaPlaybackControls');
   if(mediaControls)mediaControls.hidden=!(liveItem?.type==='media'&&liveItem.mediaType==='video'&&!liveBlank&&!liveCleared);
-  if(mediaControls&&liveItem?.type==='media'){ $('#mediaMute').checked=Boolean(liveItem.muted); $('#mediaLoop').checked=liveItem.loop!==false; $('#mediaPlayPause').textContent=liveItem.paused?'Play':'Pause'; }
+  if(mediaControls&&liveItem?.type==='media'){ $('#mediaMute').checked=Boolean(liveItem.muted); $('#mediaLoop').checked=liveItem.loop!==false; $('#mediaPlayPause').textContent=liveItem.paused?'Play':'Pause'; $('#mediaVolume').value=String(Math.max(0,Math.min(1,Number(liveItem.volume ?? 1)))); }
   const item = current(); const count = item ? slides(item).length : 0;
   $('#previewItemTitle').textContent = item?.title || '';
   $('#previewItemTitle').hidden = !item?.title;
@@ -1674,9 +1696,13 @@ window.addEventListener('churchflow:add-scripture-to-service', (event) => {
 $('#addSlide').onclick = () => addItem('slide');
 $('#addMedia')?.addEventListener('click', async () => {
   try {
-    const media = await window.churchflowDesktop?.importMedia?.();
+    if (!window.churchflowDesktop?.importMedia) {
+      alert('Adding direct images and videos is available in the ChurchFlow desktop app. Open the desktop app to import local media.');
+      return;
+    }
+    const media = await window.churchflowDesktop.importMedia();
     if (!media) return;
-    const item = { id: `media-${crypto.randomUUID()}`, type: 'media', mediaType: media.type, url: media.url, mediaName: media.name, title: media.name.replace(/\.[^.]+$/, ''), loop: media.type === 'video', muted: true, paused: false };
+    const item = { id: `media-${crypto.randomUUID()}`, type: 'media', mediaType: media.type, url: media.url, mediaName: media.name, title: media.name.replace(/\.[^.]+$/, ''), loop: media.type === 'video', muted: true, paused: false, volume: 1 };
     data.items.push(item); data.service.push(item.id); selected = item.id; slideIndex = 0; tab = 'songs';
     document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
     save(); render();
@@ -1743,6 +1769,7 @@ $('#blackout').onclick = async () => { liveBlank = true; liveCleared = false; if
 $('#mediaPlayPause')?.addEventListener('click', async () => { if (!programMediaVideo) return; if (programMediaVideo.paused) { await programMediaVideo.play().catch(() => {}); if (liveItem) liveItem.paused = false; } else { programMediaVideo.pause(); if (liveItem) liveItem.paused = true; } $('#mediaPlayPause').textContent = programMediaVideo.paused ? 'Play' : 'Pause'; });
 $('#mediaRestart')?.addEventListener('click', () => { if (!programMediaVideo) return; programMediaVideo.currentTime = 0; if (liveItem) liveItem.paused = false; programMediaVideo.play().catch(() => {}); });
 $('#mediaMute')?.addEventListener('change', () => { if (programMediaVideo) programMediaVideo.muted = $('#mediaMute').checked; if (liveItem) liveItem.muted = $('#mediaMute').checked; });
+$('#mediaVolume')?.addEventListener('input', () => { const volume = Math.max(0, Math.min(1, Number($('#mediaVolume').value))); if (programMediaVideo) programMediaVideo.volume = volume; if (liveItem) liveItem.volume = volume; });
 $('#mediaLoop')?.addEventListener('change', () => { if (programMediaVideo) programMediaVideo.loop = $('#mediaLoop').checked; if (liveItem) liveItem.loop = $('#mediaLoop').checked; });
 $('#openDisplay').onclick = openDisplay;
 const settingsDialog = $('#settingsDialog');
