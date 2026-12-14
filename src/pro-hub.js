@@ -145,6 +145,10 @@
     if (commandCentre && dialog.contains(commandCentre)) setCommandCentreExpanded(false);
   });
 
+  // Move every Pro-only panel out of Settings at startup. Each Studio card owns a
+  // separate dialog, so no Pro tool remains buried in the Settings pop-up.
+  hub.querySelectorAll('[data-pro-target]').forEach(action => createFeatureDialog(action));
+
   window.addEventListener('churchflow:pro-status-updated', event => applyLicenceState(event.detail));
   window.addEventListener('focus', refreshLicence);
   document.addEventListener('visibilitychange', () => {
