@@ -48,7 +48,9 @@
     const valid = selectedVersions().length === amount;
     search.disabled = busy || !primary.value || query.value.trim().length < 2;
     add.disabled = busy || !loadedPassages.length || !valid;
-    previous.disabled = next.disabled = busy || !selectedReference || !isSingleVerse(selectedReference);
+    const parsedReference = parseReference(selectedReference);
+    previous.disabled = busy || !parsedReference || parsedReference.verse <= 1;
+    next.disabled = busy || !parsedReference;
   }
   function isSingleVerse(ref) {
     return /^(?:[1-3]\s*)?[A-Za-z][A-Za-z .'-]*\s+\d+:\d+$/.test(ref.trim());
