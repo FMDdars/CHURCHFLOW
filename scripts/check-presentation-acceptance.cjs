@@ -49,6 +49,12 @@ assert.ok(dialogSaveStart >= 0 && dialogSaveEnd > dialogSaveStart, 'Dialog save 
 const dialogSave = source.slice(dialogSaveStart, dialogSaveEnd);
 assert.doesNotMatch(dialogSave, /liveItem\s*=|sendDisplays\s*\(/,
   'Saving dialog edits must not replace or transmit the live snapshot');
+const remoteSaveStart = source.indexOf("command.type==='song-save'");
+const remoteSaveEnd = source.indexOf("command.type==='online-search'", remoteSaveStart);
+assert.ok(remoteSaveStart >= 0 && remoteSaveEnd > remoteSaveStart, 'Remote song-save handler must exist');
+const remoteSave = source.slice(remoteSaveStart, remoteSaveEnd);
+assert.doesNotMatch(remoteSave, /liveItem\s*=|sendDisplays\s*\(/,
+  'Saving remote edits must not replace or transmit the live snapshot');
 
 assert.match(source, /shortcuts:\s*\{[^}]*next:\s*'ArrowRight'[^}]*previous:\s*'ArrowLeft'[^}]*blackout:\s*'b'[^}]*clear:\s*'Escape'[^}]*save:\s*'Ctrl\+S'[^}]*search:\s*'Ctrl\+F'[^}]*goLive:\s*'F5'[^}]*focus:\s*'F6'[^}]*first:\s*'Home'[^}]*last:\s*'End'/,
   'All requested default keyboard shortcuts must be configured');
