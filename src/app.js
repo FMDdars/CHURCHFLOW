@@ -856,7 +856,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   const songLayout = isSong ? songSlideLayout(item, outputMode) : null;
   const body = isSong ? (songLayout.pages[index] || []).join('\n') : (slides(item)[index] || '');
   const activeBackground = getActiveBackground();
-  if (item?.type !== 'presentation' && outputMode !== 'lower-third' && activeBackground?.url) {
+  if (item?.type !== 'presentation' && activeBackground?.url) {
     try {
       if (activeBackground.type === 'video') {
         const video = $('#backgroundVideo');
