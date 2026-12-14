@@ -46,6 +46,7 @@ let backgroundVideoReadyUrl = null;
 let programMediaVideo = null;
 let programMediaImage = null;
 let programMediaImageUrl = '';
+let presentationFrameCache = null;
 let backgroundRefreshTimer = null;
 let backgroundScheduleTimer = null;
 let activeBackgroundScheduleId = null;
@@ -810,15 +811,23 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
     drawCameraOverlay(ctx); drawCaptionOverlay(ctx); return canvas;
   }
   if (item?.type === 'presentation') {
-    // Imported PowerPoint/PDF slides remain full-frame even when lower-thirds mode is selected.
-    ctx.fillStyle = '#050914'; ctx.fillRect(0, 0, 1920, 1080);
-    const pdf = await getPresentationDoc(item);
-    const page = await pdf.getPage(Math.min(Math.max(0, index), pdf.numPages - 1) + 1);
-    const base = page.getViewport({ scale: 1 });
-    const scale = Math.min(1920 / base.width, 1080 / base.height);
-    const viewport = page.getViewport({ scale });
-    const left = (1920 - viewport.width) / 2; const top = (1080 - viewport.height) / 2;
-    await page.render({ canvasContext: ctx, viewport, transform: [1, 0, 0, 1, left, top] }).promise;
+    // Rasterise a PDF slide once, then composite live camera/captions over the cached frame.
+    // This keeps camera refresh smooth without re-rendering the PDF 25 times per second.
+    const cacheKey = String(item.id || item.presentationId) + ':' + index;
+    if (!presentationFrameCache || presentationFrameCache.key !== cacheKey) {
+      const pdf = await getPresentationDoc(item);
+      const page = await pdf.getPage(Math.min(Math.max(0, index), pdf.numPages - 1) + 1);
+      const base = page.getViewport({ scale: 1 });
+      const scale = Math.min(1920 / base.width, 1080 / base.height);
+      const viewport = page.getViewport({ scale });
+      const baseCanvas = document.createElement('canvas'); baseCanvas.width = 1920; baseCanvas.height = 1080;
+      const baseContext = baseCanvas.getContext('2d', { alpha: false });
+      baseContext.fillStyle = '#050914'; baseContext.fillRect(0, 0, 1920, 1080);
+      const left = (1920 - viewport.width) / 2; const top = (1080 - viewport.height) / 2;
+      await page.render({ canvasContext: baseContext, viewport, transform: [1, 0, 0, 1, left, top] }).promise;
+      presentationFrameCache = { key: cacheKey, canvas: baseCanvas };
+    }
+    ctx.drawImage(presentationFrameCache.canvas, 0, 0, 1920, 1080);
     drawCameraOverlay(ctx);
     drawCaptionOverlay(ctx);
     return canvas;
