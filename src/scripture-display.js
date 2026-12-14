@@ -186,6 +186,7 @@
       optionNode.textContent = 'Scripture service unavailable';
       onlineTranslation.append(optionNode);
       onlineStatus.textContent = error.message || 'Could not load Bible translations. The administrator may need to finish provider setup.';
+      onlineTranslation.dataset.loaded = 'false';
     }
     updateOnlineSearchState();
   }
@@ -232,7 +233,7 @@
         title: String(passage.reference || reference),
         reference: String(passage.reference || reference),
         translation,
-        body: text + (copyright ? '\\n\\n' + copyright : ''),
+        body: text + (copyright ? '\n\n' + copyright : ''),
         source: 'API.Bible',
         copyright,
       };
