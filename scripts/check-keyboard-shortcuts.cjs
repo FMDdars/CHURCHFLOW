@@ -14,4 +14,5 @@ assert.match(app, /event\.code === 'Space'/, 'Space must advance to the next sli
 assert.match(app, /editorOpen && event\.altKey/, 'Alt+Arrow navigation must work while editing');
 assert.match(app, /shortcutMatches\(event, data\.shortcuts\?\.clear\)/, 'Clear Interface must have a configurable shortcut');
 assert.match(app, /liveCleared = true; liveBlank = false/, 'Clear Interface must remain distinct from Black Screen');
+assert.match(app, /querySelectorAll\('dialog\\[open\\]'\)/, 'Shortcuts must not intercept keys intended for open modal dialogs');
 console.log('Passed configurable keyboard shortcut checks.');
