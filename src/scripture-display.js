@@ -253,6 +253,8 @@
       updateOnlineSearchState();
     }
   }
+  function queryLooksLikeReference(value) { return /^(?:[1-3]\s*)?[A-Za-z][A-Za-z .'-]*\s+\d+:\d+(?:\s*[-–]\s*\d+(?::\d+)?)?$/.test(String(value || '').trim()); }
+
   async function searchOnlineScripture() {
     const query = onlineQuery.value.trim();
     if (!onlineTranslation.value || query.length < 2 || onlineBusy) return;
@@ -266,7 +268,7 @@
     updateOnlineSearchState();
     onlineStatus.textContent = 'Searching the selected Bible version…';
     try {
-      const referenceQuery = query.match(/^(?:[1-3]\s*)?[A-Za-z][A-Za-z .'-]*\s+\d+:\d+(?:\s*[-–]\s*\d+)?$/);
+      const referenceQuery = query.match(/^(?:[1-3]\s*)?[A-Za-z][A-Za-z .'-]*\s+\d+:\d+(?:\s*[-–]\s*\d+(?::\d+)?)?$/);
       if (referenceQuery) {
         const result = await scriptureRequest({ action: 'passage', bibleId: onlineTranslation.value, passageId: query });
         const passage = result.data || {};
@@ -314,7 +316,7 @@
 
   async function init() {
     openButton?.addEventListener('click', () => { dialog.showModal(); if (onlineTranslation && !onlineTranslation.dataset.loaded) { onlineTranslation.dataset.loaded = 'true'; loadOnlineTranslations(); } });
-    onlineTranslation?.addEventListener('change', () => { onlineSelection = null; onlineAdd.disabled = true; updateOnlineSearchState(); });
+    onlineTranslation?.addEventListener('change', () => { const previousReference = onlineSelection?.reference || (queryLooksLikeReference(onlineQuery?.value || '') ? onlineQuery.value.trim() : ''); onlineSelection = null; onlineAdd.disabled = true; updateOnlineSearchState(); if (previousReference && onlineTranslation.value) loadOnlinePassage(previousReference, previousReference); });
     onlineQuery?.addEventListener('input', updateOnlineSearchState);
     onlineQuery?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); searchOnlineScripture(); } });
     onlineSearch?.addEventListener('click', searchOnlineScripture);
