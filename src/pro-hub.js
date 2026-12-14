@@ -62,6 +62,7 @@
   hub.addEventListener('click', event => { if (event.target === hub) closeHub(); });
 
   function featureContent(target) {
+    if (target.matches('details.settings-section')) return target.querySelector('.settings-section-content') || target;
     if (target.matches('#cameraInputSection, #churchBrandingPanel')) return target;
     if (target.matches('input, button, select, textarea')) {
       return target.closest('.settings-section-content') || target.parentElement;
@@ -109,6 +110,7 @@
       const content = featureContent(candidate);
       if (!content || content === hub || content.contains(hub) || content.dataset.proDialogMoved === 'true') continue;
       content.dataset.proDialogMoved = 'true';
+      content.hidden = false;
       content.classList.add('pro-feature-content');
       body.append(content);
       moved += 1;
