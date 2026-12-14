@@ -914,3 +914,35 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
  .scripture-verse-controls{flex-wrap:wrap}
  .scripture-verse-controls strong{order:-1;flex-basis:100%}
 }
+
+
+/* Service order visual hierarchy: show sequence, item type and live/selected state. */
+.service-order-heading{align-items:center;gap:12px;padding:13px 14px 11px}
+.service-order-heading-copy{min-width:0}
+.service-order-heading-copy h2{margin:0}
+.service-order-heading-copy p{margin:4px 0 0;font-size:10px;line-height:1.4}
+.service-order-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex:none}
+.service-order-heading-actions #newService{display:inline-flex;white-space:nowrap;padding:7px 9px;font-size:10px}
+.service-order-heading-actions .service-order-count{margin:0}
+.service-order-panel .service-list{gap:7px;padding:7px 2px 12px}
+.service-order-panel .service-item{display:flex;align-items:center;gap:8px;min-height:48px;padding:9px 8px;border-radius:10px}
+.service-order-panel .service-item .service-type,
+.service-order-panel .service-item .service-step-number,
+.service-order-panel .service-item .service-item-state{display:inline-flex!important}
+.service-order-panel .service-item .service-step-number{display:grid!important;flex:none;width:27px;height:27px}
+.service-order-panel .service-item .service-item-content{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.service-order-panel .service-item .service-type{font-size:8px;line-height:1.2;letter-spacing:.09em}
+.service-order-panel .service-item .service-name{font-size:11px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.service-order-panel .service-item .service-item-state{font-size:8px;line-height:1.2;margin-top:1px}
+.service-order-panel .service-item .service-item-tools{gap:4px}
+.service-order-panel .service-item .service-move-button{width:25px;height:25px}
+.service-order-panel .service-item.is-live{background:color-mix(in srgb,#2f9b70 10%,var(--surface));}
+.service-order-panel .service-order-empty{margin:6px 2px;padding:15px 12px}
+@media(max-width:520px){
+ .service-order-heading{align-items:flex-start;flex-wrap:wrap}
+ .service-order-heading-actions{width:100%;justify-content:space-between}
+ .service-order-heading-actions #newService{flex:0 0 auto}
+ .service-order-panel .service-item{gap:5px;padding:8px 5px}
+ .service-order-panel .service-item .service-step-number{width:23px;height:23px}
+ .service-order-panel .service-item .service-move-button{width:22px;height:23px}
+}
