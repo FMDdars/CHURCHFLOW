@@ -22,7 +22,7 @@ const required = [
   ['background library includes image and video choices', html.includes('scripture-background-library') && html.includes('Browse images') && html.includes('Browse videos')],
   ['background library identifies external media licensing', html.includes('Check the individual asset licence')],
   ['Scripture module loaded by app', html.includes('src/scripture-display.js')],
-  ['source and version metadata retained in service item', moduleSource.includes("source:'ChurchFlow online Bible versions'") && moduleSource.includes('versions')),
+  ['source and version metadata retained in service item', moduleSource.includes("source:'ChurchFlow online Bible versions'") && moduleSource.includes('versions')],
   ['service order event integration', app.includes("churchflow:add-scripture-to-service")],
   ['Scripture slide output support', app.includes("item?.type==='scripture'?8")],
   ['no default Bible text bundled', !moduleSource.includes('In the beginning God created')]
