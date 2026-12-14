@@ -6,6 +6,7 @@ const html = fs.readFileSync(path.join(root, 'website/account.html'), 'utf8');
 const js = fs.readFileSync(path.join(root, 'website/account.js'), 'utf8');
 const required = [
   ['verification form on account page', html.includes('id="verificationForm"')],
+  ['manual code-entry link is always available', html.includes('id="openVerificationForm"') && js.includes('openVerificationForm?.addEventListener("click"')],
   ['eight digit numeric code input', html.includes('pattern="[0-9]{8}"') && html.includes('autocomplete="one-time-code"')],
   ['Supabase signup OTP verification', js.includes('verifyOtp({ email, token, type: "signup" })')],
   ['resend signup confirmation', js.includes('resend({ type: "signup"')],
