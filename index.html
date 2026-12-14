@@ -210,8 +210,14 @@
       <div class="shortcut-grid">
         <label>Previous<button id="shortcutPrevious" class="btn btn-subtle full" type="button">ArrowLeft</button></label>
         <label>Next<button id="shortcutNext" class="btn btn-subtle full" type="button">ArrowRight</button></label>
-        <label>Go live<button id="shortcutGoLive" class="btn btn-subtle full" type="button">F5</button></label>
         <label>Black screen<button id="shortcutBlackout" class="btn btn-subtle full" type="button">b</button></label>
+        <label>Clear interface<button id="shortcutClear" class="btn btn-subtle full" type="button">Escape</button></label>
+        <label>Save<button id="shortcutSave" class="btn btn-subtle full" type="button">Ctrl+S</button></label>
+        <label>Search<button id="shortcutSearch" class="btn btn-subtle full" type="button">Ctrl+F</button></label>
+        <label>Go live<button id="shortcutGoLive" class="btn btn-subtle full" type="button">F5</button></label>
+        <label>Focus editing<button id="shortcutFocus" class="btn btn-subtle full" type="button">F6</button></label>
+        <label>First slide<button id="shortcutFirst" class="btn btn-subtle full" type="button">Home</button></label>
+        <label>Last slide<button id="shortcutLast" class="btn btn-subtle full" type="button">End</button></label>
       </div>
       <p id="shortcutStatus" class="muted" aria-live="polite">Default shortcuts are active.</p></div>
     </details>
@@ -452,7 +458,7 @@
       <div class="dialog-head"><h2 id="editorTitle">Add song</h2><button class="icon-btn" type="submit" formnovalidate value="cancel" aria-label="Cancel">×</button></div>
       <label>Title<input id="itemTitle" required maxlength="100" placeholder="Song or slide title"></label>
       <label>Content<textarea id="itemBody" rows="8" placeholder="Enter lyrics or slide text. Separate slides with a line containing ---"></textarea></label>
-      <p class="muted editor-shortcut-hint">While editing a song: press <strong>Alt + ←</strong> or <strong>Alt + →</strong> to browse slides. Your edits remain a draft until you click Save.</p>
+      <p class="muted editor-shortcut-hint">While editing: press <strong>Alt + ←</strong> / <strong>Alt + →</strong> to advance the audience output without leaving the editor. Normal arrow keys remain available for typing. Saved edits stay off-air until Go Live.</p>
       <div class="dialog-actions"><button class="btn btn-subtle" type="submit" formnovalidate value="cancel">Cancel</button><button id="saveItem" class="btn btn-primary" value="default">Save to library</button></div>
     </form>
   </dialog>
