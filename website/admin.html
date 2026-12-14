@@ -171,12 +171,12 @@
           <section class="admin-view" data-admin-panel="admins">
             <section id="roleSection" class="admin-section" hidden>
               <div class="admin-view-heading"><div><div class="eyebrow">ACCESS GOVERNANCE</div><h2>Administrator access</h2><p>Invite administrators, adjust permissions and review current access.</p></div></div>
-              <p class="admin-footnote">PRO CONTROLLER can invite CONTROLLER and OPERATOR administrators, customise their read access, change their role or revoke their access. PRO CONTROLLER appointments remain owner-controlled and cannot be granted or edited here. Every change requires a reason and is audited.</p>
+              <p class="admin-footnote">PRO CONTROLLER can invite another PRO_CONTROLLER with full administration permissions, or invite CONTROLLER and OPERATOR administrators with selected read access. PRO_CONTROLLER permissions include account management, administrator access management, Pro licence controls, support oversight and customer-account deletion. The last PRO_CONTROLLER account is protected. Every change requires a reason and is audited.</p>
               <div class="admin-role-grid admin-tool-grid">
                 <form id="inviteAdminForm" class="admin-role-form">
                   <h3>Invite an administrator</h3>
                   <label for="inviteAdminEmail">Email address</label><input id="inviteAdminEmail" type="email" required maxlength="254">
-                  <label for="inviteAdminRole">Administrator role</label><select id="inviteAdminRole"><option value="CONTROLLER">CONTROLLER</option><option value="OPERATOR">OPERATOR</option></select>
+                  <label for="inviteAdminRole">Administrator role</label><select id="inviteAdminRole"><option value="PRO_CONTROLLER">PRO_CONTROLLER — Full administration</option><option value="CONTROLLER">CONTROLLER</option><option value="OPERATOR">OPERATOR</option></select>
                   <label><input id="inviteViewAccounts" type="checkbox" checked disabled> View account directory (required)</label>
                   <label><input id="inviteViewContact" type="checkbox"> View customer email addresses</label>
                   <label><input id="inviteViewDevices" type="checkbox"> View active device details</label>
@@ -186,7 +186,7 @@
                 <form id="grantExistingAdminForm" class="admin-role-form">
                   <h3>Grant access to an existing account</h3>
                   <label for="grantAdminAccount">Verified customer account</label><select id="grantAdminAccount" required><option value="">Choose account…</option></select>
-                  <label for="grantAdminRole">Administrator role</label><select id="grantAdminRole"><option value="CONTROLLER">CONTROLLER</option><option value="OPERATOR">OPERATOR</option></select>
+                  <label for="grantAdminRole">Administrator role</label><select id="grantAdminRole"><option value="PRO_CONTROLLER">PRO_CONTROLLER — Full administration</option><option value="CONTROLLER">CONTROLLER</option><option value="OPERATOR">OPERATOR</option></select>
                   <label><input id="grantViewContact" type="checkbox"> View customer email addresses</label>
                   <label><input id="grantViewDevices" type="checkbox"> View active device details</label>
                   <label for="grantAdminReason">Reason for granting access</label><textarea id="grantAdminReason" required maxlength="2000" rows="3"></textarea>

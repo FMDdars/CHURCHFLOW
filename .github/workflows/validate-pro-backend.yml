@@ -11,6 +11,7 @@ on:
       - "website/admin.css"
       - "website/config.js"
       - "website/gmail-connect.html"
+      - "scripts/check-account-deletion.cjs"
       - "supabase/**"
       - ".github/workflows/validate-pro-backend.yml"
   push:
@@ -52,6 +53,10 @@ jobs:
           node --input-type=module --check < website/account.js
           node --input-type=module --check < website/admin.js
           node --check website/config.js
+
+
+      - name: Verify administrator role and account-deletion safeguards
+        run: node scripts/check-account-deletion.cjs
 
       - name: Type-check Supabase Edge Functions
         run: |

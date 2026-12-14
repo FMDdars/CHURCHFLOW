@@ -234,8 +234,8 @@ Deno.serve(async (req) => {
     if (action === "invite-admin") {
       const email = String(body.email || "").trim().toLowerCase();
       const nextRole = String(body.role || "") as AdminRole;
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["CONTROLLER", "OPERATOR"].includes(nextRole)) {
-        return reply({ error: "Enter a valid email and choose CONTROLLER or OPERATOR." }, 400);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["PRO_CONTROLLER", "CONTROLLER", "OPERATOR"].includes(nextRole)) {
+        return reply({ error: "Enter a valid email and choose PRO_CONTROLLER, CONTROLLER or OPERATOR." }, 400);
       }
       const { data: inviteLink, error: inviteError } = await admin.auth.admin.generateLink({ type: "invite", email, options: { redirectTo: siteUrl + "/admin.html" } });
       const actionLink = inviteLink?.properties?.action_link;
@@ -247,9 +247,11 @@ Deno.serve(async (req) => {
           "Hello,", "",
           "You have been invited to join the ChurchFlow administration team.", "",
           "Your assigned role is " + nextRole + ".",
-          nextRole === "CONTROLLER"
-            ? "This role provides the customer account and licence oversight permissions selected by the platform owner."
-            : "This role provides the account-directory access selected by the platform owner.",
+          nextRole === "PRO_CONTROLLER"
+            ? "This role provides full ChurchFlow administration access, including customer account management, administrator invitations and role management, Pro licence controls, support oversight, and authorised customer-account deletion. The last PRO_CONTROLLER account remains protected."
+            : nextRole === "CONTROLLER"
+              ? "This role provides the customer account and licence oversight permissions selected by the platform owner."
+              : "This role provides the account-directory access selected by the platform owner.",
           "", "Reason for this invitation: " + reason, "",
           "To securely accept your invitation and set up your access, use this personal invitation link:",
           actionLink, "",
@@ -264,11 +266,13 @@ Deno.serve(async (req) => {
       }
       const invited = inviteLink;
       const requested = body.permissions && typeof body.permissions === "object" ? body.permissions as Record<string, unknown> : {};
-      const nextPermissions = {
-        viewAccounts: requested.viewAccounts !== false,
-        viewContactDetails: requested.viewContactDetails === true,
-        viewDeviceDetails: requested.viewDeviceDetails === true,
-      };
+      const nextPermissions = nextRole === "PRO_CONTROLLER"
+        ? { viewAccounts: true, viewContactDetails: true, viewDeviceDetails: true }
+        : {
+          viewAccounts: requested.viewAccounts !== false,
+          viewContactDetails: requested.viewContactDetails === true,
+          viewDeviceDetails: requested.viewDeviceDetails === true,
+        };
       const { error: roleError } = await admin.from("churchflow_admin_roles").upsert({
         user_id: invited.user.id, role: nextRole, permissions: nextPermissions,
         updated_by: authData.user.id, updated_at: new Date().toISOString(),
@@ -285,8 +289,8 @@ Deno.serve(async (req) => {
     if (action === "grant-admin-access") {
       const targetUserId = String(body.userId || "");
       const nextRole = String(body.role || "") as AdminRole;
-      if (!/^[0-9a-f-]{36}$/i.test(targetUserId) || !["CONTROLLER", "OPERATOR"].includes(nextRole)) {
-        return reply({ error: "Choose a verified account and CONTROLLER or OPERATOR role." }, 400);
+      if (!/^[0-9a-f-]{36}$/i.test(targetUserId) || !["PRO_CONTROLLER", "CONTROLLER", "OPERATOR"].includes(nextRole)) {
+        return reply({ error: "Choose a verified account and PRO_CONTROLLER, CONTROLLER or OPERATOR role." }, 400);
       }
       if (targetUserId === authData.user.id) return reply({ error: "You cannot change your own PRO CONTROLLER access." }, 409);
       const { data: target, error: targetError } = await admin.auth.admin.getUserById(targetUserId);
@@ -294,11 +298,13 @@ Deno.serve(async (req) => {
       const { data: existingRole } = await admin.from("churchflow_admin_roles").select("role").eq("user_id", targetUserId).maybeSingle();
       if (existingRole) return reply({ error: "This account already has administrator access. Use Edit administrator access instead." }, 409);
       const requested = body.permissions && typeof body.permissions === "object" ? body.permissions as Record<string, unknown> : {};
-      const nextPermissions = {
-        viewAccounts: true,
-        viewContactDetails: requested.viewContactDetails === true,
-        viewDeviceDetails: requested.viewDeviceDetails === true,
-      };
+      const nextPermissions = nextRole === "PRO_CONTROLLER"
+        ? { viewAccounts: true, viewContactDetails: true, viewDeviceDetails: true }
+        : {
+          viewAccounts: true,
+          viewContactDetails: requested.viewContactDetails === true,
+          viewDeviceDetails: requested.viewDeviceDetails === true,
+        };
       const { error: grantError } = await admin.from("churchflow_admin_roles").insert({
         user_id: targetUserId, role: nextRole, permissions: nextPermissions,
         updated_by: authData.user.id,

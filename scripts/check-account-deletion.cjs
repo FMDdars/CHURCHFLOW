@@ -23,6 +23,7 @@ const checks = [
   ["Self-deletion endpoint is deployed with custom session verification", config.includes("[functions.account-self-delete]") && config.includes("verify_jwt = false")],
   ["Administrator invitations do not depend on optional AI provider configuration", adminEdge.includes("You have been invited to join the ChurchFlow administration team.") && !adminEdge.includes('const draft = await composeChurchFlowEmail({ purpose: "Invite a person to join the ChurchFlow administration team.')],
   ["Administrator access forms use the shared Edge Function error decoder", adminJs.includes("async function invokeAdmin(body)") && adminJs.includes('action: "invite-admin"') && adminJs.includes('action: "grant-admin-access"') && adminJs.includes('operation: "revoke"')],
+  ["PRO_CONTROLLER invitations grant full permissions through invite and existing-account flows", adminFunction.includes('["PRO_CONTROLLER", "CONTROLLER", "OPERATOR"].includes(nextRole)') && (adminFunction.match(/nextRole === "PRO_CONTROLLER"\s*\? \{ viewAccounts: true, viewContactDetails: true, viewDeviceDetails: true \}/g) || []).length === 2 && adminJs.includes("syncProControllerPermissionControls") && adminHtml.includes("PRO_CONTROLLER — Full administration")],
 ];
 let failed = false;
 for (const [label, ok] of checks) {

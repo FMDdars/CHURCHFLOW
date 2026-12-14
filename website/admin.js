@@ -400,6 +400,25 @@ document.getElementById("accountSearch").addEventListener("input", (event) => {
       .some((value) => String(value || "").toLowerCase().includes(query)));
   renderAccounts();
 });
+function syncProControllerPermissionControls(roleSelectId, contactCheckboxId, devicesCheckboxId) {
+  const isProController = document.getElementById(roleSelectId).value === "PRO_CONTROLLER";
+  for (const id of [contactCheckboxId, devicesCheckboxId]) {
+    const checkbox = document.getElementById(id);
+    checkbox.checked = isProController ? true : checkbox.checked;
+    checkbox.disabled = isProController;
+  }
+}
+for (const [roleId, contactId, devicesId] of [
+  ["inviteAdminRole", "inviteViewContact", "inviteViewDevices"],
+  ["grantAdminRole", "grantViewContact", "grantViewDevices"],
+]) {
+  const roleSelect = document.getElementById(roleId);
+  roleSelect.addEventListener("change", () => syncProControllerPermissionControls(roleId, contactId, devicesId));
+  const form = roleSelect.closest("form");
+  form.addEventListener("reset", () => queueMicrotask(() => syncProControllerPermissionControls(roleId, contactId, devicesId)));
+  syncProControllerPermissionControls(roleId, contactId, devicesId);
+}
+
 document.getElementById("inviteAdminForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
