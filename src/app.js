@@ -49,7 +49,7 @@ let activeBackgroundScheduleId = null;
 let motionBackgroundAllowed = false;
 
 function defaultData() {
-  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 2, transition: 'fade', transitionDuration: 320, background: null, backgroundSchedule: [], branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', goLive: 'F5', blackout: 'b' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
+  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 2, transition: 'fade', transitionDuration: 320, background: null, backgroundSchedule: [], branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', blackout: 'b', clear: 'Escape', save: 'Ctrl+S', search: 'Ctrl+F', goLive: 'F5', focus: 'F6', first: 'Home', last: 'End' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
 }
 
 function load() {
@@ -2052,52 +2052,65 @@ window.addEventListener('beforeunload', () => { if (ndiActive) window.churchflow
 // Presentation shortcuts move the workspace preview and audience output together.
 // When different items are selected for preview and live output, each advances independently.
 
+const shortcutButtons = {
+  previous: 'shortcutPrevious', next: 'shortcutNext', blackout: 'shortcutBlackout',
+  clear: 'shortcutClear', save: 'shortcutSave', search: 'shortcutSearch',
+  goLive: 'shortcutGoLive', focus: 'shortcutFocus', first: 'shortcutFirst', last: 'shortcutLast'
+};
 function shortcutMatches(event, shortcut) {
-  return Boolean(shortcut && (event.key === shortcut || event.code === shortcut));
+  if (!shortcut) return false;
+  const parts = String(shortcut).split('+');
+  const key = parts.pop();
+  const wantsCtrl = parts.includes('Ctrl');
+  const wantsAlt = parts.includes('Alt');
+  const wantsShift = parts.includes('Shift');
+  const wantsMeta = parts.includes('Meta');
+  const actualKey = key === 'Space' ? ' ' : key;
+  return event.key.toLowerCase() === actualKey.toLowerCase()
+    && event.ctrlKey === wantsCtrl && event.altKey === wantsAlt
+    && event.shiftKey === wantsShift && event.metaKey === wantsMeta;
 }
 function refreshShortcutLabels() {
-  const labels = { previous: 'shortcutPrevious', next: 'shortcutNext', goLive: 'shortcutGoLive', blackout: 'shortcutBlackout' };
-  for (const [action, id] of Object.entries(labels)) {
+  for (const [action, id] of Object.entries(shortcutButtons)) {
     const button = document.getElementById(id);
     if (button) button.textContent = data.shortcuts?.[action] || 'Not set';
   }
 }
 function captureShortcut(action) {
-  const buttonIds = { previous: 'shortcutPrevious', next: 'shortcutNext', goLive: 'shortcutGoLive', blackout: 'shortcutBlackout' };
-  const button = document.getElementById(buttonIds[action]);
+  const button = document.getElementById(shortcutButtons[action]);
   const status = $('#shortcutStatus');
   if (!button) return;
   button.textContent = 'Press a key…';
-  status.textContent = 'Press a key. Escape cancels.';
+  status.textContent = 'Press a key combination. Escape cancels.';
   const capture = (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
       document.removeEventListener('keydown', capture, true);
       refreshShortcutLabels();
       status.textContent = 'Shortcut assignment cancelled.';
       return;
     }
     if (['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) {
-      status.textContent = 'Choose a key, not a modifier by itself.';
+      status.textContent = 'Choose a key, optionally with Ctrl, Alt, Shift or Meta.';
       return;
     }
-    const key = event.key === ' ' ? 'Space' : event.key;
-    const duplicate = Object.entries(data.shortcuts || {}).find(([other, value]) => other !== action && value === key);
+    const key = event.key === ' ' ? 'Space' : event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const combo = [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.shiftKey && 'Shift', event.metaKey && 'Meta', key].filter(Boolean).join('+');
+    const duplicate = Object.entries(data.shortcuts || {}).find(([other, value]) => other !== action && value === combo);
     if (duplicate) {
-      status.textContent = 'That key is already assigned. Choose a different key.';
+      status.textContent = 'That shortcut is already assigned. Choose a different combination.';
       return;
     }
     document.removeEventListener('keydown', capture, true);
-    data.shortcuts = { ...defaultData().shortcuts, ...(data.shortcuts || {}), [action]: key };
+    data.shortcuts = { ...defaultData().shortcuts, ...(data.shortcuts || {}), [action]: combo };
     save();
     refreshShortcutLabels();
     status.textContent = 'Shortcut saved on this device.';
   };
   document.addEventListener('keydown', capture, true);
 }
-for (const action of ['previous', 'next', 'goLive', 'blackout']) {
-  const id = ({ previous: 'shortcutPrevious', next: 'shortcutNext', goLive: 'shortcutGoLive', blackout: 'shortcutBlackout' })[action];
+for (const [action, id] of Object.entries(shortcutButtons)) {
   document.getElementById(id)?.addEventListener('click', () => captureShortcut(action));
 }
 refreshShortcutLabels();
@@ -2106,68 +2119,50 @@ window.addEventListener('keydown', async (event) => {
   const target = event.target;
   const isTyping = target && (target.matches('input, textarea, select') || target.isContentEditable);
   const editorOpen = $('#editor').open;
-
-  // While editing a song, Alt + Left/Right browses its slides without
-  // moving the text cursor, closing the editor, or changing the live output.
-  if (editorOpen && event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-    const editingItem = data.items.find((item) => item.id === editingId);
-    if (editingItem?.type === 'song') {
-      event.preventDefault();
-      const direction = event.key === 'ArrowRight' ? 1 : -1;
-      slideIndex = Math.max(0, Math.min(slides(editingItem).length - 1, slideIndex + direction));
-      render();
-    }
-    return;
-  }
-
   if ($('#onlineHymnDialog').open) return;
-  if (editorOpen && event.ctrlKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-    const editingItem = data.items.find((item) => item.id === editingId);
-    if (editingItem?.type === 'song') {
-      event.preventDefault();
-      const direction = event.key === 'ArrowRight' ? 1 : -1;
-      slideIndex = Math.max(0, Math.min(slides(editingItem).length - 1, slideIndex + direction));
-      render();
-    }
+
+  // Alt+Arrow advances the on-air presentation while an editor remains open.
+  // The modifier prevents ordinary arrow-key text navigation from being hijacked.
+  if (editorOpen && event.altKey && !event.ctrlKey && !event.metaKey
+      && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    event.preventDefault();
+    await moveLiveSlide(event.key === 'ArrowRight' ? 1 : -1);
     return;
   }
-  if (isTyping || editorOpen) {
-    if (event.ctrlKey && event.key.toLowerCase() === 's') {
-      event.preventDefault();
-      if (editorOpen) $('#saveItem').click(); else save();
-    }
+
+  if (shortcutMatches(event, data.shortcuts?.save)) {
+    event.preventDefault();
+    if (editorOpen) $('#saveItem').click(); else save();
     return;
   }
+  if (isTyping || editorOpen) return;
+
   const selectedItem = current();
   const activeLiveItem = liveItem || selectedItem;
   const liveCount = activeLiveItem ? slides(activeLiveItem).length : 0;
-  if (shortcutMatches(event, data.shortcuts?.next) || event.code === 'Space') {
+  if (shortcutMatches(event, data.shortcuts?.next)) {
     event.preventDefault(); await moveLiveSlide(1);
   } else if (shortcutMatches(event, data.shortcuts?.previous)) {
     event.preventDefault(); await moveLiveSlide(-1);
   } else if (shortcutMatches(event, data.shortcuts?.blackout)) {
     event.preventDefault(); liveBlank = true; liveCleared = false; render(); await sendDisplays();
-  } else if (event.key === 'Home') {
-    if (activeLiveItem) {
-      if (!liveItem) liveItem = JSON.parse(JSON.stringify(activeLiveItem));
-      liveIndex = 0;
-    }
-    liveBlank = false; render(); await sendDisplays();
-  } else if (event.key === 'End') {
-    if (activeLiveItem) {
-      if (!liveItem) liveItem = JSON.parse(JSON.stringify(activeLiveItem));
-      liveIndex = Math.max(0, liveCount - 1);
-    }
-    liveBlank = false; render(); await sendDisplays();
-  } else if (event.ctrlKey && event.key.toLowerCase() === 's') {
-    event.preventDefault(); save();
+  } else if (shortcutMatches(event, data.shortcuts?.clear)) {
+    event.preventDefault(); liveCleared = true; liveBlank = false; render(); await sendDisplays(); publishWebControllerState();
+  } else if (shortcutMatches(event, data.shortcuts?.search)) {
+    event.preventDefault(); $('#search')?.focus(); $('#search')?.select();
+  } else if (shortcutMatches(event, data.shortcuts?.focus)) {
+    event.preventDefault(); $('#itemBody')?.focus();
+  } else if (shortcutMatches(event, data.shortcuts?.first)) {
+    event.preventDefault();
+    if (activeLiveItem) { if (!liveItem) liveItem = JSON.parse(JSON.stringify(activeLiveItem)); liveIndex = 0; }
+    liveBlank = false; liveCleared = false; render(); await sendDisplays();
+  } else if (shortcutMatches(event, data.shortcuts?.last)) {
+    event.preventDefault();
+    if (activeLiveItem) { if (!liveItem) liveItem = JSON.parse(JSON.stringify(activeLiveItem)); liveIndex = Math.max(0, liveCount - 1); }
+    liveBlank = false; liveCleared = false; render(); await sendDisplays();
   } else if (shortcutMatches(event, data.shortcuts?.goLive)) {
     event.preventDefault();
-    if (selectedItem) {
-      liveItem = JSON.parse(JSON.stringify(selectedItem));
-      liveIndex = Math.max(0, Math.min(slides(liveItem).length - 1, slideIndex));
-      liveBlank = false; render(); await sendDisplays();
-    }
+    if (selectedItem) { liveItem = JSON.parse(JSON.stringify(selectedItem)); liveIndex = Math.max(0, Math.min(slides(liveItem).length - 1, slideIndex)); liveBlank = false; liveCleared = false; render(); await sendDisplays(); }
   }
 });
 
