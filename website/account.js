@@ -8,11 +8,16 @@ const authPanel = document.getElementById("authPanel");
 const dashboardPanel = document.getElementById("dashboardPanel");
 const signupForm = document.getElementById("signupForm");
 const loginForm = document.getElementById("loginForm");
+const verificationForm = document.getElementById("verificationForm");
+const verificationEmail = document.getElementById("verificationEmail");
+const verificationCode = document.getElementById("verificationCode");
+const openVerificationForm = document.getElementById("openVerificationForm");
 const planGrid = document.getElementById("planGrid");
 let supabase = null;
 let currentUser = null;
 let prices = {};
 let entitlement = null;
+let verificationReturnTab = "signup";
 let accountPresenceTimer = null;
 let accountPresenceClientId = sessionStorage.getItem('churchflow.presence.client') || crypto.randomUUID();
 sessionStorage.setItem('churchflow.presence.client', accountPresenceClientId);
@@ -90,12 +95,30 @@ function setAuthTab(tab) {
   const signup = tab === "signup";
   signupForm.hidden = !signup;
   loginForm.hidden = signup;
+  if (verificationForm) verificationForm.hidden = true;
+  if (openVerificationForm) openVerificationForm.hidden = false;
   document.getElementById("showSignup").classList.toggle("active", signup);
   document.getElementById("showLogin").classList.toggle("active", !signup);
 }
 
 document.getElementById("showSignup").addEventListener("click", () => setAuthTab("signup"));
 document.getElementById("showLogin").addEventListener("click", () => setAuthTab("login"));
+
+openVerificationForm?.addEventListener("click", () => {
+  verificationReturnTab = document.getElementById("showSignup").classList.contains("active") ? "signup" : "login";
+  document.getElementById("backToSignup").textContent = verificationReturnTab === "login" ? "Back to sign in" : "Back to create account";
+  const activeEmail = verificationReturnTab === "signup"
+    ? document.getElementById("signupEmail")?.value.trim()
+    : document.getElementById("loginEmail")?.value.trim();
+  verificationEmail.value = activeEmail;
+  signupForm.hidden = true;
+  loginForm.hidden = true;
+  verificationForm.hidden = false;
+  openVerificationForm.hidden = true;
+  document.getElementById("showSignup").classList.remove("active");
+  document.getElementById("showLogin").classList.add("active");
+  verificationCode.focus();
+});
 
 function formatPrice(currency, minor) {
   return new Intl.NumberFormat(undefined, {
@@ -564,13 +587,56 @@ signupForm.addEventListener("submit", async (event) => {
   setBusy(signupForm, false);
   if (error) return showNotice(error.message, "error");
   if (data.session && data.user) {
-    showNotice("Your account has been created.", "success");
+    showNotice("Your account has been created and your email is verified.", "success");
     await showDashboard(data.user);
   } else {
-    showNotice("Account created. Check your email for the verification link, then return here to sign in.", "success");
-    setAuthTab("login");
+    verificationReturnTab = "signup";
+    document.getElementById("backToSignup").textContent = "Back to create account";
+    verificationEmail.value = String(form.get("email")).trim();
+    signupForm.hidden = true;
+    loginForm.hidden = true;
+    verificationForm.hidden = false;
+    openVerificationForm.hidden = true;
+    document.getElementById("showSignup").classList.remove("active");
+    document.getElementById("showLogin").classList.add("active");
+    verificationCode.focus();
+    showNotice("Account created. Enter the 8-digit code sent to your email, or use the confirmation button in that email.", "success");
   }
 });
+
+verificationForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!supabase) return;
+  const email = verificationEmail.value.trim();
+  const token = verificationCode.value.trim();
+  if (!email || !/^[0-9]{8}$/.test(token)) return showNotice("Enter the email address and the complete 8-digit code.", "error");
+  setBusy(verificationForm, true);
+  const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "signup" });
+  setBusy(verificationForm, false);
+  if (error) return showNotice(error.message || "The verification code could not be confirmed. Check the code or request a new one.", "error");
+  verificationCode.value = "";
+  if (data.session && data.user) {
+    showNotice("Email verified successfully. Your ChurchFlow account is ready.", "success");
+    await showDashboard(data.user);
+  } else {
+    setAuthTab("login");
+    document.getElementById("loginEmail").value = email;
+    showNotice("Email verified successfully. You can now sign in with your password.", "success");
+  }
+});
+
+document.getElementById("resendVerification").addEventListener("click", async () => {
+  if (!supabase) return;
+  const email = verificationEmail.value.trim();
+  if (!email) return showNotice("Enter the email address first.", "error");
+  const button = document.getElementById("resendVerification");
+  button.disabled = true;
+  const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: window.location.href.split("?")[0] } });
+  button.disabled = false;
+  showNotice(error ? error.message : "A new confirmation email has been requested. Use the newest 8-digit code.", error ? "error" : "success");
+});
+
+document.getElementById("backToSignup").addEventListener("click", () => setAuthTab(verificationReturnTab));
 
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -582,7 +648,20 @@ loginForm.addEventListener("submit", async (event) => {
     password: String(form.get("password"))
   });
   setBusy(loginForm, false);
-  if (error) return showNotice(error.message, "error");
+  if (error) {
+    if (/email not confirmed/i.test(error.message || "")) {
+      verificationReturnTab = "login";
+      document.getElementById("backToSignup").textContent = "Back to sign in";
+      verificationEmail.value = String(form.get("email")).trim();
+      signupForm.hidden = true;
+      loginForm.hidden = true;
+      verificationForm.hidden = false;
+      openVerificationForm.hidden = true;
+      showNotice("This email address still needs confirmation. Enter the 8-digit code from your email or request a new one.", "warning");
+      return;
+    }
+    return showNotice(error.message, "error");
+  }
   await showDashboard(data.user);
 });
 

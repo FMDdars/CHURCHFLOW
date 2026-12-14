@@ -826,7 +826,8 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   }
   const style=isSong?getLyricsStyle(item):{fontFamily:'Arial',fontSize:62,fontColor:'#ffffff',textAlign:'center',verticalPosition:50,horizontalPosition:50,bold:false,italic:false};
   ctx.textAlign=style.textAlign;ctx.textBaseline='middle';ctx.fillStyle=style.fontColor;ctx.font=lyricsFont(style);
-  const lines=isSong?(songLayout.pages[index]||[]):wrapCanvasText(ctx,body,1560).filter(line=>line.trim()).slice(0,Number(data.lyricsLinesPerSlide)||2);
+  const lines=isSong?(songLayout.pages[index]||[]):wrapCanvasText(ctx,body,1560).filter(line=>line.trim()).slice(0,item?.type==='scripture'?8:(Number(data.lyricsLinesPerSlide)||2));
+  if(item?.type==='scripture'){style.fontSize=48;ctx.font='400 48px Arial';}
   const lineHeight=Math.min(style.fontSize*1.28,760/Math.max(1,lines.length));let y=1080*style.verticalPosition/100-(lines.length*lineHeight)/2+lineHeight/2;const x=1920*style.horizontalPosition/100;
   lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});
   await drawChurchBranding(ctx, item);
@@ -865,20 +866,35 @@ refreshCameraInputAccess();
 async function startCameraInput(){
  if(!cameraInputAllowed)throw new Error('An active ChurchFlow Pro licence is required for camera production inputs.');
  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera capture is not available in this Windows environment.');
- if(cameraStream)cameraStream.getTracks().forEach(track=>track.stop());
+ if(cameraStream)stopCameraInput();
  const deviceId=$('#cameraInputSelect').value;
  const video=deviceId?{deviceId:{exact:deviceId},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}}:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}};
- cameraStream=await navigator.mediaDevices.getUserMedia({video,audio:false});
- const preview=$('#cameraInputVideo');preview.srcObject=cameraStream;await preview.play();
- const track=cameraStream.getVideoTracks()[0],settings=track?.getSettings?.()||{};
- data.camera={...(data.camera||{}),deviceId:settings.deviceId||deviceId,enabled:true};
- $('#cameraInputPill').textContent='Running';$('#cameraInputPill').className='state-pill ready';
- $('#stopCameraInput').disabled=false;$('#startCameraInput').disabled=true;
- $('#cameraInputStatus').textContent='Camera connected'+(settings.width&&settings.height?' · '+settings.width+'×'+settings.height:'')+'. Enable the program overlay to include it in the audience / NDI feed.';
- await refreshCameraInputs(false);save();render();startBackgroundRefreshLoop();
+ const stream=await navigator.mediaDevices.getUserMedia({video,audio:false});
+ try{
+  const preview=$('#cameraInputVideo');preview.srcObject=stream;await preview.play();
+  cameraStream=stream;
+  const track=stream.getVideoTracks()[0],settings=track?.getSettings?.()||{};
+  track?.addEventListener('ended',()=>{
+   if(cameraStream!==stream)return;
+   stopCameraInput();
+   $('#cameraInputStatus').textContent='Camera connection was lost. Reconnect the camera, refresh the device list, then start it again.';
+   refreshCameraInputs(false);
+  },{once:true});
+  data.camera={...(data.camera||{}),deviceId:settings.deviceId||deviceId,enabled:true};
+  $('#cameraInputPill').textContent='Running';$('#cameraInputPill').className='state-pill ready';
+  $('#stopCameraInput').disabled=false;$('#startCameraInput').disabled=true;
+  $('#cameraInputStatus').textContent='Camera connected'+(settings.width&&settings.height?' · '+settings.width+'×'+settings.height:'')+'. Audio is not captured by this camera input; configure audio separately in your streaming workflow.';
+  await refreshCameraInputs(false);save();render();startBackgroundRefreshLoop();
+ }catch(error){
+  stream.getTracks().forEach(track=>track.stop());
+  const preview=$('#cameraInputVideo');if(preview)preview.srcObject=null;
+  cameraStream=null;
+  throw error;
+ }
 }
 function stopCameraInput(){
- if(cameraStream)cameraStream.getTracks().forEach(track=>track.stop());cameraStream=null;
+ const stream=cameraStream;cameraStream=null;
+ if(stream)stream.getTracks().forEach(track=>track.stop());
  const preview=$('#cameraInputVideo');if(preview)preview.srcObject=null;
  data.camera={...(data.camera||{}),enabled:false};
  $('#cameraInputPill').textContent='Stopped';$('#cameraInputPill').className='state-pill pending';
@@ -886,6 +902,14 @@ function stopCameraInput(){
  $('#cameraInputStatus').textContent='Camera stopped. No camera frames are being captured.';
  save();startBackgroundRefreshLoop();render();
 }
+async function handleCameraDeviceChange(){
+ await refreshCameraInputs(false);
+ if(cameraStream&&cameraStream.getVideoTracks().every(track=>track.readyState==='ended')){
+  stopCameraInput();
+  $('#cameraInputStatus').textContent='Camera device disconnected. Reconnect it, refresh the device list, and start the camera again.';
+ }
+}
+navigator.mediaDevices?.addEventListener?.('devicechange',handleCameraDeviceChange);
 $('#refreshCameraInputs')?.addEventListener('click',()=>refreshCameraInputs(true));
 $('#startCameraInput')?.addEventListener('click',async()=>{const button=$('#startCameraInput');button.disabled=true;try{await startCameraInput();}catch(error){$('#cameraInputStatus').textContent=error.message||'Could not start camera input.';button.disabled=false;}});
 $('#stopCameraInput')?.addEventListener('click',stopCameraInput);
@@ -1565,6 +1589,16 @@ $('#saveInlineSongEdit').onclick = async () => {
   render();
   if (updateLiveOutput) await sendDisplays();
 };
+window.addEventListener('churchflow:add-scripture-to-service', (event) => {
+  const passage = event.detail;
+  if (!passage || typeof passage.title !== 'string' || typeof passage.body !== 'string' || !passage.body.trim()) return;
+  const id = 'scripture-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  data.items.push({ id, type: 'scripture', title: passage.title.slice(0, 160), body: passage.body.slice(0, 20000), translation: String(passage.translation || '').slice(0, 80), reference: String(passage.reference || '').slice(0, 120), source: String(passage.source || 'Imported local Bible file').slice(0, 160) });
+  data.service.push(id);
+  selected = id; slideIndex = 0; tab = 'songs';
+  document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
+  save(); render();
+});
 $('#addSlide').onclick = () => addItem('slide');
 $('#importPowerPoint').onclick = importPowerPoint;
 $('#importPowerPointLibrary').onclick = importPowerPoint;
