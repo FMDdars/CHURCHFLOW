@@ -15,7 +15,7 @@ const decodeEncryptionKey = (value: string) => {
   return Uint8Array.from(decoded, c => c.charCodeAt(0));
 };
 const b64url = (value: string) => btoa(unescape(encodeURIComponent(value))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-const CHURCHFLOW_LOGO_URL = "https://raw.githubusercontent.com/FMDdars/CHURCHFLOW/main/cf%20BLUE.png";
+const CHURCHFLOW_LOGO_URL = "https://raw.githubusercontent.com/FMDdars/CHURCHFLOW/main/assets/cf%20BLUE.png";
 const bytesToBase64 = (bytes: Uint8Array) => {
   let binary = "";
   for (let offset = 0; offset < bytes.length; offset += 0x8000) {
