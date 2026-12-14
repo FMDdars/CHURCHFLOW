@@ -141,8 +141,8 @@
 
     <details class="settings-section" id="proAccountSettingsSection">
       <summary><h3>ChurchFlow account &amp; Pro licence</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
-      <div class="settings-section-content"><div class="output-card pro-account-card">
-        <div id="proAccountAccessPanel">
+      <div class="settings-section-content">
+        <div id="proAccountAccessPanel" class="output-card pro-account-card">
         <div class="output-title"><strong>ChurchFlow Pro</strong><span id="proAccountStatus" class="pro-account-status">Checking…</span></div>
         <p id="proAccountNotice" class="pro-account-notice" aria-live="polite">Checking account status…</p>
         <form id="proSignInForm" class="pro-account-form" autocomplete="on" hidden>
@@ -197,7 +197,7 @@
           <pre id="captionLatest" class="pro-ai-result" aria-live="polite">Recognised speech will appear here.</pre>
           <p class="muted">Audio is sent directly from ChurchFlow to OpenAI for transcription. ChurchFlow does not save microphone audio to disk. Stop the microphone when captions are no longer needed.</p>
         </div>
-      </div></div>
+      </div>
     </details>
 
     <details class="settings-section" open>
@@ -302,7 +302,7 @@
         <p class="muted">Scan the QR code with your phone camera while connected to the same trusted church Wi-Fi router as this computer. The code is generated for this session and changes whenever the controller is restarted. Only share it with trusted operators. ChurchFlow listens only on private network addresses; do not use public Wi-Fi.</p>
         <p id="controllerRemoteStatus" class="muted">Wi-Fi access: connect your phone or tablet to the same router as the ChurchFlow computer. The computer may be connected by Wi-Fi or Ethernet.</p>
 
-        <div id="cloudControllerTools"><div class="divider"></div>
+        <div id="cloudControllerTools" class="output-card"><div class="divider"></div>
         <div class="output-title"><strong>Internet controller · Pro</strong><span id="cloudControllerPill" class="state-pill pending">Off</span></div>
         <p class="muted">Control this presentation computer from anywhere using the secure ChurchFlow cloud relay. Internet traffic uses HTTPS; this does not expose the local Wi-Fi controller port to the internet.</p>
         <button id="enableCloudController" class="btn btn-primary full" type="button">Enable internet control</button>
