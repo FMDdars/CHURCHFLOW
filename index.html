@@ -470,6 +470,10 @@
       <label class="compact-label">Import Bible JSON<input id="scriptureBibleFile" type="file" accept=".json,application/json"></label>
       <p id="scriptureBibleStatus" class="muted" role="status">Import a Bible JSON file to enable offline book, chapter and verse selection.</p>
     </section>
+    <div class="scripture-reference-search">
+      <label class="compact-label" for="scriptureReferenceInput">Find a reference<input id="scriptureReferenceInput" type="text" placeholder="e.g. John 3:16-18" autocomplete="off"></label>
+      <button id="scriptureFindReference" class="btn btn-subtle" type="button" disabled>Find passage</button>
+    </div>
     <div class="scripture-reference-grid">
       <label class="compact-label">Bible translation<select id="scriptureTranslation" disabled><option value="">Import a Bible file</option></select></label>
       <label class="compact-label">Book<select id="scriptureBook" disabled><option value="">Choose a book</option></select></label>
