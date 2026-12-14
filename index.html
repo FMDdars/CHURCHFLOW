@@ -483,7 +483,7 @@
         <label class="compact-label" for="scriptureOnlineQuery">Find a Bible reference or search words<input id="scriptureOnlineQuery" type="text" placeholder="e.g. John 3:16-18 or faith" autocomplete="off"></label>
         <button id="scriptureOnlineSearch" class="btn btn-primary" type="button" disabled>Search Scripture</button>
       </div>
-      <p id="scriptureOnlineStatus" class="muted" role="status">Connecting to the ChurchFlow Scripture service…</p>
+      <div class="scripture-online-status-row"><p id="scriptureOnlineStatus" class="muted" role="status">Connecting to the ChurchFlow Scripture service…</p><button id="scriptureOnlineRetry" class="btn btn-subtle" type="button" hidden>Retry loading versions</button></div>
       <div id="scriptureOnlineResults" class="scripture-online-results" aria-live="polite"></div>
       <div class="scripture-preview"><div class="scripture-preview-heading"><strong id="scriptureOnlinePreviewTitle">Passage preview</strong><span id="scriptureOnlineCopyright" class="muted"></span></div><div id="scriptureOnlinePreview" class="scripture-passage-preview" aria-live="polite">Select a Bible version and enter a reference or search term.</div></div>
       <button id="addOnlineScriptureToService" class="btn btn-primary full" type="button" disabled>Add passage to service</button>
