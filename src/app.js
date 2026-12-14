@@ -152,7 +152,9 @@ function editDistance(a, b) {
 
 function searchWordMatches(queryWord, candidate) {
   if (!queryWord || !candidate) return false;
-  if (candidate.includes(queryWord) || queryWord.includes(candidate)) return true;
+  if (candidate.includes(queryWord)) return true;
+  if (candidate.length >= 4 && queryWord.length >= 4
+      && queryWord.includes(candidate) && queryWord.length - candidate.length <= 1) return true;
   if (queryWord.length < 4) return false;
   const maxDistance = queryWord.length >= 8 ? 2 : 1;
   return Math.abs(queryWord.length - candidate.length) <= maxDistance
