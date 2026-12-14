@@ -82,14 +82,14 @@
       : '';
     if (!isLocked) {
       const movable = featureContainer(target);
+      const settingsSection = movable.closest('details.settings-section');
+      if (settingsSection) settingsSection.open = true;
       if (movable.parentNode) {
         const placeholder = document.createComment('ChurchFlow Pro tool location');
         movable.parentNode.insertBefore(placeholder, movable);
         dialog._proPlaceholder = placeholder;
         dialog._proMovedContent = movable;
         content.append(movable);
-        const section = movable.closest('details.settings-section');
-        if (section) section.open = true;
       }
     }
     if (!dialog.open) dialog.showModal();
