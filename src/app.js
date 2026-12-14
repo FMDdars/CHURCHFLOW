@@ -481,6 +481,25 @@ function renderSongSlideStrip(item) {
       // This avoids transparent/empty intermediate output canvases leaving
       // an apparently black thumbnail in the slide overview.
       drawSongThumbnail(thumbnail, item, content);
+    } else if (item.type === 'media' && liveItem?.id !== item.id) {
+      // A library preview must never start the programme video before Go Live.
+      const context = thumbnail.getContext('2d', { alpha: true });
+      if (context) {
+        context.fillStyle = '#050914'; context.fillRect(0, 0, thumbnail.width, thumbnail.height);
+        if (item.mediaType === 'image') {
+          const image = new Image();
+          image.onload = () => {
+            if (!card.isConnected) return;
+            const scale = Math.min(thumbnail.width / image.width, thumbnail.height / image.height);
+            const width = image.width * scale, height = image.height * scale;
+            context.drawImage(image, (thumbnail.width - width) / 2, (thumbnail.height - height) / 2, width, height);
+          };
+          image.src = item.url;
+        } else {
+          context.fillStyle = '#ffffff'; context.font = '600 20px Arial'; context.textAlign = 'center'; context.textBaseline = 'middle';
+          context.fillText('VIDEO · GO LIVE TO PLAY', thumbnail.width / 2, thumbnail.height / 2);
+        }
+      }
     } else {
       createOutputCanvas(item, index).then((frame) => {
         if (!card.isConnected) return;
