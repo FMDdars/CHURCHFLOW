@@ -43,7 +43,7 @@ export async function sendChurchFlowTransactionalEmail(input: {
       response = await fetch(supabaseUrl.replace(/\/+$/, "") + "/functions/v1/gmail-send", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-churchflow-internal-key": gmailInternalKey },
-        body: JSON.stringify({ to, subject, html, reply_to: replyTo }),
+        body: JSON.stringify({ to, subject, text, html, reply_to: replyTo }),
       });
       result = await response.json().catch(() => ({}));
     } catch (error) {

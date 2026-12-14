@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "supabase/functions/_shared/email-template.ts"
+      - "supabase/functions/_shared/email-delivery.ts"
       - "supabase/functions/auth-send-email/**"
       - "supabase/functions/gmail-send/**"
       - "supabase/functions/churchflow-admin/**"
@@ -27,7 +28,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_deployment == 'DEPLOY_EMAIL_SYSTEM' }}
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.confirm_deployment == 'DEPLOY_EMAIL_SYSTEM') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
