@@ -5,7 +5,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const template = read("supabase/functions/_shared/email-template.ts");
 const delivery = read("supabase/functions/_shared/email-delivery.ts");
 const auth = read("supabase/functions/auth-send-email/index.ts");
-const delivery = read("supabase/functions/_shared/email-delivery.ts");
+
 const transactionalFunctions = [
   "supabase/functions/churchflow-admin/index.ts",
   "supabase/functions/support-intake/index.ts",
