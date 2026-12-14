@@ -1,6 +1,6 @@
 import { churchFlowPlainTextToHtml, renderChurchFlowEmail } from "./email-template.ts";
 
-export type ChurchFlowMailResult = { id: string | null; provider: "gmail" | "mailjet" | "resend" };
+export type ChurchFlowMailResult = { id: string | null; provider: "gmail" | "mailjet" };
 
 const SAFE_REJECTION_STATUSES = new Set([400, 401, 403, 404, 409, 422, 429]);
 function isExplicitRejection(status: number): boolean {
