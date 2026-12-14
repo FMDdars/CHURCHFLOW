@@ -142,7 +142,7 @@
     if (!dialog) return;
     if (dialog.showModal) dialog.showModal();
     else dialog.setAttribute('open', '');
-    if (commandCentre && dialog.contains(commandCentre)) setCommandCentreExpanded(false);
+    if (commandCentre && dialog.contains(commandCentre)) setCommandCentreExpanded(true);
   });
 
   // Move every Pro-only panel out of Settings at startup. Each Studio card owns a
