@@ -1,4 +1,5 @@
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
+import { renderChurchFlowEmail } from "../_shared/email-template.ts";
 
 type EmailData = {
   token?: string;
@@ -45,12 +46,12 @@ function actionUrl(data: EmailData, tokenHash: string, actionType: string, supab
 
 function emailContent(actionType: string, link?: string, otp?: string, extra?: string) {
   const button = link
-    ? '<p style="margin:28px 0"><a href="' + escapeHtml(link) + '" style="background:#2563eb;color:#fff;padding:13px 22px;border-radius:8px;text-decoration:none;font-weight:600">Continue to ChurchFlow</a></p><p>If the button does not work, copy this link into your browser:<br><a href="' + escapeHtml(link) + '">' + escapeHtml(link) + '</a></p>'
+    ? '<p style="margin:28px 0"><a href="' + escapeHtml(link) + '" style="display:inline-block;background:#2563eb;color:#fff;padding:13px 22px;border-radius:8px;text-decoration:none;font-weight:600">Continue to ChurchFlow</a></p><p style="font-size:13px;color:#64748b">If the button does not work, copy this secure link into your browser:<br><a href="' + escapeHtml(link) + '" style="color:#2563eb;word-break:break-all">' + escapeHtml(link) + '</a></p>'
     : "";
   const code = otp
-    ? '<p style="font-size:28px;font-weight:700;letter-spacing:6px;color:#172554">' + escapeHtml(otp) + '</p>'
+    ? '<p style="margin:20px 0;font-size:28px;font-weight:700;letter-spacing:6px;color:#172554">' + escapeHtml(otp) + "</p>"
     : "";
-  const details = extra ? "<p>" + escapeHtml(extra) + "</p>" : "";
+  const details = extra ? '<p style="margin:16px 0">' + escapeHtml(extra) + "</p>" : "";
   const heading = ({
     signup: "Confirm your email address",
     invite: "You have been invited to ChurchFlow",
@@ -76,9 +77,11 @@ function emailContent(actionType: string, link?: string, otp?: string, extra?: s
     email: "Please confirm this email address for your ChurchFlow account.",
     reauthentication: "Enter this verification code to continue.",
   } as Record<string, string>)[actionType] || "This is a security notification about your ChurchFlow account.";
+  const contentHtml = button + code + details +
+    '<p style="margin:24px 0 0;font-size:13px;color:#64748b">If you did not request this, you can ignore this email. For help, contact <a href="mailto:support.churchflow@gmail.com" style="color:#2563eb">ChurchFlow Support</a>.</p>';
   return {
     subject: heading,
-    html: '<!doctype html><html><body style="margin:0;background:#f4f6fb;font-family:Arial,sans-serif;color:#172033"><div style="max-width:560px;margin:32px auto;padding:32px;background:#fff;border-radius:14px"><h2>' + heading + '</h2><p>' + intro + '</p>' + button + code + details + '<p style="font-size:13px;color:#64748b">If you did not request this, you can ignore this email. For help, contact churchflow.support@gmail.com.</p><p style="font-size:12px;color:#94a3b8">ChurchFlow · Made for Church Presentations</p></div></body></html>',
+    html: renderChurchFlowEmail({ heading, intro, contentHtml, preheader: intro }),
   };
 }
 
