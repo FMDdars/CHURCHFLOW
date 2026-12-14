@@ -105,6 +105,7 @@
       : '';
     if (!isLocked) {
       const movable = featureContainer(target);
+      if (movable.matches('details')) movable.open = true;
       const settingsSection = movable.closest('details.settings-section');
       if (settingsSection) settingsSection.open = true;
       if (movable.parentNode) {
