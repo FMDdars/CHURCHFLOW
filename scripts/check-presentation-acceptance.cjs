@@ -73,6 +73,8 @@ assert.match(styles, /\.pro-hub-button\[hidden\]\s*\{\s*display:\s*none\s*!impor
 assert.match(proHub, /state\?\.entitlement\?\.active === true/, 'Pro Studio requires an active Pro entitlement');
 assert.match(proHub, /state\?\.deviceActive === true/, 'Pro Studio requires this device to be activated');
 assert.match(proHub, /createElement\('dialog'\)/, 'Each Pro Studio feature must open in a dedicated dialog');
+assert.match(proHub, /content\.hidden = false/, 'Moved Pro panels must be revealed inside their dedicated dialogs');
+assert.match(proHub, /details\.settings-section.*querySelector\('\.settings-section-content'\)/, 'Pro settings groups must move their contents, not leave a collapsed Settings accordion inside the feature dialog');
 assert.match(proHub, /hub\.querySelectorAll\('\[data-pro-target\]'\)\.forEach\(action => createFeatureDialog\(action\)\)/,
   'Pro feature panels must be moved out of Settings at startup');
 assert.doesNotMatch(proHub, /settingsDialog|showModal\(\).*settings/i,
