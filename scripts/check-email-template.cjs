@@ -5,6 +5,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const template = read("supabase/functions/_shared/email-template.ts");
 const delivery = read("supabase/functions/_shared/email-delivery.ts");
 const auth = read("supabase/functions/auth-send-email/index.ts");
+const delivery = read("supabase/functions/_shared/email-delivery.ts");
 const transactionalFunctions = [
   "supabase/functions/churchflow-admin/index.ts",
   "supabase/functions/support-intake/index.ts",
@@ -23,6 +24,7 @@ assert(template.includes("#f4f6fb") && template.includes("#ffffff"), "shared tem
 assert(template.includes("escapeChurchFlowEmailHtml"), "dynamic text must be HTML-escaped");
 assert(delivery.includes('from "./email-template.ts"'), "transactional delivery must use the shared template");
 assert(delivery.includes("churchFlowEmailHtml(text, subject)"), "transactional email subject must become the template heading");
+assert(!delivery.includes("RESEND_API_KEY") && !delivery.includes("api.resend.com"), "Resend must remain disabled; Gmail and Mailjet only");
 assert(auth.includes('from "../_shared/email-template.ts"'), "Supabase Auth emails must use the shared template");
 assert(auth.includes("renderChurchFlowEmail({ heading, intro, contentHtml, preheader: intro })"), "Auth email actions must be wrapped in the shared template");
 for (const file of transactionalFunctions) {
