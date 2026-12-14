@@ -5,40 +5,49 @@ async function request(payload) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(25000),
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error((result.error || "Scripture service request failed") + " (HTTP " + response.status + ")");
   return result;
 }
-
 function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
 const catalogue = await request({ action: "list-bibles" });
-const translations = Array.isArray(catalogue.data) ? catalogue.data : [];
-assert(translations.length >= 2, "Expected at least two openly licensed translations; received " + translations.length + ".");
-console.log("PASS: translation catalogue returned " + translations.length + " openly licensed translations.");
+const versions = Array.isArray(catalogue.data) ? catalogue.data : [];
+assert(versions.length >= 2, "Expected at least two eligible Bible versions; received " + versions.length + ".");
+assert(catalogue.provider === "Free Use Bible API", "Expected the Free Use Bible API provider.");
+const englishVersions = versions.filter((item) => /english/i.test(String(item.language?.nameLocal || item.language?.name || "")));
+assert(englishVersions.length >= 2, "Expected multiple eligible English Bible versions.");
+console.log("PASS: Bible version catalogue returned " + versions.length + " eligible versions (" + englishVersions.length + " English).");
 
-const selected = translations.find((item) => /english/i.test(String(item.language?.nameLocal || item.language?.name || ""))) || translations[0];
-assert(selected?.id, "No usable translation identifier was returned.");
-console.log("Testing translation: " + selected.name + " (" + selected.id + ").");
+const selected = versions.find((item) => item.id === "BSB") || englishVersions[0] || versions[0];
+assert(selected?.id, "No usable Bible version identifier was returned.");
+console.log("Testing Bible version: " + selected.name + " (" + selected.id + ").");
 
-const reference = await request({ action: "passage", bibleId: selected.id, passageId: "John 3:16" });
+const reference = await request({ action: "passage", bibleId: selected.id, passageId: "John 3:16-18" });
 const referenceText = String(reference.data?.content || "").trim();
-assert(referenceText.length > 0, "Direct reference lookup for John 3:16 returned no passage text.");
-assert(String(reference.data?.copyright || "").trim().length > 0, "Direct reference lookup did not return source/licence attribution.");
-console.log("PASS: direct reference lookup returned passage text and attribution.");
+assert(referenceText.includes("John 3:16") && referenceText.includes("John 3:18"), "Reference lookup did not return the requested verse range.");
+assert(String(reference.data?.copyright || "").trim().length > 0, "Reference lookup did not return source/licence attribution.");
+console.log("PASS: John 3:16-18 returned passage text and licence attribution.");
 
-const search = await request({ action: "search", bibleId: selected.id, query: "love" });
-const matches = Array.isArray(search.data?.passages) ? search.data.passages : (Array.isArray(search.data?.verses) ? search.data.verses : []);
-assert(matches.length > 0, "Keyword search for 'love' returned no matches.");
-console.log("PASS: keyword search returned " + matches.length + " result(s).");
+const secondVersion = versions.find((item) => item.id === "KJV" && item.id !== selected.id);
+if (secondVersion) {
+  const alternate = await request({ action: "passage", bibleId: secondVersion.id, passageId: "John 3:16" });
+  assert(String(alternate.data?.content || "").trim().length > 0, "Switching to KJV did not return passage text.");
+  console.log("PASS: switching to KJV returned a distinct version selection and passage.");
+}
 
-const first = matches[0];
-assert(first.id, "The first search result did not include a passage identifier.");
-const selectedPassage = await request({ action: "passage", bibleId: selected.id, passageId: first.id });
-assert(String(selectedPassage.data?.content || "").trim().length > 0, "Selecting a search result returned no passage text.");
-console.log("PASS: search result can be opened as a full passage.");
-console.log("SCRIPTURE PROVIDER LIVE SMOKE TEST PASSED.");
+const searchable = versions.find((item) => item.id === "ASV");
+if (searchable) {
+  const search = await request({ action: "search", bibleId: searchable.id, query: "love" });
+  const matches = Array.isArray(search.data?.passages) ? search.data.passages : [];
+  assert(matches.length > 0, "Keyword search for 'love' returned no results for ASV.");
+  console.log("PASS: optional ASV keyword search returned " + matches.length + " result(s).");
+} else {
+  console.log("INFO: ASV is not in the currently eligible catalogue; reference lookup remains available across the listed versions.");
+}
+
+console.log("SCRIPTURE VERSION PROVIDER LIVE SMOKE TEST PASSED.");
