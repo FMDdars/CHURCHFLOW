@@ -866,20 +866,35 @@ refreshCameraInputAccess();
 async function startCameraInput(){
  if(!cameraInputAllowed)throw new Error('An active ChurchFlow Pro licence is required for camera production inputs.');
  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera capture is not available in this Windows environment.');
- if(cameraStream)cameraStream.getTracks().forEach(track=>track.stop());
+ if(cameraStream)stopCameraInput();
  const deviceId=$('#cameraInputSelect').value;
  const video=deviceId?{deviceId:{exact:deviceId},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}}:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}};
- cameraStream=await navigator.mediaDevices.getUserMedia({video,audio:false});
- const preview=$('#cameraInputVideo');preview.srcObject=cameraStream;await preview.play();
- const track=cameraStream.getVideoTracks()[0],settings=track?.getSettings?.()||{};
- data.camera={...(data.camera||{}),deviceId:settings.deviceId||deviceId,enabled:true};
- $('#cameraInputPill').textContent='Running';$('#cameraInputPill').className='state-pill ready';
- $('#stopCameraInput').disabled=false;$('#startCameraInput').disabled=true;
- $('#cameraInputStatus').textContent='Camera connected'+(settings.width&&settings.height?' · '+settings.width+'×'+settings.height:'')+'. Enable the program overlay to include it in the audience / NDI feed.';
- await refreshCameraInputs(false);save();render();startBackgroundRefreshLoop();
+ const stream=await navigator.mediaDevices.getUserMedia({video,audio:false});
+ try{
+  const preview=$('#cameraInputVideo');preview.srcObject=stream;await preview.play();
+  cameraStream=stream;
+  const track=stream.getVideoTracks()[0],settings=track?.getSettings?.()||{};
+  track?.addEventListener('ended',()=>{
+   if(cameraStream!==stream)return;
+   stopCameraInput();
+   $('#cameraInputStatus').textContent='Camera connection was lost. Reconnect the camera, refresh the device list, then start it again.';
+   refreshCameraInputs(false);
+  },{once:true});
+  data.camera={...(data.camera||{}),deviceId:settings.deviceId||deviceId,enabled:true};
+  $('#cameraInputPill').textContent='Running';$('#cameraInputPill').className='state-pill ready';
+  $('#stopCameraInput').disabled=false;$('#startCameraInput').disabled=true;
+  $('#cameraInputStatus').textContent='Camera connected'+(settings.width&&settings.height?' · '+settings.width+'×'+settings.height:'')+'. Audio is not captured by this camera input; configure audio separately in your streaming workflow.';
+  await refreshCameraInputs(false);save();render();startBackgroundRefreshLoop();
+ }catch(error){
+  stream.getTracks().forEach(track=>track.stop());
+  const preview=$('#cameraInputVideo');if(preview)preview.srcObject=null;
+  cameraStream=null;
+  throw error;
+ }
 }
 function stopCameraInput(){
- if(cameraStream)cameraStream.getTracks().forEach(track=>track.stop());cameraStream=null;
+ const stream=cameraStream;cameraStream=null;
+ if(stream)stream.getTracks().forEach(track=>track.stop());
  const preview=$('#cameraInputVideo');if(preview)preview.srcObject=null;
  data.camera={...(data.camera||{}),enabled:false};
  $('#cameraInputPill').textContent='Stopped';$('#cameraInputPill').className='state-pill pending';
@@ -887,6 +902,14 @@ function stopCameraInput(){
  $('#cameraInputStatus').textContent='Camera stopped. No camera frames are being captured.';
  save();startBackgroundRefreshLoop();render();
 }
+async function handleCameraDeviceChange(){
+ await refreshCameraInputs(false);
+ if(cameraStream&&cameraStream.getVideoTracks().every(track=>track.readyState==='ended')){
+  stopCameraInput();
+  $('#cameraInputStatus').textContent='Camera device disconnected. Reconnect it, refresh the device list, and start the camera again.';
+ }
+}
+navigator.mediaDevices?.addEventListener?.('devicechange',handleCameraDeviceChange);
 $('#refreshCameraInputs')?.addEventListener('click',()=>refreshCameraInputs(true));
 $('#startCameraInput')?.addEventListener('click',async()=>{const button=$('#startCameraInput');button.disabled=true;try{await startCameraInput();}catch(error){$('#cameraInputStatus').textContent=error.message||'Could not start camera input.';button.disabled=false;}});
 $('#stopCameraInput')?.addEventListener('click',stopCameraInput);
