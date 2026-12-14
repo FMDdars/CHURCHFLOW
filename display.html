@@ -126,7 +126,7 @@
         image.style.transitionDuration = duration + 'ms';
         const motionAllowed = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (transition !== 'none' && motionAllowed) {
-          image.className = 'presentation-frame transition-' + transition;
+          image.classList.add('presentation-frame', 'transition-' + transition);
           document.body.append(image);
           requestAnimationFrame(() => { image.classList.remove('transition-' + transition); });
           previousImages.forEach((oldImage) => {
@@ -145,7 +145,9 @@
       document.querySelector('main')?.classList.remove('confidence');
       if (data.blank) { document.body.style.visibility = 'hidden'; return; }
       document.body.style.visibility = 'visible';
-      document.querySelector('img')?.remove();
+      const previousOutputImage = document.querySelector('img');
+      if (previousOutputImage?.dataset.objectUrl) URL.revokeObjectURL(previousOutputImage.dataset.objectUrl);
+      previousOutputImage?.remove();
       let main = document.querySelector('main');
       if (!main) { main = document.createElement('main'); main.id = 'screen'; document.body.append(main); }
       const item = data.item;
