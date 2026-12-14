@@ -15,7 +15,7 @@ const decodeEncryptionKey = (value: string) => {
   return Uint8Array.from(decoded, c => c.charCodeAt(0));
 };
 const b64url = (value: string) => btoa(unescape(encodeURIComponent(value))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-const CHURCHFLOW_LOGO_URL = "https://raw.githubusercontent.com/FMDdars/CHURCHFLOW/main/assets/churchflow.png";
+const CHURCHFLOW_LOGO_URL = "https://raw.githubusercontent.com/FMDdars/CHURCHFLOW/main/cf%20BLUE.png";
 const bytesToBase64 = (bytes: Uint8Array) => {
   let binary = "";
   for (let offset = 0; offset < bytes.length; offset += 0x8000) {
@@ -112,16 +112,18 @@ Deno.serve(async (req) => {
     let mimeBody: string;
     if (logoBytes) {
       const boundary = "churchflow_related_" + crypto.randomUUID().replace(/-/g, "");
-      headers.push('Content-Type: multipart/related; boundary="' + boundary + '"');
+      headers.push('Content-Type: multipart/related; type="text/html"; start="<churchflow-html>"; boundary="' + boundary + '"');
       mimeBody = "--" + boundary + "\r\n" +
         "Content-Type: text/html; charset=UTF-8\r\n" +
-        "Content-Transfer-Encoding: base64\r\n\r\n" +
+        "Content-Transfer-Encoding: base64\r\n" +
+        "Content-ID: <churchflow-html>\r\n\r\n" +
         wrapBase64(bytesToBase64(new TextEncoder().encode(messageHtml))) + "\r\n" +
         "--" + boundary + "\r\n" +
-        'Content-Type: image/png; name="churchflow.png"\r\n' +
+        "Content-Type: image/png\r\n" +
         "Content-Transfer-Encoding: base64\r\n" +
         "Content-ID: <churchflow-logo>\r\n" +
-        'Content-Disposition: inline; filename="churchflow.png"\r\n\r\n' +
+        "Content-Disposition: inline\r\n" +
+        "X-Attachment-Id: churchflow-logo\r\n\r\n" +
         wrapBase64(bytesToBase64(logoBytes)) + "\r\n" +
         "--" + boundary + "--";
     } else {
