@@ -2245,8 +2245,9 @@ const handleControllerCommand = async (command) => {
    }else if(command.type==='song-save'){
     const item=data.items.find(entry=>entry.id===command.id&&entry.type==='song');
     if(item){item.title=String(command.title||item.title).trim().slice(0,120)||item.title;item.body=String(command.body||'').slice(0,100000);item.lyricsStyle=getLyricsStyle({...item,lyricsStyle:command.lyricsStyle});
-     let updateLive=false;if(liveItem?.id===item.id){liveItem=JSON.parse(JSON.stringify(item));liveIndex=Math.min(liveIndex,slides(liveItem).length-1);updateLive=true;}
-     if(selected===item.id)slideIndex=Math.min(slideIndex,slides(item).length-1);save();render();if(updateLive)await sendDisplays();}
+     // Remote edits update the saved library only; preserve the on-air snapshot.
+     // Operators must explicitly issue a Go Live command to publish the changes.
+     if(selected===item.id)slideIndex=Math.min(slideIndex,slides(item).length-1);save();render();}
    }else if(command.type==='online-search'){
     tab='online';document.querySelectorAll('.tab').forEach(button=>button.classList.toggle('active',button.dataset.tab==='online'));$('#search').value=String(command.query||'');showMyLyricsLibrary=false;render();await searchOnline(command.query);
    }else if(command.type==='online-select'){
