@@ -85,10 +85,30 @@
         main.append(head, grid, notes);
         return;
       }
+      if (data.type === 'renderVideoFrame') {
+        if (!data.blob) return;
+        document.body.style.visibility = 'visible';
+        const main = document.querySelector('main');
+        if (main) main.remove();
+        const frames = [...document.querySelectorAll('body > img.churchflow-output-frame')];
+        let image = frames[frames.length - 1];
+        if (!image) {
+          image = document.createElement('img');
+          image.className = 'churchflow-output-frame';
+          image.alt = 'ChurchFlow live video output';
+          document.body.append(image);
+        }
+        const previousUrl = image.dataset.objectUrl || '';
+        const nextUrl = URL.createObjectURL(data.blob);
+        image.src = nextUrl;
+        image.dataset.objectUrl = nextUrl;
+        if (previousUrl) image.addEventListener('load', () => URL.revokeObjectURL(previousUrl), { once: true });
+        return;
+      }
       if (data.type === 'renderImage') {
         if (data.blank) {
           document.body.style.visibility = 'hidden';
-          document.querySelectorAll('body > img').forEach((image) => image.remove());
+          document.querySelectorAll('body > img').forEach((image) => { if (image.dataset.objectUrl) URL.revokeObjectURL(image.dataset.objectUrl); image.remove(); });
           return;
         }
         document.body.style.visibility = 'visible';
@@ -97,6 +117,7 @@
         const previousImages = [...document.querySelectorAll('body > img')];
         const image = document.createElement('img');
         image.alt = 'ChurchFlow presentation slide';
+        image.classList.add('churchflow-output-frame');
         image.src = data.dataUrl;
         const transition = ['fade', 'slide-left', 'slide-right', 'zoom'].includes(data.transition) ? data.transition : 'none';
         const duration = Math.max(100, Math.min(1200, Number(data.transitionDuration) || 320));
@@ -110,10 +131,10 @@
             oldImage.classList.add('presentation-frame');
             oldImage.style.transitionDuration = duration + 'ms';
             oldImage.style.opacity = '0';
-            window.setTimeout(() => oldImage.remove(), duration + 20);
+            window.setTimeout(() => { if (oldImage.dataset.objectUrl) URL.revokeObjectURL(oldImage.dataset.objectUrl); oldImage.remove(); }, duration + 20);
           });
         } else {
-          previousImages.forEach((oldImage) => oldImage.remove());
+          previousImages.forEach((oldImage) => { if (oldImage.dataset.objectUrl) URL.revokeObjectURL(oldImage.dataset.objectUrl); oldImage.remove(); });
           document.body.append(image);
         }
         return;
