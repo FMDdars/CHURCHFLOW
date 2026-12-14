@@ -47,7 +47,9 @@
       if (data.type === 'health-sync-request') return;
       if (data.type === 'renderConfidence') {
         document.body.style.visibility = 'visible';
-        document.querySelector('img')?.remove();
+        const previousOutputImage = document.querySelector('img');
+        if (previousOutputImage?.dataset.objectUrl) URL.revokeObjectURL(previousOutputImage.dataset.objectUrl);
+        previousOutputImage?.remove();
         let main = document.querySelector('main');
         if (!main) { main = document.createElement('main'); main.id = 'screen'; document.body.append(main); }
         main.className = 'confidence';
