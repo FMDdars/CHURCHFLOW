@@ -378,7 +378,45 @@
     </details>
 
     <div class="offline-note"><span>●</span> Offline-ready · Changes save on this device</div>
-  </dialog>
+  <details class="settings-section" id="servicePlanningSettingsSection">
+      <summary><h3>Service planning &amp; automation</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
+      <div class="settings-section-content service-planning-settings-content">
+        <p class="muted">Shared service plans, timers, operator activity and service history are available here without taking space away from your presentation library.</p>
+        <button id="newService" class="btn btn-subtle full" type="button">＋ New service</button>
+        <section id="teamServicePlansPanel" class="team-service-plans" hidden aria-label="Shared team service plans">
+          <div class="team-service-plans-heading"><div><h3>Shared service plans</h3><p class="muted">Save upcoming services to your church team cloud library</p></div><button id="teamServiceRefresh" class="btn btn-subtle" type="button">Refresh</button></div>
+          <div class="team-service-plan-form">
+            <label>Service title<input id="teamServiceTitle" type="text" maxlength="120" placeholder="e.g. Sunday worship service"></label>
+            <label>Scheduled date and time<input id="teamServiceDate" type="datetime-local"></label>
+            <label>Time zone (IANA name)<input id="teamServiceTimezone" type="text" maxlength="80" value="Africa/Lagos" spellcheck="false" placeholder="Africa/Lagos"></label>
+            <p class="muted">The selected time zone is saved with the plan, so team members in other locations see the same service time.</p>
+            <label>Operator notes<textarea id="teamServiceNotes" rows="2" maxlength="2000" placeholder="Preparation notes for the team…"></textarea></label>
+            <label class="team-service-plan-order-option"><input id="teamServiceUseCurrentOrder" type="checkbox"> Replace the saved plan order with the current service order</label>
+            <button id="teamServiceSave" class="btn btn-primary full" type="button">Save service plan to cloud</button>
+            <button id="teamServiceCancelEdit" class="btn btn-subtle full" type="button" hidden>Cancel editing</button>
+          </div>
+          <p id="teamServiceStatus" class="muted" role="status">Checking team cloud access…</p>
+          <div id="teamServicePlanList" class="team-service-plan-list"></div>
+        </section>
+        <section id="serviceAutomationPanel" class="service-automation-panel" aria-label="Pro service automation" hidden>
+          <div class="service-automation-heading"><div><h3>Service automation</h3><p class="muted">Segment timers, timed operator cues and notes</p></div><span class="service-automation-pro">PRO</span></div>
+          <div class="service-automation-current"><span class="muted">Selected segment</span><strong id="serviceAutomationItem">Select a service item</strong></div>
+          <div class="service-automation-timer"><strong id="serviceAutomationClock" aria-live="off">00:00</strong><div class="service-automation-actions"><button id="serviceAutomationToggle" class="btn btn-primary" type="button" disabled>Start timer</button><button id="serviceAutomationReset" class="btn btn-subtle" type="button" disabled>Reset</button><button id="serviceAutomationNext" class="btn btn-subtle" type="button" disabled>Select next</button></div></div>
+          <p id="serviceAutomationStatus" class="service-automation-status" data-state="ready" aria-live="polite">Choose a service item to set its duration and operator cues.</p>
+          <p class="service-automation-safety">Timers never advance slides or change audience output automatically. Active timers recover after restarting ChurchFlow.</p>
+          <section id="serviceHistoryPanel" class="service-history-panel" aria-label="Pro service history" hidden>
+            <div class="service-history-heading"><div><h4>Service activity</h4><p class="muted">Recent operator actions on this computer</p></div><button id="serviceHistoryClear" class="text-action" type="button" hidden>Clear</button></div>
+            <div id="serviceHistoryList" class="service-history-list" aria-live="polite"></div>
+          </section>
+        </section>
+        <section id="serviceOrderHistoryPanel" class="service-order-history-panel" aria-label="Pro archived service orders" hidden>
+          <div class="service-order-history-heading"><div><h4>Service history &amp; restore</h4><p class="muted">Restore up to 40 previous service orders saved on this computer.</p></div><button id="serviceOrderHistoryClear" class="text-action" type="button" hidden>Clear</button></div>
+          <p id="serviceOrderHistoryStatus" class="muted" role="status">Archived services stay on this computer and do not change live output when restored.</p>
+          <div id="serviceOrderHistoryList" class="service-order-history-list" aria-live="polite"></div>
+        </section>
+      </div>
+    </details>
+</dialog>
 
   <dialog id="proHubDialog" class="pro-hub-dialog" aria-labelledby="proHubTitle">
     <div class="dialog-head pro-hub-head">
@@ -475,44 +513,7 @@
     <div class="dialog-head"><div><h2 id="onlineHymnTitle">Online hymn</h2><p id="onlineHymnMeta" class="muted"></p><p class="muted"><a id="onlineSourceLink" href="https://lrc.red/" target="_blank" rel="noreferrer">Lyrics source</a></p></div><button id="closeOnlineHymn" class="icon-btn" type="button">×</button></div>
     <pre id="onlineHymnLyrics" class="online-lyrics">Loading…</pre>
     <div class="dialog-actions"><button id="cancelOnlineHymn" class="btn btn-subtle" type="button">Close</button><button id="importOnlineHymn" class="btn btn-subtle" type="button" disabled>Add to my library</button><button id="addOnlineHymnToService" class="btn btn-primary" type="button" disabled>Add to service</button></div>
-  <details class="settings-section" id="servicePlanningSettingsSection">
-      <summary><h3>Service planning &amp; automation</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
-      <div class="settings-section-content service-planning-settings-content">
-        <p class="muted">Shared service plans, timers, operator activity and service history are available here without taking space away from your presentation library.</p>
-        <button id="newService" class="btn btn-subtle full" type="button">＋ New service</button>
-        <section id="teamServicePlansPanel" class="team-service-plans" hidden aria-label="Shared team service plans">
-          <div class="team-service-plans-heading"><div><h3>Shared service plans</h3><p class="muted">Save upcoming services to your church team cloud library</p></div><button id="teamServiceRefresh" class="btn btn-subtle" type="button">Refresh</button></div>
-          <div class="team-service-plan-form">
-            <label>Service title<input id="teamServiceTitle" type="text" maxlength="120" placeholder="e.g. Sunday worship service"></label>
-            <label>Scheduled date and time<input id="teamServiceDate" type="datetime-local"></label>
-            <label>Time zone (IANA name)<input id="teamServiceTimezone" type="text" maxlength="80" value="Africa/Lagos" spellcheck="false" placeholder="Africa/Lagos"></label>
-            <p class="muted">The selected time zone is saved with the plan, so team members in other locations see the same service time.</p>
-            <label>Operator notes<textarea id="teamServiceNotes" rows="2" maxlength="2000" placeholder="Preparation notes for the team…"></textarea></label>
-            <label class="team-service-plan-order-option"><input id="teamServiceUseCurrentOrder" type="checkbox"> Replace the saved plan order with the current service order</label>
-            <button id="teamServiceSave" class="btn btn-primary full" type="button">Save service plan to cloud</button>
-            <button id="teamServiceCancelEdit" class="btn btn-subtle full" type="button" hidden>Cancel editing</button>
-          </div>
-          <p id="teamServiceStatus" class="muted" role="status">Checking team cloud access…</p>
-          <div id="teamServicePlanList" class="team-service-plan-list"></div>
-        </section>
-        <section id="serviceAutomationPanel" class="service-automation-panel" aria-label="Pro service automation" hidden>
-          <div class="service-automation-heading"><div><h3>Service automation</h3><p class="muted">Segment timers, timed operator cues and notes</p></div><span class="service-automation-pro">PRO</span></div>
-          <div class="service-automation-current"><span class="muted">Selected segment</span><strong id="serviceAutomationItem">Select a service item</strong></div>
-          <div class="service-automation-timer"><strong id="serviceAutomationClock" aria-live="off">00:00</strong><div class="service-automation-actions"><button id="serviceAutomationToggle" class="btn btn-primary" type="button" disabled>Start timer</button><button id="serviceAutomationReset" class="btn btn-subtle" type="button" disabled>Reset</button><button id="serviceAutomationNext" class="btn btn-subtle" type="button" disabled>Select next</button></div></div>
-          <p id="serviceAutomationStatus" class="service-automation-status" data-state="ready" aria-live="polite">Choose a service item to set its duration and operator cues.</p>
-          <p class="service-automation-safety">Timers never advance slides or change audience output automatically. Active timers recover after restarting ChurchFlow.</p>
-          <section id="serviceHistoryPanel" class="service-history-panel" aria-label="Pro service history" hidden>
-            <div class="service-history-heading"><div><h4>Service activity</h4><p class="muted">Recent operator actions on this computer</p></div><button id="serviceHistoryClear" class="text-action" type="button" hidden>Clear</button></div>
-            <div id="serviceHistoryList" class="service-history-list" aria-live="polite"></div>
-          </section>
-        </section>
-        <section id="serviceOrderHistoryPanel" class="service-order-history-panel" aria-label="Pro archived service orders" hidden>
-          <div class="service-order-history-heading"><div><h4>Service history &amp; restore</h4><p class="muted">Restore up to 40 previous service orders saved on this computer.</p></div><button id="serviceOrderHistoryClear" class="text-action" type="button" hidden>Clear</button></div>
-          <p id="serviceOrderHistoryStatus" class="muted" role="status">Archived services stay on this computer and do not change live output when restored.</p>
-          <div id="serviceOrderHistoryList" class="service-order-history-list" aria-live="polite"></div>
-        </section>
-      </div>
-    </details>
+  
     </dialog>
   <video id="backgroundVideo" muted loop playsinline hidden></video>
   <script src="src/output-routing.js"></script>
