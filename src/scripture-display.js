@@ -266,6 +266,32 @@
     updateOnlineSearchState();
     onlineStatus.textContent = 'Searching the selected translation…';
     try {
+      const referenceQuery = query.match(/^(?:[1-3]\s*)?[A-Za-z][A-Za-z .'-]*\s+\d+:\d+(?:\s*[-–]\s*\d+)?$/);
+      if (referenceQuery) {
+        const result = await scriptureRequest({ action: 'passage', bibleId: onlineTranslation.value, passageId: query });
+        const passage = result.data || {};
+        const selectedOption = onlineTranslation.selectedOptions[0];
+        const translation = selectedOption?.dataset.name || selectedOption?.textContent || 'Bible';
+        const text = safePassageText(passage.content || '');
+        const copyright = String(selectedOption?.dataset.copyright || passage.copyright || '');
+        if (!text) throw new Error('The provider returned an empty passage.');
+        onlineSelection = {
+          title: String(passage.reference || query),
+          reference: String(passage.reference || query),
+          translation,
+          body: text + (copyright ? '\n\n' + copyright : ''),
+          source: 'GetBible',
+          copyright,
+        };
+        onlinePreviewTitle.textContent = onlineSelection.reference + ' · ' + translation;
+        onlinePreview.textContent = text;
+        onlineCopyright.textContent = copyright;
+        onlineAdd.disabled = false;
+        onlineResults.textContent = 'Reference found. Review the passage and attribution below.';
+        onlineStatus.textContent = 'Passage ready. Review the wording and attribution before adding it to the service.';
+        return;
+      }
+
       const result = await scriptureRequest({ action: 'search', bibleId: onlineTranslation.value, query });
       const data = result.data || {};
       const passages = Array.isArray(data.passages) ? data.passages : [];
