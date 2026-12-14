@@ -9,6 +9,8 @@ const adminJs = read("website/admin.js");
 const adminFunction = read("supabase/functions/churchflow-admin/index.ts");
 const selfFunction = read("supabase/functions/account-self-delete/index.ts");
 const migration = read("supabase/migrations/20261214000100_account_deletion_safety.sql");
+const adminEdge = read("supabase/functions/churchflow-admin/index.ts");
+const adminJs = read("website/admin.js");
 const config = read("supabase/config.toml");
 const checks = [
   ["Account page exposes permanent self-service deletion", accountHtml.includes('id="deleteOwnAccount"') && accountJs.includes('account-self-delete')],
@@ -20,6 +22,8 @@ const checks = [
   ["Admin deletion blocks self-deletion, team-owner deletion and removal of the last PRO CONTROLLER", adminFunction.includes("targetUserId === authData.user.id") && adminFunction.includes("church_teams") && adminFunction.includes("last PRO CONTROLLER")],
   ["Deletion preserves audit history and nulls account references safely", migration.includes("actor_email") && migration.includes("affected_email") && migration.includes("on delete set null")],
   ["Self-deletion endpoint is deployed with custom session verification", config.includes("[functions.account-self-delete]") && config.includes("verify_jwt = false")],
+  ["Administrator invitations do not depend on optional AI provider configuration", adminEdge.includes("You have been invited to join the ChurchFlow administration team.") && !adminEdge.includes('const draft = await composeChurchFlowEmail({ purpose: "Invite a person to join the ChurchFlow administration team.')],
+  ["Administrator access forms use the shared Edge Function error decoder", adminJs.includes("async function invokeAdmin(body)") && adminJs.includes('action: "invite-admin"') && adminJs.includes('action: "grant-admin-access"') && adminJs.includes('operation: "revoke"')],
 ];
 let failed = false;
 for (const [label, ok] of checks) {
