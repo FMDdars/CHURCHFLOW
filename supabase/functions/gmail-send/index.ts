@@ -15,7 +15,34 @@ const decodeEncryptionKey = (value: string) => {
   const decoded = atob(base64url + "=".repeat((4 - base64url.length % 4) % 4));
   return Uint8Array.from(decoded, c => c.charCodeAt(0));
 };
-const b64url = (value: string) => btoa(unescape(encodeURIComponent(value))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+const base64Utf8 = (value: string) => {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+};
+const base64Lines = (value: string) => base64Utf8(value).match(/.{1,76}/g)?.join("\r\n") || "";
+const b64url = (value: string) => base64Utf8(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+const mimeSubject = (value: string) => /^[\x00-\x7F]*$/.test(value)
+  ? value
+  : "=?UTF-8?B?" + base64Utf8(value) + "?=";
+function htmlToPlainText(value: string) {
+  return String(value || "")
+    .replace(/<\s*(head|style|script)[^>]*>[\s\S]*?<\/\s*\1\s*>/gi, " ")
+    .replace(/<\s*br\s*\/?\s*>/gi, "\n")
+    .replace(/<\s*\/(p|div|tr|li|h[1-6])\s*>/gi, "\n")
+    .replace(/<\s*li[^>]*>/gi, "• ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, '"')
+    .replace(/&#0*39;/gi, "'")
+    .replace(/&#(\d+);/g, (_match, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_match, code) => String.fromCodePoint(parseInt(code, 16)))
+    .replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n").trim();
+}
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed.", safe_to_fallback: true }, 405);
   const internalKey = Deno.env.get("GMAIL_INTERNAL_API_KEY") || "";
@@ -39,11 +66,13 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const to = String(body.to || "").trim(), subject = String(body.subject || "").replace(/[\r\n]+/g, " ").trim();
     const suppliedHtml = String(body.html || "");
+    const suppliedText = String(body.text || "").trim();
     const html = suppliedHtml.includes("data-churchflow-email-brand")
       ? suppliedHtml
       : renderChurchFlowEmail({ heading: subject, preheader: subject, contentHtml: suppliedHtml });
+    const plainText = suppliedText || htmlToPlainText(html);
     const replyTo = String(body.reply_to || "").trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || subject.length < 1 || subject.length > 180 || html.length > 50000 || !html) return json({ error: "Invalid email content.", safe_to_fallback: true }, 400);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || subject.length < 1 || subject.length > 180 || html.length > 50000 || plainText.length > 30000 || !html || !plainText) return json({ error: "Invalid email content.", safe_to_fallback: true }, 400);
     if (replyTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo)) return json({ error: "Invalid reply-to address.", safe_to_fallback: true }, 400);
 
     stage = "gmail_connection_lookup";
@@ -69,11 +98,34 @@ Deno.serve(async (req) => {
     }
 
     stage = "gmail_message_build";
-    // Use the same Supabase-style HTML template as Auth and transactional
-    // emails. Keep the logo as a normal remote <img>, never a MIME attachment.
-    const headers = ["To: " + to, "From: " + connection.connected_email, "Subject: " + subject, "MIME-Version: 1.0", "Content-Type: text/html; charset=UTF-8"];
+    // Send a standards-compliant multipart/alternative message. A real
+    // text/plain part improves compatibility with strict mail clients and
+    // accessibility tools; the branded HTML remains the rich presentation.
+    // The sender identity is the Google account verified during OAuth.
+    const boundary = "churchflow_" + Array.from(crypto.getRandomValues(new Uint8Array(18)), byte => byte.toString(16).padStart(2, "0")).join("");
+    const headers = [
+      "To: " + to,
+      "From: ChurchFlow Support <" + connection.connected_email + ">",
+      "Subject: " + mimeSubject(subject),
+      "Date: " + new Date().toUTCString(),
+      "MIME-Version: 1.0",
+      "Content-Type: multipart/alternative; boundary=\"" + boundary + "\"",
+    ];
     if (replyTo) headers.push("Reply-To: " + replyTo);
-    const mimeBody = html;
+    const mimeBody = [
+      "--" + boundary,
+      "Content-Type: text/plain; charset=UTF-8",
+      "Content-Transfer-Encoding: base64",
+      "",
+      base64Lines(plainText),
+      "--" + boundary,
+      "Content-Type: text/html; charset=UTF-8",
+      "Content-Transfer-Encoding: base64",
+      "",
+      base64Lines(html),
+      "--" + boundary + "--",
+      "",
+    ].join("\r\n");
     const raw = b64url(headers.join("\r\n") + "\r\n\r\n" + mimeBody);
 
     stage = "gmail_api_send";
