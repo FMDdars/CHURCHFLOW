@@ -177,6 +177,8 @@
         optionNode.dataset.copyright = item.copyright || '';
         onlineTranslation.append(optionNode);
       });
+      onlineTranslation.dataset.loaded = 'true';
+      if (retryVersions) retryVersions.hidden = true;
       onlineStatus.textContent = translations.length
         ? translations.length + ' Bible versions with verified commercial-use and redistribution permissions are available.'
         : 'The Scripture provider returned no eligible Bible versions.';
@@ -188,6 +190,7 @@
       onlineTranslation.append(optionNode);
       onlineStatus.textContent = error.message || 'Could not load Bible versions. The public Scripture source may be temporarily unavailable. Please try again.';
       onlineTranslation.dataset.loaded = 'false';
+      if (retryVersions) retryVersions.hidden = false;
     }
     updateOnlineSearchState();
   }
@@ -315,8 +318,10 @@
   }
 
   async function init() {
-    openButton?.addEventListener('click', () => { dialog.showModal(); if (onlineTranslation && !onlineTranslation.dataset.loaded) { onlineTranslation.dataset.loaded = 'true'; loadOnlineTranslations(); } });
+    openButton?.addEventListener('click', () => { dialog.showModal(); if (onlineTranslation && onlineTranslation.dataset.loaded !== 'true') { onlineTranslation.dataset.loaded = 'loading'; loadOnlineTranslations(); } });
     onlineTranslation?.addEventListener('change', () => { const previousReference = onlineSelection?.reference || (queryLooksLikeReference(onlineQuery?.value || '') ? onlineQuery.value.trim() : ''); onlineSelection = null; onlineAdd.disabled = true; updateOnlineSearchState(); if (previousReference && onlineTranslation.value) loadOnlinePassage(previousReference, previousReference); });
+    const retryVersions = $('scriptureOnlineRetry');
+    retryVersions?.addEventListener('click', () => { onlineTranslation.dataset.loaded = 'false'; loadOnlineTranslations(); });
     onlineQuery?.addEventListener('input', updateOnlineSearchState);
     onlineQuery?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); searchOnlineScripture(); } });
     onlineSearch?.addEventListener('click', searchOnlineScripture);
