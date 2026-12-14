@@ -44,3 +44,7 @@ verify_jwt = false
 
 [functions.account-presence]
 verify_jwt = false
+
+[functions.account-self-delete]
+# The function verifies the caller's access token with Supabase Auth before using the service role.
+verify_jwt = false
