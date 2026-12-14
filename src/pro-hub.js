@@ -24,6 +24,8 @@
     const node = document.querySelector(selector);
     if (node && node.parentElement !== parking) parking.append(node);
   });
+  document.getElementById('proAccountSettingsSection')?.remove();
+  document.getElementById('broadcastSettingsSection')?.remove();
 
   function setCommandCentreExpanded(expanded) {
     if (!commandCentre || commandCentre.hidden) return;
@@ -85,10 +87,9 @@
       });
       dialog.querySelector('.pro-feature-account').addEventListener('click', () => {
         dialog.close();
-        const settingsDialog = document.getElementById('settingsDialog');
-        const accountSection = settingsDialog?.querySelector('.settings-section');
-        if (accountSection) accountSection.open = true;
-        if (settingsDialog && !settingsDialog.open) settingsDialog.showModal();
+        const accountAction = hub.querySelector('[data-pro-target="#proAccountAccessPanel"]');
+        const accountTarget = document.getElementById('proAccountAccessPanel');
+        if (accountAction && accountTarget) openFeatureDialog(accountAction, accountTarget);
       });
     }
 
