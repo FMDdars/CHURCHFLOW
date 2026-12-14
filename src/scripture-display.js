@@ -150,7 +150,7 @@
   function safePassageText(value) {
     const parser = new DOMParser();
     const documentValue = parser.parseFromString(String(value || ''), 'text/html');
-    return (documentValue.body.textContent || '').replace(/\\s+\\n/g, '\\n').replace(/\\n{3,}/g, '\\n\\n').trim();
+    return (documentValue.body.textContent || '').replace(/\s+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   }
   function updateOnlineSearchState() {
     onlineSearch.disabled = onlineBusy || !onlineTranslation.value || onlineQuery.value.trim().length < 2;
