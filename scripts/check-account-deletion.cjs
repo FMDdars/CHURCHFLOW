@@ -10,7 +10,6 @@ const adminFunction = read("supabase/functions/churchflow-admin/index.ts");
 const selfFunction = read("supabase/functions/account-self-delete/index.ts");
 const migration = read("supabase/migrations/20261214000100_account_deletion_safety.sql");
 const adminEdge = read("supabase/functions/churchflow-admin/index.ts");
-const adminJs = read("website/admin.js");
 const config = read("supabase/config.toml");
 const checks = [
   ["Account page exposes permanent self-service deletion", accountHtml.includes('id="deleteOwnAccount"') && accountJs.includes('account-self-delete')],
