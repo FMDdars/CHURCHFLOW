@@ -286,7 +286,9 @@ document.getElementById("modalGrantProForm").addEventListener("submit", async (e
 });
 
 async function loadDashboard() {
+  const { data: currentSession } = await supabase.auth.getUser();
   const data = await invokeAdmin({ action: "dashboard" });
+  data.currentAdminUserId = currentSession?.user?.id || null;
   root.hidden = false; loginPanel.hidden = true;
   startAdminPresence();
   renderDashboard(data);
