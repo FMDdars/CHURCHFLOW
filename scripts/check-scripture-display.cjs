@@ -17,6 +17,9 @@ const required = [
   ['commercial use and derivative permissions are checked', provider.includes('license.publicDomain === true') && provider.includes('license.commercialUse === "allowed"') && provider.includes('license.derivatives === "allowed"')],
   ['unlicensed versions are rejected at passage lookup', provider.includes('isRedistributable(selected)')],
   ['reference lookup supports multi-chapter ranges', provider.includes('endChapter - startChapter > 5') && provider.includes('.simple.json')],
+  ['switching versions preserves the selected reference', moduleSource.includes('previousReference') && moduleSource.includes('loadOnlinePassage(previousReference, previousReference)')],
+  ['cross-chapter reference input is recognized', moduleSource.includes('queryLooksLikeReference') && moduleSource.includes('\\d+(?::\\d+)?')],
+
   ['optional local import remains available', html.includes('<details class="scripture-library-import">') && html.includes('id="scriptureBibleFile"')],
   ['Bible JSON import control', html.includes('id="scriptureBibleFile"')],
   ['book/chapter/verse selectors for offline library', ['scriptureBook','scriptureChapter','scriptureStartVerse','scriptureEndVerse'].every((id) => html.includes('id="' + id + '"'))],
