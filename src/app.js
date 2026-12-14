@@ -2021,8 +2021,8 @@ $('#chooseBackground').onclick = async () => {
       video.src = background.url; video.loop = true; video.muted = true; video.playsInline = true;
       video.preload = 'auto';
       await video.play().catch(() => {});
-    } else if (backgroundRefreshTimer) {
-      clearInterval(backgroundRefreshTimer); backgroundRefreshTimer = null;
+    } else {
+      stopBackgroundFramePump();
     }
     // Sample the continuously playing video from one output loop. A second
     // sendDisplays timer can repeatedly rebuild the frame on slide navigation.
@@ -2058,9 +2058,9 @@ $('#addScheduledBackground')?.addEventListener('click', async () => {
 });
 $('#removeBackground').onclick = async () => {
   data.background = null; backgroundImageCache = null; backgroundVideoReadyUrl = null;
-  if (backgroundRefreshTimer) clearInterval(backgroundRefreshTimer); backgroundRefreshTimer = null;
+  stopBackgroundFramePump();
   const video = $('#backgroundVideo'); if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
-  save(); refreshBackgroundControls(); render(); await sendDisplays();
+  save(); refreshBackgroundControls(); render(); startBackgroundRefreshLoop(); await sendDisplays();
 };
 refreshBackgroundControls();
 configureBackgroundSchedulerEdition();
