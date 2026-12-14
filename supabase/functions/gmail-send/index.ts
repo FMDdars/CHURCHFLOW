@@ -25,9 +25,19 @@ const base64Utf8 = (value: string) => {
 };
 const base64Lines = (value: string) => base64Utf8(value).match(/.{1,76}/g)?.join("\r\n") || "";
 const b64url = (value: string) => base64Utf8(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-const mimeSubject = (value: string) => /^[\x00-\x7F]*$/.test(value)
-  ? value
-  : "=?UTF-8?B?" + base64Utf8(value) + "?=";
+const mimeSubject = (value: string) => {
+  if (/^[\\x00-\\x7F]*$/.test(value)) return value;
+  const chunks: string[] = [];
+  let current = "";
+  for (const character of value) {
+    if (current && new TextEncoder().encode(current + character).length > 42) {
+      chunks.push(current);
+      current = character;
+    } else current += character;
+  }
+  if (current) chunks.push(current);
+  return chunks.map((chunk) => "=?UTF-8?B?" + base64Utf8(chunk) + "?=").join("\\r\\n ");
+};
 function htmlToPlainText(value: string) {
   return String(value || "")
     .replace(/<\s*(head|style|script)[^>]*>[\s\S]*?<\/\s*\1\s*>/gi, " ")
