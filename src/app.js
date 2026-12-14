@@ -158,28 +158,39 @@ function editDistance(a, b) {
   return row[b.length];
 }
 
+function searchWordMatches(queryWord, candidate) {
+  if (!queryWord || !candidate) return false;
+  if (candidate.includes(queryWord)) return true;
+  if (candidate.length >= 4 && queryWord.length >= 4
+      && queryWord.includes(candidate) && queryWord.length - candidate.length <= 1) return true;
+  if (queryWord.length < 4) return false;
+  const maxDistance = queryWord.length >= 8 ? 2 : 1;
+  return Math.abs(queryWord.length - candidate.length) <= maxDistance
+    && editDistance(queryWord, candidate) <= maxDistance;
+}
+
 function searchScore(item, queryText) {
   const query = normalize(queryText);
   if (!query) return 1;
   const title = normalize(item.title);
   const body = normalize(item.body);
   if (title === query) return 120;
-  if (title.includes(query)) return 110;
-  if (body.includes(query)) return 100;
+  if (title.includes(query)) return 115;
+  if (body.includes(query)) return 105;
   const words = query.split(' ').filter(Boolean);
-  const titleWords = title.split(' ');
-  const bodyWords = body.split(' ');
-  let titleHits = 0, lyricHits = 0;
-  for (const word of words) {
-    const titleMatch = titleWords.some((candidate) => candidate.includes(word)
-      || (word.length >= 4 && editDistance(word, candidate) <= Math.max(1, Math.floor(word.length * 0.25))));
-    const lyricMatch = bodyWords.some((candidate) => candidate.includes(word));
-    if (titleMatch) titleHits += 1;
-    if (lyricMatch) lyricHits += 1;
-  }
+  const titleWords = title.split(' ').filter(Boolean);
+  const bodyWords = body.split(' ').filter(Boolean);
+  if (!words.length) return 1;
+  const matchedCount = (candidates) => words.reduce((count, word) =>
+    count + (candidates.some((candidate) => searchWordMatches(word, candidate)) ? 1 : 0), 0);
+  const titleHits = matchedCount(titleWords);
+  const lyricHits = matchedCount(bodyWords);
   const titleScore = titleHits / words.length;
   const lyricScore = lyricHits / words.length;
-  return Math.max(titleScore * 82, lyricScore * 96, (titleScore * 0.35 + lyricScore * 0.65) * 90);
+  const titleBonus = titleHits === words.length && titleHits > 0 ? 8 : 0;
+  const lyricBonus = lyricHits === words.length && lyricHits > 0 ? 6 : 0;
+  return Math.max(titleScore * 82 + titleBonus, lyricScore * 96 + lyricBonus,
+    (titleScore * 0.35 + lyricScore * 0.65) * 90);
 }
 
 function renderLibrary() {
@@ -1848,12 +1859,7 @@ $('#saveInlineSongEdit').onclick = async () => {
   item.title = title;
   item.body = $('#inlineSongBody').value;
   item.lyricsStyle = { ...(editingLyricsStyle || readInlineLyricsStyle()) };
-  let updateLiveOutput = false;
-  if (liveItem?.id === item.id) {
-    liveItem = JSON.parse(JSON.stringify(item));
-    liveIndex = Math.min(liveIndex, Math.max(0, slides(liveItem).length - 1));
-    updateLiveOutput = true;
-  }
+  // Save to the library only. The on-air snapshot changes only after Go Live.
   if (selected === item.id) slideIndex = Math.min(slideIndex, Math.max(0, slides(item).length - 1));
   save();
   $('#inlineSongEditor').hidden = true;
@@ -1861,7 +1867,6 @@ $('#saveInlineSongEdit').onclick = async () => {
   editingId = null;
   editingLyricsStyle = null;
   render();
-  if (updateLiveOutput) await sendDisplays();
 };
 window.addEventListener('churchflow:add-scripture-to-service', (event) => {
   const passage = event.detail;
@@ -1894,7 +1899,6 @@ $('#saveItem').onclick = async (event) => {
   event.preventDefault();
   const title = $('#itemTitle').value.trim();
   if (!title) return;
-  let updateLiveOutput = false;
   if (editingId) {
     const item = data.items.find((entry) => entry.id === editingId);
     if (item) {
@@ -1903,11 +1907,7 @@ $('#saveItem').onclick = async (event) => {
       item.title = title;
       item.body = $('#itemBody').value;
       if (selected === item.id) slideIndex = Math.min(slideIndex, Math.max(0, slides(item).length - 1));
-      if (liveItem?.id === item.id) {
-        liveItem = JSON.parse(JSON.stringify(item));
-        liveIndex = Math.min(liveIndex, Math.max(0, slides(liveItem).length - 1));
-        updateLiveOutput = true;
-      }
+      // Keep the on-air snapshot isolated until the operator chooses Go Live.
     }
   } else {
     const id = `item-${Date.now()}`;
@@ -1919,7 +1919,6 @@ $('#saveItem').onclick = async (event) => {
   tab = 'songs';
   document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
   render();
-  if (updateLiveOutput) await sendDisplays();
 };
 
 $('#prevSlide').onclick = () => { slideIndex = Math.max(0, slideIndex - 1); render(); };
@@ -2571,8 +2570,8 @@ const handleControllerCommand = async (command) => {
    }else if(command.type==='song-save'){
     const item=data.items.find(entry=>entry.id===command.id&&entry.type==='song');
     if(item){item.title=String(command.title||item.title).trim().slice(0,120)||item.title;item.body=String(command.body||'').slice(0,100000);item.lyricsStyle=getLyricsStyle({...item,lyricsStyle:command.lyricsStyle});
-     let updateLive=false;if(liveItem?.id===item.id){liveItem=JSON.parse(JSON.stringify(item));liveIndex=Math.min(liveIndex,slides(liveItem).length-1);updateLive=true;}
-     if(selected===item.id)slideIndex=Math.min(slideIndex,slides(item).length-1);save();render();if(updateLive)await sendDisplays();}
+     // Remote edits update the library only; Go Live publishes the saved changes.
+     if(selected===item.id)slideIndex=Math.min(slideIndex,slides(item).length-1);save();render();}
    }else if(command.type==='online-search'){
     tab='online';document.querySelectorAll('.tab').forEach(button=>button.classList.toggle('active',button.dataset.tab==='online'));$('#search').value=String(command.query||'');showMyLyricsLibrary=false;render();await searchOnline(command.query);
    }else if(command.type==='online-select'){
