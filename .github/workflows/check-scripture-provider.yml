@@ -2,15 +2,9 @@ name: Verify ChurchFlow Scripture provider
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - scripts/check-scripture-provider-live.mjs
-      - .github/workflows/check-scripture-provider.yml
   workflow_run:
     workflows:
-      - Deploy ChurchFlow Scripture provider
+      - Deploy ChurchFlow no-key Bible versions provider
     types:
       - completed
 
