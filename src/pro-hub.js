@@ -6,6 +6,25 @@
   const expandCommandCentre = document.getElementById('commandCentreExpand');
   if (!hub || !open) return;
 
+  const desktop = window.churchflowDesktop;
+  let proStatus = null;
+  let hasActivePro = false;
+  async function refreshProAccess() {
+    if (typeof desktop?.getProAccountStatus !== 'function') {
+      proStatus = null;
+      hasActivePro = false;
+      return null;
+    }
+    try {
+      proStatus = await desktop.getProAccountStatus();
+      hasActivePro = proStatus?.hasProAccess === true;
+    } catch (error) {
+      proStatus = { hasProAccess: false, message: error?.message || 'Could not verify the Pro licence.' };
+      hasActivePro = false;
+    }
+    return proStatus;
+  }
+
   // Keep premium controls out of the general Settings dialog from startup onward.
   let parking = document.getElementById('proFeatureParking');
   if (!parking) {
@@ -49,7 +68,7 @@
     if (hub.open && typeof hub.close === 'function') hub.close();
     else hub.removeAttribute('open');
   };
-  open.addEventListener('click', openHub);
+  open.addEventListener('click', async () => { await refreshProAccess(); openHub(); });
   close?.addEventListener('click', closeHub);
   hub.addEventListener('click', event => { if (event.target === hub) closeHub(); });
 
@@ -97,11 +116,16 @@
     const access = dialog.querySelector('.pro-feature-access');
     const accountButton = dialog.querySelector('.pro-feature-account');
     const hiddenAncestor = target.closest('[hidden]');
-    const isLocked = target.hidden || Boolean(hiddenAncestor && hiddenAncestor !== parking && !hiddenAncestor.closest('#proFeatureParking'));
+    const isAccountPanel = target.id === 'proAccountAccessPanel';
+    const isLocked = !isAccountPanel && (!hasActivePro || target.hidden || Boolean(hiddenAncestor && hiddenAncestor !== parking && !hiddenAncestor.closest('#proFeatureParking')));
     access.hidden = !isLocked;
     accountButton.hidden = !isLocked;
     access.textContent = isLocked
-      ? 'This tool requires an active ChurchFlow Pro licence and an activated computer. Sign in to your Pro account to unlock it.'
+      ? (!hasActivePro
+        ? (proStatus?.signedIn
+          ? 'Your Pro account is signed in, but this computer does not currently have a verified active Pro entitlement. Open Pro account settings to check activation or renewal.'
+          : 'Sign in to your ChurchFlow Pro account and activate this computer to unlock this tool.')
+        : 'This tool is unavailable until its required Pro entitlement and device access are active.')
       : '';
     if (!isLocked) {
       const movable = featureContainer(target);
@@ -119,12 +143,24 @@
     if (!dialog.open) dialog.showModal();
   }
 
-  hub.addEventListener('click', event => {
+  hub.addEventListener('click', async event => {
     const action = event.target.closest('[data-pro-target]');
     if (!action) return;
+    event.preventDefault();
+    await refreshProAccess();
     const target = document.querySelector(action.dataset.proTarget);
     if (!target) return;
     closeHub();
     openFeatureDialog(action, target);
+  });
+
+  // Re-check after account sign-in, renewal, device activation or returning to the app.
+  window.addEventListener('focus', refreshProAccess);
+  window.addEventListener('churchflow:pro-status-updated', event => {
+    proStatus = event.detail || null;
+    hasActivePro = proStatus?.hasProAccess === true;
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshProAccess();
   });
 })();
