@@ -2071,10 +2071,11 @@ $('#chooseBackground').onclick = async () => {
     data.background = background;
     backgroundImageCache = null; backgroundVideoReadyUrl = null;
     const video = $('#backgroundVideo');
-    if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
+    if (video) { video.pause(); video.removeAttribute('src'); video.dataset.churchflowSourceUrl=''; video.load(); }
     if (background.type === 'video') {
-      video.src = background.url; video.loop = true; video.muted = true; video.playsInline = true;
+      video.src = background.url; video.dataset.churchflowSourceUrl=background.url; video.loop = true; video.muted = true; video.playsInline = true;
       video.preload = 'auto';
+      backgroundVideoReadyUrl=background.url;
       await video.play().catch(() => {});
     } else {
       stopBackgroundFramePump();
