@@ -65,7 +65,7 @@
         </section>
       </div>
       </section>
-      <div id="libraryFooter" class="library-footer"><div class="library-footer-heading">Create content</div><div class="library-footer-actions"><button id="editSelectedSong" class="btn btn-subtle full" hidden>✎ Edit selected song</button><button id="addSlide" class="btn btn-subtle full">＋ New announcement slide</button><button id="importPowerPointLibrary" class="btn btn-subtle full">＋ Import PowerPoint / PDF</button></div></div>
+      <div id="libraryFooter" class="library-footer"><div class="library-footer-heading">Create content</div><div class="library-footer-actions"><button id="editSelectedSong" class="btn btn-subtle full" hidden>✎ Edit selected song</button><button id="addSlide" class="btn btn-subtle full">＋ New announcement slide</button><button id="openScriptureDisplay" class="btn btn-subtle full" type="button">＋ Scripture display</button><button id="importPowerPointLibrary" class="btn btn-subtle full">＋ Import PowerPoint / PDF</button></div></div>
     </aside>
     <section class="center panel">
       <div class="center-bottom">
@@ -463,6 +463,23 @@
       <section class="presenter-current"><h3>Current / selected slide</h3><canvas id="presenterCurrent"></canvas><div class="presenter-actions"><button id="presenterPrev" class="btn btn-subtle">Previous</button><button id="presenterGoLive" class="btn btn-primary">Send selected live</button><button id="presenterNext" class="btn btn-subtle">Next</button></div></section>
       <section class="presenter-next"><h3>Next slide</h3><canvas id="presenterNextCanvas"></canvas><h3>Speaker notes</h3><pre id="presenterNotes">No speaker notes for this slide.</pre></section>
     </div>
+  </dialog>
+  <dialog id="scriptureDisplayDialog" class="scripture-display-dialog" aria-labelledby="scriptureDisplayTitle">
+    <div class="dialog-head"><div><h2 id="scriptureDisplayTitle">Scripture Display</h2><p class="muted">Use a licensed Bible text file stored on this computer. No Bible translation is bundled by ChurchFlow.</p></div><button id="closeScriptureDisplay" class="icon-btn" type="button" aria-label="Close Scripture Display">×</button></div>
+    <section class="scripture-library-import">
+      <label class="compact-label">Import Bible JSON<input id="scriptureBibleFile" type="file" accept=".json,application/json"></label>
+      <p id="scriptureBibleStatus" class="muted" role="status">Import a Bible JSON file to enable offline book, chapter and verse selection.</p>
+    </section>
+    <div class="scripture-reference-grid">
+      <label class="compact-label">Bible translation<select id="scriptureTranslation" disabled><option value="">Import a Bible file</option></select></label>
+      <label class="compact-label">Book<select id="scriptureBook" disabled><option value="">Choose a book</option></select></label>
+      <label class="compact-label">Chapter<select id="scriptureChapter" disabled><option value="">Chapter</option></select></label>
+      <label class="compact-label">From verse<select id="scriptureStartVerse" disabled><option value="">Start</option></select></label>
+      <label class="compact-label">To verse<select id="scriptureEndVerse" disabled><option value="">End</option></select></label>
+    </div>
+    <div class="scripture-preview"><div class="scripture-preview-heading"><strong id="scriptureReferencePreview">Passage preview</strong><span id="scriptureSourceLabel" class="muted"></span></div><div id="scripturePassagePreview" class="scripture-passage-preview" aria-live="polite">Import a licensed Bible text file to preview a passage.</div></div>
+    <p class="scripture-rights-note">Only import Bible text that you are authorised to use for projection and distribution. ChurchFlow preserves the translation name and does not silently replace missing verses or invent verse wording.</p>
+    <div class="dialog-actions"><button id="cancelScriptureDisplay" class="btn btn-subtle" type="button">Close</button><button id="addScriptureToService" class="btn btn-primary" type="button" disabled>Add passage to service</button></div>
   </dialog>
   <dialog id="onlineHymnDialog" class="online-dialog">
     <div class="dialog-head"><div><h2 id="onlineHymnTitle">Online hymn</h2><p id="onlineHymnMeta" class="muted"></p><p class="muted"><a id="onlineSourceLink" href="https://lrc.red/" target="_blank" rel="noreferrer">Lyrics source</a></p></div><button id="closeOnlineHymn" class="icon-btn" type="button">×</button></div>
