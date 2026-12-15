@@ -3174,7 +3174,17 @@ themeToggle?.addEventListener('click', () => {
     },
     describe(actions) {
       if (!Array.isArray(actions) || actions.length > 8) throw new Error('Invalid action proposal.');
-      return actions.map((entry) => labels[entry?.tool] || 'Unsupported action');
+      return actions.map((entry) => {
+        if (entry?.tool === 'create_slides') {
+          const slideTitles = Array.isArray(entry.slides) ? entry.slides.slice(0, 12).map((slide) => String(slide?.title || 'Untitled slide').slice(0, 80)) : [];
+          return 'Create "' + String(entry.title || 'Untitled deck').slice(0, 80) + '" (' + slideTitles.length + ' slides): ' + slideTitles.join('; ');
+        }
+        if (entry?.tool === 'select_item' || entry?.tool === 'add_to_service' || entry?.tool === 'remove_from_service') {
+          return labels[entry.tool] + ': "' + String(entry.query || 'unspecified item').slice(0, 100) + '"';
+        }
+        if (entry?.tool === 'reorder_service') return 'Reorder service as: ' + (Array.isArray(entry.titles) ? entry.titles.slice(0, 30).map((title) => String(title).slice(0, 80)).join(' → ') : 'invalid order');
+        return 'Unsupported action';
+      });
     },
     execute(actions) {
       const allowed = new Set(Object.keys(labels));
