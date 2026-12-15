@@ -11,6 +11,7 @@ const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 const required = [
   ['dedicated Scripture Display dialog', html.includes('id="scriptureDisplayDialog"')],
   ['Bible version catalogue is the default source', html.includes('id="scriptureOnlineTranslation"') && html.includes('id="scriptureVersionSearch1"') && moduleSource.includes("action:'list-bibles'")],
+  ['Bible catalogue can be filtered by language', moduleSource.includes('function ensureLanguageFilter()') && moduleSource.includes('function populateLanguageFilter()') && moduleSource.includes('languageMatches && searchMatches') && moduleSource.includes('commercially redistributable/open-licence Bible versions')],
   ['Bible file import controls are completely absent', !html.includes('scriptureBibleFile') && !html.includes('scripture-library-import') && !moduleSource.includes('indexedDB.open')],
   ['no provider API key is required or shipped to the client', !moduleSource.includes('API_BIBLE_API_KEY') && moduleSource.includes('functions/v1/scripture-service')],
   ['Free Use Bible API is the no-key source', provider.includes('https://bible.helloao.org/api') && provider.includes('Free Use Bible API')],
