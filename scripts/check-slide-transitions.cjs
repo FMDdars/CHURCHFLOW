@@ -21,7 +21,7 @@ const required = [
   ['global transition updates every inheriting display', /filter\(\(display\) => !display\.closed && !display\.__churchflowTransition\)/.test(app)],
   ['duration clamped before display animation', /Math\.max\(100, Math\.min\(1200, Number\(data\.transitionDuration\)/.test(display)],
   ['outgoing frame uses selected duration', /oldImage\.style\.transitionDuration = duration \+ 'ms'/.test(display) && /duration \+ 20/.test(display)],
-  ['transition controls available in settings', /id="slideTransition"/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8')) && /id="slideTransitionDuration"/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8'))]
+  ['transition controls available in settings', /id="slideTransition"/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8')) && /id="slideTransitionDuration"/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8'))],
   ['incoming frame is decoded before previous slide is removed', /image\.decode\(\)\.then\(revealDecodedFrame\)/.test(display) && /ChurchFlow could not decode the incoming audience slide; keeping the previous frame visible/.test(display)],
   ['stale remote slide decodes cannot replace newer output', /__churchflowRenderRequest/.test(display) && /renderToken !== window\.__churchflowRenderRequest/.test(display)],
   ['internet controller has grouped service, editor, search and output panels', /Service, slides and library/.test(remoteHtml) && /Song editor and typography/.test(remoteHtml) && /Find lyrics online/.test(remoteHtml) && /Output and connected devices/.test(remoteHtml)],
