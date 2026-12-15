@@ -118,7 +118,7 @@ async function runTextAssistant(action: string, context: string) {
       failures.push(name + " returned an empty response");
     } catch (error) {
       const detail = error instanceof Error ? error.message : "";
-      const httpCode = detail.match(/HTTP\\s+(\\d{3})/i)?.[1];
+      const httpCode = detail.match(/HTTP\s+(\d{3})/i)?.[1];
       failures.push(name + (httpCode ? " HTTP " + httpCode : " unavailable"));
       console.warn("ChurchFlow Pro AI provider fallback:", name, httpCode ? "HTTP " + httpCode : error instanceof Error ? error.name : "provider error");
     }
