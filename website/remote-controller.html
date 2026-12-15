@@ -19,7 +19,11 @@
 <div class="remote-dashboard-head"><div><div class="eyebrow">LIVE SESSION</div><h2>Presentation control</h2></div><button id="remoteUnpair" class="button" type="button">Unpair this device</button></div>
 <div class="remote-state" aria-label="Presentation connection status"><div class="remote-stat"><small>Host status</small><strong id="hostConnection">Checking…</strong></div><div class="remote-stat"><small>Live item</small><strong id="hostLiveTitle">—</strong></div><div class="remote-stat"><small>Live slide</small><strong id="hostLiveSlide">—</strong></div><div class="remote-stat"><small>Your role</small><strong id="hostRole">—</strong></div></div>
 <div class="remote-primary-actions" aria-label="Live presentation controls"><button data-command="previous" type="button">← Previous</button><button data-command="next" type="button">Next →</button><button data-command="go-live" type="button">Go live</button><button data-command="blackout" class="danger" type="button">Black screen</button><button data-command="clear" type="button">Clear output</button></div>
-
+<section id="remoteScripturePanel" class="remote-panel hidden" aria-label="Scripture controls">
+<div><div class="eyebrow">SCRIPTURE OPERATOR</div><h2>Live Scripture</h2><p id="remoteScriptureReference" class="remote-status">Select a Scripture item on the ChurchFlow computer.</p><p id="remoteScriptureVersions" class="muted">Bible versions will appear here.</p></div>
+<div class="remote-actions"><button data-command="scripture-previous" id="remoteScripturePrevious" type="button">← Previous verse</button><button data-command="scripture-next" id="remoteScriptureNext" class="button button-primary" type="button">Next verse →</button><button data-command="scripture-open" id="remoteScriptureOpen" type="button">Open Scripture Studio on computer</button></div>
+<p class="muted">Verse changes update the selected Scripture item and, when it is live, the audience display.</p>
+</section>
 <details class="remote-section" open><summary>Service, slides and library</summary><div class="remote-section-body">
 <h3>Selected item slides</h3><div id="remoteSlides" class="remote-list"></div>
 <h3>Service order</h3><div id="remoteService" class="remote-list"></div>
