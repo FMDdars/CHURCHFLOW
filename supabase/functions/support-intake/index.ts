@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
     return reply({ error: "Your message could not be saved right now. Please try again later." }, 500);
   }
 
-  // Notify the ChurchFlow team. Resend is primary; the connected Gmail mailbox is automatic backup.
+  // Notify the ChurchFlow team through shared Gmail-first, Mailjet-backup delivery.
   let notificationSent = false;
   let notificationProvider: string | null = null;
   const openAiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");

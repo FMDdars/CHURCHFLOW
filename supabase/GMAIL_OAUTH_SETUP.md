@@ -1,6 +1,6 @@
 # ChurchFlow Gmail API setup
 
-This integration connects the ChurchFlow automated sender mailbox support.churchflow@gmail.com to Gmail API. It is the primary sender for application-generated transactional email; Resend is retained as a fallback. It does not configure Supabase Auth confirmation or password-reset email delivery; those still use Supabase Auth SMTP or a supported Auth Send Email Hook.
+This integration connects the ChurchFlow automated sender mailbox support.churchflow@gmail.com to Gmail API. It is the primary sender for application-generated transactional email; Mailjet is the only fallback. Resend is not used. It does not configure Supabase Auth confirmation or password-reset email delivery; those still use Supabase Auth SMTP or a supported Auth Send Email Hook.
 
 ## OAuth callback URL
 
@@ -35,7 +35,7 @@ Do not reuse the Google client secret as either encryption or internal API key. 
 7. On Google's page, choose `support.churchflow@gmail.com` and approve the Gmail send permission.
 8. The callback verifies the signed, one-use state, checks the returned Gmail account, encrypts the refresh token with AES-256-GCM and stores it in a table inaccessible to anon/authenticated roles.
 
-All application-generated transactional messages try the connected support.churchflow@gmail.com Gmail mailbox first. If Gmail is unavailable or rejects delivery, the shared dispatcher falls back to the configured Resend sender. Supabase Auth verification and password-reset messages remain separately controlled by Auth SMTP.
+All application-generated transactional messages try the connected support.churchflow@gmail.com Gmail mailbox first. After a definitive Gmail rejection, the shared dispatcher tries the configured Mailjet sender. Resend is not configured or used. Supabase Auth verification and password-reset messages remain separately controlled by Auth SMTP.
 
 ## Security and operational notes
 
