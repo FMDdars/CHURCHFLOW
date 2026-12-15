@@ -96,7 +96,7 @@ Supabase service/secret keys and Flutterwave secrets must remain server-side. Th
 
 The ChurchFlow automated sender and public support/reply address is `support.churchflow@gmail.com`. Support tickets are stored in Supabase. The Support Centre and Admin Dashboard use AI-assisted email composition. OpenAI is the primary writer, followed in order by Gemini, Groq and Claude as configured fallbacks. Team invitations and Support Centre notifications use the same OpenAI-to-Gemini-to-Groq-to-Claude fallback. Transactional delivery attempts the connected Gmail mailbox first, Mailjet second, and Resend third.
 
-Configure these Supabase Edge Function secrets (an authorised administrator must manage them):
+Configure these Supabase Edge Function secrets (an authorised administrator must manage them). The same server-side provider credentials can power the Pro AI assistant service; no customer key is required:
 - `CHURCHFLOW_OPENAI_API_KEY` (or `OPENAI_API_KEY`): central server-side AI provider key. Never expose it to website JavaScript or customers.
 - `CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY`: optional server-side Google Gemini backup key. OpenAI remains the primary provider; Gemini is called automatically only if the primary request fails or returns an unusable draft. Never expose this key to website JavaScript or customers.
 - `CHURCHFLOW_EMAIL_BACKUP_GEMINI_MODEL`: optional Gemini backup model override; defaults to `gemini-2.5-flash`.
@@ -104,7 +104,13 @@ Configure these Supabase Edge Function secrets (an authorised administrator must
 - `CHURCHFLOW_EMAIL_BACKUP_GROQ_MODEL`: optional Groq model override; defaults to `openai/gpt-oss-20b`.
 - `CHURCHFLOW_EMAIL_BACKUP_CLAUDE_API_KEY` (or `ANTHROPIC_API_KEY`): optional fourth-provider Claude API key. Keep it server-side in Supabase Edge Function secrets; never expose it in Git or browser code.
 - `CHURCHFLOW_EMAIL_BACKUP_CLAUDE_MODEL`: optional Claude model override; defaults to `claude-haiku-4-5-20251001`.
-- `CHURCHFLOW_EMAIL_MODEL`: optional model override; defaults to `gpt-4o-mini`.
+- `CHURCHFLOW_EMAIL_MODEL`: optional email model override; defaults to `gpt-4o-mini`.
+- `CHURCHFLOW_PRO_AI_OPENAI_MODEL`: optional Pro assistant model override; defaults to `gpt-4o-mini`.
+- `CHURCHFLOW_PRO_AI_GEMINI_MODEL`: optional Pro assistant Gemini model override; defaults to `gemini-2.5-flash`.
+- `CHURCHFLOW_PRO_AI_GROQ_MODEL`: optional Pro assistant Groq model override; defaults to `openai/gpt-oss-20b`.
+- `CHURCHFLOW_PRO_AI_CLAUDE_MODEL`: optional Pro assistant Claude model override; defaults to `claude-haiku-4-5-20251001`.
+- `CHURCHFLOW_PRO_AI_TRANSCRIPTION_MODEL`: optional OpenAI transcription model override; defaults to `whisper-1`.
+- `CHURCHFLOW_PRO_AI_GROQ_TRANSCRIPTION_MODEL`: optional Groq transcription model override; defaults to `whisper-large-v3-turbo`.
 - `MAILJET_API_KEY` and `MAILJET_SECRET_KEY`: Mailjet API credentials; keep both server-side.
 - `CHURCHFLOW_MAILJET_FROM_EMAIL`: sender address verified in Mailjet.
 - `CHURCHFLOW_MAILJET_FROM_NAME`: optional sender display name; defaults to `ChurchFlow`.
@@ -163,7 +169,7 @@ The server independently verifies transactions and refunds with Flutterwave. A b
 
 The repository now contains more than the original entitlement registry. Current implementation foundations include:
 
-- Pro-gated AI slide design, scripture assistance using operator-supplied passage text, song assistance and consent-based live sermon captions. Each AI assistant request asks for confirmation that the selected action/model will be sent to OpenAI and may incur API charges. Live captions require fresh microphone consent and automatically stop after a selectable 5/10/15/30-minute session limit (10 minutes by default). This is a per-session guardrail, not a provider-wide spending cap; configure OpenAI account budgets and monitor usage. Provider, microphone and audience-output runtime acceptance is still required.
+- Pro-gated AI slide design, scripture assistance using operator-supplied passage text, song assistance and consent-based live sermon captions. Customers do not provide API keys: requests are authenticated by the Edge Function, which revalidates the signed-in account, active Pro entitlement and activated device before using server-side provider credentials. Text requests try OpenAI, Gemini, Groq and Claude in order; transcription tries OpenAI then Groq. Live captions require fresh microphone consent and automatically stop after a selectable 5/10/15/30-minute session limit (10 minutes by default). Provider, microphone and audience-output runtime acceptance is still required.
 - Multi-operator LAN Web Controller sessions with Administrator, Operator, Pastor and Monitor roles, server-side route/command permissions, expiry and revocation. The controller is restricted to private LAN interfaces and devices on the same trusted router. Internet-based remote control is intentionally disabled and is not part of this release.
 - Independent per-display content routing, confidence monitor, slide transitions, service automation/scheduling, service history and recovery.
 - Standalone RTMP Studio using a separately supplied FFmpeg executable, Windows audio-device discovery, device refresh and diagnostics. OBS WebSocket control is a separate optional integration. Validate real capture/audio and playback against a test RTMP destination; do not treat a mock test as a live stream test.
