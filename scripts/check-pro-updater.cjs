@@ -18,7 +18,7 @@ for (const [label, condition] of [
   ['Every installer part must pass SHA-256 and byte-size verification', main.includes("createHash('sha256').update(bytes).digest('hex') !== part.sha256") && main.includes('bytes.length !== part.size')],
   ['The assembled installer must match the server manifest size', main.includes('stat.size !== manifest.totalBytes')],
   ['Pro update progress must be published to the existing updater UI', main.includes("publishUpdateState('downloading'") && main.includes("publishUpdateState('downloaded'")],
-  ['Pro installer updates must use the NSIS silent installer and restart ChurchFlow', main.includes("start \"\" /wait") && main.includes(' /S && start') && main.includes('app.quit()')],
+  ['Pro installer updates must use the NSIS silent installer and restart ChurchFlow', main.includes("start \"\" /wait") && main.includes(' /S & start') && main.includes('app.quit()')],
   ['Portable Pro builds must not attempt an unsafe in-place self-update', main.includes('PORTABLE_EXECUTABLE_FILE') && main.includes('portable Pro edition cannot update itself')],
   ['The existing preload update API remains unchanged', preload.includes("ipcRenderer.invoke('churchflow:check-for-updates')") && preload.includes("ipcRenderer.invoke('churchflow:download-update')") && preload.includes("ipcRenderer.invoke('churchflow:install-update')")],
   ['Desktop Pro downloads must require an active device activation', download.includes('requestedDeviceId') && download.includes('.eq("device_id", requestedDeviceId)') && download.includes('activation.status !== "active"')],
