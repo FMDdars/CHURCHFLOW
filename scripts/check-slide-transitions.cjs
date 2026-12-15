@@ -21,6 +21,9 @@ const required = [
   ['outgoing frame uses selected duration', /oldImage\.style\.transitionDuration = duration \+ 'ms'/.test(display) && /duration \+ 20/.test(display)],
   ['transition controls available in settings', /id="slideTransition"/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8')) && /id="slideTransitionDuration"/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8'))]
 ];
+
+  ['incoming frame is decoded before previous slide is removed', /image\.decode\(\)\.then\(revealDecodedFrame\)/.test(display) && /ChurchFlow could not decode the incoming audience slide; keeping the previous frame visible/.test(display)],
+  ['stale remote slide decodes cannot replace newer output', /__churchflowRenderRequest/.test(display) && /renderToken !== window\.__churchflowRenderRequest/.test(display)],
 const failures = required.filter(([, passed]) => !passed).map(([name]) => name);
 if (failures.length) {
   console.error('Slide transition checks failed:', failures.join(', '));
