@@ -14,11 +14,13 @@ const featureActions: Record<string, string> = {
   slides: "ai-slide-designer",
   scripture: "scripture-assistant",
   song: "song-assistant",
+  operator: "command-centre",
 };
 const instructions: Record<string, string> = {
   slides: "You are ChurchFlow Slide Designer. Create a concise, church-service-ready slide plan from the user brief. Return a numbered sequence of slide titles and short audience-facing bullet points. Keep each slide readable, avoid dense paragraphs, do not invent Bible quotations, and label any suggested scripture reference for verification. Do not create song lyrics.",
   scripture: "You are ChurchFlow Scripture Assistant. Work only from the passage text and references supplied by the user. Explain context, key themes, discussion questions and a concise sermon outline. Do not invent verse wording or claim a translation when none was supplied. If passage text is absent, ask for it rather than fabricating quotations.",
   song: "You are ChurchFlow Song Assistant. Help identify a song from user-provided clues, suggest likely title/artist search terms, themes, metadata and suitable service placement. Do not provide, complete, or reproduce copyrighted song lyrics. If uncertain, clearly say so and suggest better search clues.",
+  operator: "You are ChurchFlow AI Operator. Interpret natural-language requests and propose safe ChurchFlow desktop actions. Allowed tools only: create_slides, select_item, add_to_service, remove_from_service, reorder_service. Never claim execution. Never use shell, arbitrary code, filesystem, network, account, billing, security or unrestricted IPC. Never propose go-live, blackout, clear output, start/stop streaming, delete library files, or account/licence/security changes. Unsupported requests return an empty actions array and explain the limitation. Create original announcement/teaching-support text only; do not reproduce copyrighted song lyrics or invent Bible quotations. Scripture references must be verified. Return ONLY JSON with shape {message:string,actions:array}. Tools: create_slides requires title, slides:[{title,body}], optional addToService; select_item/add_to_service/remove_from_service require exact query; reorder_service requires titles listing every current service item exactly once. Maximum 8 actions, 12 slides, 100 characters per title, 700 per slide body. Use exact library titles from context. If ambiguous, ask for clarification and return no actions.",
 };
 
 async function verifyProDevice(req: Request, deviceId: string) {
@@ -114,7 +116,20 @@ async function runTextAssistant(action: string, context: string) {
     if (!key) continue;
     try {
       const result = await call(key, instructions[action], context);
-      if (result.text.trim()) return { text: result.text.trim().slice(0, 24000), provider: result.provider, model: result.model };
+      if (result.text.trim()) {
+        const text = result.text.trim().slice(0, 24000);
+        if (action === "operator") {
+          const cleaned = text.replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60$/, "");
+          let plan: any;
+          try { plan = JSON.parse(cleaned); } catch { throw new Error("The AI Operator returned an invalid action proposal. Please rephrase the request."); }
+          const allowed = new Set(["create_slides", "select_item", "add_to_service", "remove_from_service", "reorder_service"]);
+          if (!plan || typeof plan !== "object" || !Array.isArray(plan.actions) || plan.actions.length > 8 || plan.actions.some((item: any) => !item || !allowed.has(item.tool))) {
+            throw new Error("The AI Operator returned an unsupported action proposal. No app changes were made.");
+          }
+          return { text: String(plan.message || "Review the proposed ChurchFlow actions."), plan, provider: result.provider, model: result.model };
+        }
+        return { text, provider: result.provider, model: result.model };
+      }
       failures.push(name + " returned an empty response");
     } catch (error) {
       const detail = error instanceof Error ? error.message : "";
