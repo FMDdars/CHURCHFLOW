@@ -32,7 +32,7 @@ async function verifyProDevice(req: Request, deviceId: string) {
   });
   const { data, error } = await authClient.auth.getUser();
   if (error || !data?.user?.id) throw new Error("Your ChurchFlow sign-in session could not be verified.");
-  const validation = await fetch(url.replace(/\\/$/, "") + "/functions/v1/validate-device", {
+  const validation = await fetch(url.replace(/\/$/, "") + "/functions/v1/validate-device", {
     method: "POST",
     headers: { apikey: anon, Authorization: authorization, "Content-Type": "application/json" },
     body: JSON.stringify({ deviceId }),
