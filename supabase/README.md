@@ -94,7 +94,7 @@ Supabase service/secret keys and Flutterwave secrets must remain server-side. Th
 
 ### ChurchFlow email and support contact
 
-The ChurchFlow automated sender and public support/reply address is `support.churchflow@gmail.com`. Support tickets are stored in Supabase. The Support Centre and Admin Dashboard use AI-assisted email composition. OpenAI is the primary writer, followed in order by Gemini, Groq and Claude as configured fallbacks. Team invitations and Support Centre notifications use the same OpenAI-to-Gemini-to-Groq-to-Claude fallback. Transactional delivery attempts the connected Gmail mailbox first, Mailjet second, and Resend third.
+The ChurchFlow automated sender and public support/reply address is `support.churchflow@gmail.com`. Support tickets are stored in Supabase. The Support Centre and Admin Dashboard use AI-assisted email composition. OpenAI is the primary writer, followed in order by Gemini, Groq and Claude as configured fallbacks. Team invitations and Support Centre notifications use the same OpenAI-to-Gemini-to-Groq-to-Claude fallback. Transactional delivery attempts the connected Gmail mailbox first and Mailjet second. Resend is not used.
 
 Configure these Supabase Edge Function secrets (an authorised administrator must manage them):
 - `CHURCHFLOW_OPENAI_API_KEY` (or `OPENAI_API_KEY`): central server-side AI provider key. Never expose it to website JavaScript or customers.
@@ -108,10 +108,8 @@ Configure these Supabase Edge Function secrets (an authorised administrator must
 - `MAILJET_API_KEY` and `MAILJET_SECRET_KEY`: Mailjet API credentials; keep both server-side.
 - `CHURCHFLOW_MAILJET_FROM_EMAIL`: sender address verified in Mailjet.
 - `CHURCHFLOW_MAILJET_FROM_NAME`: optional sender display name; defaults to `ChurchFlow`.
-- `RESEND_API_KEY`: Resend API key with permission to send from the verified ChurchFlow sender.
-- `CHURCHFLOW_RESEND_FROM_EMAIL` (preferred) or `CHURCHFLOW_ADMIN_FROM_EMAIL`: sender address on a domain verified in Resend. Do not use the public Gmail support address as the Resend From address; it belongs in Reply-To only.
 
-Mailjet sender domains/addresses must be verified in Mailjet, and Resend sender domains/addresses must be verified in Resend. Keep provider credentials and sender configuration only in Supabase Edge Function secrets, never in Git or browser code.
+Mailjet sender domains/addresses must be verified in Mailjet. Keep provider credentials and sender configuration only in Supabase Edge Function secrets, never in Git or browser code.
 
 Supabase Auth confirmation and password-reset messages remain security-managed Supabase Auth templates and use the Auth SMTP configuration. Keep their secure action links in the Auth templates; do not ask the AI writer to invent or rewrite security tokens. Team invitations and admin-issued account invitations use generated Supabase action links, appended server-side to AI-composed messages.
 
@@ -198,7 +196,7 @@ ChurchFlow's supported Web Controller for this release is LAN-only. The desktop 
 
 ChurchFlow includes a server-side Gmail OAuth integration for support notifications. See [GMAIL_OAUTH_SETUP.md](GMAIL_OAUTH_SETUP.md) for the exact callback URL, required Supabase secrets and connection steps. The static connection page is `website/gmail-connect.html`.
 
-The Gmail OAuth migration creates private token and one-use state tables. The refresh token is encrypted with AES-256-GCM before storage. The Gmail send function is server-to-server only and requires a separate internal API secret. All application-generated transactional email uses the shared delivery helper in this order: connected Gmail first, Mailjet second, and Resend third.
+The Gmail OAuth migration creates private token and one-use state tables. The refresh token is encrypted with AES-256-GCM before storage. The Gmail send function is server-to-server only and requires a separate internal API secret. All application-generated transactional email uses the shared delivery helper in this order: connected Gmail first and Mailjet second. Resend is not configured or used.
 
 This does **not** replace Supabase Auth SMTP. Signup verification, password reset and Auth invitation messages remain on the separate Supabase Auth email configuration until an approved custom Auth email integration is implemented and tested.
 
@@ -209,7 +207,7 @@ All application-generated transactional email uses `supabase/functions/_shared/e
 
 1. The connected `support.churchflow@gmail.com` Gmail mailbox is attempted first through the private `gmail-send` Edge Function.
 2. On a definitive Gmail rejection, the shared dispatcher tries Mailjet using `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` and a verified `CHURCHFLOW_MAILJET_FROM_EMAIL`.
-3. On a definitive Mailjet rejection, it tries Resend using `RESEND_API_KEY` and a verified `CHURCHFLOW_RESEND_FROM_EMAIL` (or legacy `CHURCHFLOW_ADMIN_FROM_EMAIL`).
+3. On a definitive Mailjet rejection, delivery stops and reports failure; no Resend or other third provider is attempted.
 4. Ambiguous provider outcomes stop failover to avoid duplicate messages. The caller receives the successful provider and delivery ID. If no provider confirms acceptance, the operation reports failure rather than claiming the email was sent.
 
 This shared route covers Admin Dashboard customer messages and account-action notices, administrator invitations, Pro access/subscription notices, team invitations, and public Support Centre notifications. Keep `gmail-send` deployed with the other Edge Functions.
