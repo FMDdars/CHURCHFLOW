@@ -1,0 +1,190 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const siteOrigin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || "https://fmddars.github.io";
+const cors = {
+  "Access-Control-Allow-Origin": siteOrigin,
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status,
+  headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store, max-age=0" },
+});
+const featureActions: Record<string, string> = {
+  slides: "ai-slide-designer",
+  scripture: "scripture-assistant",
+  song: "song-assistant",
+};
+const instructions: Record<string, string> = {
+  slides: "You are ChurchFlow Slide Designer. Create a concise, church-service-ready slide plan from the user brief. Return a numbered sequence of slide titles and short audience-facing bullet points. Keep each slide readable, avoid dense paragraphs, do not invent Bible quotations, and label any suggested scripture reference for verification. Do not create song lyrics.",
+  scripture: "You are ChurchFlow Scripture Assistant. Work only from the passage text and references supplied by the user. Explain context, key themes, discussion questions and a concise sermon outline. Do not invent verse wording or claim a translation when none was supplied. If passage text is absent, ask for it rather than fabricating quotations.",
+  song: "You are ChurchFlow Song Assistant. Help identify a song from user-provided clues, suggest likely title/artist search terms, themes, metadata and suitable service placement. Do not provide, complete, or reproduce copyrighted song lyrics. If uncertain, clearly say so and suggest better search clues.",
+};
+
+async function verifyProDevice(req: Request, deviceId: string) {
+  const authorization = req.headers.get("Authorization");
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  if (!authorization || !url || !anon) throw new Error("Sign in to your ChurchFlow account first.");
+  const authClient = createClient(url, anon, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false },
+  });
+  const { data, error } = await authClient.auth.getUser();
+  if (error || !data?.user?.id) throw new Error("Your ChurchFlow sign-in session could not be verified.");
+  const validation = await fetch(url.replace(/\\/$/, "") + "/functions/v1/validate-device", {
+    method: "POST",
+    headers: { apikey: anon, Authorization: authorization, "Content-Type": "application/json" },
+    body: JSON.stringify({ deviceId }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const status = await validation.json().catch(() => ({}));
+  if (!validation.ok || status.active !== true || status.accountId !== data.user.id) {
+    throw new Error(status.error || "An active ChurchFlow Pro licence and activated device are required.");
+  }
+  return data.user.id;
+}
+
+function providerKeys() {
+  return {
+    openai: Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY") || "",
+    gemini: Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY") || Deno.env.get("GEMINI_API_KEY") || "",
+    groq: Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GROQ_API_KEY") || Deno.env.get("GROQ_API_KEY") || "",
+    claude: Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_CLAUDE_API_KEY") || Deno.env.get("ANTHROPIC_API_KEY") || "",
+  };
+}
+
+async function openAiText(key: string, system: string, context: string) {
+  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: Deno.env.get("CHURCHFLOW_PRO_AI_OPENAI_MODEL") || "gpt-4o-mini", temperature: 0.4, max_tokens: 1200, messages: [{ role: "system", content: system }, { role: "user", content: context }] }),
+    signal: AbortSignal.timeout(45000),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error("OpenAI HTTP " + response.status);
+  return { text: String(data?.choices?.[0]?.message?.content || ""), model: String(data?.model || "gpt-4o-mini"), provider: "OpenAI" };
+}
+async function geminiText(key: string, system: string, context: string) {
+  const model = Deno.env.get("CHURCHFLOW_PRO_AI_GEMINI_MODEL") || "gemini-2.5-flash";
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+    method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: context }] }], generationConfig: { temperature: 0.4, maxOutputTokens: 1800 } }),
+    signal: AbortSignal.timeout(45000),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error("Gemini HTTP " + response.status);
+  return { text: (data?.candidates?.[0]?.content?.parts || []).map((p: any) => String(p?.text || "")).join("\n"), model, provider: "Gemini" };
+}
+async function groqText(key: string, system: string, context: string) {
+  const model = Deno.env.get("CHURCHFLOW_PRO_AI_GROQ_MODEL") || "openai/gpt-oss-20b";
+  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+    body: JSON.stringify({ model, temperature: 0.4, max_tokens: 1200, messages: [{ role: "system", content: system }, { role: "user", content: context }] }),
+    signal: AbortSignal.timeout(45000),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error("Groq HTTP " + response.status);
+  return { text: String(data?.choices?.[0]?.message?.content || ""), model, provider: "Groq" };
+}
+async function claudeText(key: string, system: string, context: string) {
+  const model = Deno.env.get("CHURCHFLOW_PRO_AI_CLAUDE_MODEL") || "claude-haiku-4-5-20251001";
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
+    body: JSON.stringify({ model, max_tokens: 1400, temperature: 0.4, system, messages: [{ role: "user", content: context }] }),
+    signal: AbortSignal.timeout(45000),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error("Claude HTTP " + response.status);
+  return { text: (data?.content || []).filter((p: any) => p?.type === "text").map((p: any) => String(p.text || "")).join("\n"), model, provider: "Claude" };
+}
+
+async function runTextAssistant(action: string, context: string) {
+  const keys = providerKeys();
+  const providers = [
+    ["OpenAI", keys.openai, openAiText],
+    ["Gemini", keys.gemini, geminiText],
+    ["Groq", keys.groq, groqText],
+    ["Claude", keys.claude, claudeText],
+  ] as const;
+  const failures: string[] = [];
+  for (const [name, key, call] of providers) {
+    if (!key) continue;
+    try {
+      const result = await call(key, instructions[action], context);
+      if (result.text.trim()) return { text: result.text.trim().slice(0, 24000), provider: result.provider, model: result.model };
+      failures.push(name + " returned an empty response");
+    } catch (error) {
+      failures.push(name + " request failed");
+      console.warn("ChurchFlow Pro AI provider fallback:", name, error instanceof Error ? error.name : "provider error");
+    }
+  }
+  if (!providers.some(([, key]) => Boolean(key))) throw new Error("ChurchFlow AI is not configured yet. An authorised administrator must configure at least one server-side AI provider.");
+  throw new Error("ChurchFlow AI could not complete this request with the configured providers. Please try again later.");
+}
+
+async function transcribeWithOpenAI(key: string, bytes: Uint8Array, mimeType: string) {
+  const form = new FormData();
+  const ext = mimeType === "audio/mp4" ? "m4a" : mimeType === "audio/ogg" ? "ogg" : mimeType === "audio/wav" || mimeType === "audio/x-wav" ? "wav" : mimeType === "audio/mpeg" ? "mp3" : "webm";
+  form.append("file", new Blob([bytes], { type: mimeType }), "churchflow-caption." + ext);
+  form.append("model", Deno.env.get("CHURCHFLOW_PRO_AI_TRANSCRIPTION_MODEL") || "whisper-1");
+  const response = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + key }, body: form, signal: AbortSignal.timeout(45000) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error("OpenAI transcription HTTP " + response.status);
+  return String(data?.text || "").trim();
+}
+async function transcribeWithGroq(key: string, bytes: Uint8Array, mimeType: string) {
+  const form = new FormData();
+  const ext = mimeType === "audio/mp4" ? "m4a" : mimeType === "audio/ogg" ? "ogg" : mimeType === "audio/wav" || mimeType === "audio/x-wav" ? "wav" : mimeType === "audio/mpeg" ? "mp3" : "webm";
+  form.append("file", new Blob([bytes], { type: mimeType }), "churchflow-caption." + ext);
+  form.append("model", Deno.env.get("CHURCHFLOW_PRO_AI_GROQ_TRANSCRIPTION_MODEL") || "whisper-large-v3-turbo");
+  const response = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + key }, body: form, signal: AbortSignal.timeout(45000) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error("Groq transcription HTTP " + response.status);
+  return String(data?.text || "").trim();
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
+  try {
+    let body: Record<string, unknown>;
+    try { body = await req.json(); } catch { return reply({ error: "Invalid request." }, 400); }
+    const deviceId = String(body.deviceId || "");
+    if (!/^[a-f0-9-]{36}$/i.test(deviceId)) return reply({ error: "Invalid device identifier." }, 400);
+    await verifyProDevice(req, deviceId);
+
+    const action = String(body.action || "");
+    if (action === "transcribe") {
+      const mimeType = String(body.mimeType || "audio/webm").split(";")[0].toLowerCase();
+      const allowed = new Set(["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-wav"]);
+      if (!allowed.has(mimeType)) return reply({ error: "Unsupported microphone audio format." }, 400);
+      const encoded = String(body.audioBase64 || "");
+      if (!encoded || encoded.length > 5_600_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return reply({ error: "Audio chunks must be between 1 byte and 4 MB." }, 413);
+      const binary = atob(encoded);
+      const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      if (!bytes.length || bytes.length > 4 * 1024 * 1024) return reply({ error: "Audio chunks must be between 1 byte and 4 MB." }, 413);
+      const keys = providerKeys();
+      const attempts: Array<[string, string, (key: string, bytes: Uint8Array, mime: string) => Promise<string>]> = [
+        ["OpenAI", keys.openai, transcribeWithOpenAI],
+        ["Groq", keys.groq, transcribeWithGroq],
+      ];
+      for (const [name, key, transcribe] of attempts) {
+        if (!key) continue;
+        try { return reply({ text: (await transcribe(key, bytes, mimeType)).slice(0, 6000), provider: name }); }
+        catch (error) { console.warn("ChurchFlow caption provider fallback:", name, error instanceof Error ? error.name : "provider error"); }
+      }
+      if (!keys.openai && !keys.groq) return reply({ error: "ChurchFlow live captions are not configured. An authorised administrator must configure OpenAI or Groq transcription." }, 503);
+      return reply({ error: "Live transcription is temporarily unavailable. Please try again." }, 503);
+    }
+
+    const feature = featureActions[action];
+    if (!feature) return reply({ error: "Choose a supported ChurchFlow AI assistant." }, 400);
+    const context = String(body.context || "").trim();
+    if (context.length < 8 || context.length > 12000) return reply({ error: "Enter between 8 and 12,000 characters of context." }, 400);
+    return reply(await runTextAssistant(action, context));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "ChurchFlow AI request failed.";
+    const status = /sign in|session|licence|device|Pro/i.test(message) ? 403 : 500;
+    return reply({ error: message }, status);
+  }
+});
