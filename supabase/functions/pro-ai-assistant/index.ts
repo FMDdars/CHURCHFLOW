@@ -90,9 +90,8 @@ async function geminiText(key: string, system: string, context: string) {
   try {
     return await request(configuredModel);
   } catch (error) {
-    // A stale deployment secret may still pin Gemini 2.5 Flash, which was
-    // shut down on 1 Dec 2026. Retry once on the current stable Flash-Lite
-    // model only when the configured model is missing (HTTP 404).
+    // A configured Gemini model may be unavailable to this API key or
+    // endpoint. Retry once on the supported Flash-Lite model after HTTP 404.
     if (!(error instanceof Error) || !/HTTP 404\b/.test(error.message) || configuredModel === "gemini-3.5-flash-lite") throw error;
     return await request("gemini-3.5-flash-lite");
   }
