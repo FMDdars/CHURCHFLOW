@@ -9,7 +9,7 @@
   const showOutput = $('captionShowOutput'), clearButton = $('captionClear');
   const statusNode = $('captionStatus'), preview = $('captionLatest');
   if (!desktop?.proAiTranscribeAudio || !panel || !consent || !sessionLimit || !startButton || !stopButton || !statusNode) return;
-  let allowed = false, configured = false, stream = null, recorder = null, busy = false;
+  let allowed = false, configured = true, stream = null, recorder = null, busy = false;
   let sessionChunks = 0, maxSessionChunks = 120, sessionStopTimer = null;
   let sessionId = 0, queue = [], processing = false, mimeType = 'audio/webm';
 
@@ -29,11 +29,8 @@
       allowed = access?.allowed === true;
       panel.hidden = !allowed;
       if (!allowed) return;
-      const config = await desktop.proAiGetConfig();
-      configured = config?.configured === true;
-      status(configured
-        ? 'Ready. Consent is required each time you start microphone capture.'
-        : 'Save your OpenAI API key in AI assistants above before starting captions.');
+      configured = true;
+      status('Ready. Consent is required each time you start microphone capture. Transcription uses ChurchFlow’s configured provider service.');
     } catch (error) {
       allowed = false; panel.hidden = true;
       status(error.message || 'Could not verify live-caption access.', true);
@@ -50,7 +47,7 @@
     queue.push({ blob, sessionId: ownerSession });
     processQueue();
     if (sessionChunks >= maxSessionChunks) {
-      stop('The selected ' + sessionLimit.value + '-minute caption limit was reached. Microphone capture stopped to limit OpenAI usage.');
+      stop('The selected ' + sessionLimit.value + '-minute caption limit was reached. Microphone capture stopped to limit transcription usage.');
     }
   }
   async function processQueue() {
@@ -69,7 +66,7 @@
           if (text) {
             preview.textContent = text;
             window.churchflowLiveCaptions?.setText(text);
-            status('Live transcription is running. Audio chunks are sent directly to OpenAI and are not saved by ChurchFlow.');
+            status('Live transcription is running. Audio chunks are sent securely to ChurchFlow’s configured transcription provider and are not saved by the desktop app.');
           }
         } catch (error) {
           if (entry.sessionId === sessionId) status(error.message || 'Could not transcribe this audio chunk.', true);
@@ -127,9 +124,9 @@
         controls();
       });
       recorder.start(5000);
-      sessionStopTimer = window.setTimeout(() => stop('The selected ' + safeMinutes + '-minute caption limit was reached. Microphone capture stopped to limit OpenAI usage.'), safeMinutes * 60 * 1000);
+      sessionStopTimer = window.setTimeout(() => stop('The selected ' + safeMinutes + '-minute caption limit was reached. Microphone capture stopped to limit transcription usage.'), safeMinutes * 60 * 1000);
       busy = false;
-      status('Microphone active. ChurchFlow sends short audio chunks to OpenAI for transcription.');
+      status('Microphone active. ChurchFlow sends short audio chunks to ChurchFlow’s configured transcription provider.');
       controls();
     } catch (error) {
       if (stream) stream.getTracks().forEach((track) => track.stop());
