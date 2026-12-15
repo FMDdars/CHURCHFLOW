@@ -24,5 +24,7 @@ assert.match(html, /id="proAiUndo"/);
 assert.match(app, /applyingOperatorChanges\s*=\s*false/);
 assert.match(app, /churchflow:data-saved[\s\S]*?ai-undo-invalidated/);
 assert.match(app, /if \(selected && !data\.items\.some/);
+assert.match(app, /const rollback = \{ data: JSON\.parse\(JSON\.stringify\(data\)\), selected, slideIndex \}/);
+assert.match(app, /data = rollback\.data; selected = rollback\.selected; slideIndex = rollback\.slideIndex/);
 assert.match(ui, /churchflow:ai-undo-invalidated/);
 console.log('ChurchFlow AI Operator static checks passed.');
