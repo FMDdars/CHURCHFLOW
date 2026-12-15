@@ -10,8 +10,10 @@ if(!app.includes('ndiFrameBusy')||!app.includes('publishNdiFrame(frame).catch'))
 if(!display.includes('data.bitmap')||!display.includes('bitmap.close?.()')||!display.includes('canvas.churchflow-output-frame')) problems.push('Audience windows must draw and release transferred bitmaps on a persistent canvas.');
 if(app.includes('frame.toBlob((blob)')&&app.includes("'image/jpeg',0.94")) problems.push('The live frame loop must not JPEG-encode every frame.');
 const callbackBlock=app.slice(app.indexOf("backgroundVideoFrameCallback=frameSource.requestVideoFrameCallback"),app.indexOf("return;",app.indexOf("backgroundVideoFrameCallback=frameSource.requestVideoFrameCallback")));
-if(!callbackBlock.includes(".finally(()=>scheduleNextFrame())")) problems.push('The next decoded video frame must be scheduled only after the current output render completes.');
+if(!callbackBlock.includes('scheduleNextFrame();') || callbackBlock.indexOf('scheduleNextFrame();') > callbackBlock.indexOf('renderFrame()') || callbackBlock.includes('.finally(()=>scheduleNextFrame())')) problems.push('The next decoded frame must be queued immediately so slow compositing cannot throttle video playback.');
 const timerBlock=app.slice(app.indexOf("backgroundRefreshTimer=window.setTimeout"),app.indexOf("},33);",app.indexOf("backgroundRefreshTimer=window.setTimeout"))+6);
-if(!timerBlock.includes(".finally(()=>scheduleNextFrame())")) problems.push('Fallback video frames must be serialized with the current output render.');
+if(!timerBlock.includes('scheduleNextFrame();') || timerBlock.indexOf('scheduleNextFrame();') > timerBlock.indexOf('renderFrame()') || timerBlock.includes('.finally(()=>scheduleNextFrame())')) problems.push('Fallback frame scheduling must not wait for compositing to finish.');
+
+if(!app.includes('function getOutputVideoSource(item)')||!app.includes("type: 'renderVideoSource'")||!app.includes("type: 'renderVideoOverlay'")||!display.includes('video.churchflow-live-video')||!display.includes('video.play().catch')) problems.push('Audience displays must decode video sources directly and composite only the transparent overlay, avoiding per-frame video re-encoding.');
 if(problems.length){console.error(problems.join('\n'));process.exit(1);}
 console.log('ChurchFlow smooth video rendering checks passed.');

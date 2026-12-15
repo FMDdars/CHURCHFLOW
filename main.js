@@ -1994,6 +1994,7 @@ function cloudRemoteSnapshot() {
     service: (controllerState.service || []).slice(0, 40),
     serviceTruncated: (controllerState.service || []).length > 40,
     selectedSlides: (controllerState.selectedSlides || []).slice(0, 8).map((slide) => ({ text: String(slide.text || '').slice(0, 160) })),
+    scriptureControls: controllerState.scriptureControls || { available: false },
     selectedSongBody: songBody.slice(0, 4000),
     selectedSongBodyTruncated: songBody.length > 4000,
     selectedSongStyle: controllerState.selectedSongStyle || {},
@@ -2024,13 +2025,19 @@ async function cloudRemoteHostRequest(action, body = {}) {
 }
 async function executeCloudRemoteCommand(command) {
   const payload = command?.payload && typeof command.payload === 'object' ? command.payload : {};
-  const allowed = new Set(['previous','next','go-live','blackout','clear','select','service-add','service-reorder','settings','select-slide','go-live-slide','open-display','choose-background','start-ndi','stop-ndi','import-powerpoint','online-search','online-select','online-add','song-save']);
+  const allowed = new Set(['previous','next','go-live','blackout','clear','select','service-add','service-reorder','settings','select-slide','go-live-slide','open-display','choose-background','start-ndi','stop-ndi','import-powerpoint','online-search','online-select','online-add','song-save','scripture-previous','scripture-next','scripture-open']);
   if (!allowed.has(command?.command)) return { accepted: false, error: 'Unsupported command.' };
   if (!mainWindow || mainWindow.isDestroyed()) return { accepted: false, error: 'ChurchFlow is not ready.' };
   let event;
   switch (command.command) {
     case 'previous': case 'next': case 'go-live': case 'blackout': case 'clear':
       event = command.command; break;
+    case 'scripture-previous':
+      event = { type: 'scripture-navigation', direction: -1 }; break;
+    case 'scripture-next':
+      event = { type: 'scripture-navigation', direction: 1 }; break;
+    case 'scripture-open':
+      event = { type: 'scripture-open' }; break;
     case 'select':
       event = { type: 'select', id: String(payload.id || '').slice(0, 100) }; break;
     case 'service-add':
@@ -2415,6 +2422,7 @@ ipcMain.handle('churchflow:controller-state', (_event, state) => {
     onlineResults: Array.isArray(state.onlineResults) ? state.onlineResults.slice(0, 40).map((item) => ({ id: String(item.id || '').slice(0, 100), title: String(item.title || '').slice(0, 160), artist: String(item.artist || '').slice(0, 160), provider: String(item.provider || '').slice(0, 40), source: String(item.source || '').slice(0, 80), number: String(item.number || '').slice(0, 20), category: String(item.category || '').slice(0, 80) })) : [],
     onlineStatus: String(state.onlineStatus || '').slice(0, 500),
     onlinePreview: state.onlinePreview && typeof state.onlinePreview === 'object' ? { title: String(state.onlinePreview.title || '').slice(0, 160), artist: String(state.onlinePreview.artist || '').slice(0, 160), body: String(state.onlinePreview.body || '').slice(0, 100000), source: String(state.onlinePreview.source || '').slice(0, 80) } : null,
+    scriptureControls: state.scriptureControls && typeof state.scriptureControls === 'object' ? { available:Boolean(state.scriptureControls.available), id:String(state.scriptureControls.id||'').slice(0,100), reference:String(state.scriptureControls.reference||'').slice(0,120), title:String(state.scriptureControls.title||'Scripture passage').slice(0,160), translation:String(state.scriptureControls.translation||'').slice(0,100), versionIds:Array.isArray(state.scriptureControls.versionIds)?state.scriptureControls.versionIds.slice(0,3).map((id)=>String(id).slice(0,32)):[], isLive:Boolean(state.scriptureControls.isLive) } : {available:false},
     liveTitle: String(state.liveTitle || '').slice(0, 160),
     liveIndex: Math.max(0, Number(state.liveIndex) || 0),
     liveBlank: Boolean(state.liveBlank),

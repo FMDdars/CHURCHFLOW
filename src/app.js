@@ -57,14 +57,14 @@ let activeBackgroundScheduleId = null;
 let motionBackgroundAllowed = false;
 
 function defaultData() {
-  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 2, transition: 'fade', transitionDuration: 320, background: null, backgroundSchedule: [], branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', blackout: 'b', clear: 'Escape', save: 'Ctrl+S', search: 'Ctrl+F', goLive: 'F5', focus: 'F6', first: 'Home', last: 'End' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
+  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 2, transition: 'fade', transitionDuration: 320, background: null, backgroundSchedule: [], lowerThird: { enabled: false, title: '', subtitle: '', accentColor: '#d6b36a' }, branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', blackout: 'b', clear: 'Escape', save: 'Ctrl+S', search: 'Ctrl+F', goLive: 'F5', focus: 'F6', first: 'Home', last: 'End' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
 }
 
 function load() {
   try {
     const stored = JSON.parse(localStorage.getItem('churchflow-data'));
     if (!stored || !Array.isArray(stored.items)) return defaultData();
-    return { ...defaultData(), ...stored, transition: ['none','fade','slide-left','slide-right','zoom'].includes(stored.transition) ? stored.transition : 'fade', transitionDuration: Math.max(100, Math.min(1200, Number(stored.transitionDuration) || 320)), items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], backgroundSchedule: Array.isArray(stored.backgroundSchedule) ? stored.backgroundSchedule.filter((entry) => entry && typeof entry.id === 'string' && typeof entry.url === 'string' && ['image','video'].includes(entry.type) && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.start) && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.end) && entry.start !== entry.end).slice(0, 20) : [], camera: { ...defaultData().camera, ...(stored.camera || {}) }, branding: { ...defaultData().branding, ...(stored.branding || {}) }, shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
+    return { ...defaultData(), ...stored, transition: ['none','fade','slide-left','slide-right','zoom'].includes(stored.transition) ? stored.transition : 'fade', transitionDuration: Math.max(100, Math.min(1200, Number(stored.transitionDuration) || 320)), items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], backgroundSchedule: Array.isArray(stored.backgroundSchedule) ? stored.backgroundSchedule.filter((entry) => entry && typeof entry.id === 'string' && typeof entry.url === 'string' && ['image','video'].includes(entry.type) && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.start) && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.end) && entry.start !== entry.end).slice(0, 20) : [], camera: { ...defaultData().camera, ...(stored.camera || {}) }, lowerThird: { ...defaultData().lowerThird, ...(stored.lowerThird || {}) }, branding: { ...defaultData().branding, ...(stored.branding || {}) }, shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
   } catch { return defaultData(); }
 }
 
@@ -849,8 +849,15 @@ $('#scriptureOperatorStudio')?.addEventListener('click', () => window.dispatchEv
 function render() {
   renderLibrary(); renderService();
   const scriptureControls=$('#scriptureOperatorControls');
-  if(scriptureControls) scriptureControls.hidden=!(liveItem?.type==='scripture'&&!liveBlank&&!liveCleared);
-  if(scriptureControls&&liveItem?.type==='scripture') $('#scriptureOperatorReference').textContent=liveItem.reference||liveItem.title||'Scripture passage';
+  const activeScripture=(liveItem?.type==='scripture'?liveItem:null)||(current()?.type==='scripture'?current():null);
+  if(scriptureControls) scriptureControls.hidden=!activeScripture;
+  if(scriptureControls&&activeScripture){
+    $('#scriptureOperatorReference').textContent=(activeScripture.reference||activeScripture.title||'Scripture passage')+(liveItem?.id===activeScripture.id?' · LIVE':' · SELECTED');
+    if(scriptureControls.dataset.scriptureId!==activeScripture.id){
+      scriptureControls.dataset.scriptureId=activeScripture.id;
+      window.dispatchEvent(new CustomEvent('churchflow:operator-scripture-context',{detail:activeScripture}));
+    }
+  }
   const mediaControls=$('#mediaPlaybackControls');
   if(mediaControls)mediaControls.hidden=!(liveItem?.type==='media'&&liveItem.mediaType==='video'&&!liveBlank&&!liveCleared);
   if(mediaControls&&liveItem?.type==='media'){ $('#mediaMute').checked=Boolean(liveItem.muted); $('#mediaLoop').checked=liveItem.loop!==false; $('#mediaPlayPause').textContent=liveItem.paused?'Play':'Pause'; $('#mediaVolume').value=String(Math.max(0,Math.min(1,Number(liveItem.volume ?? 1)))); }
@@ -920,6 +927,23 @@ function drawCaptionOverlay(ctx) {
   ctx.restore();
 }
 
+function drawLowerThirdOverlay(ctx) {
+  const overlay = data.lowerThird || {};
+  if (!lowerThirdsAllowed || overlay.enabled !== true) return;
+  const title = String(overlay.title || '').trim().slice(0, 90);
+  const subtitle = String(overlay.subtitle || '').trim().slice(0, 140);
+  if (!title && !subtitle) return;
+  const accent = /^#[0-9a-f]{6}$/i.test(String(overlay.accentColor || '')) ? overlay.accentColor : '#d6b36a';
+  ctx.save();
+  const x = 110, y = 850, width = 1700, height = 150;
+  ctx.fillStyle = 'rgba(5, 10, 20, 0.86)'; ctx.fillRect(x, y, width, height);
+  ctx.fillStyle = accent; ctx.fillRect(x, y, 10, height);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
+  if (title) { ctx.font = '700 48px Inter, Arial, sans-serif'; ctx.fillText(title, x + 48, y + (subtitle ? 55 : 76), width - 90); }
+  if (subtitle) { ctx.font = '400 30px Inter, Arial, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.88)'; ctx.fillText(subtitle, x + 48, y + 112, width - 90); }
+  ctx.restore();
+}
+
 function refreshCaptionOutput() {
   render();
   sendDisplays().catch((error) => console.warn('Could not refresh live caption output:', error));
@@ -932,6 +956,7 @@ window.churchflowLiveCaptions = Object.freeze({
 
 let brandingLogoCache = null;
 let churchBrandingEntitled = false;
+let lowerThirdsAllowed = false;
 async function drawChurchBranding(ctx, item) {
   const branding = data.branding || {};
   if (!churchBrandingEntitled || item?.type !== 'slide' || !branding.showOnAnnouncements) return;
@@ -998,7 +1023,7 @@ function ensureProgramMediaVideo(item) {
   return programMediaVideo;
 }
 
-async function createOutputCanvas(item, index, blank = false, outputMode = data.outputMode, targetCanvas = null) {
+async function createOutputCanvas(item, index, blank = false, outputMode = data.outputMode, targetCanvas = null, skipVideoSource = false) {
   const canvas = targetCanvas || document.createElement('canvas');
   if (canvas.width !== 1920 || canvas.height !== 1080) { canvas.width = 1920; canvas.height = 1080; }
   // Keep alpha enabled so the lower-third overlay can be composited by vMix / NDI.
@@ -1006,17 +1031,19 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   ctx.clearRect(0, 0, 1920, 1080);
   if (blank) return canvas;
   if (item?.type === 'media') {
-    ctx.fillStyle = '#050914'; ctx.fillRect(0, 0, 1920, 1080);
     try {
       if (item.mediaType === 'video') {
         const mediaVideo = ensureProgramMediaVideo(item);
         if (mediaVideo.paused && !item.paused) mediaVideo.play().catch((error) => console.warn('Direct video playback could not start:', error));
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        if (programMediaVideo.readyState >= 2) {
-          const scale = Math.min(1920 / mediaVideo.videoWidth, 1080 / mediaVideo.videoHeight);
-          const width = mediaVideo.videoWidth * scale, height = mediaVideo.videoHeight * scale;
-          ctx.drawImage(mediaVideo, (1920 - width) / 2, (1080 - height) / 2, width, height);
+        if (!skipVideoSource) {
+          ctx.fillStyle = '#050914'; ctx.fillRect(0, 0, 1920, 1080);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          if (mediaVideo.readyState >= 2 && mediaVideo.videoWidth && mediaVideo.videoHeight) {
+            const scale = Math.min(1920 / mediaVideo.videoWidth, 1080 / mediaVideo.videoHeight);
+            const width = mediaVideo.videoWidth * scale, height = mediaVideo.videoHeight * scale;
+            ctx.drawImage(mediaVideo, (1920 - width) / 2, (1080 - height) / 2, width, height);
+          }
         }
       } else {
         if (!programMediaImage || programMediaImageUrl !== item.url) {
@@ -1029,8 +1056,9 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
         ctx.drawImage(programMediaImage, (1920 - width) / 2, (1080 - height) / 2, width, height);
       }
     } catch (error) { console.warn('Direct media could not be rendered:', error); }
-    drawCameraOverlay(ctx); drawCaptionOverlay(ctx); return canvas;
+    drawCameraOverlay(ctx); drawCaptionOverlay(ctx); drawLowerThirdOverlay(ctx); return canvas;
   }
+
   if (item?.type === 'presentation') {
     // Rasterise a PDF slide once, then composite live camera/captions over the cached frame.
     // This keeps camera refresh smooth without re-rendering the PDF 25 times per second.
@@ -1051,6 +1079,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
     ctx.drawImage(presentationFrameCache.canvas, 0, 0, 1920, 1080);
     drawCameraOverlay(ctx);
     drawCaptionOverlay(ctx);
+    drawLowerThirdOverlay(ctx);
     return canvas;
   }
 
@@ -1061,15 +1090,17 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   if (item?.type !== 'presentation' && activeBackground?.url) {
     try {
       if (activeBackground.type === 'video') {
-        const video = $('#backgroundVideo');
-        if (video && video.dataset.churchflowSourceUrl !== activeBackground.url) {
-          video.pause();video.src=activeBackground.url;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.load();
-          backgroundVideoReadyUrl=activeBackground.url;
-          video.dataset.churchflowSourceUrl=activeBackground.url;
-          await video.play().catch(()=>{});
+        if (!skipVideoSource) {
+          const video = $('#backgroundVideo');
+          if (video && video.dataset.churchflowSourceUrl !== activeBackground.url) {
+            video.pause();video.src=activeBackground.url;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.load();
+            backgroundVideoReadyUrl=activeBackground.url;
+            video.dataset.churchflowSourceUrl=activeBackground.url;
+            await video.play().catch(()=>{});
+          }
+          if(video?.paused)video.play().catch(()=>{});
+          if(video?.readyState>=2){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(video,0,0,1920,1080);}
         }
-        if(video?.paused)video.play().catch(()=>{});
-        if(video?.readyState>=2){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(video,0,0,1920,1080);}
       } else {
         if (!backgroundImageCache || backgroundImageCache.src !== activeBackground.url) {
           const image = new Image(); image.src = activeBackground.url;
@@ -1085,7 +1116,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
    const style=getLyricsStyle(item),lines=songLayout.pages[index]||[],lineHeight=style.fontSize*1.28;
    ctx.textAlign=style.textAlign;ctx.textBaseline='middle';ctx.fillStyle=style.fontColor;ctx.font=lyricsFont(style);
    let y=1080*style.verticalPosition/100-(lines.length*lineHeight)/2+lineHeight/2;const x=1920*style.horizontalPosition/100;
-   lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});drawCaptionOverlay(ctx);return canvas;
+   lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});drawCaptionOverlay(ctx);drawLowerThirdOverlay(ctx);return canvas;
   }
 
   if (!isSong && !activeBackground?.url) {
@@ -1101,6 +1132,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});
   await drawChurchBranding(ctx, item);
   drawCaptionOverlay(ctx);
+  drawLowerThirdOverlay(ctx);
   return canvas;
 }
 
@@ -1238,7 +1270,7 @@ function startBackgroundRefreshLoop(){
    const preview=$('#livePreview');
    if(preview){let previewCanvas=preview.querySelector('canvas');if(!previewCanvas){preview.replaceChildren();previewCanvas=document.createElement('canvas');previewCanvas.className='preview-output-canvas';preview.append(previewCanvas);}if(previewCanvas.width!==frame.width||previewCanvas.height!==frame.height){previewCanvas.width=frame.width;previewCanvas.height=frame.height;}previewCanvas.getContext('2d',{alpha:true}).drawImage(frame,0,0);}
    // Transfer decoded frames directly; JPEG encode/decode and object URLs added latency.
-   const targets=displayWindows.filter(display=>!display.closed&&display.__churchflowOutputRole!=='confidence');
+   const targets=videoUrl||directVideoPlaying?[]:displayWindows.filter(display=>!display.closed&&display.__churchflowOutputRole!=='confidence');
    if(targets.length){
     try{
      const bitmap=await createImageBitmap(frame);
@@ -1262,20 +1294,18 @@ function startBackgroundRefreshLoop(){
   if(frameSource&&typeof frameSource.requestVideoFrameCallback==='function'&&!frameSource.paused){
    backgroundVideoFrameCallback=frameSource.requestVideoFrameCallback(()=>{
     backgroundVideoFrameCallback=null;
-    // Serialize rendering with the decoded video-frame cadence. Scheduling
-    // immediately used to let callbacks collide with an unfinished render,
-    // causing avoidable dropped output frames under load.
-    renderFrame()
-     .catch(error=>console.warn('Video frame render failed:',error))
-     .finally(()=>scheduleNextFrame());
+    // Keep the decoder callback pump running at source cadence. Rendering is
+    // best-effort: if a previous composite is still in flight, renderFrame's
+    // busy guard skips this frame and the next decoded frame is already queued.
+    scheduleNextFrame();
+    renderFrame().catch(error=>console.warn('Video frame render failed:',error));
    });
    return;
   }
   backgroundRefreshTimer=window.setTimeout(()=>{
    backgroundRefreshTimer=null;
-   renderFrame()
-    .catch(error=>console.warn('Video frame render failed:',error))
-    .finally(()=>scheduleNextFrame());
+   scheduleNextFrame();
+   renderFrame().catch(error=>console.warn('Video frame render failed:',error));
   },33);
  };
  scheduleNextFrame();
@@ -1408,6 +1438,17 @@ function renderDisplayRoutingControls() {
     row.append(itemSelect, modeSelect, transitionSelect, position, controls); list.append(row);
   });
 }
+function getOutputVideoSource(item) {
+  if (item?.type === 'media') {
+    if (item.mediaType === 'video' && !item.paused && item.url) return { url: item.url, loop: item.loop !== false, fit: 'contain' };
+    return null;
+  }
+  if (item?.type === 'presentation') return null;
+  const background = item?.type === 'scripture' && item.background?.url ? item.background : getActiveBackground();
+  if (background?.type === 'video' && background.url) return { url: background.url, loop: true, fit: 'fill' };
+  return null;
+}
+
 async function syncDisplayWindow(display) {
   if (!display || display.closed) return;
   if (display.__churchflowOutputRole === 'confidence') {
@@ -1418,6 +1459,18 @@ async function syncDisplayWindow(display) {
     return;
   }
   const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank || liveCleared, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
+  const videoSource = route.blank ? null : getOutputVideoSource(route.item);
+  if (videoSource) {
+    const sourceKey = [videoSource.url, videoSource.loop, videoSource.fit].join('|');
+    if (display.__churchflowVideoSourceKey !== sourceKey) {
+      display.postMessage({ type: 'renderVideoSource', url: videoSource.url, loop: videoSource.loop, fit: videoSource.fit }, '*');
+      display.__churchflowVideoSourceKey = sourceKey;
+    }
+    const overlay = await createOutputCanvas(route.item, route.index, false, route.mode, null, true);
+    if (!display.closed) display.postMessage({ type: 'renderVideoOverlay', dataUrl: overlay.toDataURL('image/png') }, '*');
+    return;
+  }
+  display.__churchflowVideoSourceKey = '';
   const canvas = await createOutputCanvas(route.item, route.index, route.blank, route.mode);
   const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
   const transition = route.blank ? null : getDisplayTransition(display, routeKey);
@@ -1461,8 +1514,6 @@ async function sendDisplays() {
   displayWindows = displayWindows.filter((display) => !display.closed);
   if (displayWindows.length !== previousCount) renderDisplayRoutingControls();
   if (!displayWindows.length && !ndiActive) return;
-  // NDI always follows the main audience output. Individual audience windows can
-  // render a separate selected item and slide without changing the main program.
   const outputBlank = liveBlank || liveCleared;
   const mainCanvas = await createOutputCanvas(liveItem, liveIndex, outputBlank, data.outputMode);
   await Promise.all(displayWindows.map(async (display) => {
@@ -1470,7 +1521,19 @@ async function sendDisplays() {
       try { display.postMessage(confidenceDisplayPayload(), '*'); } catch (error) { /* display may be closing */ }
       return;
     }
-    const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
+    const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank || liveCleared, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
+    const videoSource = route.blank ? null : getOutputVideoSource(route.item);
+    if (videoSource) {
+      const sourceKey = [videoSource.url, videoSource.loop, videoSource.fit].join('|');
+      if (display.__churchflowVideoSourceKey !== sourceKey) {
+        display.postMessage({ type: 'renderVideoSource', url: videoSource.url, loop: videoSource.loop, fit: videoSource.fit }, '*');
+        display.__churchflowVideoSourceKey = sourceKey;
+      }
+      const overlay = await createOutputCanvas(route.item, route.index, false, route.mode, null, true);
+      if (!display.closed) display.postMessage({ type: 'renderVideoOverlay', dataUrl: overlay.toDataURL('image/png') }, '*');
+      return;
+    }
+    display.__churchflowVideoSourceKey = '';
     const canvas = route.mode === data.outputMode && !route.independent ? mainCanvas : await createOutputCanvas(route.item, route.index, route.blank, route.mode);
     const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
     const transition = route.blank ? null : getDisplayTransition(display, routeKey);
@@ -2184,6 +2247,41 @@ $('#outputMode').onchange = async () => {
   render();
   await sendDisplays();
 };
+function refreshLowerThirdControls() {
+  const overlay = data.lowerThird || {};
+  $('#lowerThirdTitle').value = overlay.title || '';
+  $('#lowerThirdSubtitle').value = overlay.subtitle || '';
+  $('#lowerThirdAccent').value = /^#[0-9a-f]{6}$/i.test(String(overlay.accentColor || '')) ? overlay.accentColor : '#d6b36a';
+  $('#lowerThirdEnabled').checked = overlay.enabled === true;
+}
+async function updateLowerThirdOutput() {
+  data.lowerThird = { ...(data.lowerThird || {}), title: $('#lowerThirdTitle').value.trim().slice(0, 90), subtitle: $('#lowerThirdSubtitle').value.trim().slice(0, 140), accentColor: $('#lowerThirdAccent').value, enabled: $('#lowerThirdEnabled').checked };
+  save(); render();
+  if (liveItem && !liveBlank) await sendDisplays();
+}
+async function configureLowerThirdsAccess() {
+  const panel = $('#lowerThirdsPanel');
+  if (!panel) return;
+  try {
+    const access = await window.churchflowDesktop?.checkProFeatureAccess?.('lower-thirds-designer');
+    lowerThirdsAllowed = access?.allowed === true;
+    panel.hidden = !lowerThirdsAllowed;
+    if (!lowerThirdsAllowed && data.lowerThird?.enabled) {
+      data.lowerThird.enabled = false; save(); render(); await sendDisplays();
+    }
+    if (lowerThirdsAllowed) refreshLowerThirdControls();
+  } catch { lowerThirdsAllowed = false; panel.hidden = true; }
+}
+['lowerThirdTitle', 'lowerThirdSubtitle', 'lowerThirdAccent', 'lowerThirdEnabled'].forEach((id) => {
+  $('#' + id).addEventListener('change', () => updateLowerThirdOutput().catch((error) => console.warn('Could not update lower third:', error)));
+});
+$('#lowerThirdClear').addEventListener('click', async () => {
+  data.lowerThird = { ...(data.lowerThird || {}), enabled: false, title: '', subtitle: '' };
+  refreshLowerThirdControls(); save(); render();
+  if (liveItem && !liveBlank) await sendDisplays();
+});
+refreshLowerThirdControls();
+configureLowerThirdsAccess();
 function refreshChurchBrandingControls() {
   const branding = data.branding || {};
   $('#churchBrandName').value = branding.churchName || '';
@@ -2612,6 +2710,7 @@ function publishWebControllerState() {
   selectedSlides:preview?slides(preview).slice(0,200).map((text)=>({text})):[],
   selectedSongBody:preview?.type==='song'?preview.body||'':'',selectedSongStyle:preview?.type==='song'?getLyricsStyle(preview):{},
   onlineResults:onlineResults.slice(0,40),onlineStatus:$('#onlineStatus')?.textContent||'',onlinePreview:loadedOnlineHymn?{title:loadedOnlineHymn.title,artist:loadedOnlineHymn.artist,body:loadedOnlineHymn.body,source:loadedOnlineHymn.source}:null,
+  scriptureControls:(liveItem?.type==='scripture'?liveItem:preview?.type==='scripture'?preview:null)?{available:true,id:(liveItem?.type==='scripture'?liveItem:preview).id,reference:(liveItem?.type==='scripture'?liveItem:preview).reference||'',title:(liveItem?.type==='scripture'?liveItem:preview).title||'Scripture passage',translation:(liveItem?.type==='scripture'?liveItem:preview).translation||'',versionIds:(liveItem?.type==='scripture'?liveItem:preview).versionIds||[],isLive:liveItem?.type==='scripture'&&!liveBlank&&!liveCleared}: {available:false},
   liveTitle:liveItem?.title||'',liveIndex,liveSlideCount:liveItem?slides(liveItem).length:0,liveBlank,livePreview:controllerPreviewDataUrl,
   items:data.items.map(item=>({id:item.id,title:item.title,type:item.type,slideCount:slides(item).length})),
   service:data.service,outputMode:data.outputMode,lines:data.lyricsLinesPerSlide,ndiActive
@@ -2641,7 +2740,12 @@ async function moveLiveSlide(direction){
 const handleControllerCommand = async (command) => {
  try{
   if(typeof command==='object'&&command){
-   if(command.type==='settings'){
+   if(command.type==='scripture-navigation'){
+    window.dispatchEvent(new CustomEvent('churchflow:operator-scripture-navigation',{detail:{direction:command.direction===-1?-1:1}}));
+   }else if(command.type==='scripture-open'){
+    const item=liveItem?.type==='scripture'?liveItem:current()?.type==='scripture'?current():null;
+    if(item)window.dispatchEvent(new CustomEvent('churchflow:operator-scripture-load',{detail:item}));
+   }else if(command.type==='settings'){
     data.outputMode=command.outputMode==='lower-third'?'lower-third':'full';data.lyricsLinesPerSlide=Math.max(1,Math.min(8,Number(command.lines)||2));
     $('#outputMode').value=data.outputMode;$('#lyricsLinesPerSlide').value=String(data.lyricsLinesPerSlide);
     if(current())slideIndex=Math.min(slideIndex,slides(current()).length-1);if(liveItem)liveIndex=Math.min(liveIndex,slides(liveItem).length-1);

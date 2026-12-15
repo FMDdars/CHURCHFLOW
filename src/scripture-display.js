@@ -270,13 +270,19 @@
     if (/non.?commercial|no.?derivatives|cc by-nc|cc by-nd|all rights reserved/.test(license)) return false;
     return license === 'public domain' || /^cc0(?:\s|$)/.test(license) || /^cc by(?:-sa)?(?:\s|$)/.test(license) || /^creative commons attribution(?:-sharealike)?/.test(license);
   }
+  const unsuitableBackgroundSubject = /\b(nude|nudity|erotic|porn|adult|occult|witchcraft|satanic|demon|horror|gore|blood|torture|flagellation|crucifixion|execution|warfare|weapon|casino|nightclub|alcohol|smoking|vape|gambling|carrying the cross|way to calvary|passion of christ|crown of thorns|scourging|martyrdom|wounds)\b/i;
+  const suitableBackgroundSubject = /\b(bible|scripture|church|cathedral|stained glass|cross|christ|jesus|resurrection|empty tomb|nativity|manger|shepherd|lamb|dove|holy spirit|creation|sunrise|sunset|mountain|landscape|nature|forest|ocean|sea|river|water|sky|cloud|star|light|worship|prayer|peace|hope|grace|flower|garden|field|tree|olive|heaven|angel|golden|abstract|background|texture|scenic|calm|serene)\b/i;
+  function isSuitableBackground(title, description, artist) {
+    const subject=[title,description,artist].map(value=>stripHtml(value||'')).join(' ');
+    return Boolean(suitableBackgroundSubject.test(subject) && !unsuitableBackgroundSubject.test(subject));
+  }
   async function searchBackgrounds() {
     const term=backgroundQuery.value.trim();
     if(term.length<2||backgroundSearchBusy)return;
     backgroundSearchBusy=true; backgroundSearchButton.disabled=true;
-    backgroundStatus.textContent='Finding Christ-centred, reusable Scripture backgrounds…'; backgroundResults.replaceChildren();
+    backgroundStatus.textContent='Finding reverent, church-appropriate backgrounds…'; backgroundResults.replaceChildren();
     try {
-      const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'40',gsrsort:'relevance',gsrsearch:term,prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'LicenseShortName|LicenseUrl|Artist|Credit'});
+      const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'40',gsrsort:'relevance',gsrsearch:term,prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'LicenseShortName|LicenseUrl|Artist|Credit|ImageDescription'});
       const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{headers:{Accept:'application/json'}});
       if(!response.ok)throw new Error('The media catalogue returned HTTP '+response.status+'.');
       const payload=await response.json();
@@ -299,11 +305,13 @@
         if(size>250*1024*1024)return null;
         const title=String(page.title||'').replace(/^File:/,'');
         const artist=stripHtml(meta.Artist?.value||meta.Credit?.value||'');
+        const description=stripHtml(meta.ImageDescription?.value||'');
+        if(!isSuitableBackground(title,description,artist))return null;
         const sourcePage='https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title||'').replace(/ /g,'_'));
         return {name:title,url,thumb:info.thumburl||url,type,license,licenseUrl:stripHtml(meta.LicenseUrl?.value||''),attribution:artist,sourcePage,size};
       }).filter(Boolean);
       renderBackgroundResults(assets);
-      backgroundStatus.textContent=assets.length?assets.length+' reusable '+(kind==='all'?'images and videos':kind+'s')+' found for “'+term+'”. Choose Preview or Use background.':'No matching reusable media was found for “'+term+'”. Try another Gospel collection or broaden the search.';
+      backgroundStatus.textContent=assets.length?assets.length+' church-appropriate, reusable '+(kind==='all'?'images and videos':kind+'s')+' found for “'+term+'”. Choose Preview or Use background.':'No suitable reusable media was found for “'+term+'”. Try one of the Scripture & worship collections.';
     } catch(error) {
       backgroundStatus.textContent=error.message||'Could not search the media catalogue.';
     } finally {backgroundSearchBusy=false;backgroundSearchButton.disabled=false;}
@@ -347,11 +355,11 @@
       button.disabled=false;button.textContent='Try again';
     }
   }
-  async function loadOperatorItem(item) {
+  async function loadOperatorItem(item, openDialog = true) {
     if(!item||item.type!=='scripture')return;
     pendingOperatorItem=item;
     currentServiceItemId=String(item.id||'');
-    dialog.showModal();
+    if(openDialog&&!dialog.open)dialog.showModal();
     if(!catalogue.length)await loadCatalogue();
     if(!catalogue.length)return;
     const ids=Array.isArray(item.versionIds)?item.versionIds:[];
@@ -397,7 +405,8 @@
     }));
     backgroundQuery?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchBackgrounds();}});
     window.addEventListener('churchflow:operator-scripture-navigation',event=>{const direction=Number(event.detail?.direction);if(direction===-1||direction===1)moveVerse(direction);});
-    window.addEventListener('churchflow:operator-scripture-load',event=>{if(event.detail)loadOperatorItem(event.detail);});
+    window.addEventListener('churchflow:operator-scripture-context',event=>{if(event.detail)loadOperatorItem(event.detail,false);});
+    window.addEventListener('churchflow:operator-scripture-load',event=>{if(event.detail)loadOperatorItem(event.detail,true);});
     [primary,compare2,compare3,count].forEach(el=>el?.addEventListener('change',()=>{updateControls();if(selectedReference)loadReference(selectedReference);}));
     versionSearches.forEach((input,index)=>input?.addEventListener('input',()=>{
       const selects=[primary,compare2,compare3];
