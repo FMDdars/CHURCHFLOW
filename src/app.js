@@ -844,7 +844,7 @@ window.setInterval(refreshCommandCentre, 2500);
 
 $('#scriptureOperatorPrevious')?.addEventListener('click', () => window.dispatchEvent(new CustomEvent('churchflow:operator-scripture-navigation',{detail:{direction:-1}})));
 $('#scriptureOperatorNext')?.addEventListener('click', () => window.dispatchEvent(new CustomEvent('churchflow:operator-scripture-navigation',{detail:{direction:1}})));
-$('#scriptureOperatorStudio')?.addEventListener('click', () => $('#openScriptureDisplay')?.click());
+$('#scriptureOperatorStudio')?.addEventListener('click', () => window.dispatchEvent(new CustomEvent('churchflow:operator-scripture-load',{detail:liveItem?.type==='scripture'?liveItem:current()?.type==='scripture'?current():null})));
 
 function render() {
   renderLibrary(); renderService();
@@ -1196,7 +1196,7 @@ function stopBackgroundFramePump(){
  backgroundVideoFrameCallback=null;backgroundFrameSource=null;
 }
 function startBackgroundRefreshLoop(){
- const activeBackground=getActiveBackground();
+ const activeBackground=liveItem?.type==='scripture'&&liveItem.background?.url?liveItem.background:getActiveBackground();
  const video=$('#backgroundVideo'),videoUrl=activeBackground?.type==='video'?activeBackground.url:'';
  const cameraOverlay=Boolean(cameraStream&&data.camera?.overlay);
  const directVideo=Boolean(liveItem?.type==='media'&&liveItem.mediaType==='video');
@@ -1919,7 +1919,7 @@ window.addEventListener('churchflow:add-scripture-to-service', (event) => {
   const passage = event.detail;
   if (!passage || typeof passage.title !== 'string' || typeof passage.body !== 'string' || !passage.body.trim()) return;
   const id = typeof passage.id === 'string' && /^scripture-[a-z0-9-]{8,80}$/i.test(passage.id) ? passage.id : 'scripture-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-  data.items.push({ id, type: 'scripture', title: passage.title.slice(0, 160), body: passage.body.slice(0, 20000), translation: String(passage.translation || '').slice(0, 80), reference: String(passage.reference || '').slice(0, 120), source: String(passage.source || 'Imported local Bible file').slice(0, 160) });
+  data.items.push({ id, type: 'scripture', title: passage.title.slice(0, 160), body: passage.body.slice(0, 20000), translation: String(passage.translation || '').slice(0, 80), reference: String(passage.reference || '').slice(0, 120), source: String(passage.source || 'ChurchFlow online Bible versions').slice(0, 160), versionIds: Array.isArray(passage.versionIds) ? passage.versionIds.slice(0,3).map((value)=>String(value).slice(0,32)) : [] });
   data.service.push(id);
   selected = id; slideIndex = 0; tab = 'songs';
   document.querySelectorAll('.tab').forEach((b
@@ -1931,6 +1931,7 @@ window.addEventListener('churchflow:update-scripture-item', (event) => {
   if (typeof update.reference === 'string') item.reference = update.reference.slice(0, 120);
   if (typeof update.title === 'string') item.title = update.title.slice(0, 160);
   if (typeof update.translation === 'string') item.translation = update.translation.slice(0, 80);
+  if (Array.isArray(update.versionIds)) item.versionIds = update.versionIds.slice(0,3).map((value)=>String(value).slice(0,32));
   selected = item.id;
   slideIndex = 0;
   if (liveItem?.id === item.id) { liveItem = item; liveIndex = 0; }
