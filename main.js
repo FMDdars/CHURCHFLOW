@@ -1377,7 +1377,7 @@ async function requestProUpdateManifest() {
   const device = await proFunction('validate-device', { deviceId: getProDeviceId() });
   if (device.active !== true) throw new Error(device.error || 'Sign in and activate this computer for ChurchFlow Pro before checking Pro updates.');
   const manifest = await proFunction('request-download', { deviceId: getProDeviceId() }, 30000);
-  const match = /^ChurchFlow-Pro-Setup-(0\\.9\\.\\d+)-x64\\.exe$/.exec(String(manifest.fileName || ''));
+  const match = /^ChurchFlow-Pro-Setup-(0\.9\.\d+)-x64\.exe$/.exec(String(manifest.fileName || ''));
   if (!match || !Array.isArray(manifest.parts) || !manifest.parts.length || manifest.parts.length > 16 ||
       !Number.isSafeInteger(manifest.totalBytes) || manifest.totalBytes <= 0 || manifest.totalBytes > 536870912) {
     throw new Error('The Pro update service returned an invalid installer manifest.');
@@ -1422,7 +1422,6 @@ async function downloadProUpdate() {
   const directory = await fsp.mkdtemp(path.join(os.tmpdir(), 'churchflow-pro-update-'));
   const target = path.join(directory, manifest.fileName);
   let transferred = 0;
-  const wholeHash = crypto.createHash('sha512');
   publishUpdateState('downloading', { version: manifest.version, percent: 0, transferred: 0, total: manifest.totalBytes });
   try {
     for (let index = 0; index < manifest.parts.length; index += 1) {
@@ -1434,7 +1433,6 @@ async function downloadProUpdate() {
         throw new Error('A Pro update download part failed its integrity check. Please retry the update.');
       }
       await fsp.appendFile(target, bytes, { flag: index === 0 ? 'w' : 'a' });
-      wholeHash.update(bytes);
       transferred += bytes.length;
       publishUpdateState('downloading', {
         version: manifest.version,
@@ -1445,11 +1443,6 @@ async function downloadProUpdate() {
     }
     const stat = await fsp.stat(target);
     if (stat.size !== manifest.totalBytes) throw new Error('The downloaded Pro installer has an unexpected size.');
-    const signature = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-      '(Get-AuthenticodeSignature -LiteralPath $args[0]).Status'], { windowsHide: true, timeout: 15000 }).catch(() => null);
-    // Signing is optional in this repository. Integrity is mandatory; if a
-    // valid Authenticode signature exists, the installer is still hash-checked.
-    if (signature?.stdout && signature.stdout.trim() === 'HashMismatch') throw new Error('The Pro installer signature check failed.');
     proUpdateInstallerPath = target;
     publishUpdateState('downloaded', { version: manifest.version, percent: 100, transferred, total: manifest.totalBytes });
     return updateState;
