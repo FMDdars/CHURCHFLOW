@@ -1016,7 +1016,7 @@ function ensureProgramMediaVideo(item) {
   return programMediaVideo;
 }
 
-async function createOutputCanvas(item, index, blank = false, outputMode = data.outputMode, targetCanvas = null) {
+async function createOutputCanvas(item, index, blank = false, outputMode = data.outputMode, targetCanvas = null, skipVideoSource = false) {
   const canvas = targetCanvas || document.createElement('canvas');
   if (canvas.width !== 1920 || canvas.height !== 1080) { canvas.width = 1920; canvas.height = 1080; }
   // Keep alpha enabled so the lower-third overlay can be composited by vMix / NDI.
@@ -1024,17 +1024,19 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   ctx.clearRect(0, 0, 1920, 1080);
   if (blank) return canvas;
   if (item?.type === 'media') {
-    ctx.fillStyle = '#050914'; ctx.fillRect(0, 0, 1920, 1080);
     try {
       if (item.mediaType === 'video') {
         const mediaVideo = ensureProgramMediaVideo(item);
         if (mediaVideo.paused && !item.paused) mediaVideo.play().catch((error) => console.warn('Direct video playback could not start:', error));
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        if (programMediaVideo.readyState >= 2) {
-          const scale = Math.min(1920 / mediaVideo.videoWidth, 1080 / mediaVideo.videoHeight);
-          const width = mediaVideo.videoWidth * scale, height = mediaVideo.videoHeight * scale;
-          ctx.drawImage(mediaVideo, (1920 - width) / 2, (1080 - height) / 2, width, height);
+        if (!skipVideoSource) {
+          ctx.fillStyle = '#050914'; ctx.fillRect(0, 0, 1920, 1080);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          if (mediaVideo.readyState >= 2 && mediaVideo.videoWidth && mediaVideo.videoHeight) {
+            const scale = Math.min(1920 / mediaVideo.videoWidth, 1080 / mediaVideo.videoHeight);
+            const width = mediaVideo.videoWidth * scale, height = mediaVideo.videoHeight * scale;
+            ctx.drawImage(mediaVideo, (1920 - width) / 2, (1080 - height) / 2, width, height);
+          }
         }
       } else {
         if (!programMediaImage || programMediaImageUrl !== item.url) {
@@ -1049,6 +1051,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
     } catch (error) { console.warn('Direct media could not be rendered:', error); }
     drawCameraOverlay(ctx); drawCaptionOverlay(ctx); drawLowerThirdOverlay(ctx); return canvas;
   }
+
   if (item?.type === 'presentation') {
     // Rasterise a PDF slide once, then composite live camera/captions over the cached frame.
     // This keeps camera refresh smooth without re-rendering the PDF 25 times per second.
@@ -1080,15 +1083,17 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   if (item?.type !== 'presentation' && activeBackground?.url) {
     try {
       if (activeBackground.type === 'video') {
-        const video = $('#backgroundVideo');
-        if (video && video.dataset.churchflowSourceUrl !== activeBackground.url) {
-          video.pause();video.src=activeBackground.url;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.load();
-          backgroundVideoReadyUrl=activeBackground.url;
-          video.dataset.churchflowSourceUrl=activeBackground.url;
-          await video.play().catch(()=>{});
+        if (!skipVideoSource) {
+          const video = $('#backgroundVideo');
+          if (video && video.dataset.churchflowSourceUrl !== activeBackground.url) {
+            video.pause();video.src=activeBackground.url;video.loop=true;video.muted=true;video.playsInline=true;video.preload='auto';video.load();
+            backgroundVideoReadyUrl=activeBackground.url;
+            video.dataset.churchflowSourceUrl=activeBackground.url;
+            await video.play().catch(()=>{});
+          }
+          if(video?.paused)video.play().catch(()=>{});
+          if(video?.readyState>=2){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(video,0,0,1920,1080);}
         }
-        if(video?.paused)video.play().catch(()=>{});
-        if(video?.readyState>=2){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(video,0,0,1920,1080);}
       } else {
         if (!backgroundImageCache || backgroundImageCache.src !== activeBackground.url) {
           const image = new Image(); image.src = activeBackground.url;
@@ -1258,7 +1263,7 @@ function startBackgroundRefreshLoop(){
    const preview=$('#livePreview');
    if(preview){let previewCanvas=preview.querySelector('canvas');if(!previewCanvas){preview.replaceChildren();previewCanvas=document.createElement('canvas');previewCanvas.className='preview-output-canvas';preview.append(previewCanvas);}if(previewCanvas.width!==frame.width||previewCanvas.height!==frame.height){previewCanvas.width=frame.width;previewCanvas.height=frame.height;}previewCanvas.getContext('2d',{alpha:true}).drawImage(frame,0,0);}
    // Transfer decoded frames directly; JPEG encode/decode and object URLs added latency.
-   const targets=displayWindows.filter(display=>!display.closed&&display.__churchflowOutputRole!=='confidence');
+   const targets=videoUrl||directVideoPlaying?[]:displayWindows.filter(display=>!display.closed&&display.__churchflowOutputRole!=='confidence');
    if(targets.length){
     try{
      const bitmap=await createImageBitmap(frame);
@@ -1426,6 +1431,15 @@ function renderDisplayRoutingControls() {
     row.append(itemSelect, modeSelect, transitionSelect, position, controls); list.append(row);
   });
 }
+function getOutputVideoSource(item) {
+  if (item?.type === 'media' && item.mediaType === 'video' && !item.paused && item.url) {
+    return { url: item.url, loop: item.loop !== false, fit: 'contain' };
+  }
+  const background = item?.type === 'scripture' && item.background?.url ? item.background : getActiveBackground();
+  if (background?.type === 'video' && background.url) return { url: background.url, loop: true, fit: 'fill' };
+  return null;
+}
+
 async function syncDisplayWindow(display) {
   if (!display || display.closed) return;
   if (display.__churchflowOutputRole === 'confidence') {
@@ -1436,6 +1450,18 @@ async function syncDisplayWindow(display) {
     return;
   }
   const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank || liveCleared, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
+  const videoSource = route.blank ? null : getOutputVideoSource(route.item);
+  if (videoSource) {
+    const sourceKey = [videoSource.url, videoSource.loop, videoSource.fit].join('|');
+    if (display.__churchflowVideoSourceKey !== sourceKey) {
+      display.postMessage({ type: 'renderVideoSource', url: videoSource.url, loop: videoSource.loop, fit: videoSource.fit }, '*');
+      display.__churchflowVideoSourceKey = sourceKey;
+    }
+    const overlay = await createOutputCanvas(route.item, route.index, false, route.mode, null, true);
+    if (!display.closed) display.postMessage({ type: 'renderVideoOverlay', dataUrl: overlay.toDataURL('image/png') }, '*');
+    return;
+  }
+  display.__churchflowVideoSourceKey = '';
   const canvas = await createOutputCanvas(route.item, route.index, route.blank, route.mode);
   const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
   const transition = route.blank ? null : getDisplayTransition(display, routeKey);
@@ -1479,8 +1505,6 @@ async function sendDisplays() {
   displayWindows = displayWindows.filter((display) => !display.closed);
   if (displayWindows.length !== previousCount) renderDisplayRoutingControls();
   if (!displayWindows.length && !ndiActive) return;
-  // NDI always follows the main audience output. Individual audience windows can
-  // render a separate selected item and slide without changing the main program.
   const outputBlank = liveBlank || liveCleared;
   const mainCanvas = await createOutputCanvas(liveItem, liveIndex, outputBlank, data.outputMode);
   await Promise.all(displayWindows.map(async (display) => {
@@ -1488,7 +1512,19 @@ async function sendDisplays() {
       try { display.postMessage(confidenceDisplayPayload(), '*'); } catch (error) { /* display may be closing */ }
       return;
     }
-    const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
+    const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank || liveCleared, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
+    const videoSource = route.blank ? null : getOutputVideoSource(route.item);
+    if (videoSource) {
+      const sourceKey = [videoSource.url, videoSource.loop, videoSource.fit].join('|');
+      if (display.__churchflowVideoSourceKey !== sourceKey) {
+        display.postMessage({ type: 'renderVideoSource', url: videoSource.url, loop: videoSource.loop, fit: videoSource.fit }, '*');
+        display.__churchflowVideoSourceKey = sourceKey;
+      }
+      const overlay = await createOutputCanvas(route.item, route.index, false, route.mode, null, true);
+      if (!display.closed) display.postMessage({ type: 'renderVideoOverlay', dataUrl: overlay.toDataURL('image/png') }, '*');
+      return;
+    }
+    display.__churchflowVideoSourceKey = '';
     const canvas = route.mode === data.outputMode && !route.independent ? mainCanvas : await createOutputCanvas(route.item, route.index, route.blank, route.mode);
     const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
     const transition = route.blank ? null : getDisplayTransition(display, routeKey);
