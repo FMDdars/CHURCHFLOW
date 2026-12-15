@@ -44,7 +44,7 @@ assert.match(ui, /Execute and validate before showing any success-oriented propo
 assert.match(ui, /No success is being reported/);
 
 assert.match(server, /claude-haiku-5-5/);
-assert.match(server, /body: JSON\\.stringify\\(\\{ model, max_tokens: 1400, system,/);
+assert.ok(server.includes('body: JSON.stringify({ model, max_tokens: 1400, system,'), 'Claude Haiku 5.5 requests must omit removed sampling parameters');
 assert.match(server, /safeProviderCategory/);
 assert.match(server, /safeTransportCategory/);
 assert.match(server, /spend_limit/);
