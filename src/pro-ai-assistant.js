@@ -37,7 +37,7 @@
     if (actionMode && !window.churchflowAiOperator?.getContext) { status('The app action bridge is unavailable. Update ChurchFlow and try again.', true); return; }
     const approved = window.confirm(actionMode
       ? (operator ? 'Send your request and current library/service titles to ChurchFlow AI? It will propose actions only; nothing changes until you review and confirm.' : 'Send your slide brief and selected slide context to ChurchFlow AI Slide Designer? It will propose editable slide changes only; nothing changes until you review and confirm.')
-      : 'Send this request to ChurchFlow\'s secure AI service? The text is processed by a configured AI provider. Do not submit confidential or sensitive information unless your church has approved that use.');
+      : "Send this request to ChurchFlow's secure AI service? The text is processed by a configured AI provider. Do not submit confidential or sensitive information unless your church has approved that use.");
     if (!approved) { status('AI request cancelled. No request was sent.'); return; }
     busy = true; studio?.classList.add('is-thinking'); studio?.classList.remove('has-response'); resultNode.textContent = ''; update(); status('ChurchFlow AI is preparing your response…');
     try {
