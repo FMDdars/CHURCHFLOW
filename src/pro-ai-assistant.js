@@ -66,7 +66,7 @@
     } catch (error) { status(error.message || 'The AI request failed.', true); }
     finally { busy = false; studio?.classList.remove('is-thinking'); update(); }
   });
-  document.addEventListener('churchflow:ai-undo-invalidated', () => {
+  window.addEventListener('churchflow:ai-undo-invalidated', () => {
     if (undoButton) undoButton.hidden = true;
     status('Undo expired because the presentation changed after the AI task.');
   });
