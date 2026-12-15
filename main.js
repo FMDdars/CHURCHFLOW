@@ -903,9 +903,9 @@ async function requireProAiAccess(feature) {
 }
 ipcMain.handle('churchflow:pro-ai-run', async (_event, request) => {
   const action = String(request?.action || '');
-  const featureByAction = { slides: 'ai-slide-designer', scripture: 'scripture-assistant', song: 'song-assistant' };
+  const featureByAction = { slides: 'ai-slide-designer', scripture: 'scripture-assistant', song: 'song-assistant', operator: 'command-centre' };
   const feature = featureByAction[action];
-  if (!feature) throw new Error('Choose a supported ChurchFlow AI assistant.');
+  if (!feature) throw new Error('Choose a supported ChurchFlow AI mode.');
   await requireProAiAccess(feature);
   const context = String(request?.context || '').trim();
   if (context.length < 8 || context.length > 12000) throw new Error('Enter between 8 and 12,000 characters of context.');
