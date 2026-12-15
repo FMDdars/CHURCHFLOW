@@ -32,6 +32,7 @@
   let busy = false;
   let currentServiceItemId = '';
   let backgroundSearchBusy = false;
+  let pendingOperatorItem = null;
 
   async function request(payload) {
     const response = await fetch(API, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
@@ -152,7 +153,7 @@
       loadedPassages = responses;
       if (currentServiceItemId) {
         const body = responses.map(item => item.reference + ' · ' + item.version + '\\n' + item.text + (item.copyright ? '\\n' + item.copyright : '')).join('\\n\\n──────────\\n\\n');
-        window.dispatchEvent(new CustomEvent('churchflow:update-scripture-item',{detail:{id:currentServiceItemId,reference:responses[0].reference,title:responses[0].reference+' · '+responses.map(item=>item.version).join(' / '),translation:responses.map(item=>item.version).join(' / '),body}}));
+        window.dispatchEvent(new CustomEvent('churchflow:update-scripture-item',{detail:{id:currentServiceItemId,reference:responses[0].reference,title:responses[0].reference+' · '+responses.map(item=>item.version).join(' / '),translation:responses.map(item=>item.version).join(' / '),versionIds:selectedVersions().map(item=>item.id),body}}));
       }
       renderPassages(responses);
       currentReference.textContent = responses[0].reference;
@@ -301,6 +302,27 @@
       button.disabled=false;button.textContent='Try again';
     }
   }
+  async function loadOperatorItem(item) {
+    if(!item||item.type!=='scripture')return;
+    pendingOperatorItem=item;
+    currentServiceItemId=String(item.id||'');
+    dialog.showModal();
+    if(!catalogue.length)await loadCatalogue();
+    if(!catalogue.length)return;
+    const ids=Array.isArray(item.versionIds)?item.versionIds:[];
+    if(ids.length){
+      primary.value=ids[0]||'';
+      count.value=String(Math.min(3,Math.max(1,ids.length)));
+      compare2.value=ids[1]||'';
+      compare3.value=ids[2]||'';
+    } else {
+      const names=String(item.translation||'').split(/\\s*\/\\s*/);
+      const matched=names.map(name=>catalogue.find(entry=>(entry.nameLocal||entry.name||'').toLowerCase()===name.toLowerCase()||(entry.abbreviation||'').toLowerCase()===name.toLowerCase())).filter(Boolean);
+      if(matched.length){primary.value=matched[0].id;count.value=String(Math.min(3,matched.length));compare2.value=matched[1]?.id||'';compare3.value=matched[2]?.id||'';}
+    }
+    if(item.reference){selectedReference=String(item.reference);query.value=selectedReference;updateControls();await loadReference(selectedReference);}
+    else {status.textContent='This Scripture item has no saved reference. Enter a Bible reference to continue verse navigation.';updateControls();}
+  }
   function addToService() {
     if (!loadedPassages.length || add.disabled) return;
     const reference=loadedPassages[0].reference;
@@ -310,7 +332,7 @@
     const versions=loadedPassages.map(item=>item.version);
     window.dispatchEvent(new CustomEvent('churchflow:add-scripture-to-service',{detail:{
       id,title:reference+' · '+versions.join(' / '),reference,translation:versions.join(' / '),body,
-      source:'ChurchFlow online Bible versions',versions
+      source:'ChurchFlow online Bible versions',versions,versionIds:selectedVersions().map(item=>item.id)
     }}));
     status.textContent=reference+' added to the service order.';
     dialog.close();
@@ -323,6 +345,7 @@
     backgroundSearchButton?.addEventListener('click',searchBackgrounds);
     backgroundQuery?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchBackgrounds();}});
     window.addEventListener('churchflow:operator-scripture-navigation',event=>{const direction=Number(event.detail?.direction);if(direction===-1||direction===1)moveVerse(direction);});
+    window.addEventListener('churchflow:operator-scripture-load',event=>{if(event.detail)loadOperatorItem(event.detail);});
     [primary,compare2,compare3,count].forEach(el=>el?.addEventListener('change',()=>{updateControls();if(selectedReference)loadReference(selectedReference);}));
     versionSearches.forEach((input,index)=>input?.addEventListener('input',()=>{
       const selects=[primary,compare2,compare3];
