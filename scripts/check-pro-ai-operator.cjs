@@ -20,4 +20,9 @@ assert.match(ui, /window\.churchflowAiOperator\.execute\(plan\.actions\)/);
 assert.match(ui, /window\.churchflowAiOperator\?\.undo\(\)/);
 assert.match(html, /value="operator"/);
 assert.match(html, /id="proAiUndo"/);
+
+assert.match(app, /applyingOperatorChanges\s*=\s*false/);
+assert.match(app, /churchflow:data-saved[\s\S]*?ai-undo-invalidated/);
+assert.match(app, /if \(selected && !data\.items\.some/);
+assert.match(ui, /churchflow:ai-undo-invalidated/);
 console.log('ChurchFlow AI Operator static checks passed.');
