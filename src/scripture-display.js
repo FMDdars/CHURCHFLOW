@@ -276,66 +276,91 @@
     const subject=[title,description,artist].map(value=>stripHtml(value||'')).join(' ');
     return Boolean(suitableBackgroundSubject.test(subject) && !unsuitableBackgroundSubject.test(subject));
   }
+  async function fetchBackgroundAssets(term, requestedKind) {
+    const searchTerm = requestedKind === 'image' ? term + ' filetype:bitmap' : requestedKind === 'video' ? term + ' filetype:video' : term;
+    const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'50',gsrsort:'relevance',gsrsearch:searchTerm,prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'LicenseShortName|LicenseUrl|Artist|Credit|ImageDescription'});
+    const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{headers:{Accept:'application/json'}});
+    if(!response.ok)throw new Error('The media catalogue returned HTTP '+response.status+'.');
+    const payload=await response.json();
+    return Object.values(payload.query?.pages||{}).map(page=>{
+      const info=page.imageinfo?.[0]; if(!info)return null;
+      const mime=String(info.mime||'');
+      const type=mime.startsWith('video/')?'video':mime.startsWith('image/')?'image':'';
+      if(!type||(requestedKind!=='all'&&requestedKind!==type))return null;
+      const meta=info.extmetadata||{};
+      const license=stripHtml(meta.LicenseShortName?.value||'');
+      if(!allowedLicense(license))return null;
+      const url=String(info.url||'');
+      if(!url.startsWith('https://upload.wikimedia.org/wikipedia/commons/'))return null;
+      const extension=url.split('?')[0].split('.').pop().toLowerCase();
+      if(type==='video'&&!['mp4','webm','ogv'].includes(extension))return null;
+      if(type==='image'&&!['jpg','jpeg','png','webp'].includes(extension))return null;
+      const size=Number(info.size||0);
+      if(size>250*1024*1024)return null;
+      const title=String(page.title||'').replace(/^File:/,'');
+      const artist=stripHtml(meta.Artist?.value||meta.Credit?.value||'');
+      const description=stripHtml(meta.ImageDescription?.value||'');
+      if(!isSuitableBackground(title,description,artist))return null;
+      const sourcePage='https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title||'').replace(/ /g,'_'));
+      return {name:title,url,thumb:info.thumburl||url,type,license,licenseUrl:stripHtml(meta.LicenseUrl?.value||''),attribution:artist,sourcePage,size};
+    }).filter(Boolean);
+  }
   async function searchBackgrounds() {
     const term=backgroundQuery.value.trim();
     if(term.length<2||backgroundSearchBusy)return;
     backgroundSearchBusy=true; backgroundSearchButton.disabled=true;
-    backgroundStatus.textContent='Finding reverent, church-appropriate backgrounds…'; backgroundResults.replaceChildren();
+    backgroundStatus.textContent='Finding licensed images and videos for this collection…'; backgroundResults.replaceChildren();
     try {
-      const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'40',gsrsort:'relevance',gsrsearch:term,prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'LicenseShortName|LicenseUrl|Artist|Credit|ImageDescription'});
-      const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{headers:{Accept:'application/json'}});
-      if(!response.ok)throw new Error('The media catalogue returned HTTP '+response.status+'.');
-      const payload=await response.json();
-      const pages=Object.values(payload.query?.pages||{});
       const kind=backgroundKind.value;
-      const assets=pages.map(page=>{
-        const info=page.imageinfo?.[0]; if(!info)return null;
-        const mime=String(info.mime||'');
-        const type=mime.startsWith('video/')?'video':mime.startsWith('image/')?'image':'';
-        if(!type||(kind!=='all'&&kind!==type))return null;
-        const meta=info.extmetadata||{};
-        const license=stripHtml(meta.LicenseShortName?.value||'');
-        if(!allowedLicense(license))return null;
-        const url=String(info.url||'');
-        if(!url.startsWith('https://upload.wikimedia.org/wikipedia/commons/'))return null;
-        const extension=url.split('?')[0].split('.').pop().toLowerCase();
-        if(type==='video'&&!['mp4','webm','ogv'].includes(extension))return null;
-        if(type==='image'&&!['jpg','jpeg','png','webp'].includes(extension))return null;
-        const size=Number(info.size||0);
-        if(size>250*1024*1024)return null;
-        const title=String(page.title||'').replace(/^File:/,'');
-        const artist=stripHtml(meta.Artist?.value||meta.Credit?.value||'');
-        const description=stripHtml(meta.ImageDescription?.value||'');
-        if(!isSuitableBackground(title,description,artist))return null;
-        const sourcePage='https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title||'').replace(/ /g,'_'));
-        return {name:title,url,thumb:info.thumburl||url,type,license,licenseUrl:stripHtml(meta.LicenseUrl?.value||''),attribution:artist,sourcePage,size};
-      }).filter(Boolean);
-      renderBackgroundResults(assets);
-      backgroundStatus.textContent=assets.length?assets.length+' church-appropriate, reusable '+(kind==='all'?'images and videos':kind+'s')+' found for “'+term+'”. Choose Preview or Use background.':'No suitable reusable media was found for “'+term+'”. Try one of the Scripture & worship collections.';
+      const assets=kind==='all'
+        ? (await Promise.all([fetchBackgroundAssets(term,'image'),fetchBackgroundAssets(term,'video')])).flat()
+        : await fetchBackgroundAssets(term,kind);
+      const unique=[...new Map(assets.map(asset=>[asset.url,asset])).values()];
+      renderBackgroundResults(unique);
+      if(kind==='all') {
+        const images=unique.filter(asset=>asset.type==='image').length;
+        const videos=unique.filter(asset=>asset.type==='video').length;
+        const complete=images>=2&&videos>=2;
+        backgroundStatus.textContent=complete
+          ? 'Collection ready: '+images+' reusable images and '+videos+' reusable videos found for “'+term+'”.'
+          : 'Collection incomplete for “'+term+'”: '+images+'/2 images and '+videos+'/2 videos found. Try another search phrase; ChurchFlow will not count an item unless its reuse licence and attribution are verified.';
+      } else {
+        backgroundStatus.textContent=unique.length?unique.length+' church-appropriate, reusable '+kind+(unique.length===1?'':'s')+' found for “'+term+'”. Choose Preview or Use background.':'No suitable reusable media was found for “'+term+'”. Try another search phrase or choose a Scripture & worship collection.';
+      }
     } catch(error) {
       backgroundStatus.textContent=error.message||'Could not search the media catalogue.';
     } finally {backgroundSearchBusy=false;backgroundSearchButton.disabled=false;}
   }
   function renderBackgroundResults(assets) {
     backgroundResults.replaceChildren();
-    assets.forEach(asset=>{
-      const card=document.createElement('article');card.className='scripture-background-result';
-      const media=document.createElement('img');media.className='scripture-background-result-media';media.src=asset.thumb;media.alt=asset.name;media.loading='lazy';
-      const content=document.createElement('div');content.className='scripture-background-result-content';
-      const title=document.createElement('strong');title.className='scripture-background-result-title';title.textContent=asset.name;
-      const meta=document.createElement('span');meta.className='scripture-background-result-meta';meta.textContent=[asset.type.toUpperCase(),asset.license,asset.attribution].filter(Boolean).join(' · ');
-      const actions=document.createElement('div');actions.className='scripture-background-result-actions';
-      const previewButton=document.createElement('button');previewButton.type='button';previewButton.className='btn btn-subtle';previewButton.textContent='Preview';
-      previewButton.addEventListener('click',()=>{
-        const existing=card.querySelector('video');
-        if(existing){existing.remove();media.hidden=false;previewButton.textContent='Preview';return;}
-        if(asset.type==='video'){
-          media.hidden=true;const video=document.createElement('video');video.className='scripture-background-result-preview';video.src=asset.url;video.muted=true;video.loop=true;video.autoplay=true;video.playsInline=true;video.controls=true;card.insertBefore(video,content);previewButton.textContent='Hide preview';
-        } else {media.hidden=false;previewButton.textContent='Image preview';backgroundStatus.textContent=asset.name+' is previewed in the result card. Choose Use background to apply it.';}
+    const groups=[{type:'image',title:'Images'},{type:'video',title:'Videos'}];
+    groups.forEach(group=>{
+      const items=assets.filter(asset=>asset.type===group.type);
+      if(!items.length)return;
+      const section=document.createElement('section');section.className='scripture-background-media-group';
+      const heading=document.createElement('h4');heading.className='scripture-background-media-heading';
+      heading.textContent=group.title+' ('+items.length+')';section.append(heading);
+      const grid=document.createElement('div');grid.className='scripture-background-media-grid';
+      items.forEach(asset=>{
+        const card=document.createElement('article');card.className='scripture-background-result';
+        const media=document.createElement('img');media.className='scripture-background-result-media';media.src=asset.thumb;media.alt=asset.name;media.loading='lazy';
+        const content=document.createElement('div');content.className='scripture-background-result-content';
+        const title=document.createElement('strong');title.className='scripture-background-result-title';title.textContent=asset.name;
+        const meta=document.createElement('span');meta.className='scripture-background-result-meta';meta.textContent=[asset.type.toUpperCase(),asset.license,asset.attribution].filter(Boolean).join(' · ');
+        const actions=document.createElement('div');actions.className='scripture-background-result-actions';
+        const previewButton=document.createElement('button');previewButton.type='button';previewButton.className='btn btn-subtle';previewButton.textContent='Preview';
+        previewButton.addEventListener('click',()=>{
+          const existing=card.querySelector('video');
+          if(existing){existing.remove();media.hidden=false;previewButton.textContent='Preview';return;}
+          if(asset.type==='video'){
+            media.hidden=true;const video=document.createElement('video');video.className='scripture-background-result-preview';video.src=asset.url;video.muted=true;video.loop=true;video.autoplay=true;video.playsInline=true;video.controls=true;card.insertBefore(video,content);previewButton.textContent='Hide preview';
+          } else {media.hidden=false;previewButton.textContent='Image preview';backgroundStatus.textContent=asset.name+' is previewed in the result card. Choose Use background to apply it.';}
+        });
+        const useButton=document.createElement('button');useButton.type='button';useButton.className='btn btn-primary';useButton.textContent='Use background';
+        useButton.addEventListener('click',()=>applyBackground(asset,useButton));
+        actions.append(previewButton,useButton);content.append(title,meta,actions);card.append(media,content);grid.append(card);
       });
-      const useButton=document.createElement('button');useButton.type='button';useButton.className='btn btn-primary';useButton.textContent='Use background';
-      useButton.addEventListener('click',()=>applyBackground(asset,useButton));
-      actions.append(previewButton,useButton);content.append(title,meta,actions);card.append(media,content);backgroundResults.append(card);
+      section.append(grid);backgroundResults.append(section);
     });
   }
   async function applyBackground(asset,button) {
