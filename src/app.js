@@ -223,6 +223,22 @@ function renderLibrary() {
       else if (item.type === 'media') meta.textContent = `${String(item.mediaType || 'media').toUpperCase()} · DIRECT DISPLAY`;
       else meta.textContent = `${item.type === 'song' ? 'SONG' : 'ANNOUNCEMENT'} · ${slides(item).length} slides`;
       element.append(title, meta);
+      if (item.type === 'slide') {
+        const editSlides = document.createElement('button');
+        editSlides.type = 'button';
+        editSlides.className = 'search-add-service';
+        editSlides.textContent = 'Edit slides';
+        editSlides.addEventListener('click', (event) => {
+          event.stopPropagation();
+          editingId = item.id;
+          $('#editorTitle').textContent = 'Edit announcement slides';
+          $('#itemTitle').value = item.title || '';
+          $('#itemBody').value = item.body || '';
+          $('#editor').dataset.type = 'slide';
+          $('#editor').showModal();
+        });
+        element.append(editSlides);
+      }
       const inService = data.service.includes(item.id);
       if (item.type === 'media') {
         const removeMedia = document.createElement('button');
@@ -3132,3 +3148,114 @@ themeToggle?.addEventListener('click', () => {
   try { localStorage.setItem('churchflow-theme', nextTheme); } catch (error) { console.warn('Could not save appearance preference:', error); }
   applyTheme(nextTheme);
 });
+
+
+// AI Operator bridge: expose only typed, validated presentation actions to the renderer.
+(() => {
+  const labels = { create_slides: 'Create editable slides', edit_slides: 'Edit the selected slide deck', select_item: 'Select a library item', add_to_service: 'Add to service', remove_from_service: 'Remove from service', reorder_service: 'Reorder service' };
+  const findItem = (query) => {
+    const title = String(query || '').trim().toLocaleLowerCase();
+    if (!title || title.length > 120) throw new Error('A valid exact library title is required.');
+    const matches = data.items.filter((item) => String(item.title || '').trim().toLocaleLowerCase() === title);
+    if (matches.length !== 1) throw new Error(matches.length ? 'That title is ambiguous. Use its full exact title.' : 'No library item matches "' + query + '".');
+    return matches[0];
+  };
+  let previous = null;
+  let applyingOperatorChanges = false;
+  window.addEventListener('churchflow:data-saved', () => {
+    if (applyingOperatorChanges || !previous) return;
+    previous = null;
+    window.dispatchEvent(new CustomEvent('churchflow:ai-undo-invalidated'));
+  });
+  const persist = () => {
+    applyingOperatorChanges = true;
+    try { save(); render(); } finally { applyingOperatorChanges = false; }
+  };
+  window.churchflowAiOperator = Object.freeze({
+    getContext() {
+      const item = data.items.find((entry) => entry.id === selected);
+      return {
+        selectedItem: item ? { title: String(item.title || '').slice(0, 100), type: item.type, ...(item.type === 'slide' ? { body: String(item.body || '').slice(0, 4200) } : {}) } : null,
+        library: data.items.slice(0, 30).map((entry) => ({ title: String(entry.title || '').slice(0, 100), type: String(entry.type || 'item') })),
+        serviceOrder: data.service.slice(0, 60).map((id) => data.items.find((entry) => entry.id === id)).filter(Boolean).map((entry) => String(entry.title || '').slice(0, 80)),
+        serviceOrderCount: data.service.length,
+        serviceOrderComplete: data.service.length <= 60 && data.service.slice(0, 60).every((id) => data.items.some((entry) => entry.id === id)),
+        liveState: liveBlank ? 'black-screen' : liveCleared ? 'interface-cleared' : liveItem ? 'live' : 'not-live'
+      };
+    },
+    describe(actions) {
+      if (!Array.isArray(actions) || actions.length > 8) throw new Error('Invalid action proposal.');
+      return actions.map((entry) => {
+        if (entry?.tool === 'create_slides' || entry?.tool === 'edit_slides') {
+          const slideTitles = Array.isArray(entry.slides) ? entry.slides.slice(0, 12).map((slide) => String(slide?.title || 'Untitled slide').slice(0, 80)) : [];
+          return (entry.tool === 'edit_slides' ? 'Edit ' : 'Create ') + '"' + String(entry.title || entry.query || 'Untitled deck').slice(0, 80) + '" (' + slideTitles.length + ' slides): ' + slideTitles.join('; ');
+        }
+        if (entry?.tool === 'select_item' || entry?.tool === 'add_to_service' || entry?.tool === 'remove_from_service') {
+          return labels[entry.tool] + ': "' + String(entry.query || 'unspecified item').slice(0, 100) + '"';
+        }
+        if (entry?.tool === 'reorder_service') return 'Reorder service as: ' + (Array.isArray(entry.titles) ? entry.titles.slice(0, 30).map((title) => String(title).slice(0, 80)).join(' → ') : 'invalid order');
+        return 'Unsupported action';
+      });
+    },
+    execute(actions) {
+      const allowed = new Set(Object.keys(labels));
+      if (!Array.isArray(actions) || !actions.length || actions.length > 8 || actions.some((entry) => !entry || typeof entry !== 'object' || !allowed.has(entry.tool))) throw new Error('The proposal contains unsupported actions.');
+      const rollback = { data: JSON.parse(JSON.stringify(data)), selected, slideIndex };
+      previous = { data: rollback.data };
+      const results = [];
+      try {
+        for (const action of actions) {
+          if (action.tool === 'create_slides' || action.tool === 'edit_slides') {
+            const editing = action.tool === 'edit_slides';
+            const existing = editing ? findItem(action.query) : null;
+            if (editing && existing.type !== 'slide') throw new Error('Only an existing announcement slide deck can be edited by AI Slide Designer.');
+            const title = String(action.title || (editing ? existing.title : '')).trim().slice(0, 100);
+            if (!title || !Array.isArray(action.slides) || !action.slides.length || action.slides.length > 12) throw new Error('A deck needs a title and 1–12 slides.');
+            const pages = action.slides.map((slide) => {
+              const heading = String(slide?.title || '').trim().slice(0, 100);
+              const body = String(slide?.body || '').trim().slice(0, 700);
+              if (!heading || !body) throw new Error('Each slide needs a title and text.');
+              return heading + '\n' + body;
+            });
+            if (editing) {
+              existing.title = title; existing.body = pages.join('\n---\n'); selected = existing.id;
+              results.push('Updated "' + title + '" with ' + pages.length + ' editable slides.');
+            } else {
+              const created = { id: crypto.randomUUID(), type: 'slide', title, body: pages.join('\n---\n') };
+              data.items.push(created);
+              if (action.addToService === true) data.service.push(created.id);
+              selected = created.id;
+              results.push('Created "' + title + '" with ' + pages.length + ' editable slides.');
+            }
+            slideIndex = 0;
+          } else if (action.tool === 'select_item') {
+            const item = findItem(action.query); selected = item.id; slideIndex = 0; results.push('Selected "' + item.title + '".');
+          } else if (action.tool === 'add_to_service') {
+            const item = findItem(action.query); if (!data.service.includes(item.id)) data.service.push(item.id); results.push('Added "' + item.title + '" to the service.');
+          } else if (action.tool === 'remove_from_service') {
+            const item = findItem(action.query); if (!data.service.includes(item.id)) throw new Error('That item is not in the service.');
+            data.service = data.service.filter((id) => id !== item.id); results.push('Removed "' + item.title + '" from service; library item retained.');
+          } else if (action.tool === 'reorder_service') {
+            if (!Array.isArray(action.titles) || action.titles.length !== data.service.length || action.titles.length > 100) throw new Error('Reorder must list every current service item exactly once.');
+            const ids = action.titles.map((title) => findItem(title).id);
+            if (new Set(ids).size !== data.service.length || ids.some((id) => !data.service.includes(id))) throw new Error('Reorder must contain exactly the current service items.');
+            data.service = ids; results.push('Reordered the service.');
+          }
+        }
+        persist(); return { results, undoAvailable: true };
+      } catch (error) {
+        data = rollback.data; selected = rollback.selected; slideIndex = rollback.slideIndex; previous = null; persist(); throw error;
+      }
+    },
+    undo() {
+      if (!previous) return { undone: false };
+      data = previous.data;
+      previous = null;
+      if (selected && !data.items.some((item) => item.id === selected)) selected = null;
+      if (current()) slideIndex = Math.min(slideIndex, Math.max(0, slides(current()).length - 1));
+      else slideIndex = 0;
+      persist();
+      return { undone: true };
+    }
+  });
+})();
