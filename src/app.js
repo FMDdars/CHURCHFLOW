@@ -1432,9 +1432,11 @@ function renderDisplayRoutingControls() {
   });
 }
 function getOutputVideoSource(item) {
-  if (item?.type === 'media' && item.mediaType === 'video' && !item.paused && item.url) {
-    return { url: item.url, loop: item.loop !== false, fit: 'contain' };
+  if (item?.type === 'media') {
+    if (item.mediaType === 'video' && !item.paused && item.url) return { url: item.url, loop: item.loop !== false, fit: 'contain' };
+    return null;
   }
+  if (item?.type === 'presentation') return null;
   const background = item?.type === 'scripture' && item.background?.url ? item.background : getActiveBackground();
   if (background?.type === 'video' && background.url) return { url: background.url, loop: true, fit: 'fill' };
   return null;
