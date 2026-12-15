@@ -38,6 +38,19 @@ Deno.serve(async (req) => {
   if (userError || !userData.user) return reply({ error: "Your session could not be verified." }, 401);
 
   const admin = createClient(url, service, { auth: { persistSession: false } });
+  let requestBody: { deviceId?: string } = {};
+  try { requestBody = await req.json(); }
+  catch { return reply({ error: "Invalid download request." }, 400); }
+  const requestedDeviceId = String(requestBody.deviceId || "").trim();
+  if (requestedDeviceId) {
+    if (!/^[a-f0-9-]{36}$/i.test(requestedDeviceId)) return reply({ error: "Invalid device identifier." }, 400);
+    const { data: activation, error: activationError } = await admin.from("pro_device_activations")
+      .select("id,status").eq("user_id", userData.user.id).eq("device_id", requestedDeviceId).maybeSingle();
+    if (activationError) return reply({ error: "Could not verify this computer's Pro activation." }, 500);
+    if (!activation || activation.status !== "active") {
+      return reply({ error: "This computer is not actively registered to your ChurchFlow Pro account." }, 403);
+    }
+  }
   const { data: personalEntitlement, error } = await admin.from("pro_entitlements")
     .select("status,expires_at").eq("user_id", userData.user.id).maybeSingle();
   if (error) return reply({ error: "Could not check your licence." }, 500);
