@@ -46,14 +46,14 @@ async function verifyProDevice(req: Request, deviceId: string) {
 }
 
 function providerKeys() {
-  // Prefer dedicated assistant credentials. If absent, reuse the existing
-  // server-side provider credentials used by ChurchFlow Email Studio.
+  // Pro assistants intentionally use a separate credential set so
+  // Email Studio key rotation or provider configuration cannot affect them.
   // Provider secrets are never returned to the renderer.
   return {
-    openai: Deno.env.get("CHURCHFLOW_ASSISTANTS_OPENAI_API_KEY") || Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY") || "",
-    gemini: Deno.env.get("CHURCHFLOW_ASSISTANTS_GEMINI_API_KEY") || Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY") || Deno.env.get("GEMINI_API_KEY") || "",
-    groq: Deno.env.get("CHURCHFLOW_ASSISTANTS_GROQ_API_KEY") || Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GROQ_API_KEY") || Deno.env.get("GROQ_API_KEY") || "",
-    claude: Deno.env.get("CHURCHFLOW_ASSISTANTS_CLAUDE_API_KEY") || Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_CLAUDE_API_KEY") || Deno.env.get("ANTHROPIC_API_KEY") || "",
+    openai: Deno.env.get("CHURCHFLOW_ASSISTANTS_OPENAI_API_KEY") || "",
+    gemini: Deno.env.get("CHURCHFLOW_ASSISTANTS_GEMINI_API_KEY") || "",
+    groq: Deno.env.get("CHURCHFLOW_ASSISTANTS_GROQ_API_KEY") || "",
+    claude: Deno.env.get("CHURCHFLOW_ASSISTANTS_CLAUDE_API_KEY") || "",
   };
 }
 
@@ -123,7 +123,7 @@ async function runTextAssistant(action: string, context: string) {
       console.warn("ChurchFlow Pro AI provider fallback:", name, httpCode ? "HTTP " + httpCode : error instanceof Error ? error.name : "provider error");
     }
   }
-  if (!providers.some(([, key]) => Boolean(key))) throw new Error("ChurchFlow AI has no configured provider credentials. Configure the existing server-side Email Studio provider secrets or dedicated ChurchFlow assistant secrets in Supabase.");
+  if (!providers.some(([, key]) => Boolean(key))) throw new Error("ChurchFlow AI has no dedicated assistant provider credentials. An authorised administrator must configure the CHURCHFLOW_ASSISTANTS provider secrets in Supabase; Email Studio credentials are intentionally separate.");
   throw new Error("ChurchFlow AI could not complete this request. Provider checks: " + (failures.join(", ") || "no provider returned a response") + ". Check model access, API billing/limits and Supabase function logs.");
 }
 
