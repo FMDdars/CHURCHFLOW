@@ -52,3 +52,7 @@ verify_jwt = false
 [functions.scripture-service]
 # Public no-key Scripture lookup proxy; it does not require a provider credential.
 verify_jwt = false
+
+[functions.pro-ai-assistant]
+# The function verifies the user session, active Pro entitlement and activated device itself.
+verify_jwt = false
