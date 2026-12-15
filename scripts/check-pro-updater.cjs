@@ -13,7 +13,7 @@ for (const [label, condition] of [
   ['Pro and Standard editions must use separate update paths', main.includes("if (isProDesktopEdition()) return await checkForProUpdates();") && main.includes('await checkForUpdatesWithRetry();')],
   ['Pro update checks must validate the activated device', main.includes("proFunction('validate-device', { deviceId: getProDeviceId() })")],
   ['Pro updates must obtain the installer manifest through the authenticated endpoint', main.includes("proFunction('request-download', { deviceId: getProDeviceId() }, 30000)")],
-  ['Pro installer names must be version-validated', main.includes('/^ChurchFlow-Pro-Setup-(0\\.9\\.\\d+)-x64\\.exe$/')],
+  ['Pro installer names must be version-validated', main.includes(String.raw`/^ChurchFlow-Pro-Setup-(0\.9\.\d+)-x64\.exe$/`)],
   ['Signed installer URLs must remain on the configured private Supabase project', main.includes("partUrl.origin !== expectedOrigin") && main.includes('/storage/v1/object/sign/pro-downloads/')],
   ['Every installer part must pass SHA-256 and byte-size verification', main.includes("createHash('sha256').update(bytes).digest('hex') !== part.sha256") && main.includes('bytes.length !== part.size')],
   ['The assembled installer must match the server manifest size', main.includes('stat.size !== manifest.totalBytes')],
