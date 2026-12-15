@@ -65,6 +65,10 @@
       <div class="panel-heading"><h2>Live control</h2><span class="live-dot">● READY</span></div>
       <div id="livePreview" class="live-screen"><div><span class="eyebrow">LIVE OUTPUT</span><h2>ChurchFlow</h2><p>Your presentation starts here.</p></div></div>
       <div class="live-buttons"><button id="goLive" class="btn btn-primary">Go live</button><button id="clearInterface" class="btn btn-subtle" type="button" title="Clear the audience slide output without deleting any song or service content">Clear interface</button><button id="blackout" class="btn btn-danger">Black screen</button></div>
+      <section id="scriptureOperatorControls" class="scripture-operator-controls" aria-label="Live Scripture controls" hidden>
+        <div class="scripture-operator-heading"><div><strong>Scripture controls</strong><span id="scriptureOperatorReference" class="muted">No verse selected</span></div><button id="scriptureOperatorStudio" class="btn btn-subtle" type="button">Scripture studio</button></div>
+        <div class="scripture-operator-navigation"><button id="scriptureOperatorPrevious" class="btn btn-subtle" type="button">← Previous verse</button><button id="scriptureOperatorNext" class="btn btn-primary" type="button">Next verse →</button></div>
+      </section>
       <div id="mediaPlaybackControls" class="media-playback-controls" aria-label="Direct video playback controls" hidden><button id="mediaPlayPause" class="btn btn-subtle" type="button">Pause</button><button id="mediaRestart" class="btn btn-subtle" type="button">Restart</button><label><input id="mediaMute" type="checkbox" checked> Mute</label><label class="media-volume-control" for="mediaVolume">Volume <input id="mediaVolume" type="range" min="0" max="1" step="0.05" value="1"></label><label><input id="mediaLoop" type="checkbox" checked> Loop</label></div>
       <section id="commandCentrePanel" class="command-centre-panel" aria-label="Pro Command Centre" hidden>
         <div class="command-centre-heading"><div><h3>Command Centre</h3><p class="muted">Live output monitoring</p></div><div class="command-centre-heading-actions"><span id="commandCentreLivePill" class="state-pill pending">STANDBY</span><button id="commandCentreExpand" class="btn btn-subtle" type="button" aria-expanded="false">Full screen</button></div></div>
@@ -501,16 +505,15 @@
     <button id="addOnlineScriptureToService" class="btn btn-primary full" type="button" disabled>Add selected verse(s) to service</button>
   </section>
   <section class="scripture-background-library" aria-labelledby="scriptureBackgroundTitle">
-    <div class="scripture-background-heading"><div><h3 id="scriptureBackgroundTitle">Scripture backgrounds</h3><p class="muted">Browse calm images and looping videos for verses, sermons and worship.</p></div></div>
-    <div class="scripture-background-grid">
-      <a class="scripture-background-card" href="https://pixabay.com/images/search/bible%20nature/" target="_blank" rel="noopener noreferrer"><strong>Nature &amp; creation</strong><span>Still images · mountains, oceans, forests and skies</span><em>Browse images ↗</em></a>
-      <a class="scripture-background-card" href="https://pixabay.com/videos/search/sunrise%20clouds/" target="_blank" rel="noopener noreferrer"><strong>Sunrise &amp; clouds</strong><span>Motion backgrounds · gentle light and moving skies</span><em>Browse videos ↗</em></a>
-      <a class="scripture-background-card" href="https://pixabay.com/images/search/cross%20sunlight/" target="_blank" rel="noopener noreferrer"><strong>Cross &amp; light</strong><span>Still images · silhouettes, warm light and worship scenes</span><em>Browse images ↗</em></a>
-      <a class="scripture-background-card" href="https://pixabay.com/videos/search/ocean%20waves/" target="_blank" rel="noopener noreferrer"><strong>Water &amp; reflection</strong><span>Motion backgrounds · waves, rivers and reflections</span><em>Browse videos ↗</em></a>
-      <a class="scripture-background-card" href="https://www.pexels.com/search/videos/soft%20light%20nature/" target="_blank" rel="noopener noreferrer"><strong>Soft light &amp; bokeh</strong><span>Motion backgrounds · subtle light with room for text</span><em>Browse videos ↗</em></a>
-      <a class="scripture-background-card" href="https://freebiblemedia.com/" target="_blank" rel="noopener noreferrer"><strong>Bible-themed media</strong><span>Ministry media collection with its own published licence</span><em>Browse collection ↗</em></a>
+    <div class="scripture-background-heading"><div><h3 id="scriptureBackgroundTitle">Background studio</h3><p class="muted">Find licensed images and motion backgrounds, preview them, and apply them without leaving ChurchFlow.</p></div></div>
+    <div class="scripture-background-search">
+      <label class="compact-label" for="scriptureBackgroundQuery">Search backgrounds<input id="scriptureBackgroundQuery" type="search" placeholder="e.g. sunrise clouds, ocean waves, mountains, cross" value="nature landscape" autocomplete="off"></label>
+      <label class="compact-label" for="scriptureBackgroundKind">Media type<select id="scriptureBackgroundKind"><option value="all">Images and videos</option><option value="image">Images only</option><option value="video">Videos only</option></select></label>
+      <button id="scriptureBackgroundSearch" class="btn btn-primary" type="button">Find backgrounds</button>
     </div>
-    <p class="scripture-rights-note">Choose and download an asset from its source, then add it through ChurchFlow’s Media Library. Check the individual asset licence before using it in a livestream or redistributing it. Background files are not Bible imports.</p>
+    <p id="scriptureBackgroundStatus" class="muted" role="status">Search free-use media from Wikimedia Commons. Select a result to preview or apply it to the current Scripture item.</p>
+    <div id="scriptureBackgroundResults" class="scripture-background-results" aria-live="polite"></div>
+    <p class="scripture-rights-note">ChurchFlow filters for public-domain and Creative Commons reuse licences and keeps the creator and licence attribution with the selected background. An internet connection is needed to search and download; downloaded backgrounds are stored locally for offline use.</p>
   </section>
   <div class="dialog-actions"><button id="cancelScriptureDisplay" class="btn btn-subtle" type="button">Close</button></div>
 </dialog>
