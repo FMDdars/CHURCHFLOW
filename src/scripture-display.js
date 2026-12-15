@@ -278,7 +278,7 @@
         if(existing){existing.remove();media.hidden=false;previewButton.textContent='Preview';return;}
         if(asset.type==='video'){
           media.hidden=true;const video=document.createElement('video');video.className='scripture-background-result-preview';video.src=asset.url;video.muted=true;video.loop=true;video.autoplay=true;video.playsInline=true;video.controls=true;card.insertBefore(video,content);previewButton.textContent='Hide preview';
-        } else {media.hidden=false;window.open(asset.thumb,'_blank','noopener');}
+        } else {media.hidden=false;previewButton.textContent='Image preview';backgroundStatus.textContent=asset.name+' is previewed in the result card. Choose Use background to apply it.';}
       });
       const useButton=document.createElement('button');useButton.type='button';useButton.className='btn btn-primary';useButton.textContent='Use background';
       useButton.addEventListener('click',()=>applyBackground(asset,useButton));
