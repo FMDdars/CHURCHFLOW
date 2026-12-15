@@ -74,6 +74,7 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   importPresentation: () => ipcRenderer.invoke('churchflow:import-presentation'),
   importBackground: () => ipcRenderer.invoke('churchflow:import-background'),
   importMedia: () => ipcRenderer.invoke('churchflow:import-media'),
+  downloadScriptureBackground: (asset) => ipcRenderer.invoke('churchflow:download-scripture-background', asset),
   deleteMedia: (mediaUrl) => ipcRenderer.invoke('churchflow:delete-media', mediaUrl),
   getPresentationPdf: (presentationId) => ipcRenderer.invoke('churchflow:get-presentation-pdf', presentationId),
   deletePresentation: (presentationId) => ipcRenderer.invoke('churchflow:delete-presentation', presentationId),

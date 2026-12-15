@@ -946,3 +946,31 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
  .service-order-panel .service-item .service-step-number{width:23px;height:23px}
  .service-order-panel .service-item .service-move-button{width:22px;height:23px}
 }
+
+/* Searchable Bible version pickers. */
+.scripture-version-search{display:block;width:100%;margin:7px 0 6px;padding:9px 11px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text-primary);font:inherit;font-size:12px;min-width:0}
+.scripture-version-search:focus{outline:2px solid var(--accent);outline-offset:1px}
+.scripture-compare-select{min-width:0}
+@media(max-width:680px){.scripture-compare-controls{grid-template-columns:1fr}}
+
+/* Integrated Scripture operator and media studio. */
+.scripture-operator-controls{margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.scripture-operator-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.scripture-operator-heading>div{display:grid;gap:4px;min-width:0}
+.scripture-operator-heading strong{font-size:13px}
+.scripture-operator-heading span{font-size:11px;overflow-wrap:anywhere}
+.scripture-operator-navigation{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.scripture-background-search{display:grid;grid-template-columns:minmax(0,2fr) minmax(140px,1fr) auto;align-items:end;gap:10px;margin:12px 0}
+.scripture-background-search .compact-label{min-width:0}
+.scripture-background-search input,.scripture-background-search select{width:100%;box-sizing:border-box}
+.scripture-background-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.scripture-background-result{display:flex;flex-direction:column;min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.scripture-background-result-media{width:100%;aspect-ratio:16/9;object-fit:cover;background:#080d18}
+.scripture-background-result-content{display:grid;gap:7px;padding:10px}
+.scripture-background-result-title{font-size:12px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.scripture-background-result-meta{font-size:10px;line-height:1.45;color:var(--text-muted)}
+.scripture-background-result-actions{display:flex;gap:6px;margin-top:auto}
+.scripture-background-result-actions button{flex:1;min-width:0;padding:7px 8px;font-size:11px}
+.scripture-background-result-preview{width:100%;aspect-ratio:16/9;object-fit:contain;background:#050914}
+@media(max-width:760px){.scripture-background-search{grid-template-columns:1fr}.scripture-background-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.scripture-background-results{grid-template-columns:1fr}.scripture-operator-heading{align-items:flex-start;flex-direction:column}}

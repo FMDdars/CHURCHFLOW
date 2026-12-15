@@ -267,6 +267,38 @@ function backgroundRoot() {
 function mediaRoot() {
   return path.join(app.getPath('userData'), 'media');
 }
+async function downloadScriptureBackground(asset) {
+  if (!asset || typeof asset !== 'object' || typeof asset.url !== 'string') throw new Error('Choose a valid Scripture background.');
+  let source;
+  try { source = new URL(asset.url); } catch { throw new Error('The background source URL is invalid.'); }
+  if (source.protocol !== 'https:' || source.hostname !== 'upload.wikimedia.org' || !source.pathname.startsWith('/wikipedia/commons/')) {
+    throw new Error('Only verified Wikimedia Commons media downloads are supported.');
+  }
+  const extension = path.extname(source.pathname).toLowerCase();
+  const imageExtensions = ['.jpg','.jpeg','.png','.webp'];
+  const videoExtensions = ['.mp4','.webm','.ogv'];
+  const mediaType = imageExtensions.includes(extension) ? 'image' : videoExtensions.includes(extension) ? 'video' : '';
+  if (!mediaType || (asset.type && asset.type !== mediaType)) throw new Error('This background format is not supported by ChurchFlow.');
+  const response = await net.fetch(source.toString(), { headers: { Accept: mediaType === 'video' ? 'video/*' : 'image/*' } });
+  if (!response.ok) throw new Error('The background source returned HTTP ' + response.status + '.');
+  const declaredSize = Number(response.headers.get('content-length') || 0);
+  const MAX_SCRIPTURE_BACKGROUND_BYTES = 250 * 1024 * 1024;
+  if (declaredSize > MAX_SCRIPTURE_BACKGROUND_BYTES) throw new Error('This background is larger than ChurchFlow’s 250 MB download limit.');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > MAX_SCRIPTURE_BACKGROUND_BYTES) throw new Error('The downloaded background is empty or exceeds 250 MB.');
+  const directory = mediaRoot();
+  await fsp.mkdir(directory, { recursive: true });
+  const target = path.join(directory, 'scripture-' + crypto.randomUUID() + extension);
+  await fsp.writeFile(target, bytes, { flag: 'wx' });
+  return {
+    name: String(asset.name || 'Scripture background').slice(0, 180),
+    type: mediaType,
+    url: pathToFileURL(target).toString(),
+    license: String(asset.license || '').slice(0, 120),
+    attribution: String(asset.attribution || '').slice(0, 500),
+    sourcePage: String(asset.sourcePage || '').slice(0, 500)
+  };
+}
 async function importMedia() {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Choose an image or video to display directly in the service',
@@ -1683,6 +1715,7 @@ ipcMain.handle('churchflow:pdfjs-paths', () => ({
 ipcMain.handle('churchflow:import-presentation', async () => importPresentation());
 ipcMain.handle('churchflow:import-background', async () => importBackground());
 ipcMain.handle('churchflow:import-media', async () => importMedia());
+ipcMain.handle('churchflow:download-scripture-background', async (_event, asset) => downloadScriptureBackground(asset));
 ipcMain.handle('churchflow:delete-media', async (_event, mediaUrl) => {
   if (typeof mediaUrl !== 'string' || !mediaUrl.trim()) throw new Error('Invalid media reference.');
   let target;
