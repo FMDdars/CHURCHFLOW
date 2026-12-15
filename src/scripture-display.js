@@ -355,11 +355,11 @@
       button.disabled=false;button.textContent='Try again';
     }
   }
-  async function loadOperatorItem(item) {
+  async function loadOperatorItem(item, openDialog = true) {
     if(!item||item.type!=='scripture')return;
     pendingOperatorItem=item;
     currentServiceItemId=String(item.id||'');
-    dialog.showModal();
+    if(openDialog&&!dialog.open)dialog.showModal();
     if(!catalogue.length)await loadCatalogue();
     if(!catalogue.length)return;
     const ids=Array.isArray(item.versionIds)?item.versionIds:[];
@@ -405,7 +405,8 @@
     }));
     backgroundQuery?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchBackgrounds();}});
     window.addEventListener('churchflow:operator-scripture-navigation',event=>{const direction=Number(event.detail?.direction);if(direction===-1||direction===1)moveVerse(direction);});
-    window.addEventListener('churchflow:operator-scripture-load',event=>{if(event.detail)loadOperatorItem(event.detail);});
+    window.addEventListener('churchflow:operator-scripture-context',event=>{if(event.detail)loadOperatorItem(event.detail,false);});
+    window.addEventListener('churchflow:operator-scripture-load',event=>{if(event.detail)loadOperatorItem(event.detail,true);});
     [primary,compare2,compare3,count].forEach(el=>el?.addEventListener('change',()=>{updateControls();if(selectedReference)loadReference(selectedReference);}));
     versionSearches.forEach((input,index)=>input?.addEventListener('input',()=>{
       const selects=[primary,compare2,compare3];
