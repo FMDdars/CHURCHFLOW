@@ -15,5 +15,9 @@ const timerBlock=app.slice(app.indexOf("backgroundRefreshTimer=window.setTimeout
 if(!timerBlock.includes('scheduleNextFrame();') || timerBlock.indexOf('scheduleNextFrame();') > timerBlock.indexOf('renderFrame()') || timerBlock.includes('.finally(()=>scheduleNextFrame())')) problems.push('Fallback frame scheduling must not wait for compositing to finish.');
 
 if(!app.includes('function getOutputVideoSource(item)')||!app.includes("type: 'renderVideoSource'")||!app.includes("type: 'renderVideoOverlay'")||!display.includes('video.churchflow-live-video')||!display.includes('video.play().catch')) problems.push('Audience displays must decode video sources directly and composite only the transparent overlay, avoiding per-frame video re-encoding.');
+const mainProcess=fs.readFileSync('main.js','utf8');
+if((mainProcess.match(/backgroundThrottling:\s*false/g)||[]).length<2) problems.push('Operator and audience BrowserWindows must disable background throttling so media and frame callbacks continue while another app is focused.');
+if(!app.includes("track.contentHint='motion'")) problems.push('Camera capture must request motion-oriented frame handling.');
+if(!app.includes("ctx.imageSmoothingQuality='high'")) problems.push('Camera overlay compositing must use high-quality image smoothing.');
 if(problems.length){console.error(problems.join('\n'));process.exit(1);}
 console.log('ChurchFlow smooth video rendering checks passed.');
