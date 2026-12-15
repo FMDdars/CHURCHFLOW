@@ -32,6 +32,7 @@ assert(gmail.includes("Content-Type: multipart/alternative; boundary="), "automa
 assert(gmail.includes("Content-Type: text/plain; charset=UTF-8") && gmail.includes("Content-Type: text/html; charset=UTF-8"), "automated sender must include plain-text and branded HTML alternatives");
 assert(gmail.includes("Content-Transfer-Encoding: base64") && gmail.includes('"Date: " + new Date().toUTCString()'), "automated sender must safely encode MIME parts and include a Date header");
 assert(gmail.includes("htmlToPlainText(html)") && delivery.includes("body: JSON.stringify({ to, subject, text, html, reply_to: replyTo })"), "Gmail delivery must include a plain-text alternative");
+assert(gmail.includes("display:none") && gmail.includes("Hidden preheaders are HTML-only"), "plain-text conversion must omit the hidden HTML preheader");
 assert(delivery.includes("churchFlowEmailHtml(text, subject)"), "transactional email subject must become the template heading");
 assert(!delivery.includes("RESEND_API_KEY") && !delivery.includes("api.resend.com"), "Resend must remain disabled; Gmail and Mailjet only");
 assert(admin.includes('const subject = "ChurchFlow account access update";') && admin.includes('"Update: " + input.actionLabel + "."') && !admin.includes("The account action is applied only after this notice is accepted."), "account notices must use a neutral, accurate subject and clear action wording");

@@ -40,6 +40,9 @@ const mimeSubject = (value: string) => {
 };
 function htmlToPlainText(value: string) {
   return String(value || "")
+    // Hidden preheaders are HTML-only; exclude them from text/plain to avoid
+    // repeating the opening sentence in plain-text messages and previews.
+    .replace(/<div\b[^>]*style="[^"]*display:none[^"]*"[^>]*>[\s\S]*?<\/div>/gi, " ")
     .replace(/<\s*(head|style|script)[^>]*>[\s\S]*?<\/\s*\1\s*>/gi, " ")
     .replace(/<\s*br\s*\/?\s*>/gi, "\n")
     .replace(/<\s*\/(p|div|tr|li|h[1-6])\s*>/gi, "\n")
