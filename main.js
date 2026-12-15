@@ -543,13 +543,13 @@ async function getProAccessToken() {
   writeProSession({ ...refreshed, expires_at: Date.now() + Number(refreshed.expires_in || 3600) * 1000 });
   return refreshed.access_token;
 }
-async function proFunction(name, body) {
+async function proFunction(name, body, timeoutMs = 20000) {
   const token = await getProAccessToken();
   if (!token) throw new Error('Sign in to your ChurchFlow account first.');
   const response = await fetchProServiceResponse(proConfig.supabaseUrl.replace(/\/$/, '') + '/functions/v1/' + name, {
     method: 'POST', headers: { apikey: proConfig.supabaseAnonKey, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
-  }, 20000);
+  }, timeoutMs);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || data.message || 'ChurchFlow Pro service request failed.');
   return data;
@@ -860,76 +860,36 @@ ipcMain.handle('churchflow:team-media-open-folder', async () => {
   return { opened: true };
 });
 
-const PRO_AI_CONFIG_PATH = () => path.join(app.getPath('userData'), 'churchflow-pro-ai-provider.bin');
-function readProAiConfig() {
-  if (!safeStorage.isEncryptionAvailable()) return null;
-  try { const value=JSON.parse(safeStorage.decryptString(fs.readFileSync(PRO_AI_CONFIG_PATH()))); if(!value||typeof value.apiKey!=='string'||!value.apiKey)return null; return {apiKey:value.apiKey,model:String(value.model||'gpt-4o-mini')}; }
-  catch { return null; }
+async function requireProAiAccess(feature) {
+  const access = await checkProFeatureAccess(feature);
+  if (!access.allowed) throw new Error(access.message || "An active ChurchFlow Pro licence and activated device are required.");
+  return access;
 }
-function saveProAiConfig(value) {
-  if(!safeStorage.isEncryptionAvailable())throw new Error('Secure credential storage is unavailable on this computer.');
-  const apiKey=String(value?.apiKey||'').trim(),model=String(value?.model||'gpt-4o-mini').trim();
-  if(apiKey.length<12||apiKey.length>512)throw new Error('Enter a valid OpenAI API key.');
-  if(!/^[a-zA-Z0-9._:-]{1,80}$/.test(model))throw new Error('Enter a valid model identifier.');
-  fs.mkdirSync(path.dirname(PRO_AI_CONFIG_PATH()),{recursive:true});
-  fs.writeFileSync(PRO_AI_CONFIG_PATH(),safeStorage.encryptString(JSON.stringify({apiKey,model,savedAt:new Date().toISOString()})),{mode:0o600});
-}
-async function requireAnyProAiAccess() {
-  for(const feature of ['ai-slide-designer','scripture-assistant','song-assistant','ai-live-captions']){const access=await checkProFeatureAccess(feature);if(access.allowed)return true;}
-  throw new Error('Sign in, activate this computer and use an active ChurchFlow Pro licence to configure AI assistants.');
-}
-ipcMain.handle('churchflow:pro-ai-get-config',async()=>{await requireAnyProAiAccess();const config=readProAiConfig();return {configured:Boolean(config),model:config?.model||'gpt-4o-mini'};});
-ipcMain.handle('churchflow:pro-ai-save-config',async(_event,request)=>{await requireAnyProAiAccess();saveProAiConfig(request);return {configured:true};});
-ipcMain.handle('churchflow:pro-ai-clear-config',async()=>{await requireAnyProAiAccess();try{fs.rmSync(PRO_AI_CONFIG_PATH(),{force:true});}catch{}return {configured:false};});
-ipcMain.handle('churchflow:pro-ai-run',async(_event,request)=>{
-  const action=String(request?.action||''),featureByAction={slides:'ai-slide-designer',scripture:'scripture-assistant',song:'song-assistant'},feature=featureByAction[action];
-  if(!feature)throw new Error('Choose a supported ChurchFlow AI assistant.');
-  const access=await checkProFeatureAccess(feature);if(!access.allowed)throw new Error('This ChurchFlow Pro AI assistant is not available for the current licence or device.');
-  const context=String(request?.context||'').trim();if(context.length<8||context.length>12000)throw new Error('Enter between 8 and 12,000 characters of context.');
-  const config=readProAiConfig();if(!config)throw new Error('Save an OpenAI API key in the AI assistants settings first.');
-  const instructions={
-    slides:'You are ChurchFlow Slide Designer. Create a concise, church-service-ready slide plan from the user brief. Return a numbered sequence of slide titles and short audience-facing bullet points. Keep each slide readable, avoid dense paragraphs, do not invent Bible quotations, and label any suggested scripture reference for verification. Do not create song lyrics.',
-    scripture:'You are ChurchFlow Scripture Assistant. Work only from the passage text and references supplied by the user. Explain context, key themes, discussion questions and a concise sermon outline. Do not invent verse wording or claim a translation when none was supplied. If passage text is absent, ask for it rather than fabricating quotations.',
-    song:'You are ChurchFlow Song Assistant. Help identify a song from user-provided clues, suggest likely title/artist search terms, themes, metadata and suitable service placement. Do not provide, complete, or reproduce copyrighted song lyrics. If uncertain, clearly say so and suggest better search clues.'
-  };
-  const response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+config.apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:config.model,temperature:0.4,max_tokens:1200,messages:[{role:'system',content:instructions[action]},{role:'user',content:context}]}),signal:AbortSignal.timeout(60000)});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok){const message=String(data?.error?.message||'').slice(0,300);if(response.status===401)throw new Error('OpenAI rejected this API key. Check the key in your provider settings.');if(response.status===429)throw new Error('The OpenAI account has reached a rate or usage limit. Check its billing and usage settings.');throw new Error(message||'The OpenAI request failed with HTTP '+response.status+'.');}
-  const answer=data?.choices?.[0]?.message?.content;if(typeof answer!=='string'||!answer.trim())throw new Error('The AI provider returned no usable text.');
-  return {text:answer.trim().slice(0,24000),model:config.model};
+ipcMain.handle('churchflow:pro-ai-run', async (_event, request) => {
+  const action = String(request?.action || '');
+  const featureByAction = { slides: 'ai-slide-designer', scripture: 'scripture-assistant', song: 'song-assistant' };
+  const feature = featureByAction[action];
+  if (!feature) throw new Error('Choose a supported ChurchFlow AI assistant.');
+  await requireProAiAccess(feature);
+  const context = String(request?.context || '').trim();
+  if (context.length < 8 || context.length > 12000) throw new Error('Enter between 8 and 12,000 characters of context.');
+  return proFunction('pro-ai-assistant', { action, deviceId: getProDeviceId(), context }, 65000);
 });
 
-
 ipcMain.handle('churchflow:pro-ai-transcribe-audio', async (_event, request) => {
-  const access = await checkProFeatureAccess('ai-live-captions');
-  if (!access.allowed) throw new Error('Live sermon captions require an active ChurchFlow Pro licence and activated device.');
-  const config = readProAiConfig();
-  if (!config) throw new Error('Save your OpenAI API key in the AI assistants settings first.');
+  await requireProAiAccess('ai-live-captions');
   const mimeType = String(request?.mimeType || 'audio/webm').split(';')[0].toLowerCase();
   const allowedMimeTypes = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-wav']);
   if (!allowedMimeTypes.has(mimeType)) throw new Error('The microphone produced an unsupported audio format.');
   let bytes;
   try { bytes = Buffer.from(request?.bytes || []); } catch { throw new Error('The audio chunk could not be read.'); }
   if (!bytes.length || bytes.length > 4 * 1024 * 1024) throw new Error('Audio chunks must be between 1 byte and 4 MB.');
-  const form = new FormData();
-  form.append('file', new Blob([bytes], { type: mimeType }), mimeType === 'audio/mp4' ? 'churchflow-caption.m4a' : mimeType === 'audio/ogg' ? 'churchflow-caption.ogg' : mimeType === 'audio/wav' || mimeType === 'audio/x-wav' ? 'churchflow-caption.wav' : mimeType === 'audio/mpeg' ? 'churchflow-caption.mp3' : 'churchflow-caption.webm');
-  form.append('model', 'whisper-1');
-  const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + config.apiKey },
-    body: form,
-    signal: AbortSignal.timeout(60000)
-  });
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    const message = String(data?.error?.message || '').slice(0, 240);
-    if (response.status === 401) throw new Error('OpenAI rejected the saved API key. Check your provider settings.');
-    if (response.status === 429) throw new Error('OpenAI has reached a rate or usage limit. Check your account usage and billing.');
-    throw new Error(message || 'OpenAI transcription failed with HTTP ' + response.status + '.');
-  }
-  const result = await response.json().catch(() => ({}));
-  const text = typeof result?.text === 'string' ? result.text.trim().slice(0, 6000) : '';
-  return { text };
+  return proFunction('pro-ai-assistant', {
+    action: 'transcribe',
+    deviceId: getProDeviceId(),
+    mimeType,
+    audioBase64: bytes.toString('base64')
+  }, 65000);
 });
 
 const OBS_CONFIG_PATH = () => path.join(app.getPath('userData'), 'obs-websocket-config.json');
