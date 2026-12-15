@@ -127,7 +127,7 @@ async function groqText(key: string, system: string, context: string) {
   return { text: String(data?.choices?.[0]?.message?.content || ""), model, provider: "Groq" };
 }
 async function claudeText(key: string, system: string, context: string) {
-  const model = Deno.env.get("CHURCHFLOW_PRO_AI_CLAUDE_MODEL") || "claude-haiku-5-5";
+  const model = Deno.env.get("CHURCHFLOW_PRO_AI_CLAUDE_MODEL") || "claude-haiku-4-5-20251001";
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
     body: JSON.stringify({ model, max_tokens: 1400, temperature: 0.4, system, messages: [{ role: "user", content: context }] }),
