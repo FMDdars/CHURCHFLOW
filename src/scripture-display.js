@@ -223,7 +223,8 @@
   }
   function allowedLicense(value) {
     const license=String(value||'').toLowerCase();
-    return /public domain|cc0|creative commons attribution|cc by|cc by-sa|cc by-sa/.test(license);
+    if (/non.?commercial|no.?derivatives|cc by-nc|cc by-nd|all rights reserved/.test(license)) return false;
+    return license === 'public domain' || /^cc0(?:\\s|$)/.test(license) || /^cc by(?:-sa)?(?:\\s|$)/.test(license) || /^creative commons attribution(?:-sharealike)?/.test(license);
   }
   async function searchBackgrounds() {
     const term=backgroundQuery.value.trim();
