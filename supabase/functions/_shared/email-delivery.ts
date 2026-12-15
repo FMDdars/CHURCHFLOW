@@ -19,7 +19,7 @@ export function churchFlowEmailHtml(body: string, subject = "ChurchFlow notifica
 }
 
 /**
- * Gmail primary, Mailjet as the only backup. Resend is intentionally disabled.
+ * Gmail is primary and Mailjet is the only backup. No third provider is configured.
  * Fail over only after an explicit rejection. Network errors and ambiguous
  * server responses stop immediately to avoid duplicate customer messages.
  */
@@ -48,7 +48,7 @@ export async function sendChurchFlowTransactionalEmail(input: {
       result = await response.json().catch(() => ({}));
     } catch (error) {
       console.error("Gmail outcome ambiguous; suppressing backups:", error instanceof Error ? error.name : "network error");
-      throw new Error("Gmail delivery outcome is unknown. Mailjet and Resend were not attempted to avoid duplicate email. Check the Gmail function logs before retrying.");
+      throw new Error("Gmail delivery outcome is unknown. Mailjet was not attempted to avoid duplicate email. Check the Gmail function logs before retrying.");
     }
     if (response.ok && result.sent === true) return { id: typeof result.id === "string" ? result.id : null, provider: "gmail" };
     const reason = safeProviderMessage(result.error);
@@ -75,8 +75,8 @@ export async function sendChurchFlowTransactionalEmail(input: {
       });
       result = await response.json().catch(() => ({}));
     } catch (error) {
-      console.error("Mailjet outcome ambiguous; suppressing Resend:", error instanceof Error ? error.name : "network error");
-      throw new Error("Mailjet delivery outcome is unknown. Resend was not attempted to avoid duplicate email. Check Mailjet logs before retrying.");
+      console.error("Mailjet outcome ambiguous; stopping delivery:", error instanceof Error ? error.name : "network error");
+      throw new Error("Mailjet delivery outcome is unknown. No further provider was attempted to avoid duplicate email. Check Mailjet logs before retrying.");
     }
     const messages = Array.isArray(result.Messages) ? result.Messages as Array<Record<string, unknown>> : [];
     const first = messages[0] || {};
@@ -87,12 +87,11 @@ export async function sendChurchFlowTransactionalEmail(input: {
     }
     const rejected = (!response.ok && isExplicitRejection(response.status)) || (response.ok && first.Status === "error");
     const detail = safeProviderMessage(first.Errors ? JSON.stringify(first.Errors) : result.ErrorMessage || result.error);
-    if (!rejected) throw new Error("Mailjet delivery outcome is ambiguous (HTTP " + response.status + "). Resend was not attempted to avoid duplicate email. Check Mailjet logs before retrying.");
+    if (!rejected) throw new Error("Mailjet delivery outcome is ambiguous (HTTP " + response.status + "). No further provider was attempted to avoid duplicate email. Check Mailjet logs before retrying.");
     failures.push("Mailjet: rejected (HTTP " + response.status + "): " + detail);
   }
 
-  // Resend is intentionally disabled for ChurchFlow. Gmail is primary and
-  // Mailjet is the only configured fallback, per the product's delivery policy.
+  // Delivery stops after Mailjet; ChurchFlow does not configure a third provider.
 
 
   console.error("ChurchFlow email delivery failed:", failures);
