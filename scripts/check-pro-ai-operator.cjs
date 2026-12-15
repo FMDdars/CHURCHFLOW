@@ -30,6 +30,12 @@ assert.match(app, /if \(selected && !data\.items\.some/);
 assert.match(app, /const rollback = \{ data: JSON\.parse\(JSON\.stringify\(data\)\), selected, slideIndex \}/);
 assert.match(app, /data = rollback\.data; selected = rollback\.selected; slideIndex = rollback\.slideIndex/);
 assert.match(ui, /window\.addEventListener\('churchflow:ai-undo-invalidated'/);
+
+assert.match(server, /gemini-3\.5-flash-lite/);
+assert.match(server, /configuredModel === "gemini-3\.5-flash-lite"/);
+assert.match(server, /not configured/);
+assert.match(server, /error\?\.type/);
+
 console.log('ChurchFlow AI Operator static checks passed.');
 
 assert.match(server, /validSlides\s*=\s*\(slides: any\)/);
