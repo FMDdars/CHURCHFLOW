@@ -27,6 +27,8 @@
   const backgroundResults = $('scriptureBackgroundResults');
   const API = 'https://owbmfwnkkcrkeaxetktc.supabase.co/functions/v1/scripture-service';
   let catalogue = [];
+  let selectedLanguage = '';
+  let languageFilter = null;
   let selectedReference = '';
   let loadedPassages = [];
   let busy = false;
@@ -68,12 +70,52 @@
     const match = String(ref).trim().match(/^(.*?)\s+(\d+):(\d+)$/);
     return match ? {book:match[1].trim(),chapter:Number(match[2]),verse:Number(match[3])} : null;
   }
+  function ensureLanguageFilter() {
+    if (languageFilter || !primary?.closest('label')) return;
+    const label = document.createElement('label');
+    label.className = 'compact-label scripture-language-filter';
+    label.textContent = 'Filter Bible versions by language';
+    languageFilter = document.createElement('select');
+    languageFilter.id = 'scriptureLanguageFilter';
+    languageFilter.setAttribute('aria-label', 'Filter Bible versions by language');
+    label.append(languageFilter);
+    primary.closest('label').before(label);
+    languageFilter.addEventListener('change', () => {
+      selectedLanguage = languageFilter.value;
+      [primary, compare2, compare3].forEach((select, index) => {
+        const placeholders = ['Choose a Bible version', 'Choose another Bible version', 'Choose another Bible version'];
+        setCatalogueOptions(select, placeholders[index], versionSearches[index]?.value || '');
+      });
+      updateControls();
+    });
+  }
+  function populateLanguageFilter() {
+    ensureLanguageFilter();
+    if (!languageFilter) return;
+    const languages = [...new Set(catalogue.map(item => String(item.language?.nameLocal || item.language?.name || 'Unknown language').trim()).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b));
+    languageFilter.replaceChildren();
+    const all = document.createElement('option');
+    all.value = '';
+    all.textContent = 'All languages (' + catalogue.length + ')';
+    languageFilter.append(all);
+    languages.forEach(language => {
+      const option = document.createElement('option');
+      option.value = language;
+      option.textContent = language + ' (' + catalogue.filter(item => String(item.language?.nameLocal || item.language?.name || 'Unknown language') === language).length + ')';
+      languageFilter.append(option);
+    });
+    languageFilter.value = selectedLanguage;
+  }
   function setCatalogueOptions(select, placeholder, searchTerm = '') {
     const old = select.value;
     const term = String(searchTerm || '').trim().toLocaleLowerCase();
     const matches = catalogue.filter(item => {
       const haystack = [item.name, item.nameLocal, item.abbreviation, item.abbreviationLocal, item.language?.name, item.language?.nameLocal, item.id].join(' ').toLocaleLowerCase();
-      return !term || haystack.includes(term) || item.id.toLocaleLowerCase().includes(term);
+      const language = String(item.language?.nameLocal || item.language?.name || 'Unknown language');
+      const languageMatches = !selectedLanguage || language === selectedLanguage;
+      const searchMatches = !term || haystack.includes(term) || item.id.toLocaleLowerCase().includes(term);
+      return languageMatches && searchMatches;
     });
     const selectedItem = catalogue.find(item => item.id === old);
     if (selectedItem && !matches.some(item => item.id === old)) matches.unshift(selectedItem);
@@ -93,8 +135,10 @@
     try {
       const response = await request({action:'list-bibles'});
       catalogue = Array.isArray(response.data) ? response.data : [];
+      populateLanguageFilter();
       [primary,compare2,compare3].forEach((select,index) => setCatalogueOptions(select,index===0?'Choose a Bible version':'Choose another Bible version',versionSearches[index]?.value || ''));
-      if (catalogue.length) status.textContent = catalogue.length + ' eligible Bible versions are available. Select one, two or three editions.';
+      const languageCount = new Set(catalogue.map(item => item.language?.nameLocal || item.language?.name || 'Unknown language')).size;
+      if (catalogue.length) status.textContent = catalogue.length + ' commercially redistributable/open-licence Bible versions are available across ' + languageCount + ' languages. Search by name or filter by language; select up to three editions.';
       else status.textContent = 'No eligible Bible versions were returned by the provider.';
       retry.hidden = true;
     } catch (error) {
