@@ -57,14 +57,14 @@ let activeBackgroundScheduleId = null;
 let motionBackgroundAllowed = false;
 
 function defaultData() {
-  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 2, transition: 'fade', transitionDuration: 320, background: null, backgroundSchedule: [], branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', blackout: 'b', clear: 'Escape', save: 'Ctrl+S', search: 'Ctrl+F', goLive: 'F5', focus: 'F6', first: 'Home', last: 'End' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
+  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 2, transition: 'fade', transitionDuration: 320, background: null, backgroundSchedule: [], lowerThird: { enabled: false, title: '', subtitle: '', accentColor: '#d6b36a' }, branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', blackout: 'b', clear: 'Escape', save: 'Ctrl+S', search: 'Ctrl+F', goLive: 'F5', focus: 'F6', first: 'Home', last: 'End' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
 }
 
 function load() {
   try {
     const stored = JSON.parse(localStorage.getItem('churchflow-data'));
     if (!stored || !Array.isArray(stored.items)) return defaultData();
-    return { ...defaultData(), ...stored, transition: ['none','fade','slide-left','slide-right','zoom'].includes(stored.transition) ? stored.transition : 'fade', transitionDuration: Math.max(100, Math.min(1200, Number(stored.transitionDuration) || 320)), items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], backgroundSchedule: Array.isArray(stored.backgroundSchedule) ? stored.backgroundSchedule.filter((entry) => entry && typeof entry.id === 'string' && typeof entry.url === 'string' && ['image','video'].includes(entry.type) && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.start) && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.end) && entry.start !== entry.end).slice(0, 20) : [], camera: { ...defaultData().camera, ...(stored.camera || {}) }, branding: { ...defaultData().branding, ...(stored.branding || {}) }, shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
+    return { ...defaultData(), ...stored, transition: ['none','fade','slide-left','slide-right','zoom'].includes(stored.transition) ? stored.transition : 'fade', transitionDuration: Math.max(100, Math.min(1200, Number(stored.transitionDuration) || 320)), items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], backgroundSchedule: Array.isArray(stored.backgroundSchedule) ? stored.backgroundSchedule.filter((entry) => entry && typeof entry.id === 'string' && typeof entry.url === 'string' && ['image','video'].includes(entry.type) && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.start) && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.end) && entry.start !== entry.end).slice(0, 20) : [], camera: { ...defaultData().camera, ...(stored.camera || {}) }, lowerThird: { ...defaultData().lowerThird, ...(stored.lowerThird || {}) }, branding: { ...defaultData().branding, ...(stored.branding || {}) }, shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
   } catch { return defaultData(); }
 }
 
@@ -920,6 +920,23 @@ function drawCaptionOverlay(ctx) {
   ctx.restore();
 }
 
+function drawLowerThirdOverlay(ctx) {
+  const overlay = data.lowerThird || {};
+  if (!lowerThirdsAllowed || overlay.enabled !== true) return;
+  const title = String(overlay.title || '').trim().slice(0, 90);
+  const subtitle = String(overlay.subtitle || '').trim().slice(0, 140);
+  if (!title && !subtitle) return;
+  const accent = /^#[0-9a-f]{6}$/i.test(String(overlay.accentColor || '')) ? overlay.accentColor : '#d6b36a';
+  ctx.save();
+  const x = 110, y = 850, width = 1700, height = 150;
+  ctx.fillStyle = 'rgba(5, 10, 20, 0.86)'; ctx.fillRect(x, y, width, height);
+  ctx.fillStyle = accent; ctx.fillRect(x, y, 10, height);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
+  if (title) { ctx.font = '700 48px Inter, Arial, sans-serif'; ctx.fillText(title, x + 48, y + (subtitle ? 55 : 76), width - 90); }
+  if (subtitle) { ctx.font = '400 30px Inter, Arial, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.88)'; ctx.fillText(subtitle, x + 48, y + 112, width - 90); }
+  ctx.restore();
+}
+
 function refreshCaptionOutput() {
   render();
   sendDisplays().catch((error) => console.warn('Could not refresh live caption output:', error));
@@ -932,6 +949,7 @@ window.churchflowLiveCaptions = Object.freeze({
 
 let brandingLogoCache = null;
 let churchBrandingEntitled = false;
+let lowerThirdsAllowed = false;
 async function drawChurchBranding(ctx, item) {
   const branding = data.branding || {};
   if (!churchBrandingEntitled || item?.type !== 'slide' || !branding.showOnAnnouncements) return;
@@ -1029,7 +1047,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
         ctx.drawImage(programMediaImage, (1920 - width) / 2, (1080 - height) / 2, width, height);
       }
     } catch (error) { console.warn('Direct media could not be rendered:', error); }
-    drawCameraOverlay(ctx); drawCaptionOverlay(ctx); return canvas;
+    drawCameraOverlay(ctx); drawCaptionOverlay(ctx); drawLowerThirdOverlay(ctx); return canvas;
   }
   if (item?.type === 'presentation') {
     // Rasterise a PDF slide once, then composite live camera/captions over the cached frame.
@@ -1051,6 +1069,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
     ctx.drawImage(presentationFrameCache.canvas, 0, 0, 1920, 1080);
     drawCameraOverlay(ctx);
     drawCaptionOverlay(ctx);
+    drawLowerThirdOverlay(ctx);
     return canvas;
   }
 
@@ -1085,7 +1104,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
    const style=getLyricsStyle(item),lines=songLayout.pages[index]||[],lineHeight=style.fontSize*1.28;
    ctx.textAlign=style.textAlign;ctx.textBaseline='middle';ctx.fillStyle=style.fontColor;ctx.font=lyricsFont(style);
    let y=1080*style.verticalPosition/100-(lines.length*lineHeight)/2+lineHeight/2;const x=1920*style.horizontalPosition/100;
-   lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});drawCaptionOverlay(ctx);return canvas;
+   lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});drawCaptionOverlay(ctx);drawLowerThirdOverlay(ctx);return canvas;
   }
 
   if (!isSong && !activeBackground?.url) {
@@ -1101,6 +1120,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});
   await drawChurchBranding(ctx, item);
   drawCaptionOverlay(ctx);
+  drawLowerThirdOverlay(ctx);
   return canvas;
 }
 
@@ -1262,20 +1282,18 @@ function startBackgroundRefreshLoop(){
   if(frameSource&&typeof frameSource.requestVideoFrameCallback==='function'&&!frameSource.paused){
    backgroundVideoFrameCallback=frameSource.requestVideoFrameCallback(()=>{
     backgroundVideoFrameCallback=null;
-    // Serialize rendering with the decoded video-frame cadence. Scheduling
-    // immediately used to let callbacks collide with an unfinished render,
-    // causing avoidable dropped output frames under load.
-    renderFrame()
-     .catch(error=>console.warn('Video frame render failed:',error))
-     .finally(()=>scheduleNextFrame());
+    // Keep the decoder callback pump running at source cadence. Rendering is
+    // best-effort: if a previous composite is still in flight, renderFrame's
+    // busy guard skips this frame and the next decoded frame is already queued.
+    scheduleNextFrame();
+    renderFrame().catch(error=>console.warn('Video frame render failed:',error));
    });
    return;
   }
   backgroundRefreshTimer=window.setTimeout(()=>{
    backgroundRefreshTimer=null;
-   renderFrame()
-    .catch(error=>console.warn('Video frame render failed:',error))
-    .finally(()=>scheduleNextFrame());
+   scheduleNextFrame();
+   renderFrame().catch(error=>console.warn('Video frame render failed:',error));
   },33);
  };
  scheduleNextFrame();
@@ -2184,6 +2202,41 @@ $('#outputMode').onchange = async () => {
   render();
   await sendDisplays();
 };
+function refreshLowerThirdControls() {
+  const overlay = data.lowerThird || {};
+  $('#lowerThirdTitle').value = overlay.title || '';
+  $('#lowerThirdSubtitle').value = overlay.subtitle || '';
+  $('#lowerThirdAccent').value = /^#[0-9a-f]{6}$/i.test(String(overlay.accentColor || '')) ? overlay.accentColor : '#d6b36a';
+  $('#lowerThirdEnabled').checked = overlay.enabled === true;
+}
+async function updateLowerThirdOutput() {
+  data.lowerThird = { ...(data.lowerThird || {}), title: $('#lowerThirdTitle').value.trim().slice(0, 90), subtitle: $('#lowerThirdSubtitle').value.trim().slice(0, 140), accentColor: $('#lowerThirdAccent').value, enabled: $('#lowerThirdEnabled').checked };
+  save(); render();
+  if (liveItem && !liveBlank) await sendDisplays();
+}
+async function configureLowerThirdsAccess() {
+  const panel = $('#lowerThirdsPanel');
+  if (!panel) return;
+  try {
+    const access = await window.churchflowDesktop?.checkProFeatureAccess?.('lower-thirds-designer');
+    lowerThirdsAllowed = access?.allowed === true;
+    panel.hidden = !lowerThirdsAllowed;
+    if (!lowerThirdsAllowed && data.lowerThird?.enabled) {
+      data.lowerThird.enabled = false; save(); render(); await sendDisplays();
+    }
+    if (lowerThirdsAllowed) refreshLowerThirdControls();
+  } catch { lowerThirdsAllowed = false; panel.hidden = true; }
+}
+['lowerThirdTitle', 'lowerThirdSubtitle', 'lowerThirdAccent', 'lowerThirdEnabled'].forEach((id) => {
+  $('#' + id).addEventListener('change', () => updateLowerThirdOutput().catch((error) => console.warn('Could not update lower third:', error)));
+});
+$('#lowerThirdClear').addEventListener('click', async () => {
+  data.lowerThird = { ...(data.lowerThird || {}), enabled: false, title: '', subtitle: '' };
+  refreshLowerThirdControls(); save(); render();
+  if (liveItem && !liveBlank) await sendDisplays();
+});
+refreshLowerThirdControls();
+configureLowerThirdsAccess();
 function refreshChurchBrandingControls() {
   const branding = data.branding || {};
   $('#churchBrandName').value = branding.churchName || '';
