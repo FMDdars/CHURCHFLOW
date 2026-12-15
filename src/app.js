@@ -849,8 +849,15 @@ $('#scriptureOperatorStudio')?.addEventListener('click', () => window.dispatchEv
 function render() {
   renderLibrary(); renderService();
   const scriptureControls=$('#scriptureOperatorControls');
-  if(scriptureControls) scriptureControls.hidden=!(liveItem?.type==='scripture'&&!liveBlank&&!liveCleared);
-  if(scriptureControls&&liveItem?.type==='scripture') $('#scriptureOperatorReference').textContent=liveItem.reference||liveItem.title||'Scripture passage';
+  const activeScripture=(liveItem?.type==='scripture'?liveItem:null)||(current()?.type==='scripture'?current():null);
+  if(scriptureControls) scriptureControls.hidden=!activeScripture;
+  if(scriptureControls&&activeScripture){
+    $('#scriptureOperatorReference').textContent=(activeScripture.reference||activeScripture.title||'Scripture passage')+(liveItem?.id===activeScripture.id?' · LIVE':' · SELECTED');
+    if(scriptureControls.dataset.scriptureId!==activeScripture.id){
+      scriptureControls.dataset.scriptureId=activeScripture.id;
+      window.dispatchEvent(new CustomEvent('churchflow:operator-scripture-context',{detail:activeScripture}));
+    }
+  }
   const mediaControls=$('#mediaPlaybackControls');
   if(mediaControls)mediaControls.hidden=!(liveItem?.type==='media'&&liveItem.mediaType==='video'&&!liveBlank&&!liveCleared);
   if(mediaControls&&liveItem?.type==='media'){ $('#mediaMute').checked=Boolean(liveItem.muted); $('#mediaLoop').checked=liveItem.loop!==false; $('#mediaPlayPause').textContent=liveItem.paused?'Play':'Pause'; $('#mediaVolume').value=String(Math.max(0,Math.min(1,Number(liveItem.volume ?? 1)))); }
@@ -2703,6 +2710,7 @@ function publishWebControllerState() {
   selectedSlides:preview?slides(preview).slice(0,200).map((text)=>({text})):[],
   selectedSongBody:preview?.type==='song'?preview.body||'':'',selectedSongStyle:preview?.type==='song'?getLyricsStyle(preview):{},
   onlineResults:onlineResults.slice(0,40),onlineStatus:$('#onlineStatus')?.textContent||'',onlinePreview:loadedOnlineHymn?{title:loadedOnlineHymn.title,artist:loadedOnlineHymn.artist,body:loadedOnlineHymn.body,source:loadedOnlineHymn.source}:null,
+  scriptureControls:(liveItem?.type==='scripture'?liveItem:preview?.type==='scripture'?preview:null)?{available:true,id:(liveItem?.type==='scripture'?liveItem:preview).id,reference:(liveItem?.type==='scripture'?liveItem:preview).reference||'',title:(liveItem?.type==='scripture'?liveItem:preview).title||'Scripture passage',translation:(liveItem?.type==='scripture'?liveItem:preview).translation||'',versionIds:(liveItem?.type==='scripture'?liveItem:preview).versionIds||[],isLive:liveItem?.type==='scripture'&&!liveBlank&&!liveCleared}: {available:false},
   liveTitle:liveItem?.title||'',liveIndex,liveSlideCount:liveItem?slides(liveItem).length:0,liveBlank,livePreview:controllerPreviewDataUrl,
   items:data.items.map(item=>({id:item.id,title:item.title,type:item.type,slideCount:slides(item).length})),
   service:data.service,outputMode:data.outputMode,lines:data.lyricsLinesPerSlide,ndiActive
@@ -2732,7 +2740,12 @@ async function moveLiveSlide(direction){
 const handleControllerCommand = async (command) => {
  try{
   if(typeof command==='object'&&command){
-   if(command.type==='settings'){
+   if(command.type==='scripture-navigation'){
+    window.dispatchEvent(new CustomEvent('churchflow:operator-scripture-navigation',{detail:{direction:command.direction===-1?-1:1}}));
+   }else if(command.type==='scripture-open'){
+    const item=liveItem?.type==='scripture'?liveItem:current()?.type==='scripture'?current():null;
+    if(item)window.dispatchEvent(new CustomEvent('churchflow:operator-scripture-load',{detail:item}));
+   }else if(command.type==='settings'){
     data.outputMode=command.outputMode==='lower-third'?'lower-third':'full';data.lyricsLinesPerSlide=Math.max(1,Math.min(8,Number(command.lines)||2));
     $('#outputMode').value=data.outputMode;$('#lyricsLinesPerSlide').value=String(data.lyricsLinesPerSlide);
     if(current())slideIndex=Math.min(slideIndex,slides(current()).length-1);if(liveItem)liveIndex=Math.min(liveIndex,slides(liveItem).length-1);
