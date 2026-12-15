@@ -188,9 +188,9 @@ async function runTextAssistant(action: string, context: string) {
     } catch (error) {
       const detail = error instanceof Error ? error.message : "";
       const httpCode = detail.match(/HTTP\s+(\d{3})/i)?.[1];
-      const category = detail.match(/\(([^)]+)\)/)?.[1];
-      failures.push(name + (httpCode ? " HTTP " + httpCode + (category ? " [" + category + "]" : "") : " unavailable"));
-      console.warn("ChurchFlow Pro AI provider fallback:", name, httpCode ? "HTTP " + httpCode : error instanceof Error ? error.name : "provider error");
+      const category = detail.match(/\(([^)]+)\)/)?.[1] || safeTransportCategory(error);
+      failures.push(name + (httpCode ? " HTTP " + httpCode + (category ? " [" + category + "]" : "") : " [" + category + "]"));
+      console.warn("ChurchFlow Pro AI provider fallback:", name, httpCode ? "HTTP " + httpCode : category);
     }
   }
   if (!providers.some(([, key]) => Boolean(key))) throw new Error("ChurchFlow AI has no dedicated assistant provider credentials. An authorised administrator must configure the CHURCHFLOW_ASSISTANTS provider secrets in Supabase; Email Studio credentials are intentionally separate.");
