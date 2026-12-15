@@ -8,7 +8,7 @@ const moduleSource = fs.readFileSync(path.join(root, 'src/scripture-display.js')
 const provider = fs.readFileSync(path.join(root, 'supabase/functions/scripture-service/index.ts'), 'utf8');
 const required = [
   ['dedicated Scripture Display dialog', html.includes('id="scriptureDisplayDialog"')],
-  ['Bible version catalogue is the default source', html.includes('Primary Bible version<select id="scriptureOnlineTranslation"') && moduleSource.includes("action:'list-bibles'")],
+  ['Bible version catalogue is the default source', html.includes('Primary Bible version<input id="scriptureVersionSearch1"') && html.includes('id="scriptureOnlineTranslation"') && moduleSource.includes("action:'list-bibles'") && moduleSource.includes('function setCatalogueOptions')],
   ['Bible file import controls are completely absent', !html.includes('scriptureBibleFile') && !html.includes('scripture-library-import') && !moduleSource.includes('indexedDB.open')],
   ['no provider API key is required or shipped to the client', !moduleSource.includes('API_BIBLE_API_KEY') && moduleSource.includes('functions/v1/scripture-service')],
   ['Free Use Bible API is the no-key source', provider.includes('https://bible.helloao.org/api') && provider.includes('Free Use Bible API')],
