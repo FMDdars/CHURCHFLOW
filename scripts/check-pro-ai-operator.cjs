@@ -22,7 +22,7 @@ assert.match(html, /value="operator"/);
 assert.match(html, /id="proAiUndo"/);
 
 assert.match(app, /applyingOperatorChanges\s*=\s*false/);
-assert.match(app, /window\.addEventListener\('churchflow:data-saved'/);
+assert.match(app, /serviceOrderCount: data\.service\.length/);\nassert.match(app, /serviceOrderComplete: data\.service\.length <= 60/);\nassert.match(server, /serviceOrderComplete=true in app context/);\nassert.match(app, /window\.addEventListener\('churchflow:data-saved'/);
 assert.match(app, /if \(selected && !data\.items\.some/);
 assert.match(app, /const rollback = \{ data: JSON\.parse\(JSON\.stringify\(data\)\), selected, slideIndex \}/);
 assert.match(app, /data = rollback\.data; selected = rollback\.selected; slideIndex = rollback\.slideIndex/);
