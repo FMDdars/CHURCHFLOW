@@ -91,6 +91,7 @@
         return;
       }
       if (data.type === 'renderVideoSource') {
+        window.__churchflowRenderRequest = (window.__churchflowRenderRequest || 0) + 1;
         document.body.style.visibility = 'visible';
         document.querySelector('main')?.remove();
         document.querySelectorAll('body > img, body > canvas.churchflow-output-frame').forEach((node) => node.remove());
@@ -161,6 +162,8 @@
         return;
       }
       if (data.type === 'renderImage') {
+        const renderToken = (window.__churchflowRenderRequest || 0) + 1;
+        window.__churchflowRenderRequest = renderToken;
         if (data.blank) {
           document.body.style.visibility = 'hidden';
           document.querySelector('body > video.churchflow-live-video')?.remove();
@@ -169,34 +172,50 @@
           document.querySelectorAll('body > canvas.churchflow-output-frame').forEach((canvas) => canvas.remove());
           return;
         }
-        document.body.style.visibility = 'visible';
-        const main = document.querySelector('main');
-        if (main) main.remove();
-        document.querySelector('body > video.churchflow-live-video')?.remove();
-        document.querySelector('body > canvas.churchflow-video-overlay')?.remove();
-        document.querySelectorAll('body > canvas.churchflow-output-frame').forEach((canvas) => canvas.remove());
-        const previousImages = [...document.querySelectorAll('body > img')];
+
+        // Decode the incoming frame before touching the currently visible frame.
+        // This prevents a black gap when a remote command or large slide takes
+        // longer to rasterise/decode on a secondary display.
         const image = document.createElement('img');
         image.alt = 'ChurchFlow presentation slide';
         image.classList.add('churchflow-output-frame');
         image.src = data.dataUrl;
-        const transition = ['fade', 'slide-left', 'slide-right', 'zoom'].includes(data.transition) ? data.transition : 'none';
-        const duration = Math.max(100, Math.min(1200, Number(data.transitionDuration) || 320));
-        image.style.transitionDuration = duration + 'ms';
-        const motionAllowed = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (transition !== 'none' && motionAllowed) {
-          image.classList.add('presentation-frame', 'transition-' + transition);
-          document.body.append(image);
-          requestAnimationFrame(() => { image.classList.remove('transition-' + transition); });
-          previousImages.forEach((oldImage) => {
-            oldImage.classList.add('presentation-frame');
-            oldImage.style.transitionDuration = duration + 'ms';
-            oldImage.style.opacity = '0';
-            window.setTimeout(() => { if (oldImage.dataset.objectUrl) URL.revokeObjectURL(oldImage.dataset.objectUrl); oldImage.remove(); }, duration + 20);
+        const revealDecodedFrame = () => {
+          if (renderToken !== window.__churchflowRenderRequest || !image.naturalWidth) return;
+          document.body.style.visibility = 'visible';
+          const main = document.querySelector('main');
+          if (main) main.remove();
+          document.querySelector('body > video.churchflow-live-video')?.remove();
+          document.querySelector('body > canvas.churchflow-video-overlay')?.remove();
+          document.querySelectorAll('body > canvas.churchflow-output-frame').forEach((canvas) => canvas.remove());
+          const previousImages = [...document.querySelectorAll('body > img')];
+          const transition = ['fade', 'slide-left', 'slide-right', 'zoom'].includes(data.transition) ? data.transition : 'none';
+          const duration = Math.max(100, Math.min(1200, Number(data.transitionDuration) || 320));
+          image.style.transitionDuration = duration + 'ms';
+          const motionAllowed = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (transition !== 'none' && motionAllowed) {
+            image.classList.add('presentation-frame', 'transition-' + transition);
+            document.body.append(image);
+            requestAnimationFrame(() => { if (renderToken === window.__churchflowRenderRequest) image.classList.remove('transition-' + transition); });
+            previousImages.forEach((oldImage) => {
+              oldImage.classList.add('presentation-frame');
+              oldImage.style.transitionDuration = duration + 'ms';
+              oldImage.style.opacity = '0';
+              window.setTimeout(() => { if (oldImage.dataset.objectUrl) URL.revokeObjectURL(oldImage.dataset.objectUrl); oldImage.remove(); }, duration + 20);
+            });
+          } else {
+            previousImages.forEach((oldImage) => { if (oldImage.dataset.objectUrl) URL.revokeObjectURL(oldImage.dataset.objectUrl); oldImage.remove(); });
+            document.body.append(image);
+          }
+        };
+        if (typeof image.decode === 'function') {
+          image.decode().then(revealDecodedFrame).catch(() => {
+            if (image.complete && image.naturalWidth) revealDecodedFrame();
+            else console.warn('ChurchFlow could not decode the incoming audience slide; keeping the previous frame visible.');
           });
         } else {
-          previousImages.forEach((oldImage) => { if (oldImage.dataset.objectUrl) URL.revokeObjectURL(oldImage.dataset.objectUrl); oldImage.remove(); });
-          document.body.append(image);
+          image.onload = revealDecodedFrame;
+          image.onerror = () => console.warn('ChurchFlow could not load the incoming audience slide; keeping the previous frame visible.');
         }
         return;
       }
