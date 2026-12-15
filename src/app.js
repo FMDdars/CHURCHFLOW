@@ -3162,7 +3162,7 @@ themeToggle?.addEventListener('click', () => {
   };
   let previous = null;
   let applyingOperatorChanges = false;
-  document.addEventListener('churchflow:data-saved', () => {
+  window.addEventListener('churchflow:data-saved', () => {
     if (applyingOperatorChanges || !previous) return;
     previous = null;
     window.dispatchEvent(new CustomEvent('churchflow:ai-undo-invalidated'));
