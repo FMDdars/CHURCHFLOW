@@ -300,17 +300,21 @@
     const payload=await response.json();
     return Object.values(payload.query?.pages||{}).map(page=>{
       const info=page.imageinfo?.[0]; if(!info)return null;
-      const mime=String(info.mime||'');
-      const type=mime.startsWith('video/')?'video':mime.startsWith('image/')?'image':'';
-      if(!type||(requestedKind!=='all'&&requestedKind!==type))return null;
-      const meta=info.extmetadata||{};
-      const license=stripHtml(meta.LicenseShortName?.value||'');
-      if(!allowedLicense(license))return null;
+      const mime=String(info.mime||'').toLowerCase();
       const url=String(info.url||'');
       if(!url.startsWith('https://upload.wikimedia.org/wikipedia/commons/'))return null;
       const extension=url.split('?')[0].split('.').pop().toLowerCase();
-      if(type==='video'&&!['mp4','webm','ogv'].includes(extension))return null;
-      if(type==='image'&&!['jpg','jpeg','png','webp'].includes(extension))return null;
+      const videoExtensions=['mp4','webm','ogv'];
+      const imageExtensions=['jpg','jpeg','png','webp'];
+      // Commons can label Ogg/WebM video files with application/* MIME types.
+      // Trust the verified upload extension first, then use MIME as a fallback.
+      const type=videoExtensions.includes(extension)||mime.startsWith('video/')?'video':imageExtensions.includes(extension)||mime.startsWith('image/')?'image':'';
+      if(!type||(requestedKind!=='all'&&requestedKind!==type))return null;
+      if(type==='video'&&!videoExtensions.includes(extension))return null;
+      if(type==='image'&&!imageExtensions.includes(extension))return null;
+      const meta=info.extmetadata||{};
+      const license=stripHtml(meta.LicenseShortName?.value||'');
+      if(!allowedLicense(license))return null;
       const size=Number(info.size||0);
       if(size>250*1024*1024)return null;
       const title=String(page.title||'').replace(/^File:/,'');
