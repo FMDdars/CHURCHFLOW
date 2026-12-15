@@ -3152,7 +3152,7 @@ themeToggle?.addEventListener('click', () => {
 
 // AI Operator bridge: expose only typed, validated presentation actions to the renderer.
 (() => {
-  const labels = { create_slides: 'Create editable slides', select_item: 'Select a library item', add_to_service: 'Add to service', remove_from_service: 'Remove from service', reorder_service: 'Reorder service' };
+  const labels = { create_slides: 'Create editable slides', edit_slides: 'Edit the selected slide deck', select_item: 'Select a library item', add_to_service: 'Add to service', remove_from_service: 'Remove from service', reorder_service: 'Reorder service' };
   const findItem = (query) => {
     const title = String(query || '').trim().toLocaleLowerCase();
     if (!title || title.length > 120) throw new Error('A valid exact library title is required.');
@@ -3166,18 +3166,18 @@ themeToggle?.addEventListener('click', () => {
     getContext() {
       const item = data.items.find((entry) => entry.id === selected);
       return {
-        selectedItem: item ? { title: String(item.title || '').slice(0, 100), type: item.type } : null,
-        library: data.items.slice(0, 60).map((entry) => ({ title: String(entry.title || '').slice(0, 100), type: String(entry.type || 'item') })),
-        serviceOrder: data.service.slice(0, 30).map((id) => data.items.find((entry) => entry.id === id)).filter(Boolean).map((entry) => String(entry.title || '').slice(0, 100)),
+        selectedItem: item ? { title: String(item.title || '').slice(0, 100), type: item.type, ...(item.type === 'slide' ? { body: String(item.body || '').slice(0, 4200) } : {}) } : null,
+        library: data.items.slice(0, 30).map((entry) => ({ title: String(entry.title || '').slice(0, 100), type: String(entry.type || 'item') })),
+        serviceOrder: data.service.slice(0, 20).map((id) => data.items.find((entry) => entry.id === id)).filter(Boolean).map((entry) => String(entry.title || '').slice(0, 100)),
         liveState: liveBlank ? 'black-screen' : liveCleared ? 'interface-cleared' : liveItem ? 'live' : 'not-live'
       };
     },
     describe(actions) {
       if (!Array.isArray(actions) || actions.length > 8) throw new Error('Invalid action proposal.');
       return actions.map((entry) => {
-        if (entry?.tool === 'create_slides') {
+        if (entry?.tool === 'create_slides' || entry?.tool === 'edit_slides') {
           const slideTitles = Array.isArray(entry.slides) ? entry.slides.slice(0, 12).map((slide) => String(slide?.title || 'Untitled slide').slice(0, 80)) : [];
-          return 'Create "' + String(entry.title || 'Untitled deck').slice(0, 80) + '" (' + slideTitles.length + ' slides): ' + slideTitles.join('; ');
+          return (entry.tool === 'edit_slides' ? 'Edit ' : 'Create ') + '"' + String(entry.title || entry.query || 'Untitled deck').slice(0, 80) + '" (' + slideTitles.length + ' slides): ' + slideTitles.join('; ');
         }
         if (entry?.tool === 'select_item' || entry?.tool === 'add_to_service' || entry?.tool === 'remove_from_service') {
           return labels[entry.tool] + ': "' + String(entry.query || 'unspecified item').slice(0, 100) + '"';
@@ -3193,8 +3193,11 @@ themeToggle?.addEventListener('click', () => {
       const results = [];
       try {
         for (const action of actions) {
-          if (action.tool === 'create_slides') {
-            const title = String(action.title || '').trim().slice(0, 100);
+          if (action.tool === 'create_slides' || action.tool === 'edit_slides') {
+            const editing = action.tool === 'edit_slides';
+            const existing = editing ? findItem(action.query) : null;
+            if (editing && existing.type !== 'slide') throw new Error('Only an existing announcement slide deck can be edited by AI Slide Designer.');
+            const title = String(action.title || (editing ? existing.title : '')).trim().slice(0, 100);
             if (!title || !Array.isArray(action.slides) || !action.slides.length || action.slides.length > 12) throw new Error('A deck needs a title and 1–12 slides.');
             const pages = action.slides.map((slide) => {
               const heading = String(slide?.title || '').trim().slice(0, 100);
@@ -3202,11 +3205,17 @@ themeToggle?.addEventListener('click', () => {
               if (!heading || !body) throw new Error('Each slide needs a title and text.');
               return heading + '\\n' + body;
             });
-            const created = { id: crypto.randomUUID(), type: 'slide', title, body: pages.join('\\n---\\n') };
-            data.items.push(created);
-            if (action.addToService === true) data.service.push(created.id);
-            selected = created.id; slideIndex = 0;
-            results.push('Created "' + title + '" with ' + pages.length + ' editable slides.');
+            if (editing) {
+              existing.title = title; existing.body = pages.join('\\n---\\n'); selected = existing.id;
+              results.push('Updated "' + title + '" with ' + pages.length + ' editable slides.');
+            } else {
+              const created = { id: crypto.randomUUID(), type: 'slide', title, body: pages.join('\\n---\\n') };
+              data.items.push(created);
+              if (action.addToService === true) data.service.push(created.id);
+              selected = created.id;
+              results.push('Created "' + title + '" with ' + pages.length + ' editable slides.');
+            }
+            slideIndex = 0;
           } else if (action.tool === 'select_item') {
             const item = findItem(action.query); selected = item.id; slideIndex = 0; results.push('Selected "' + item.title + '".');
           } else if (action.tool === 'add_to_service') {
