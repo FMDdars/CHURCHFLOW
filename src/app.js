@@ -901,6 +901,9 @@ function drawCameraOverlay(ctx) {
     'bottom-left':[margin,1080-height-margin],'bottom-right':[1920-width-margin,1080-height-margin]
   };
   const [x,y]=positions[data.camera.position]||positions['bottom-right'];
+  // Preserve fine detail when the camera is scaled into the 1080p programme frame.
+  ctx.imageSmoothingEnabled=true;
+  ctx.imageSmoothingQuality='high';
   ctx.save();
   ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=22;ctx.shadowOffsetY=6;
   ctx.drawImage(video,x,y,width,height);
@@ -1175,6 +1178,9 @@ async function startCameraInput(){
   const preview=$('#cameraInputVideo');preview.srcObject=stream;await preview.play();
   cameraStream=stream;
   const track=stream.getVideoTracks()[0],settings=track?.getSettings?.()||{};
+  // Tell Chromium this is a motion source so camera frames are prioritised over still-image quality.
+  if(track&&'contentHint' in track){try{track.contentHint='motion';}catch{}}
+  preview.muted=true;preview.autoplay=true;preview.playsInline=true;
   track?.addEventListener('ended',()=>{
    if(cameraStream!==stream)return;
    stopCameraInput();
