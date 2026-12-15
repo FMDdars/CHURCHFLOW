@@ -31,3 +31,8 @@ assert.match(app, /const rollback = \{ data: JSON\.parse\(JSON\.stringify\(data\
 assert.match(app, /data = rollback\.data; selected = rollback\.selected; slideIndex = rollback\.slideIndex/);
 assert.match(ui, /window\.addEventListener\('churchflow:ai-undo-invalidated'/);
 console.log('ChurchFlow AI Operator static checks passed.');
+
+assert.match(server, /validSlides\s*=\s*\(slides: any\)/);
+assert.match(server, /validText\(item\.title, 100\) && validSlides\(item\.slides\)/);
+assert.match(ui, /Execute and validate before showing any success-oriented proposal text/);
+assert.match(ui, /No success is being reported/);
