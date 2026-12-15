@@ -20,11 +20,18 @@
   const previous = $('scripturePreviousVerse');
   const next = $('scriptureNextVerse');
   const currentReference = $('scriptureCurrentReference');
+  const backgroundQuery = $('scriptureBackgroundQuery');
+  const backgroundKind = $('scriptureBackgroundKind');
+  const backgroundSearchButton = $('scriptureBackgroundSearch');
+  const backgroundStatus = $('scriptureBackgroundStatus');
+  const backgroundResults = $('scriptureBackgroundResults');
   const API = 'https://owbmfwnkkcrkeaxetktc.supabase.co/functions/v1/scripture-service';
   let catalogue = [];
   let selectedReference = '';
   let loadedPassages = [];
   let busy = false;
+  let currentServiceItemId = '';
+  let backgroundSearchBusy = false;
 
   async function request(payload) {
     const response = await fetch(API, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
@@ -143,6 +150,10 @@
       }));
       selectedReference = reference;
       loadedPassages = responses;
+      if (currentServiceItemId) {
+        const body = responses.map(item => item.reference + ' · ' + item.version + '\\n' + item.text + (item.copyright ? '\\n' + item.copyright : '')).join('\\n\\n──────────\\n\\n');
+        window.dispatchEvent(new CustomEvent('churchflow:update-scripture-item',{detail:{id:currentServiceItemId,reference:responses[0].reference,title:responses[0].reference+' · '+responses.map(item=>item.version).join(' / '),translation:responses.map(item=>item.version).join(' / '),body}}));
+      }
       renderPassages(responses);
       currentReference.textContent = responses[0].reference;
       status.textContent = 'Loaded ' + responses.length + ' version(s). Use Previous verse and Next verse to move through the passage.';
@@ -205,23 +216,113 @@
       updateControls();
     }
   }
+  function stripHtml(value) {
+    const node=document.createElement('div'); node.innerHTML=String(value||'');
+    return (node.textContent||'').replace(/\\s+/g,' ').trim();
+  }
+  function allowedLicense(value) {
+    const license=String(value||'').toLowerCase();
+    return /public domain|cc0|creative commons attribution|cc by|cc by-sa|cc by-sa/.test(license);
+  }
+  async function searchBackgrounds() {
+    const term=backgroundQuery.value.trim();
+    if(term.length<2||backgroundSearchBusy)return;
+    backgroundSearchBusy=true; backgroundSearchButton.disabled=true;
+    backgroundStatus.textContent='Searching licensed Scripture backgrounds…'; backgroundResults.replaceChildren();
+    try {
+      const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'30',gsrsearch:term,prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'LicenseShortName|LicenseUrl|Artist|Credit'});
+      const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{headers:{Accept:'application/json'}});
+      if(!response.ok)throw new Error('The media catalogue returned HTTP '+response.status+'.');
+      const payload=await response.json();
+      const pages=Object.values(payload.query?.pages||{});
+      const kind=backgroundKind.value;
+      const assets=pages.map(page=>{
+        const info=page.imageinfo?.[0]; if(!info)return null;
+        const mime=String(info.mime||'');
+        const type=mime.startsWith('video/')?'video':mime.startsWith('image/')?'image':'';
+        if(!type||(kind!=='all'&&kind!==type))return null;
+        const meta=info.extmetadata||{};
+        const license=stripHtml(meta.LicenseShortName?.value||'');
+        if(!allowedLicense(license))return null;
+        const url=String(info.url||'');
+        if(!url.startsWith('https://upload.wikimedia.org/wikipedia/commons/'))return null;
+        const extension=url.split('?')[0].split('.').pop().toLowerCase();
+        if(type==='video'&&!['mp4','webm','ogv'].includes(extension))return null;
+        if(type==='image'&&!['jpg','jpeg','png','webp'].includes(extension))return null;
+        const size=Number(info.size||0);
+        if(size>250*1024*1024)return null;
+        const title=String(page.title||'').replace(/^File:/,'');
+        const artist=stripHtml(meta.Artist?.value||meta.Credit?.value||'');
+        const sourcePage='https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(page.title||'').replace(/ /g,'_'));
+        return {name:title,url,thumb:info.thumburl||url,type,license,licenseUrl:stripHtml(meta.LicenseUrl?.value||''),attribution:artist,sourcePage,size};
+      }).filter(Boolean);
+      renderBackgroundResults(assets);
+      backgroundStatus.textContent=assets.length?assets.length+' licensed '+(kind==='all'?'images and videos':kind+'s')+' found. Choose Preview or Use background.':'No matching reusable media was found. Try a broader search term.';
+    } catch(error) {
+      backgroundStatus.textContent=error.message||'Could not search the media catalogue.';
+    } finally {backgroundSearchBusy=false;backgroundSearchButton.disabled=false;}
+  }
+  function renderBackgroundResults(assets) {
+    backgroundResults.replaceChildren();
+    assets.forEach(asset=>{
+      const card=document.createElement('article');card.className='scripture-background-result';
+      const media=document.createElement('img');media.className='scripture-background-result-media';media.src=asset.thumb;media.alt=asset.name;media.loading='lazy';
+      const content=document.createElement('div');content.className='scripture-background-result-content';
+      const title=document.createElement('strong');title.className='scripture-background-result-title';title.textContent=asset.name;
+      const meta=document.createElement('span');meta.className='scripture-background-result-meta';meta.textContent=[asset.type.toUpperCase(),asset.license,asset.attribution].filter(Boolean).join(' · ');
+      const actions=document.createElement('div');actions.className='scripture-background-result-actions';
+      const previewButton=document.createElement('button');previewButton.type='button';previewButton.className='btn btn-subtle';previewButton.textContent='Preview';
+      previewButton.addEventListener('click',()=>{
+        const existing=card.querySelector('video');
+        if(existing){existing.remove();media.hidden=false;previewButton.textContent='Preview';return;}
+        if(asset.type==='video'){
+          media.hidden=true;const video=document.createElement('video');video.className='scripture-background-result-preview';video.src=asset.url;video.muted=true;video.loop=true;video.autoplay=true;video.playsInline=true;video.controls=true;card.insertBefore(video,content);previewButton.textContent='Hide preview';
+        } else {media.hidden=false;window.open(asset.thumb,'_blank','noopener');}
+      });
+      const useButton=document.createElement('button');useButton.type='button';useButton.className='btn btn-primary';useButton.textContent='Use background';
+      useButton.addEventListener('click',()=>applyBackground(asset,useButton));
+      actions.append(previewButton,useButton);content.append(title,meta,actions);card.append(media,content);backgroundResults.append(card);
+    });
+  }
+  async function applyBackground(asset,button) {
+    if(button.disabled)return;
+    button.disabled=true;button.textContent='Adding…';
+    backgroundStatus.textContent='Preparing '+asset.name+' inside ChurchFlow…';
+    try {
+      let background={type:asset.type,url:asset.url,name:asset.name,license:asset.license,attribution:asset.attribution,sourcePage:asset.sourcePage};
+      if(window.churchflowDesktop?.downloadScriptureBackground) {
+        background=await window.churchflowDesktop.downloadScriptureBackground(background);
+      }
+      window.dispatchEvent(new CustomEvent('churchflow:set-scripture-background',{detail:{id:currentServiceItemId,background}}));
+      backgroundStatus.textContent=asset.name+' is now applied to the Scripture item'+(background.url.startsWith('file:')?' and saved locally for offline use.':'.');
+      button.textContent='Applied';
+    } catch(error) {
+      backgroundStatus.textContent=error.message||'Could not add this background.';
+      button.disabled=false;button.textContent='Try again';
+    }
+  }
   function addToService() {
     if (!loadedPassages.length || add.disabled) return;
     const reference=loadedPassages[0].reference;
+    const id='scripture-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);
+    currentServiceItemId=id;
     const body=loadedPassages.map(item => item.reference+' · '+item.version+'\n'+item.text+(item.copyright?'\n'+item.copyright:'')).join('\n\n──────────\n\n');
     const versions=loadedPassages.map(item=>item.version);
     window.dispatchEvent(new CustomEvent('churchflow:add-scripture-to-service',{detail:{
-      title:reference+' · '+versions.join(' / '),reference,translation:versions.join(' / '),body,
+      id,title:reference+' · '+versions.join(' / '),reference,translation:versions.join(' / '),body,
       source:'ChurchFlow online Bible versions',versions
     }}));
     status.textContent=reference+' added to the service order.';
     dialog.close();
   }
   function init() {
-    openButton?.addEventListener('click',()=>{dialog.showModal();if(!catalogue.length)loadCatalogue();});
+    openButton?.addEventListener('click',()=>{dialog.showModal();if(!catalogue.length)loadCatalogue();if(!backgroundResults.childElementCount)searchBackgrounds();});
     $('closeScriptureDisplay')?.addEventListener('click',()=>dialog.close());
     $('cancelScriptureDisplay')?.addEventListener('click',()=>dialog.close());
     retry?.addEventListener('click',loadCatalogue);
+    backgroundSearchButton?.addEventListener('click',searchBackgrounds);
+    backgroundQuery?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchBackgrounds();}});
+    window.addEventListener('churchflow:operator-scripture-navigation',event=>{const direction=Number(event.detail?.direction);if(direction===-1||direction===1)moveVerse(direction);});
     [primary,compare2,compare3,count].forEach(el=>el?.addEventListener('change',()=>{updateControls();if(selectedReference)loadReference(selectedReference);}));
     versionSearches.forEach((input,index)=>input?.addEventListener('input',()=>{
       const selects=[primary,compare2,compare3];
