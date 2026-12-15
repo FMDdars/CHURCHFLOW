@@ -123,8 +123,21 @@ async function runTextAssistant(action: string, context: string) {
           let plan: any;
           try { plan = JSON.parse(cleaned); } catch { throw new Error("The AI Operator returned an invalid action proposal. Please rephrase the request."); }
           const allowed = action === "slides" ? new Set(["create_slides", "edit_slides"]) : new Set(["create_slides", "edit_slides", "select_item", "add_to_service", "remove_from_service", "reorder_service"]);
-          if (!plan || typeof plan !== "object" || !Array.isArray(plan.actions) || plan.actions.length > 8 || plan.actions.some((item: any) => !item || !allowed.has(item.tool))) {
-            throw new Error("The AI Operator returned an unsupported action proposal. No app changes were made.");
+          const validText = (value: unknown, max: number) => typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
+          const validSlides = (slides: any) => Array.isArray(slides) && slides.length >= 1 && slides.length <= 12
+            && slides.every((slide: any) => slide && validText(slide.title, 100) && validText(slide.body, 700));
+          const validAction = (item: any) => {
+            if (!item || typeof item !== "object" || !allowed.has(item.tool)) return false;
+            if (item.tool === "create_slides") return validText(item.title, 100) && validSlides(item.slides);
+            if (item.tool === "edit_slides") return validText(item.query, 100) && validSlides(item.slides)
+              && (item.title === undefined || validText(item.title, 100));
+            if (["select_item", "add_to_service", "remove_from_service"].includes(item.tool)) return validText(item.query, 100);
+            if (item.tool === "reorder_service") return Array.isArray(item.titles) && item.titles.length >= 1
+              && item.titles.length <= 100 && item.titles.every((title: any) => validText(title, 100));
+            return false;
+          };
+          if (!plan || typeof plan !== "object" || !Array.isArray(plan.actions) || plan.actions.length > 8 || !plan.actions.every(validAction)) {
+            throw new Error("The AI Operator returned a malformed action proposal. No app changes were made.");
           }
           return { text: String(plan.message || "Review the proposed ChurchFlow actions."), plan, provider: result.provider, model: result.model };
         }
