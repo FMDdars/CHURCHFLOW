@@ -37,6 +37,8 @@ const required = [
   ['combined images and videos are selected by default', html.includes('<option value="all" selected>Images and videos</option>')],
   ['background library verifies reuse licence metadata', html.includes('Creative Commons reuse licences') && moduleSource.includes('LicenseShortName') && moduleSource.includes('allowedLicense')],
   ['Scripture module loaded by app', html.includes('src/scripture-display.js')],
+  ['Scripture slides show reference, version and verse without repeated reference or licence footer', moduleSource.includes('function cleanVerseText') && moduleSource.includes('function scriptureSlideBody') && moduleSource.includes('return [reference,...blocks].filter(Boolean).join') && moduleSource.includes('const body = scriptureSlideBody(responses)') && moduleSource.includes('const body=scriptureSlideBody(loadedPassages)')],
+  ['Scripture service item title contains only the reference', moduleSource.includes('title:responses[0].reference,') && moduleSource.includes('id,title:reference,reference,translation:versions.join')],
   ['source and version metadata retained in service item', moduleSource.includes("source:'ChurchFlow online Bible versions'") && moduleSource.includes('versions')],
   ['service order event integration', app.includes("churchflow:add-scripture-to-service") && app.includes('churchflow:update-scripture-item')],
   ['selected Scripture background is rendered per item', app.includes("item?.type === 'scripture' && item.background?.url") && app.includes('churchflow:set-scripture-background')],

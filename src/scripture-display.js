@@ -46,6 +46,22 @@
     const parsed = new DOMParser().parseFromString(String(value || ''), 'text/html');
     return (parsed.body.textContent || '').replace(/\s+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
   }
+  function cleanVerseText(value, reference) {
+    let text=plainText(value);
+    const escaped=String(reference||'').replace(/[.*+?^\${}()|[\]\\]/g,'\\$&');
+    if(escaped) text=text.replace(new RegExp('^\\s*'+escaped+'\\s*(?:[¶:]\\s*)?','i'),'');
+    return text.replace(/^\s*[¶|]+\s*/,'').replace(/\s+/g,' ').trim();
+  }
+  function scriptureSlideBody(passages) {
+    if(!Array.isArray(passages)||!passages.length)return '';
+    const reference=String(passages[0].reference||'').trim();
+    const blocks=passages.map(passage=>{
+      const version=String(passage.version||'').trim();
+      const verse=cleanVerseText(passage.text,passage.reference||reference);
+      return [version,verse].filter(Boolean).join('\n');
+    });
+    return [reference,...blocks].filter(Boolean).join('\n\n');
+  }
   function selectedVersions() {
     const ids = [primary.value];
     if (Number(count.value) >= 2) ids.push(compare2.value);
@@ -196,8 +212,8 @@
       selectedReference = reference;
       loadedPassages = responses;
       if (currentServiceItemId) {
-        const body = responses.map(item => item.reference + ' · ' + item.version + '\\n' + item.text + (item.copyright ? '\\n' + item.copyright : '')).join('\\n\\n──────────\\n\\n');
-        window.dispatchEvent(new CustomEvent('churchflow:update-scripture-item',{detail:{id:currentServiceItemId,reference:responses[0].reference,title:responses[0].reference+' · '+responses.map(item=>item.version).join(' / '),translation:responses.map(item=>item.version).join(' / '),versionIds:selectedVersions().map(item=>item.id),body}}));
+        const body = scriptureSlideBody(responses);
+        window.dispatchEvent(new CustomEvent('churchflow:update-scripture-item',{detail:{id:currentServiceItemId,reference:responses[0].reference,title:responses[0].reference,translation:responses.map(item=>item.version).join(' / '),versionIds:selectedVersions().map(item=>item.id),body}}));
       }
       renderPassages(responses);
       currentReference.textContent = responses[0].reference;
@@ -406,10 +422,10 @@
     const reference=loadedPassages[0].reference;
     const id='scripture-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);
     currentServiceItemId=id;
-    const body=loadedPassages.map(item => item.reference+' · '+item.version+'\n'+item.text+(item.copyright?'\n'+item.copyright:'')).join('\n\n──────────\n\n');
+    const body=scriptureSlideBody(loadedPassages);
     const versions=loadedPassages.map(item=>item.version);
     window.dispatchEvent(new CustomEvent('churchflow:add-scripture-to-service',{detail:{
-      id,title:reference+' · '+versions.join(' / '),reference,translation:versions.join(' / '),body,
+      id,title:reference,reference,translation:versions.join(' / '),body,
       source:'ChurchFlow online Bible versions',versions,versionIds:selectedVersions().map(item=>item.id)
     }}));
     status.textContent=reference+' added to the service order.';
