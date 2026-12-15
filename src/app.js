@@ -1922,7 +1922,9 @@ window.addEventListener('churchflow:add-scripture-to-service', (event) => {
   data.items.push({ id, type: 'scripture', title: passage.title.slice(0, 160), body: passage.body.slice(0, 20000), translation: String(passage.translation || '').slice(0, 80), reference: String(passage.reference || '').slice(0, 120), source: String(passage.source || 'ChurchFlow online Bible versions').slice(0, 160), versionIds: Array.isArray(passage.versionIds) ? passage.versionIds.slice(0,3).map((value)=>String(value).slice(0,32)) : [] });
   data.service.push(id);
   selected = id; slideIndex = 0; tab = 'songs';
-  document.querySelectorAll('.tab').forEach((b
+  document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
+  save(); render();
+});
 window.addEventListener('churchflow:update-scripture-item', (event) => {
   const update = event.detail || {};
   const item = data.items.find((entry) => entry.id === update.id && entry.type === 'scripture');
@@ -1955,9 +1957,7 @@ window.addEventListener('churchflow:set-scripture-background', (event) => {
   save(); render();
   if (liveItem?.id === item.id && !liveBlank && !liveCleared) sendDisplays().catch(console.warn);
 });
-utton) => button.classList.toggle('active', button.dataset.tab === tab));
-  save(); render();
-});
+
 $('#addSlide').onclick = () => addItem('slide');
 $('#addMedia')?.addEventListener('click', async () => {
   try {
