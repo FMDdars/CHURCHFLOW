@@ -274,7 +274,7 @@
     const term=backgroundQuery.value.trim();
     if(term.length<2||backgroundSearchBusy)return;
     backgroundSearchBusy=true; backgroundSearchButton.disabled=true;
-    backgroundStatus.textContent='Finding Christ-centred, reusable Scripture backgrounds…'; backgroundResults.replaceChildren();
+    backgroundStatus.textContent='Finding suitable, reusable worship backgrounds…'; backgroundResults.replaceChildren();
     try {
       const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'40',gsrsort:'relevance',gsrsearch:term,prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'LicenseShortName|LicenseUrl|Artist|Credit'});
       const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{headers:{Accept:'application/json'}});
@@ -303,7 +303,7 @@
         return {name:title,url,thumb:info.thumburl||url,type,license,licenseUrl:stripHtml(meta.LicenseUrl?.value||''),attribution:artist,sourcePage,size};
       }).filter(Boolean);
       renderBackgroundResults(assets);
-      backgroundStatus.textContent=assets.length?assets.length+' reusable '+(kind==='all'?'images and videos':kind+'s')+' found for “'+term+'”. Choose Preview or Use background.':'No matching reusable media was found for “'+term+'”. Try another Gospel collection or broaden the search.';
+      backgroundStatus.textContent=assets.length?assets.length+' reusable '+(kind==='all'?'images and videos':kind+'s')+' found for “'+term+'”. Choose Preview or Use background.':'No matching reusable media was found for “'+term+'”. Try Nature & Creation, Sky & Light, Open Bible or another collection.';
     } catch(error) {
       backgroundStatus.textContent=error.message||'Could not search the media catalogue.';
     } finally {backgroundSearchBusy=false;backgroundSearchButton.disabled=false;}
