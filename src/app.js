@@ -223,6 +223,22 @@ function renderLibrary() {
       else if (item.type === 'media') meta.textContent = `${String(item.mediaType || 'media').toUpperCase()} · DIRECT DISPLAY`;
       else meta.textContent = `${item.type === 'song' ? 'SONG' : 'ANNOUNCEMENT'} · ${slides(item).length} slides`;
       element.append(title, meta);
+      if (item.type === 'slide') {
+        const editSlides = document.createElement('button');
+        editSlides.type = 'button';
+        editSlides.className = 'search-add-service';
+        editSlides.textContent = 'Edit slides';
+        editSlides.addEventListener('click', (event) => {
+          event.stopPropagation();
+          editingId = item.id;
+          $('#editorTitle').textContent = 'Edit announcement slides';
+          $('#itemTitle').value = item.title || '';
+          $('#itemBody').value = item.body || '';
+          $('#editor').dataset.type = 'slide';
+          $('#editor').showModal();
+        });
+        element.append(editSlides);
+      }
       const inService = data.service.includes(item.id);
       if (item.type === 'media') {
         const removeMedia = document.createElement('button');
@@ -3151,8 +3167,8 @@ themeToggle?.addEventListener('click', () => {
       const item = data.items.find((entry) => entry.id === selected);
       return {
         selectedItem: item ? { title: String(item.title || '').slice(0, 100), type: item.type } : null,
-        library: data.items.slice(0, 250).map((entry) => ({ title: String(entry.title || '').slice(0, 100), type: String(entry.type || 'item') })),
-        serviceOrder: data.service.map((id) => data.items.find((entry) => entry.id === id)).filter(Boolean).map((entry) => String(entry.title || '').slice(0, 100)),
+        library: data.items.slice(0, 60).map((entry) => ({ title: String(entry.title || '').slice(0, 100), type: String(entry.type || 'item') })),
+        serviceOrder: data.service.slice(0, 30).map((id) => data.items.find((entry) => entry.id === id)).filter(Boolean).map((entry) => String(entry.title || '').slice(0, 100)),
         liveState: liveBlank ? 'black-screen' : liveCleared ? 'interface-cleared' : liveItem ? 'live' : 'not-live'
       };
     },
