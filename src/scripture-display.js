@@ -268,10 +268,10 @@
   function allowedLicense(value) {
     const license=String(value||'').toLowerCase();
     if (/non.?commercial|no.?derivatives|cc by-nc|cc by-nd|all rights reserved/.test(license)) return false;
-    return license === 'public domain' || /^cc0(?:\\s|$)/.test(license) || /^cc by(?:-sa)?(?:\\s|$)/.test(license) || /^creative commons attribution(?:-sharealike)?/.test(license);
+    return license === 'public domain' || /^cc0(?:\s|$)/.test(license) || /^cc by(?:-sa)?(?:\s|$)/.test(license) || /^creative commons attribution(?:-sharealike)?/.test(license);
   }
-  const unsuitableBackgroundSubject = /\\b(nude|nudity|erotic|porn|adult|occult|witchcraft|satanic|demon|horror|gore|blood|torture|flagellation|crucifixion|execution|warfare|weapon|casino|nightclub|alcohol|smoking|vape|gambling)\\b/i;
-  const suitableBackgroundSubject = /\\b(bible|scripture|church|cathedral|stained glass|cross|christ|jesus|resurrection|empty tomb|nativity|manger|shepherd|lamb|dove|holy spirit|creation|sunrise|sunset|mountain|landscape|nature|forest|ocean|sea|river|water|sky|cloud|star|light|worship|prayer|peace|hope|grace|flower|garden|field|tree|olive|heaven|angel|golden|abstract|background|texture|scenic|calm|serene)\\b/i;
+  const unsuitableBackgroundSubject = /\b(nude|nudity|erotic|porn|adult|occult|witchcraft|satanic|demon|horror|gore|blood|torture|flagellation|crucifixion|execution|warfare|weapon|casino|nightclub|alcohol|smoking|vape|gambling)\b/i;
+  const suitableBackgroundSubject = /\b(bible|scripture|church|cathedral|stained glass|cross|christ|jesus|resurrection|empty tomb|nativity|manger|shepherd|lamb|dove|holy spirit|creation|sunrise|sunset|mountain|landscape|nature|forest|ocean|sea|river|water|sky|cloud|star|light|worship|prayer|peace|hope|grace|flower|garden|field|tree|olive|heaven|angel|golden|abstract|background|texture|scenic|calm|serene)\b/i;
   function isSuitableBackground(title, description, artist) {
     const subject=[title,description,artist].map(value=>stripHtml(value||'')).join(' ');
     return Boolean(suitableBackgroundSubject.test(subject) && !unsuitableBackgroundSubject.test(subject));
