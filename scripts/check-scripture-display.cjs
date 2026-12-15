@@ -6,6 +6,8 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'src/app.js'), 'utf8');
 const moduleSource = fs.readFileSync(path.join(root, 'src/scripture-display.js'), 'utf8');
 const provider = fs.readFileSync(path.join(root, 'supabase/functions/scripture-service/index.ts'), 'utf8');
+const desktop = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
+const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 const required = [
   ['dedicated Scripture Display dialog', html.includes('id="scriptureDisplayDialog"')],
   ['Bible version catalogue is the default source', html.includes('id="scriptureOnlineTranslation"') && html.includes('id="scriptureVersionSearch1"') && moduleSource.includes("action:'list-bibles'")],
@@ -17,7 +19,7 @@ const required = [
   ['reference lookup supports multi-chapter ranges', provider.includes('endChapter - startChapter > 5') && provider.includes('.simple.json')],
   ['operator can select two or three Bible versions', html.includes('id="scriptureCompareCount"') && html.includes('id="scriptureCompareVersion2"') && html.includes('id="scriptureCompareVersion3"')],
   ['parallel passages are requested together', moduleSource.includes('Promise.all(versions.map') && moduleSource.includes('renderPassages(responses)')],
-  ['operator can move to previous and next verse', html.includes('id="scripturePreviousVerse"') && html.includes('id="scriptureNextVerse"') && html.includes('id="scriptureOperatorPrevious"') && html.includes('id="scriptureOperatorNext"') && moduleSource.includes('async function moveVerse(direction)') && app.includes('churchflow:operator-scripture-navigation')],
+  ['operator can move to previous and next verse', html.includes('id="scripturePreviousVerse"') && html.includes('id="scriptureNextVerse"') && html.includes('id="scriptureOperatorPrevious"') && html.includes('id="scriptureOperatorNext"') && moduleSource.includes('async function moveVerse(direction)') && app.includes('churchflow:operator-scripture-navigation') && moduleSource.includes('churchflow:operator-scripture-load')],
   ['direct verse references are supported', moduleSource.includes('function parseReference(ref)') && moduleSource.includes("action:'passage'")],
   ['verse navigation crosses chapter and book boundaries', moduleSource.includes("action:'navigate-verse'") && provider.includes('action === "navigate-verse"') && provider.includes('books.json')],
   ['background library includes image and video choices', html.includes('scripture-background-library') && html.includes('scriptureBackgroundSearch') && html.includes('scriptureBackgroundResults') && moduleSource.includes('commons.wikimedia.org/w/api.php')],
@@ -26,7 +28,7 @@ const required = [
   ['source and version metadata retained in service item', moduleSource.includes("source:'ChurchFlow online Bible versions'") && moduleSource.includes('versions')],
   ['service order event integration', app.includes("churchflow:add-scripture-to-service") && app.includes('churchflow:update-scripture-item')],
   ['selected Scripture background is rendered per item', app.includes("item?.type === 'scripture' && item.background?.url") && app.includes('churchflow:set-scripture-background')],
-  ['desktop downloads licensed media into managed local storage', app.includes('download-scripture-background') && app.includes('downloadScriptureBackground') && app.includes('upload.wikimedia.org')],
+  ['desktop downloads licensed media into managed local storage', desktop.includes('download-scripture-background') && desktop.includes('downloadScriptureBackground') && desktop.includes('upload.wikimedia.org') && preload.includes('downloadScriptureBackground')],
   ['Scripture slide output support', app.includes("item?.type==='scripture'?8")],
   ['no default Bible text bundled', !moduleSource.includes('In the beginning God created')]
 ];
