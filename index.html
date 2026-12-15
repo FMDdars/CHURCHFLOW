@@ -480,15 +480,15 @@
   <dialog id="scriptureDisplayDialog" class="scripture-display-dialog" aria-labelledby="scriptureDisplayTitle">
   <div class="dialog-head"><div><h2 id="scriptureDisplayTitle">Scripture Display</h2><p class="muted">Choose Bible versions, move verse by verse, and compare up to three editions. No Bible files or API keys required.</p></div><button id="closeScriptureDisplay" class="icon-btn" type="button" aria-label="Close Scripture Display">×</button></div>
   <section class="scripture-online-library">
-    <label class="compact-label">Primary Bible version<select id="scriptureOnlineTranslation"><option value="">Loading Bible versions…</option></select></label>
+    <label class="compact-label">Primary Bible version<input id="scriptureVersionSearch1" class="scripture-version-search" type="search" placeholder="Search versions, abbreviations or languages…" autocomplete="off" aria-label="Search primary Bible versions"><select id="scriptureOnlineTranslation"><option value="">Loading Bible versions…</option></select></label>
     <div class="scripture-reference-search">
       <label class="compact-label" for="scriptureOnlineQuery">Bible reference or keyword<input id="scriptureOnlineQuery" type="text" placeholder="e.g. John 3:16" autocomplete="off"></label>
       <button id="scriptureOnlineSearch" class="btn btn-primary" type="button" disabled>Load Scripture</button>
     </div>
     <div class="scripture-compare-controls">
       <label class="compact-label">Versions shown<select id="scriptureCompareCount"><option value="1">1 version</option><option value="2">2 versions</option><option value="3">3 versions</option></select></label>
-      <label class="compact-label scripture-compare-select" id="scriptureCompareSlot2" hidden>Second Bible version<select id="scriptureCompareVersion2"><option value="">Choose a second version</option></select></label>
-      <label class="compact-label scripture-compare-select" id="scriptureCompareSlot3" hidden>Third Bible version<select id="scriptureCompareVersion3"><option value="">Choose a third version</option></select></label>
+      <label class="compact-label scripture-compare-select" id="scriptureCompareSlot2" hidden>Second Bible version<input id="scriptureVersionSearch2" class="scripture-version-search" type="search" placeholder="Search versions…" autocomplete="off" aria-label="Search second Bible versions"><select id="scriptureCompareVersion2"><option value="">Choose a second version</option></select></label>
+      <label class="compact-label scripture-compare-select" id="scriptureCompareSlot3" hidden>Third Bible version<input id="scriptureVersionSearch3" class="scripture-version-search" type="search" placeholder="Search versions…" autocomplete="off" aria-label="Search third Bible versions"><select id="scriptureCompareVersion3"><option value="">Choose a third version</option></select></label>
     </div>
     <div class="scripture-verse-controls">
       <button id="scripturePreviousVerse" class="btn btn-subtle" type="button" disabled>← Previous verse</button>
