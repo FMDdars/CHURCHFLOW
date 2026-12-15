@@ -841,8 +841,16 @@ $('#commandCentreClearInterface')?.addEventListener('click', () => $('#clearInte
 $('#commandCentreRefresh')?.addEventListener('click', refreshCommandCentre);
 window.setInterval(refreshCommandCentre, 2500);
 
+
+$('#scriptureOperatorPrevious')?.addEventListener('click', () => window.dispatchEvent(new CustomEvent('churchflow:operator-scripture-navigation',{detail:{direction:-1}})));
+$('#scriptureOperatorNext')?.addEventListener('click', () => window.dispatchEvent(new CustomEvent('churchflow:operator-scripture-navigation',{detail:{direction:1}})));
+$('#scriptureOperatorStudio')?.addEventListener('click', () => $('#openScriptureDisplay')?.click());
+
 function render() {
   renderLibrary(); renderService();
+  const scriptureControls=$('#scriptureOperatorControls');
+  if(scriptureControls) scriptureControls.hidden=!(liveItem?.type==='scripture'&&!liveBlank&&!liveCleared);
+  if(scriptureControls&&liveItem?.type==='scripture') $('#scriptureOperatorReference').textContent=liveItem.reference||liveItem.title||'Scripture passage';
   const mediaControls=$('#mediaPlaybackControls');
   if(mediaControls)mediaControls.hidden=!(liveItem?.type==='media'&&liveItem.mediaType==='video'&&!liveBlank&&!liveCleared);
   if(mediaControls&&liveItem?.type==='media'){ $('#mediaMute').checked=Boolean(liveItem.muted); $('#mediaLoop').checked=liveItem.loop!==false; $('#mediaPlayPause').textContent=liveItem.paused?'Play':'Pause'; $('#mediaVolume').value=String(Math.max(0,Math.min(1,Number(liveItem.volume ?? 1)))); }
@@ -1049,7 +1057,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   const isSong = item?.type === 'song';
   const songLayout = isSong ? songSlideLayout(item, outputMode) : null;
   const body = isSong ? (songLayout.pages[index] || []).join('\n') : (slides(item)[index] || '');
-  const activeBackground = getActiveBackground();
+  const activeBackground = item?.type === 'scripture' && item.background?.url ? item.background : getActiveBackground();
   if (item?.type !== 'presentation' && activeBackground?.url) {
     try {
       if (activeBackground.type === 'video') {
@@ -1910,11 +1918,43 @@ $('#saveInlineSongEdit').onclick = async () => {
 window.addEventListener('churchflow:add-scripture-to-service', (event) => {
   const passage = event.detail;
   if (!passage || typeof passage.title !== 'string' || typeof passage.body !== 'string' || !passage.body.trim()) return;
-  const id = 'scripture-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  const id = typeof passage.id === 'string' && /^scripture-[a-z0-9-]{8,80}$/i.test(passage.id) ? passage.id : 'scripture-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
   data.items.push({ id, type: 'scripture', title: passage.title.slice(0, 160), body: passage.body.slice(0, 20000), translation: String(passage.translation || '').slice(0, 80), reference: String(passage.reference || '').slice(0, 120), source: String(passage.source || 'Imported local Bible file').slice(0, 160) });
   data.service.push(id);
   selected = id; slideIndex = 0; tab = 'songs';
-  document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
+  document.querySelectorAll('.tab').forEach((b
+window.addEventListener('churchflow:update-scripture-item', (event) => {
+  const update = event.detail || {};
+  const item = data.items.find((entry) => entry.id === update.id && entry.type === 'scripture');
+  if (!item || typeof update.body !== 'string' || !update.body.trim()) return;
+  item.body = update.body.slice(0, 20000);
+  if (typeof update.reference === 'string') item.reference = update.reference.slice(0, 120);
+  if (typeof update.title === 'string') item.title = update.title.slice(0, 160);
+  if (typeof update.translation === 'string') item.translation = update.translation.slice(0, 80);
+  selected = item.id;
+  slideIndex = 0;
+  if (liveItem?.id === item.id) { liveItem = item; liveIndex = 0; }
+  save(); render();
+  if (liveItem?.id === item.id && !liveBlank && !liveCleared) sendDisplays().catch(console.warn);
+});
+window.addEventListener('churchflow:set-scripture-background', (event) => {
+  const detail = event.detail || {};
+  const item = data.items.find((entry) => entry.id === detail.id && entry.type === 'scripture')
+    || (liveItem?.type === 'scripture' ? liveItem : current()?.type === 'scripture' ? current() : null);
+  if (!item || !detail.background || !['image','video'].includes(detail.background.type) || typeof detail.background.url !== 'string') return;
+  item.background = {
+    type: detail.background.type,
+    url: detail.background.url,
+    name: String(detail.background.name || 'Scripture background').slice(0,180),
+    license: String(detail.background.license || '').slice(0,120),
+    attribution: String(detail.background.attribution || '').slice(0,500),
+    sourcePage: String(detail.background.sourcePage || '').slice(0,500)
+  };
+  selected = item.id;
+  save(); render();
+  if (liveItem?.id === item.id && !liveBlank && !liveCleared) sendDisplays().catch(console.warn);
+});
+utton) => button.classList.toggle('active', button.dataset.tab === tab));
   save(); render();
 });
 $('#addSlide').onclick = () => addItem('slide');
