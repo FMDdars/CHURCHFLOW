@@ -387,6 +387,21 @@
       </div></div>
     </details>
 
+    <details class="settings-section" id="lowerThirdsPanel" hidden>
+      <summary><h3>Lower thirds designer</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
+      <div class="settings-section-content">
+        <div class="output-card">
+          <div class="output-title"><strong>Live lower third</strong><span class="state-pill ready">Pro</span></div>
+          <label class="compact-label" for="lowerThirdTitle">Main line<input id="lowerThirdTitle" type="text" maxlength="90" placeholder="e.g. Pastor Daniel — Guest Speaker"></label>
+          <label class="compact-label" for="lowerThirdSubtitle">Supporting line<input id="lowerThirdSubtitle" type="text" maxlength="140" placeholder="e.g. Sunday Worship Service"></label>
+          <label class="compact-label" for="lowerThirdAccent">Accent colour<input id="lowerThirdAccent" type="color" value="#d6b36a"></label>
+          <label class="compact-label"><span><input id="lowerThirdEnabled" type="checkbox"> Show lower third on live output</span></label>
+          <button id="lowerThirdClear" class="btn btn-subtle" type="button">Clear lower third</button>
+          <p id="lowerThirdStatus" class="muted" role="status">Names, speaker titles, Scripture references and service details appear over the live output.</p>
+        </div>
+      </div>
+    </details>
+
     <details class="settings-section">
       <summary><h3>Clean capture window</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
       <div class="settings-section-content"><div class="output-card">
@@ -517,24 +532,25 @@
     <button id="addOnlineScriptureToService" class="btn btn-primary full" type="button" disabled>Add selected verse(s) to service</button>
   </section>
   <section class="scripture-background-library" aria-labelledby="scriptureBackgroundTitle">
-    <div class="scripture-background-heading"><div><h3 id="scriptureBackgroundTitle">Background studio</h3><p class="muted">Choose Christ-centred Scripture imagery—The Cross, Resurrection, the open Bible, the Good Shepherd, Creation, worship and more. Preview licensed images or motion backgrounds and apply them without leaving ChurchFlow.</p></div></div>
+    <div class="scripture-background-heading"><div><h3 id="scriptureBackgroundTitle">Background studio</h3><p class="muted">Choose reverent, church-appropriate backgrounds: open Bibles, peaceful nature, mountains, skies, water, worship spaces, creation and biblical scenes. Preview licensed images or motion backgrounds and apply them without leaving ChurchFlow.</p></div></div>
     <div class="scripture-background-search">
-      <label class="compact-label" for="scriptureBackgroundQuery">Search backgrounds<input id="scriptureBackgroundQuery" type="search" placeholder="Search Gospel-themed Scripture backgrounds" value="Jesus Christ cross sunrise" autocomplete="off"></label>
+      <label class="compact-label" for="scriptureBackgroundQuery">Search backgrounds<input id="scriptureBackgroundQuery" type="search" placeholder="Search open Bibles, peaceful nature, worship, light…" value="open Bible scripture warm light" autocomplete="off"></label>
       <label class="compact-label" for="scriptureBackgroundKind">Media type<select id="scriptureBackgroundKind"><option value="all">Images and videos</option><option value="image" selected>Images only</option><option value="video">Videos only</option></select></label>
       <button id="scriptureBackgroundSearch" class="btn btn-primary" type="button">Find backgrounds</button>
     </div>
-    <div class="scripture-background-presets" role="group" aria-label="Gospel-themed background collections">
-      <span class="scripture-background-presets-label">Gospel collections</span>
-      <button type="button" class="scripture-background-preset is-active" data-scripture-background-query="Jesus Christ cross Calvary">The Cross</button>
-      <button type="button" class="scripture-background-preset" data-scripture-background-query="Resurrection empty tomb Jesus">Resurrection</button>
-      <button type="button" class="scripture-background-preset" data-scripture-background-query="open Bible holy scripture warm light">Open Bible</button>
-      <button type="button" class="scripture-background-preset" data-scripture-background-query="Jesus Christ Good Shepherd biblical art">Good Shepherd</button>
-      <button type="button" class="scripture-background-preset" data-scripture-background-query="biblical creation heavens stars mountains">Creation</button>
-      <button type="button" class="scripture-background-preset" data-scripture-background-query="church worship prayer hands light">Worship & Prayer</button>
-      <button type="button" class="scripture-background-preset" data-scripture-background-query="white dove Holy Spirit Christian art">Holy Spirit</button>
-      <button type="button" class="scripture-background-preset" data-scripture-background-query="sunrise hope golden light mountains">Hope & Grace</button>
+    <div class="scripture-background-presets" role="group" aria-label="Church-appropriate Scripture and worship collections">
+      <span class="scripture-background-presets-label">Scripture &amp; worship collections</span>
+      <button type="button" class="scripture-background-preset is-active" data-scripture-background-query="open Bible scripture book warm light">Open Bible</button>
+      <button type="button" class="scripture-background-preset" data-scripture-background-query="peaceful nature green landscape">Peaceful Nature</button>
+      <button type="button" class="scripture-background-preset" data-scripture-background-query="sunrise golden light clouds sky">Sunrise &amp; Light</button>
+      <button type="button" class="scripture-background-preset" data-scripture-background-query="mountains clouds scenic landscape">Mountains &amp; Sky</button>
+      <button type="button" class="scripture-background-preset" data-scripture-background-query="calm ocean lake water reflection">Water &amp; Stillness</button>
+      <button type="button" class="scripture-background-preset" data-scripture-background-query="church interior stained glass worship">Church &amp; Worship</button>
+      <button type="button" class="scripture-background-preset" data-scripture-background-query="Christian cross sunrise empty tomb">Cross &amp; Resurrection</button>
+      <button type="button" class="scripture-background-preset" data-scripture-background-query="biblical shepherd lamb peaceful landscape">Biblical Scenes</button>
+      <button type="button" class="scripture-background-preset" data-scripture-background-query="creation stars mountains nature">Creation</button>
     </div>
-    <p id="scriptureBackgroundStatus" class="muted" role="status">Search free-use media from Wikimedia Commons. Select a result to preview or apply it to the current Scripture item.</p>
+    <p id="scriptureBackgroundStatus" class="muted" role="status">Search the curated church-appropriate media catalogue. Results are filtered for suitable subjects and reuse licences; preview before applying.</p>
     <div id="scriptureBackgroundResults" class="scripture-background-results" aria-live="polite"></div>
     <p class="scripture-rights-note">ChurchFlow filters for public-domain and Creative Commons reuse licences and keeps the creator and licence attribution with the selected background. An internet connection is needed to search and download; downloaded backgrounds are stored locally for offline use.</p>
   </section>
