@@ -5,6 +5,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
 const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
+const appUi = fs.readFileSync(path.join(root, 'src/app.js'), 'utf8');
 const download = fs.readFileSync(path.join(root, 'supabase/functions/request-download/index.ts'), 'utf8');
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const problems = [];
@@ -20,6 +21,7 @@ for (const [label, condition] of [
   ['Pro update progress must be published to the existing updater UI', main.includes("publishUpdateState('downloading'") && main.includes("publishUpdateState('downloaded'")],
   ['Pro installer updates must use the NSIS silent installer and restart ChurchFlow', main.includes("start \"\" /wait") && main.includes(' /S & start') && main.includes('app.quit()')],
   ['Portable Pro builds must not attempt an unsafe in-place self-update', main.includes('PORTABLE_EXECUTABLE_FILE') && main.includes('portable Pro edition cannot update itself')],
+  ['Portable Pro updates must open the protected account download page', main.includes("shell.openExternal('https://fmddars.github.io/CHURCHFLOW/account.html')") && appUi.includes('Open account downloads')],
   ['The existing preload update API remains unchanged', preload.includes("ipcRenderer.invoke('churchflow:check-for-updates')") && preload.includes("ipcRenderer.invoke('churchflow:download-update')") && preload.includes("ipcRenderer.invoke('churchflow:install-update')")],
   ['Desktop Pro downloads must require an active device activation', download.includes('requestedDeviceId') && download.includes('.eq("device_id", requestedDeviceId)') && download.includes('activation.status !== "active"')],
   ['Private Pro download URLs must remain short-lived', download.includes('createSignedUrl(part.path!, 600)')],
