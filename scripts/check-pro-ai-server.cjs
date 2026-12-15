@@ -1,0 +1,35 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+const main = read('main.js');
+const preload = read('preload.js');
+const ui = read('src/pro-ai-assistant.js');
+const captions = read('src/pro-live-captions.js');
+const html = read('index.html');
+const fn = read('supabase/functions/pro-ai-assistant/index.ts');
+const config = read('supabase/config.toml');
+const deploy = read('.github/workflows/deploy-supabase.yml');
+const problems = [];
+if (!fn.includes('auth.getUser()') || !fn.includes('/functions/v1/validate-device') || !fn.includes('status.active !== true')) problems.push('The Pro AI Edge Function must verify the signed-in user and active Pro device server-side.');
+for (const provider of ['CHURCHFLOW_OPENAI_API_KEY', 'CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY', 'CHURCHFLOW_EMAIL_BACKUP_GROQ_API_KEY', 'CHURCHFLOW_EMAIL_BACKUP_CLAUDE_API_KEY']) {
+  if (!fn.includes(provider)) problems.push('The Pro AI provider fallback is missing server-side secret support for ' + provider + '.');
+}
+for (const provider of ['api.openai.com/v1/chat/completions', 'generativelanguage.googleapis.com/v1beta/models/', 'api.groq.com/openai/v1/chat/completions', 'api.anthropic.com/v1/messages']) {
+  if (!fn.includes(provider)) problems.push('The Pro AI text provider chain is missing ' + provider + '.');
+}
+if (!fn.includes('api.openai.com/v1/audio/transcriptions') || !fn.includes('api.groq.com/openai/v1/audio/transcriptions')) problems.push('Live captions must use server-side OpenAI/Groq transcription fallback.');
+if (!fn.includes('audioBase64') || !fn.includes('4 * 1024 * 1024') || !fn.includes('validate-device')) problems.push('The server AI endpoint must validate and size-limit audio chunks before forwarding them.');
+if (!main.includes("proFunction('pro-ai-assistant'") || main.includes('PRO_AI_CONFIG_PATH') || main.includes('pro-ai-save-config')) problems.push('The desktop main process must call the server AI function and must not persist a customer AI key.');
+if (!preload.includes('proAiRun') || !preload.includes('proAiTranscribeAudio') || preload.includes('proAiSaveConfig') || preload.includes('proAiGetConfig')) problems.push('The preload bridge must expose only AI requests, not provider credential configuration.');
+if (html.includes('proAiApiKey') || html.includes('OpenAI API key') || !html.includes('administrator-managed service')) problems.push('The AI settings UI must not ask customers for API keys and must explain server-managed AI.');
+if (!ui.includes('ChurchFlow\\'s secure AI service') || ui.includes('proAiSaveConfig')) problems.push('The AI assistant UI must submit consented requests through the managed service.');
+if (captions.includes('OpenAI API key') || captions.includes('proAiGetConfig') || !captions.includes('configured transcription provider')) problems.push('Live captions must use managed provider configuration and must not request a customer API key.');
+if (!config.includes('[functions.pro-ai-assistant]') || !deploy.includes('pro-ai-assistant')) problems.push('The Pro AI function must be included in Supabase configuration and production deployment workflow.');
+if (problems.length) {
+  console.error('ChurchFlow server-managed Pro AI checks failed:');
+  for (const problem of problems) console.error(' - ' + problem);
+  process.exit(1);
+}
+console.log('ChurchFlow server-managed Pro AI checks passed.');
