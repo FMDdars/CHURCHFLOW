@@ -1405,7 +1405,7 @@ async function checkForProUpdates() {
     publishUpdateState('current', { version: app.getVersion(), message: 'ChurchFlow Pro is up to date.' });
   } else {
     proUpdateInstallerPath = null;
-    publishUpdateState('available', { version: manifest.version, message: 'A protected ChurchFlow Pro update is available.' });
+    publishUpdateState('available', { version: manifest.version, portable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE), message: process.env.PORTABLE_EXECUTABLE_FILE ? 'A new Pro portable build is available. Open your account downloads to install it.' : 'A protected ChurchFlow Pro update is available.' });
   }
   return updateState;
 }
@@ -1465,6 +1465,11 @@ ipcMain.handle('churchflow:download-update', async () => {
   if (!app.isPackaged) throw new Error('Install ChurchFlow to download updates.');
   if (updateDownloadPromise) return updateDownloadPromise;
   if (isProDesktopEdition()) {
+    if (process.env.PORTABLE_EXECUTABLE_FILE) {
+      if (updateState.status !== 'available') throw new Error('Check for Pro updates before opening account downloads.');
+      await shell.openExternal('https://fmddars.github.io/CHURCHFLOW/account.html');
+      return updateState;
+    }
     if (updateState.status !== 'available') throw new Error('Check for Pro updates before downloading.');
     updateDownloadPromise = downloadProUpdate().finally(() => { updateDownloadPromise = null; });
     return updateDownloadPromise;
