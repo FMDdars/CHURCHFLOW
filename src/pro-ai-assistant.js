@@ -42,6 +42,7 @@
     busy = true; studio?.classList.add('is-thinking'); studio?.classList.remove('has-response'); resultNode.textContent = ''; update(); status('ChurchFlow AI is preparing your response…');
     try {
       const context = operator ? JSON.stringify({ request: prompt, app: window.churchflowAiOperator.getContext() }) : prompt;
+      if (context.length > 12000) throw new Error('This request and app context exceed the AI service limit. Shorten the request or reduce the library/service list.');
       const response = await desktop.proAiRun({ action: actionSelect.value, context });
       if (operator) {
         const plan = response.plan;
