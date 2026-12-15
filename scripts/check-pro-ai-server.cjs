@@ -13,7 +13,8 @@ const config = read('supabase/config.toml');
 const deploy = read('.github/workflows/deploy-supabase.yml');
 const problems = [];
 if (!fn.includes('auth.getUser()') || !fn.includes('/functions/v1/validate-device') || !fn.includes('status.active !== true')) problems.push('The Pro AI Edge Function must verify the signed-in user and active Pro device server-side.');
-for (const provider of ['CHURCHFLOW_OPENAI_API_KEY', 'CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY', 'CHURCHFLOW_EMAIL_BACKUP_GROQ_API_KEY', 'CHURCHFLOW_EMAIL_BACKUP_CLAUDE_API_KEY']) {
+if (/function providerKeys\(\)[\s\S]*?CHURCHFLOW_EMAIL_BACKUP_|function providerKeys\(\)[\s\S]*?CHURCHFLOW_OPENAI_API_KEY/.test(fn)) problems.push('The Pro AI provider configuration must not fall back to email-generator credentials.');
+for (const provider of ['CHURCHFLOW_ASSISTANTS_OPENAI_API_KEY', 'CHURCHFLOW_ASSISTANTS_GEMINI_API_KEY', 'CHURCHFLOW_ASSISTANTS_GROQ_API_KEY', 'CHURCHFLOW_ASSISTANTS_CLAUDE_API_KEY']) {
   if (!fn.includes(provider)) problems.push('The Pro AI provider fallback is missing server-side secret support for ' + provider + '.');
 }
 for (const provider of ['api.openai.com/v1/chat/completions', 'generativelanguage.googleapis.com/v1beta/models/', 'api.groq.com/openai/v1/chat/completions', 'api.anthropic.com/v1/messages']) {
