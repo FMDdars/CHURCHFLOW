@@ -66,19 +66,36 @@ async function openAiText(key: string, system: string, context: string) {
     signal: AbortSignal.timeout(45000),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error("OpenAI HTTP " + response.status);
+  if (!response.ok) {
+    const code = String(data?.error?.code || data?.error?.type || "").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 80);
+    throw new Error("OpenAI HTTP " + response.status + (code ? " (" + code + ")" : ""));
+  }
   return { text: String(data?.choices?.[0]?.message?.content || ""), model: String(data?.model || "gpt-4o-mini"), provider: "OpenAI" };
 }
 async function geminiText(key: string, system: string, context: string) {
-  const model = Deno.env.get("CHURCHFLOW_PRO_AI_GEMINI_MODEL") || "gemini-2.5-flash";
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
-    method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: context }] }], generationConfig: { temperature: 0.4, maxOutputTokens: 1800 } }),
-    signal: AbortSignal.timeout(45000),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error("Gemini HTTP " + response.status);
-  return { text: (data?.candidates?.[0]?.content?.parts || []).map((p: any) => String(p?.text || "")).join("\n"), model, provider: "Gemini" };
+  const configuredModel = Deno.env.get("CHURCHFLOW_PRO_AI_GEMINI_MODEL") || "gemini-3.5-flash-lite";
+  const request = async (model: string) => {
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+      method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: context }] }], generationConfig: { temperature: 0.4, maxOutputTokens: 1800 } }),
+      signal: AbortSignal.timeout(45000),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const code = String(data?.error?.status || data?.error?.message || "").split(/[\s:]/)[0].replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 80);
+      throw new Error("Gemini HTTP " + response.status + (code ? " (" + code + ")" : ""));
+    }
+    return { text: (data?.candidates?.[0]?.content?.parts || []).map((p: any) => String(p?.text || "")).join("\n"), model, provider: "Gemini" };
+  };
+  try {
+    return await request(configuredModel);
+  } catch (error) {
+    // A stale deployment secret may still pin Gemini 2.5 Flash, which was
+    // shut down on 1 Dec 2026. Retry once on the current stable Flash-Lite
+    // model only when the configured model is missing (HTTP 404).
+    if (!(error instanceof Error) || !/HTTP 404\b/.test(error.message) || configuredModel === "gemini-3.5-flash-lite") throw error;
+    return await request("gemini-3.5-flash-lite");
+  }
 }
 async function groqText(key: string, system: string, context: string) {
   const model = Deno.env.get("CHURCHFLOW_PRO_AI_GROQ_MODEL") || "openai/gpt-oss-20b";
@@ -88,7 +105,10 @@ async function groqText(key: string, system: string, context: string) {
     signal: AbortSignal.timeout(45000),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error("Groq HTTP " + response.status);
+  if (!response.ok) {
+    const code = String(data?.error?.code || data?.error?.type || "").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 80);
+    throw new Error("Groq HTTP " + response.status + (code ? " (" + code + ")" : ""));
+  }
   return { text: String(data?.choices?.[0]?.message?.content || ""), model, provider: "Groq" };
 }
 async function claudeText(key: string, system: string, context: string) {
@@ -99,7 +119,10 @@ async function claudeText(key: string, system: string, context: string) {
     signal: AbortSignal.timeout(45000),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error("Claude HTTP " + response.status);
+  if (!response.ok) {
+    const category = String(data?.error?.type || data?.type || data?.error?.code || "").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 80);
+    throw new Error("Claude HTTP " + response.status + (category ? " (" + category + ")" : ""));
+  }
   return { text: (data?.content || []).filter((p: any) => p?.type === "text").map((p: any) => String(p.text || "")).join("\n"), model, provider: "Claude" };
 }
 
@@ -113,7 +136,10 @@ async function runTextAssistant(action: string, context: string) {
   ] as const;
   const failures: string[] = [];
   for (const [name, key, call] of providers) {
-    if (!key) continue;
+    if (!key) {
+      failures.push(name + " not configured");
+      continue;
+    }
     try {
       const result = await call(key, instructions[action], context);
       if (result.text.trim()) {
@@ -147,7 +173,8 @@ async function runTextAssistant(action: string, context: string) {
     } catch (error) {
       const detail = error instanceof Error ? error.message : "";
       const httpCode = detail.match(/HTTP\s+(\d{3})/i)?.[1];
-      failures.push(name + (httpCode ? " HTTP " + httpCode : " unavailable"));
+      const category = detail.match(/\(([^)]+)\)/)?.[1];
+      failures.push(name + (httpCode ? " HTTP " + httpCode + (category ? " [" + category + "]" : "") : " unavailable"));
       console.warn("ChurchFlow Pro AI provider fallback:", name, httpCode ? "HTTP " + httpCode : error instanceof Error ? error.name : "provider error");
     }
   }
