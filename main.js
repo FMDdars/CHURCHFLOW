@@ -1373,7 +1373,7 @@ function compareVersions(left, right) {
   }
   return 0;
 }
-async function requestProUpdateManifest() {
+async async function requestProUpdateManifest() {
   const device = await proFunction('validate-device', { deviceId: getProDeviceId() });
   if (device.active !== true) throw new Error(device.error || 'Sign in and activate this computer for ChurchFlow Pro before checking Pro updates.');
   const manifest = await proFunction('request-download', { deviceId: getProDeviceId() }, 30000);
