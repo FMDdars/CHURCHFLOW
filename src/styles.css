@@ -974,3 +974,18 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .scripture-background-result-preview{width:100%;aspect-ratio:16/9;object-fit:contain;background:#050914}
 @media(max-width:760px){.scripture-background-search{grid-template-columns:1fr}.scripture-background-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.scripture-background-results{grid-template-columns:1fr}.scripture-operator-heading{align-items:flex-start;flex-direction:column}}
+
+
+/* Christ-centred Scripture background collections. */
+.scripture-background-heading h3{color:var(--text-primary);letter-spacing:.01em}
+.scripture-background-heading p{max-width:760px;line-height:1.55}
+.scripture-background-presets{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:12px 0 14px;padding:12px;border:1px solid color-mix(in srgb,#c7a66a 30%,var(--border));border-radius:12px;background:linear-gradient(135deg,color-mix(in srgb,#a98442 9%,var(--surface)),var(--surface) 65%)}
+.scripture-background-presets-label{flex-basis:100%;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);margin-bottom:2px}
+.scripture-background-preset{min-height:32px;padding:6px 11px;border:1px solid color-mix(in srgb,#c7a66a 34%,var(--border));border-radius:999px;background:var(--panel);color:var(--text-secondary);font:inherit;font-size:11px;font-weight:650;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.scripture-background-preset:hover,.scripture-background-preset:focus-visible{border-color:#c7a66a;color:var(--text-primary);outline:none}
+.scripture-background-preset.is-active{border-color:#c7a66a;background:color-mix(in srgb,#c7a66a 17%,var(--panel));color:var(--text-primary);box-shadow:inset 0 0 0 1px color-mix(in srgb,#c7a66a 18%,transparent)}
+.scripture-background-result{border-color:color-mix(in srgb,#c7a66a 20%,var(--border))}
+.scripture-background-result:hover{border-color:color-mix(in srgb,#c7a66a 55%,var(--border))}
+.scripture-background-result-actions .btn-primary{background:linear-gradient(135deg,#8b6a32,#c7a66a);border-color:#c7a66a;color:#17130b}
+.scripture-background-library .scripture-rights-note{margin-top:12px;line-height:1.6}
+@media(max-width:560px){.scripture-background-presets{gap:6px;padding:10px}.scripture-background-preset{font-size:10px;padding:6px 9px}}
