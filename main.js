@@ -543,13 +543,13 @@ async function getProAccessToken() {
   writeProSession({ ...refreshed, expires_at: Date.now() + Number(refreshed.expires_in || 3600) * 1000 });
   return refreshed.access_token;
 }
-async function proFunction(name, body) {
+async function proFunction(name, body, timeoutMs = 20000) {
   const token = await getProAccessToken();
   if (!token) throw new Error('Sign in to your ChurchFlow account first.');
   const response = await fetchProServiceResponse(proConfig.supabaseUrl.replace(/\/$/, '') + '/functions/v1/' + name, {
     method: 'POST', headers: { apikey: proConfig.supabaseAnonKey, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
-  }, 20000);
+  }, timeoutMs);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || data.message || 'ChurchFlow Pro service request failed.');
   return data;
@@ -873,7 +873,7 @@ ipcMain.handle('churchflow:pro-ai-run', async (_event, request) => {
   await requireProAiAccess(feature);
   const context = String(request?.context || '').trim();
   if (context.length < 8 || context.length > 12000) throw new Error('Enter between 8 and 12,000 characters of context.');
-  return proFunction('pro-ai-assistant', { action, deviceId: getProDeviceId(), context });
+  return proFunction('pro-ai-assistant', { action, deviceId: getProDeviceId(), context }, 65000);
 });
 
 ipcMain.handle('churchflow:pro-ai-transcribe-audio', async (_event, request) => {
@@ -889,7 +889,7 @@ ipcMain.handle('churchflow:pro-ai-transcribe-audio', async (_event, request) => 
     deviceId: getProDeviceId(),
     mimeType,
     audioBase64: bytes.toString('base64')
-  });
+  }, 65000);
 });
 
 const OBS_CONFIG_PATH = () => path.join(app.getPath('userData'), 'obs-websocket-config.json');
