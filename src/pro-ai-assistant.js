@@ -35,10 +35,10 @@
     const prompt = contextInput.value.trim(), operator = actionSelect.value === 'operator';
     if (!allowed || prompt.length < 8 || busy) return;
     if (operator && !window.churchflowAiOperator?.getContext) { status('The app action bridge is unavailable. Update ChurchFlow and try again.', true); return; }
-    const consent = window.confirm(operator
+    const approved = window.confirm(operator
       ? 'Send your request and the current library/service titles to ChurchFlow AI? It will propose actions only; nothing changes until you review and confirm.'
-      : 'Send this request to ChurchFlow’s secure AI service? The text is processed by a configured provider. Do not submit confidential or sensitive information unless your church has approved that use.');
-    if (!consent) { status('Request cancelled.'); return; }
+      : 'Send this request to ChurchFlow’s secure AI service? The text is processed by a configured AI provider. Do not submit confidential or sensitive information unless your church has approved that use.');
+    if (!approved) { status('AI request cancelled. No request was sent.'); return; }
     busy = true; studio?.classList.add('is-thinking'); studio?.classList.remove('has-response'); resultNode.textContent = ''; update(); status('ChurchFlow AI is preparing your response…');
     try {
       const context = operator ? JSON.stringify({ request: prompt, app: window.churchflowAiOperator.getContext() }) : prompt;
