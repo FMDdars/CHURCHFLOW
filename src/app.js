@@ -3161,7 +3161,16 @@ themeToggle?.addEventListener('click', () => {
     return matches[0];
   };
   let previous = null;
-  const persist = () => { save(); render(); };
+  let applyingOperatorChanges = false;
+  document.addEventListener('churchflow:data-saved', () => {
+    if (applyingOperatorChanges || !previous) return;
+    previous = null;
+    window.dispatchEvent(new CustomEvent('churchflow:ai-undo-invalidated'));
+  });
+  const persist = () => {
+    applyingOperatorChanges = true;
+    try { save(); render(); } finally { applyingOperatorChanges = false; }
+  };
   window.churchflowAiOperator = Object.freeze({
     getContext() {
       const item = data.items.find((entry) => entry.id === selected);
@@ -3189,7 +3198,7 @@ themeToggle?.addEventListener('click', () => {
     execute(actions) {
       const allowed = new Set(Object.keys(labels));
       if (!Array.isArray(actions) || !actions.length || actions.length > 8 || actions.some((entry) => !entry || typeof entry !== 'object' || !allowed.has(entry.tool))) throw new Error('The proposal contains unsupported actions.');
-      previous = { data: JSON.parse(JSON.stringify(data)), selected, slideIndex };
+      previous = { data: JSON.parse(JSON.stringify(data)) };
       const results = [];
       try {
         for (const action of actions) {
@@ -3237,7 +3246,13 @@ themeToggle?.addEventListener('click', () => {
     },
     undo() {
       if (!previous) return { undone: false };
-      data = previous.data; selected = previous.selected; slideIndex = previous.slideIndex; previous = null; persist(); return { undone: true };
+      data = previous.data;
+      previous = null;
+      if (selected && !data.items.some((item) => item.id === selected)) selected = null;
+      if (current()) slideIndex = Math.min(slideIndex, Math.max(0, slides(current()).length - 1));
+      else slideIndex = 0;
+      persist();
+      return { undone: true };
     }
   });
 })();
