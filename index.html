@@ -140,30 +140,27 @@
         </div>
         <div id="proAiTools" class="pro-ai-tools">
           <h4>ChurchFlow AI assistants · Pro</h4>
-          <p class="muted">Configure your own OpenAI API key. ChurchFlow encrypts it using this computer's secure storage; it is never sent to ChurchFlow servers or returned to the interface.</p>
-          <label class="compact-label">OpenAI API key<input id="proAiApiKey" type="password" autocomplete="new-password" maxlength="512" placeholder="Paste your API key here"></label>
-          <label class="compact-label">Model<input id="proAiModel" type="text" maxlength="80" value="gpt-4o-mini" autocomplete="off"></label>
-          <div class="pro-account-actions"><button id="proAiSave" class="btn btn-primary" type="button" disabled>Save encrypted key</button><button id="proAiClear" class="btn btn-subtle" type="button" disabled>Remove key</button></div>
+          <p class="muted">AI is provided through ChurchFlow's secure, administrator-managed service. Customers do not need to supply or configure an API key. OpenAI is attempted first, with Gemini, Groq and Claude used as configured fallbacks.</p>
           <label class="compact-label">Assistant<select id="proAiAction"><option value="slides">AI slide designer</option><option value="scripture">Scripture assistant</option><option value="song">Song assistant</option></select></label>
           <label class="compact-label">What do you need help with?<textarea id="proAiContext" rows="4" maxlength="12000" placeholder="Describe the sermon theme, provide the scripture passage text, or describe the song you are trying to identify."></textarea></label>
           <button id="proAiRun" class="btn btn-primary full" type="button" disabled>Run AI assistant</button>
           <p id="proAiStatus" class="pro-account-notice" aria-live="polite">Checking ChurchFlow Pro access…</p>
           <pre id="proAiResult" class="pro-ai-result" aria-live="polite">Your AI assistant response will appear here.</pre>
           <button id="proAiCopy" class="btn btn-subtle" type="button" disabled>Copy response</button>
-          <p class="muted">The text you submit to an assistant is sent to OpenAI using your API key; OpenAI processes it under its own terms and usage may incur charges on your OpenAI account. Do not submit confidential pastoral, personal or sensitive information unless your church has approved that use. The scripture assistant works from passage text you provide. The song assistant helps identify songs and themes; it will not generate or reproduce full copyrighted song lyrics. Review all AI output before presenting it.</p>
+          <p class="muted">Your submitted text is sent securely to ChurchFlow's AI service and processed by one of the configured providers. Do not submit confidential pastoral, personal or sensitive information unless your church has approved that use. The scripture assistant works from passage text you provide. The song assistant helps identify songs and themes; it will not generate or reproduce full copyrighted song lyrics. Review all AI output before presenting it.</p>
         </div>
         <div id="proLiveCaptionsPanel" class="pro-live-captions" hidden>
           <h4>Live sermon captions · Pro</h4>
           <p class="muted">Use your computer microphone to transcribe the speaker in short audio chunks. Captions stay in memory and are not saved to your library.</p>
-          <label class="caption-consent"><input id="captionConsent" type="checkbox"> I agree that microphone audio will be sent to OpenAI for transcription. OpenAI may process it under its terms and charge my API account. I have church approval to use this microphone and service.</label>
+          <label class="caption-consent"><input id="captionConsent" type="checkbox"> I agree that microphone audio will be sent securely to ChurchFlow's configured transcription provider. I have church approval to use this microphone and service.</label>
           <label class="compact-label">Maximum live-caption session<select id="captionSessionLimit"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></label>
-          <p class="muted">ChurchFlow automatically stops microphone capture at this limit. This limits one session, not your total OpenAI account spend; check your provider usage and budget controls before starting.</p>
+          <p class="muted">ChurchFlow automatically stops microphone capture at this limit. ChurchFlow applies a per-session time limit. The configured provider processes the audio; check your church's data-handling policy before starting.</p>
           <div class="pro-account-actions"><button id="captionStart" class="btn btn-primary" type="button" disabled>Start microphone captions</button><button id="captionStop" class="btn btn-subtle" type="button" disabled>Stop captions</button></div>
           <label class="caption-consent"><input id="captionShowOutput" type="checkbox"> Show the latest caption on audience displays and NDI</label>
           <button id="captionClear" class="btn btn-subtle" type="button">Clear caption</button>
-          <p id="captionStatus" class="pro-account-notice" role="status">Checking ChurchFlow Pro access and OpenAI settings…</p>
+          <p id="captionStatus" class="pro-account-notice" role="status">Checking ChurchFlow Pro access and transcription availability…</p>
           <pre id="captionLatest" class="pro-ai-result" aria-live="polite">Recognised speech will appear here.</pre>
-          <p class="muted">Audio is sent directly from ChurchFlow to OpenAI for transcription. ChurchFlow does not save microphone audio to disk. Stop the microphone when captions are no longer needed.</p>
+          <p class="muted">Audio is sent securely to ChurchFlow's transcription service and is not saved to disk by the desktop app. Stop the microphone when captions are no longer needed.</p>
         </div>
       </div>
     </details>
