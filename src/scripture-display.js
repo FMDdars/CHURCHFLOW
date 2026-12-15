@@ -274,9 +274,9 @@
     const term=backgroundQuery.value.trim();
     if(term.length<2||backgroundSearchBusy)return;
     backgroundSearchBusy=true; backgroundSearchButton.disabled=true;
-    backgroundStatus.textContent='Searching licensed Scripture backgrounds…'; backgroundResults.replaceChildren();
+    backgroundStatus.textContent='Finding Christ-centred, reusable Scripture backgrounds…'; backgroundResults.replaceChildren();
     try {
-      const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'30',gsrsearch:term,prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'LicenseShortName|LicenseUrl|Artist|Credit'});
+      const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'40',gsrsort:'relevance',gsrsearch:term,prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'LicenseShortName|LicenseUrl|Artist|Credit'});
       const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{headers:{Accept:'application/json'}});
       if(!response.ok)throw new Error('The media catalogue returned HTTP '+response.status+'.');
       const payload=await response.json();
@@ -303,7 +303,7 @@
         return {name:title,url,thumb:info.thumburl||url,type,license,licenseUrl:stripHtml(meta.LicenseUrl?.value||''),attribution:artist,sourcePage,size};
       }).filter(Boolean);
       renderBackgroundResults(assets);
-      backgroundStatus.textContent=assets.length?assets.length+' licensed '+(kind==='all'?'images and videos':kind+'s')+' found. Choose Preview or Use background.':'No matching reusable media was found. Try a broader search term.';
+      backgroundStatus.textContent=assets.length?assets.length+' reusable '+(kind==='all'?'images and videos':kind+'s')+' found for “'+term+'”. Choose Preview or Use background.':'No matching reusable media was found for “'+term+'”. Try another Gospel collection or broaden the search.';
     } catch(error) {
       backgroundStatus.textContent=error.message||'Could not search the media catalogue.';
     } finally {backgroundSearchBusy=false;backgroundSearchButton.disabled=false;}
@@ -388,6 +388,14 @@
     $('cancelScriptureDisplay')?.addEventListener('click',()=>dialog.close());
     retry?.addEventListener('click',loadCatalogue);
     backgroundSearchButton?.addEventListener('click',searchBackgrounds);
+    document.querySelectorAll('[data-scripture-background-query]').forEach(button=>button.addEventListener('click',()=>{
+      const term=String(button.dataset.scriptureBackgroundQuery||'').trim();
+      if(!term)return;
+      backgroundQuery.value=term;
+      document.querySelectorAll('[data-scripture-background-query]').forEach(preset=>preset.classList.toggle('is-active',preset===button));
+      searchBackgrounds();
+    }));
+
     backgroundQuery?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchBackgrounds();}});
     window.addEventListener('churchflow:operator-scripture-navigation',event=>{const direction=Number(event.detail?.direction);if(direction===-1||direction===1)moveVerse(direction);});
     window.addEventListener('churchflow:operator-scripture-load',event=>{if(event.detail)loadOperatorItem(event.detail);});
