@@ -13,7 +13,7 @@ const required = [
   ['reduced-motion support', /prefers-reduced-motion:\s*reduce/.test(display) && /matchMedia\('\(prefers-reduced-motion: reduce\)'\)/.test(display)],
   ['transition allowlist', /\['fade', 'slide-left', 'slide-right', 'zoom'\]\.includes\(data\.transition\)/.test(display)],
   ['display synchronization uses route-change transitions', /\.\.\.\(transition \|\| \{\}\)/.test(app) && /getDisplayTransition\(display, routeKey\)/.test(app)],
-  ['blank output clears prior frames', /data\.blank[\s\S]{0,220}querySelectorAll\('body > img'\)/.test(display)],
+  ['blank output clears prior frames', /data\.blank[\s\S]{0,400}querySelectorAll\('body > img'\)/.test(display) && display.includes("querySelector('body > video.churchflow-live-video')?.remove()") && display.includes("querySelector('body > canvas.churchflow-video-overlay')?.remove()")],
   ['transition preferences persisted', /transitionDuration/.test(app)],
   ['per-display transition override', /__churchflowTransition/.test(app) && /transitionSelect/.test(app)],
   ['global transition updates every inheriting display', /filter\(\(display\) => !display\.closed && !display\.__churchflowTransition\)/.test(app)],
