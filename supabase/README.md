@@ -94,7 +94,7 @@ Supabase service/secret keys and Flutterwave secrets must remain server-side. Th
 
 ### ChurchFlow email and support contact
 
-The ChurchFlow automated sender and public support/reply address is `support.churchflow@gmail.com`. Support tickets are stored in Supabase. The Support Centre and Admin Dashboard use AI-assisted email composition. OpenAI is the primary writer, followed in order by Gemini, Groq and Claude as configured fallbacks. Team invitations and Support Centre notifications use the same OpenAI-to-Gemini-to-Groq-to-Claude fallback. Transactional delivery attempts the connected Gmail mailbox first and Mailjet second. Resend is not used.
+The ChurchFlow automated sender and public support/reply address is `support.churchflow@gmail.com`. Support tickets are stored in Supabase. The Support Centre and Admin Dashboard use AI-assisted email composition. OpenAI is the primary writer, followed in order by Gemini, Groq and Claude as configured fallbacks. Team invitations and Support Centre notifications use the same OpenAI-to-Gemini-to-Groq-to-Claude fallback. Transactional delivery attempts the connected Gmail mailbox first and Mailjet second. Resend is not used. Pro AI assistants use a separate set of provider credentials so their configuration can be changed independently of Email Studio.
 
 Configure these Supabase Edge Function secrets (an authorised administrator must manage them). The same server-side provider credentials can power the Pro AI assistant service; no customer key is required:
 - `CHURCHFLOW_OPENAI_API_KEY` (or `OPENAI_API_KEY`): central server-side AI provider key. Never expose it to website JavaScript or customers.
@@ -105,6 +105,11 @@ Configure these Supabase Edge Function secrets (an authorised administrator must
 - `CHURCHFLOW_EMAIL_BACKUP_CLAUDE_API_KEY` (or `ANTHROPIC_API_KEY`): optional fourth-provider Claude API key. Keep it server-side in Supabase Edge Function secrets; never expose it in Git or browser code.
 - `CHURCHFLOW_EMAIL_BACKUP_CLAUDE_MODEL`: optional Claude model override; defaults to `claude-haiku-4-5-20251001`.
 - `CHURCHFLOW_EMAIL_MODEL`: optional email model override; defaults to `gpt-4o-mini`.
+- `CHURCHFLOW_ASSISTANTS_OPENAI_API_KEY`: separate OpenAI key for Pro AI assistants (slide designer, scripture assistant and song assistant).
+- `CHURCHFLOW_ASSISTANTS_GEMINI_API_KEY`: separate Gemini fallback key for Pro AI assistants.
+- `CHURCHFLOW_ASSISTANTS_GROQ_API_KEY`: separate Groq fallback and live-caption transcription key for Pro AI assistants.
+- `CHURCHFLOW_ASSISTANTS_CLAUDE_API_KEY`: separate Claude fallback key for Pro AI assistants.
+- The four `CHURCHFLOW_EMAIL_BACKUP_*` and `CHURCHFLOW_OPENAI_API_KEY` secrets remain dedicated to email generation and notifications; the Pro AI assistant function does not read them.
 - `CHURCHFLOW_PRO_AI_OPENAI_MODEL`: optional Pro assistant model override; defaults to `gpt-4o-mini`.
 - `CHURCHFLOW_PRO_AI_GEMINI_MODEL`: optional Pro assistant Gemini model override; defaults to `gemini-2.5-flash`.
 - `CHURCHFLOW_PRO_AI_GROQ_MODEL`: optional Pro assistant Groq model override; defaults to `openai/gpt-oss-20b`.
