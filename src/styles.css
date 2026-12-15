@@ -964,6 +964,11 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .scripture-background-search .compact-label{min-width:0}
 .scripture-background-search input,.scripture-background-search select{width:100%;box-sizing:border-box}
 .scripture-background-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.scripture-background-media-group{grid-column:1/-1;min-width:0;margin:4px 0 10px}
+.scripture-background-media-heading{margin:0 0 9px;font-size:14px;font-weight:800;color:var(--text-primary)}
+.scripture-background-media-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:760px){.scripture-background-media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.scripture-background-media-grid{grid-template-columns:1fr}}
 .scripture-background-result{display:flex;flex-direction:column;min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
 .scripture-background-result-media{width:100%;aspect-ratio:16/9;object-fit:cover;background:#080d18}
 .scripture-background-result-content{display:grid;gap:7px;padding:10px}
