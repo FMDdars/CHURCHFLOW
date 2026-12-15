@@ -213,7 +213,7 @@ All application-generated transactional email uses `supabase/functions/_shared/e
 This shared route covers Admin Dashboard customer messages and account-action notices, administrator invitations, Pro access/subscription notices, team invitations, and public Support Centre notifications. Keep `gmail-send` deployed with the other Edge Functions.
 
 Required server-side configuration:
-- Configure Mailjet credentials and a verified Mailjet sender as the first backup route.\n- Keep the existing Resend API key and verified sender configuration as the final backup route.
+- Configure Mailjet credentials and a verified Mailjet sender as the only backup route.\n- Complete the one-time Gmail OAuth connection using `GMAIL_OAUTH_SETUP.md`.
 - Complete the one-time Gmail OAuth connection using `GMAIL_OAUTH_SETUP.md`.
 - Configure the Gmail OAuth client, token encryption and internal-call secrets documented in that guide, including `GMAIL_INTERNAL_API_KEY`.
 - Do not put provider credentials in Git, website JavaScript, or chat.
