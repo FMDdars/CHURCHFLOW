@@ -15,7 +15,7 @@ assert.match(app, /window\.churchflowAiOperator\s*=\s*Object\.freeze/);
 assert.ok(app.includes('Edit slides'), 'AI-created slide items must be editable in the library');
 for (const tool of ['create_slides', 'edit_slides', 'select_item', 'add_to_service', 'remove_from_service', 'reorder_service']) assert.ok(app.includes(tool));
 assert.match(app, /undo\(\)\s*\{[\s\S]*?previous\.data/);
-assert.match(ui, /window\.confirm\('Execute these proposed ChurchFlow changes\?/);
+assert.doesNotMatch(ui, /Execute these proposed ChurchFlow changes/);
 assert.match(ui, /window\.churchflowAiOperator\.execute\(plan\.actions\)/);
 assert.match(ui, /window\.churchflowAiOperator\?\.undo\(\)/);
 assert.match(html, /value="operator"/);
