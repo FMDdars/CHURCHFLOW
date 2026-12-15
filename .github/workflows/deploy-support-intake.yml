@@ -1,22 +1,23 @@
 name: Deploy ChurchFlow support notifications
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "supabase/functions/support-intake/**"
-      - ".github/workflows/deploy-support-intake.yml"
   workflow_dispatch:
+    inputs:
+      confirm_deployment:
+        description: "Type DEPLOY_SUPPORT_INTAKE to deploy the support intake function manually"
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: churchflow-support-intake-production
+  group: churchflow-email-system-production
   cancel-in-progress: false
 
 jobs:
   deploy:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_deployment == 'DEPLOY_SUPPORT_INTAKE' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -24,14 +25,14 @@ jobs:
       PROJECT_REF: owbmfwnkkcrkeaxetktc
     steps:
       - name: Check out main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: main
       - name: Verify deployment credential
         shell: bash
         run: |
           test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN repository secret."; exit 1; }
-      - name: Deploy support intake function
+      - name: Deploy Gmail-first support intake function
         run: npx --yes supabase@latest functions deploy support-intake --project-ref "$PROJECT_REF" --yes
       - name: Deployment summary
-        run: echo "The Resend-only ChurchFlow support-intake function was deployed."
+        run: echo "The support-intake function uses ChurchFlow shared transactional delivery: Gmail primary and Mailjet backup. No Resend delivery is configured. Automatic deployments are handled by the unified email workflow."
