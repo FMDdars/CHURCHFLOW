@@ -946,3 +946,9 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
  .service-order-panel .service-item .service-step-number{width:23px;height:23px}
  .service-order-panel .service-item .service-move-button{width:22px;height:23px}
 }
+
+/* Searchable Bible version pickers. */
+.scripture-version-search{display:block;width:100%;margin:7px 0 6px;padding:9px 11px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text-primary);font:inherit;font-size:12px;min-width:0}
+.scripture-version-search:focus{outline:2px solid var(--accent);outline-offset:1px}
+.scripture-compare-select{min-width:0}
+@media(max-width:680px){.scripture-compare-controls{grid-template-columns:1fr}}
