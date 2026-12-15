@@ -1495,7 +1495,7 @@ ipcMain.handle('churchflow:install-update', () => {
     if (!proUpdateInstallerPath || !fs.existsSync(proUpdateInstallerPath)) throw new Error('The verified Pro installer is no longer available. Download the update again.');
     const installer = proUpdateInstallerPath;
     const executable = process.execPath;
-    const command = 'start "" /wait "' + installer.replace(/"/g, '') + '" /S && start "" "' + executable.replace(/"/g, '') + '"';
+    const command = 'start "" /wait "' + installer.replace(/"/g, '') + '" /S & start "" "' + executable.replace(/"/g, '') + '"';
     const updater = spawn('cmd.exe', ['/d', '/s', '/c', command], { detached: true, windowsHide: true, stdio: 'ignore' });
     updater.unref();
     setImmediate(() => app.quit());
