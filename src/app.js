@@ -3203,13 +3203,13 @@ themeToggle?.addEventListener('click', () => {
               const heading = String(slide?.title || '').trim().slice(0, 100);
               const body = String(slide?.body || '').trim().slice(0, 700);
               if (!heading || !body) throw new Error('Each slide needs a title and text.');
-              return heading + '\\n' + body;
+              return heading + '\n' + body;
             });
             if (editing) {
-              existing.title = title; existing.body = pages.join('\\n---\\n'); selected = existing.id;
+              existing.title = title; existing.body = pages.join('\n---\n'); selected = existing.id;
               results.push('Updated "' + title + '" with ' + pages.length + ' editable slides.');
             } else {
-              const created = { id: crypto.randomUUID(), type: 'slide', title, body: pages.join('\\n---\\n') };
+              const created = { id: crypto.randomUUID(), type: 'slide', title, body: pages.join('\n---\n') };
               data.items.push(created);
               if (action.addToService === true) data.service.push(created.id);
               selected = created.id;
