@@ -8,6 +8,9 @@ const moduleSource = fs.readFileSync(path.join(root, 'src/scripture-display.js')
 const provider = fs.readFileSync(path.join(root, 'supabase/functions/scripture-service/index.ts'), 'utf8');
 const desktop = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
 const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
+const remoteHtml = fs.readFileSync(path.join(root, 'website/remote-controller.html'), 'utf8');
+const remoteJs = fs.readFileSync(path.join(root, 'website/remote-controller.js'), 'utf8');
+const remoteService = fs.readFileSync(path.join(root, 'supabase/functions/remote-control/index.ts'), 'utf8');
 const required = [
   ['dedicated Scripture Display dialog', html.includes('id="scriptureDisplayDialog"')],
   ['Bible version catalogue is the default source', html.includes('id="scriptureOnlineTranslation"') && html.includes('id="scriptureVersionSearch1"') && moduleSource.includes("action:'list-bibles'")],
@@ -21,6 +24,10 @@ const required = [
   ['operator can select two or three Bible versions', html.includes('id="scriptureCompareCount"') && html.includes('id="scriptureCompareVersion2"') && html.includes('id="scriptureCompareVersion3"')],
   ['parallel passages are requested together', moduleSource.includes('Promise.all(versions.map') && moduleSource.includes('renderPassages(responses)')],
   ['operator can move to previous and next verse', html.includes('id="scripturePreviousVerse"') && html.includes('id="scriptureNextVerse"') && html.includes('id="scriptureOperatorPrevious"') && html.includes('id="scriptureOperatorNext"') && moduleSource.includes('async function moveVerse(direction)') && app.includes('churchflow:operator-scripture-navigation') && moduleSource.includes('churchflow:operator-scripture-load')],
+  ['Scripture controls appear for selected as well as live Scripture items', app.includes("const activeScripture=(liveItem?.type==='scripture'?liveItem:null)||(current()?.type==='scripture'?current():null)") && app.includes("scriptureControls.hidden=!activeScripture") && app.includes("churchflow:operator-scripture-context") && moduleSource.includes("loadOperatorItem(event.detail,false)")],
+  ['Internet Controller exposes Scripture navigation and studio controls', remoteHtml.includes('id="remoteScripturePanel"') && remoteHtml.includes('data-command="scripture-previous"') && remoteHtml.includes('data-command="scripture-next"') && remoteHtml.includes('data-command="scripture-open"') && remoteJs.includes('function renderScriptureControls')],
+  ['Scripture status is safely passed to the remote host snapshot', app.includes('scriptureControls:') && desktop.includes('scriptureControls: state.scriptureControls') && desktop.includes('scriptureControls: controllerState.scriptureControls')],
+  ['remote Scripture commands are authorized by role and dispatched to the desktop', remoteService.includes('"scripture-previous"') && remoteService.includes('"scripture-next"') && remoteService.includes('"scripture-open"') && desktop.includes("case 'scripture-previous'") && desktop.includes("case 'scripture-next'") && desktop.includes("case 'scripture-open'") && app.includes("command.type==='scripture-navigation'") && app.includes("command.type==='scripture-open'")],
   ['direct verse references are supported', moduleSource.includes('function parseReference(ref)') && moduleSource.includes("action:'passage'")],
   ['verse navigation crosses chapter and book boundaries', moduleSource.includes("action:'navigate-verse'") && provider.includes('action === "navigate-verse"') && provider.includes('books.json')],
   ['background library includes image and video choices', html.includes('scripture-background-library') && html.includes('scriptureBackgroundSearch') && html.includes('scriptureBackgroundResults') && moduleSource.includes('commons.wikimedia.org/w/api.php')],
