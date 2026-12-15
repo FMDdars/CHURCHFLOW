@@ -26,6 +26,7 @@ if (!preload.includes('proAiRun') || !preload.includes('proAiTranscribeAudio') |
 if (html.includes('proAiApiKey') || html.includes('OpenAI API key') || !html.includes('administrator-managed service')) problems.push('The AI settings UI must not ask customers for API keys and must explain server-managed AI.');
 if (!ui.includes('ChurchFlow\\'s secure AI service') || ui.includes('proAiSaveConfig')) problems.push('The AI assistant UI must submit consented requests through the managed service.');
 if (captions.includes('OpenAI API key') || captions.includes('proAiGetConfig') || !captions.includes('configured transcription provider')) problems.push('Live captions must use managed provider configuration and must not request a customer API key.');
+if (!fn.includes('consume_pro_ai_request') || !fn.includes('daily live-caption transcription limit') || !fn.includes('daily AI assistant request limit')) problems.push('The server AI endpoint must enforce the daily per-device request budgets.');
 if (!config.includes('[functions.pro-ai-assistant]') || !deploy.includes('pro-ai-assistant')) problems.push('The Pro AI function must be included in Supabase configuration and production deployment workflow.');
 if (problems.length) {
   console.error('ChurchFlow server-managed Pro AI checks failed:');
