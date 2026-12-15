@@ -59,6 +59,22 @@ function providerKeys() {
   };
 }
 
+function safeProviderCategory(message: unknown, fallback: unknown) {
+  const text = typeof message === "string" ? message.toLowerCase() : "";
+  if (/spend limit|billing limit|credit balance|insufficient credits|out of credits/.test(text)) return "spend_limit";
+  if (/model.{0,40}(not found|unavailable|does not exist|unsupported)|unsupported.{0,30}model/.test(text)) return "model_unavailable";
+  if (/max_tokens|maximum.{0,20}tokens|token limit/.test(text)) return "token_parameter";
+  if (/temperature|top_p|top_k/.test(text)) return "sampling_parameter";
+  if (/prompt.{0,20}too long|context length|context window/.test(text)) return "context_length";
+  if (/invalid.{0,20}(request|parameter)|unsupported.{0,20}parameter|must be a/.test(text)) return "request_validation";
+  return String(fallback || "").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 80);
+}
+function safeTransportCategory(error: unknown) {
+  if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError")) return "timeout";
+  if (error instanceof TypeError) return "network_error";
+  return "provider_unavailable";
+}
+
 async function openAiText(key: string, system: string, context: string) {
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
@@ -67,7 +83,7 @@ async function openAiText(key: string, system: string, context: string) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const code = String(data?.error?.code || data?.error?.type || "").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 80);
+    const code = safeProviderCategory(data?.error?.message, data?.error?.code || data?.error?.type);
     throw new Error("OpenAI HTTP " + response.status + (code ? " (" + code + ")" : ""));
   }
   return { text: String(data?.choices?.[0]?.message?.content || ""), model: String(data?.model || "gpt-4o-mini"), provider: "OpenAI" };
@@ -105,13 +121,13 @@ async function groqText(key: string, system: string, context: string) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const code = String(data?.error?.code || data?.error?.type || "").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 80);
+    const code = safeProviderCategory(data?.error?.message, data?.error?.code || data?.error?.type);
     throw new Error("Groq HTTP " + response.status + (code ? " (" + code + ")" : ""));
   }
   return { text: String(data?.choices?.[0]?.message?.content || ""), model, provider: "Groq" };
 }
 async function claudeText(key: string, system: string, context: string) {
-  const model = Deno.env.get("CHURCHFLOW_PRO_AI_CLAUDE_MODEL") || "claude-haiku-4-5-20251001";
+  const model = Deno.env.get("CHURCHFLOW_PRO_AI_CLAUDE_MODEL") || "claude-haiku-5-5";
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
     body: JSON.stringify({ model, max_tokens: 1400, temperature: 0.4, system, messages: [{ role: "user", content: context }] }),
@@ -119,7 +135,7 @@ async function claudeText(key: string, system: string, context: string) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const category = String(data?.error?.type || data?.type || data?.error?.code || "").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 80);
+    const category = safeProviderCategory(data?.error?.message, data?.error?.type || data?.type || data?.error?.code);
     throw new Error("Claude HTTP " + response.status + (category ? " (" + category + ")" : ""));
   }
   return { text: (data?.content || []).filter((p: any) => p?.type === "text").map((p: any) => String(p.text || "")).join("\n"), model, provider: "Claude" };
