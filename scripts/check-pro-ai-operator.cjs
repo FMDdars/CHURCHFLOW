@@ -43,7 +43,7 @@ assert.match(server, /validText\(item\.title, 100\) && validSlides\(item\.slides
 assert.match(ui, /Execute and validate before showing any success-oriented proposal text/);
 assert.match(ui, /No success is being reported/);
 
-assert.match(server, /claude-haiku-5-5/);
+assert.match(server, /claude-haiku-4-5-20251001/);
 assert.match(server, /safeProviderCategory/);
 assert.match(server, /safeTransportCategory/);
 assert.match(server, /spend_limit/);
