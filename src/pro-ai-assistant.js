@@ -32,19 +32,19 @@
   });
   contextInput.addEventListener('input', update);
   runButton.addEventListener('click', async () => {
-    const prompt = contextInput.value.trim(), operator = actionSelect.value === 'operator';
+    const prompt = contextInput.value.trim(), operator = actionSelect.value === 'operator', slideDesigner = actionSelect.value === 'slides', actionMode = operator || slideDesigner;
     if (!allowed || prompt.length < 8 || busy) return;
-    if (operator && !window.churchflowAiOperator?.getContext) { status('The app action bridge is unavailable. Update ChurchFlow and try again.', true); return; }
+    if (actionMode && !window.churchflowAiOperator?.getContext) { status('The app action bridge is unavailable. Update ChurchFlow and try again.', true); return; }
     const approved = window.confirm(operator
-      ? 'Send your request and the current library/service titles to ChurchFlow AI? It will propose actions only; nothing changes until you review and confirm.'
+      ? (operator ? 'Send your request and current library/service titles to ChurchFlow AI? It will propose actions only; nothing changes until you review and confirm.' : 'Send your slide brief and selected slide context to ChurchFlow AI Slide Designer? It will propose editable slide changes only; nothing changes until you review and confirm.')
       : 'Send this request to ChurchFlow’s secure AI service? The text is processed by a configured AI provider. Do not submit confidential or sensitive information unless your church has approved that use.');
     if (!approved) { status('AI request cancelled. No request was sent.'); return; }
     busy = true; studio?.classList.add('is-thinking'); studio?.classList.remove('has-response'); resultNode.textContent = ''; update(); status('ChurchFlow AI is preparing your response…');
     try {
-      const context = operator ? JSON.stringify({ request: prompt, app: window.churchflowAiOperator.getContext() }) : prompt;
+      const context = actionMode ? JSON.stringify({ request: prompt, mode: operator ? 'operator' : 'slide-designer', app: window.churchflowAiOperator.getContext() }) : prompt;
       if (context.length > 12000) throw new Error('This request and app context exceed the AI service limit. Shorten the request or reduce the library/service list.');
       const response = await desktop.proAiRun({ action: actionSelect.value, context });
-      if (operator) {
+      if (actionMode) {
         const plan = response.plan;
         if (!plan || !Array.isArray(plan.actions) || plan.actions.length > 8) throw new Error('The AI Operator did not return a valid action proposal.');
         const descriptions = window.churchflowAiOperator.describe(plan.actions);
