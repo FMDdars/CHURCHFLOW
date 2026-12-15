@@ -23,14 +23,14 @@ const uuid = (value: unknown) => /^[a-f0-9-]{36}$/i.test(String(value || ""));
 const active = (row: any) => row?.status === "active" &&
   (!row.expires_at || new Date(row.expires_at).getTime() > Date.now());
 const allowedCommands: Record<string, Set<string>> = {
-  owner: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save"]),
-  admin: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save"]),
+  owner: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save","scripture-previous","scripture-next","scripture-open"]),
+  admin: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save","scripture-previous","scripture-next","scripture-open"]),
   operator: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save"]),
-  pastor: new Set(["previous","next","go-live","blackout","clear","select","select-slide","go-live-slide"]),
+  pastor: new Set(["previous","next","go-live","blackout","clear","select","select-slide","go-live-slide","scripture-previous","scripture-next","scripture-open"]),
   viewer: new Set(),
 };
 const validCommand = (value: unknown): value is string =>
-  ["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save"].includes(String(value));
+  ["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save","scripture-previous","scripture-next","scripture-open"].includes(String(value));
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
