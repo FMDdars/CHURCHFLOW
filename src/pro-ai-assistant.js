@@ -66,6 +66,10 @@
     } catch (error) { status(error.message || 'The AI request failed.', true); }
     finally { busy = false; studio?.classList.remove('is-thinking'); update(); }
   });
+  document.addEventListener('churchflow:ai-undo-invalidated', () => {
+    if (undoButton) undoButton.hidden = true;
+    status('Undo expired because the presentation changed after the AI task.');
+  });
   undoButton?.addEventListener('click', () => {
     try { const result = window.churchflowAiOperator?.undo(); if (result?.undone) { resultNode.textContent += '\n\nThe last AI change set was undone.'; undoButton.hidden = true; status('The last AI changes were undone.'); } else status('No AI change set is available to undo.', true); }
     catch (error) { status(error.message || 'Could not undo the AI changes.', true); }
