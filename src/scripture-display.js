@@ -14,6 +14,7 @@
   const count = $('scriptureCompareCount');
   const compare2 = $('scriptureCompareVersion2');
   const compare3 = $('scriptureCompareVersion3');
+  const versionSearches = [ $('scriptureVersionSearch1'), $('scriptureVersionSearch2'), $('scriptureVersionSearch3') ];
   const slot2 = $('scriptureCompareSlot2');
   const slot3 = $('scriptureCompareSlot3');
   const previous = $('scripturePreviousVerse');
@@ -59,11 +60,18 @@
     const match = String(ref).trim().match(/^(.*?)\s+(\d+):(\d+)$/);
     return match ? {book:match[1].trim(),chapter:Number(match[2]),verse:Number(match[3])} : null;
   }
-  function setCatalogueOptions(select, placeholder) {
+  function setCatalogueOptions(select, placeholder, searchTerm = '') {
     const old = select.value;
+    const term = String(searchTerm || '').trim().toLocaleLowerCase();
+    const matches = catalogue.filter(item => {
+      const haystack = [item.name, item.nameLocal, item.abbreviation, item.abbreviationLocal, item.language?.name, item.language?.nameLocal, item.id].join(' ').toLocaleLowerCase();
+      return !term || haystack.includes(term) || item.id.toLocaleLowerCase().includes(term);
+    });
+    const selectedItem = catalogue.find(item => item.id === old);
+    if (selectedItem && !matches.some(item => item.id === old)) matches.unshift(selectedItem);
     select.replaceChildren();
-    const first = document.createElement('option'); first.value=''; first.textContent=placeholder; select.append(first);
-    catalogue.forEach(item => {
+    const first = document.createElement('option'); first.value=''; first.textContent=term && !matches.length ? 'No matching Bible versions' : placeholder; select.append(first);
+    matches.forEach(item => {
       const option = document.createElement('option');
       option.value = item.id;
       const abbr = item.abbreviationLocal || item.abbreviation || '';
@@ -77,7 +85,7 @@
     try {
       const response = await request({action:'list-bibles'});
       catalogue = Array.isArray(response.data) ? response.data : [];
-      [primary,compare2,compare3].forEach((select,index) => setCatalogueOptions(select,index===0?'Choose a Bible version':'Choose another Bible version'));
+      [primary,compare2,compare3].forEach((select,index) => setCatalogueOptions(select,index===0?'Choose a Bible version':'Choose another Bible version',versionSearches[index]?.value || ''));
       if (catalogue.length) status.textContent = catalogue.length + ' eligible Bible versions are available. Select one, two or three editions.';
       else status.textContent = 'No eligible Bible versions were returned by the provider.';
       retry.hidden = true;
@@ -215,6 +223,12 @@
     $('cancelScriptureDisplay')?.addEventListener('click',()=>dialog.close());
     retry?.addEventListener('click',loadCatalogue);
     [primary,compare2,compare3,count].forEach(el=>el?.addEventListener('change',()=>{updateControls();if(selectedReference)loadReference(selectedReference);}));
+    versionSearches.forEach((input,index)=>input?.addEventListener('input',()=>{
+      const selects=[primary,compare2,compare3];
+      const placeholders=['Choose a Bible version','Choose another Bible version','Choose another Bible version'];
+      setCatalogueOptions(selects[index],placeholders[index],input.value);
+      updateControls();
+    }));
     query?.addEventListener('input',updateControls);
     query?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchScripture();}});
     search?.addEventListener('click',searchScripture);
