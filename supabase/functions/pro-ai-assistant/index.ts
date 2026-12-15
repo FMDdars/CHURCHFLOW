@@ -46,11 +46,13 @@ async function verifyProDevice(req: Request, deviceId: string) {
 }
 
 function providerKeys() {
+  // Pro assistants use a separate credential set so rotating or changing
+  // email-generator provider keys cannot interrupt Email Studio.
   return {
-    openai: Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY") || "",
-    gemini: Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GEMINI_API_KEY") || Deno.env.get("GEMINI_API_KEY") || "",
-    groq: Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_GROQ_API_KEY") || Deno.env.get("GROQ_API_KEY") || "",
-    claude: Deno.env.get("CHURCHFLOW_EMAIL_BACKUP_CLAUDE_API_KEY") || Deno.env.get("ANTHROPIC_API_KEY") || "",
+    openai: Deno.env.get("CHURCHFLOW_ASSISTANTS_OPENAI_API_KEY") || "",
+    gemini: Deno.env.get("CHURCHFLOW_ASSISTANTS_GEMINI_API_KEY") || "",
+    groq: Deno.env.get("CHURCHFLOW_ASSISTANTS_GROQ_API_KEY") || "",
+    claude: Deno.env.get("CHURCHFLOW_ASSISTANTS_CLAUDE_API_KEY") || "",
   };
 }
 
