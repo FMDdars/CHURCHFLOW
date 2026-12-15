@@ -3198,7 +3198,8 @@ themeToggle?.addEventListener('click', () => {
     execute(actions) {
       const allowed = new Set(Object.keys(labels));
       if (!Array.isArray(actions) || !actions.length || actions.length > 8 || actions.some((entry) => !entry || typeof entry !== 'object' || !allowed.has(entry.tool))) throw new Error('The proposal contains unsupported actions.');
-      previous = { data: JSON.parse(JSON.stringify(data)) };
+      const rollback = { data: JSON.parse(JSON.stringify(data)), selected, slideIndex };
+      previous = { data: rollback.data };
       const results = [];
       try {
         for (const action of actions) {
@@ -3241,7 +3242,7 @@ themeToggle?.addEventListener('click', () => {
         }
         persist(); return { results, undoAvailable: true };
       } catch (error) {
-        data = previous.data; selected = previous.selected; slideIndex = previous.slideIndex; previous = null; persist(); throw error;
+        data = rollback.data; selected = rollback.selected; slideIndex = rollback.slideIndex; previous = null; persist(); throw error;
       }
     },
     undo() {
