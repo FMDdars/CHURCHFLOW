@@ -12,6 +12,8 @@
     p{font-size:clamp(22px,3vw,54px);line-height:1.25;white-space:pre-wrap;margin:0;max-width:100vw}
     img{display:block;width:100vw;height:100vh;object-fit:contain;background:transparent}
     canvas.churchflow-output-frame{display:block;width:100vw;height:100vh;object-fit:contain;background:transparent;}
+    video.churchflow-live-video{position:fixed;inset:0;width:100vw;height:100vh;object-fit:fill;background:#050914;z-index:0;}
+    canvas.churchflow-video-overlay{position:fixed;inset:0;width:100vw;height:100vh;z-index:1;pointer-events:none;background:transparent;}
     img.presentation-frame{transition:opacity 320ms ease,transform 320ms ease;will-change:opacity,transform}
     img.presentation-frame.transition-fade{opacity:0}
     img.presentation-frame.transition-slide-left{opacity:0;transform:translateX(2.5vw)}
@@ -88,11 +90,59 @@
         main.append(head, grid, notes);
         return;
       }
+      if (data.type === 'renderVideoSource') {
+        document.body.style.visibility = 'visible';
+        document.querySelector('main')?.remove();
+        document.querySelectorAll('body > img, body > canvas.churchflow-output-frame').forEach((node) => node.remove());
+        let video = document.querySelector('body > video.churchflow-live-video');
+        if (!video) {
+          video = document.createElement('video');
+          video.className = 'churchflow-live-video';
+          video.autoplay = true;
+          video.muted = true;
+          video.playsInline = true;
+          video.preload = 'auto';
+          video.setAttribute('playsinline', '');
+          document.body.append(video);
+        }
+        video.loop = data.loop !== false;
+        video.muted = true;
+        video.style.objectFit = data.fit === 'contain' ? 'contain' : 'fill';
+        if (video.dataset.sourceUrl !== data.url) {
+          video.pause();
+          video.src = data.url;
+          video.dataset.sourceUrl = data.url;
+          video.load();
+        }
+        video.play().catch(() => {});
+        return;
+      }
+      if (data.type === 'renderVideoOverlay') {
+        if (!data.dataUrl) return;
+        let canvas = document.querySelector('body > canvas.churchflow-video-overlay');
+        if (!canvas) {
+          canvas = document.createElement('canvas');
+          canvas.className = 'churchflow-video-overlay';
+          canvas.width = 1920;
+          canvas.height = 1080;
+          document.body.append(canvas);
+        }
+        const image = new Image();
+        image.onload = () => {
+          const context = canvas.getContext('2d', { alpha: true, desynchronized: true });
+          context.clearRect(0, 0, canvas.width, canvas.height);
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        };
+        image.src = data.dataUrl;
+        return;
+      }
       if (data.type === 'renderVideoFrame') {
         const bitmap = data.bitmap;
         if (!bitmap) return;
         document.body.style.visibility = 'visible';
         document.querySelector('main')?.remove();
+        document.querySelector('body > video.churchflow-live-video')?.remove();
+        document.querySelector('body > canvas.churchflow-video-overlay')?.remove();
         document.querySelectorAll('body > img.churchflow-output-frame').forEach((image) => image.remove());
         let canvas = document.querySelector('body > canvas.churchflow-output-frame');
         if (!canvas) {
@@ -113,6 +163,8 @@
       if (data.type === 'renderImage') {
         if (data.blank) {
           document.body.style.visibility = 'hidden';
+          document.querySelector('body > video.churchflow-live-video')?.remove();
+          document.querySelector('body > canvas.churchflow-video-overlay')?.remove();
           document.querySelectorAll('body > img').forEach((image) => { if (image.dataset.objectUrl) URL.revokeObjectURL(image.dataset.objectUrl); image.remove(); });
           document.querySelectorAll('body > canvas.churchflow-output-frame').forEach((canvas) => canvas.remove());
           return;
@@ -120,6 +172,8 @@
         document.body.style.visibility = 'visible';
         const main = document.querySelector('main');
         if (main) main.remove();
+        document.querySelector('body > video.churchflow-live-video')?.remove();
+        document.querySelector('body > canvas.churchflow-video-overlay')?.remove();
         document.querySelectorAll('body > canvas.churchflow-output-frame').forEach((canvas) => canvas.remove());
         const previousImages = [...document.querySelectorAll('body > img')];
         const image = document.createElement('img');
@@ -148,6 +202,8 @@
       }
       if (data.type !== 'render') return;
       document.querySelector('main')?.classList.remove('confidence');
+      document.querySelector('body > video.churchflow-live-video')?.remove();
+      document.querySelector('body > canvas.churchflow-video-overlay')?.remove();
       if (data.blank) { document.body.style.visibility = 'hidden'; return; }
       document.body.style.visibility = 'visible';
       const previousOutputImage = document.querySelector('img');
