@@ -219,12 +219,12 @@
   }
   function stripHtml(value) {
     const node=document.createElement('div'); node.innerHTML=String(value||'');
-    return (node.textContent||'').replace(/\\s+/g,' ').trim();
+    return (node.textContent||'').replace(/\s+/g,' ').trim();
   }
   function allowedLicense(value) {
     const license=String(value||'').toLowerCase();
     if (/non.?commercial|no.?derivatives|cc by-nc|cc by-nd|all rights reserved/.test(license)) return false;
-    return license === 'public domain' || /^cc0(?:\\s|$)/.test(license) || /^cc by(?:-sa)?(?:\\s|$)/.test(license) || /^creative commons attribution(?:-sharealike)?/.test(license);
+    return license === 'public domain' || /^cc0(?:\s|$)/.test(license) || /^cc by(?:-sa)?(?:\s|$)/.test(license) || /^creative commons attribution(?:-sharealike)?/.test(license);
   }
   async function searchBackgrounds() {
     const term=backgroundQuery.value.trim();
@@ -317,7 +317,7 @@
       compare2.value=ids[1]||'';
       compare3.value=ids[2]||'';
     } else {
-      const names=String(item.translation||'').split(/\\s*\/\\s*/);
+      const names=String(item.translation||'').split(/\s*\/\s*/);
       const matched=names.map(name=>catalogue.find(entry=>(entry.nameLocal||entry.name||'').toLowerCase()===name.toLowerCase()||(entry.abbreviation||'').toLowerCase()===name.toLowerCase())).filter(Boolean);
       if(matched.length){primary.value=matched[0].id;count.value=String(Math.min(3,matched.length));compare2.value=matched[1]?.id||'';compare3.value=matched[2]?.id||'';}
     }
