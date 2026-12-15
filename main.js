@@ -138,6 +138,8 @@ function createWindow() {
     backgroundColor: '#0b101a',
     icon: path.join(__dirname, 'assets', 'churchflow.ico'),
     webPreferences: {
+      // Keep live media, camera capture and output frame pumps active when this window is backgrounded.
+      backgroundThrottling: false,
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
@@ -174,6 +176,8 @@ function createWindow() {
             transparent: true,
             frame: false,
             webPreferences: {
+      // Keep live media, camera capture and output frame pumps active when this window is backgrounded.
+      backgroundThrottling: false,
               preload: path.join(__dirname, 'preload.js'),
               contextIsolation: true,
               nodeIntegration: false,
