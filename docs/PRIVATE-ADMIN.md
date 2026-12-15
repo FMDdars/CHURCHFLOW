@@ -54,11 +54,7 @@ The PRO CONTROLLER account-management panel supports:
 
 ### Required account-notice email configuration
 
-Configure these Supabase Edge Function secrets before enabling account restrictions:
-- `RESEND_API_KEY`: Resend API key for the verified sender domain.
-- `CHURCHFLOW_ADMIN_FROM_EMAIL`: verified sender, e.g. `ChurchFlow Support <support@your-verified-domain.example>`.
-
-The sender domain must be verified with Resend. Do not put either value in website JavaScript, repository files, or chat. Deploy the new migration and redeploy `churchflow-admin` after merging. The invitation action uses Supabase Auth's configured email provider; configure its SMTP/email templates separately.
+Before enabling account restrictions, confirm that the shared Gmail-first/Mailjet-backup delivery service is configured as documented in `supabase/GMAIL_OAUTH_SETUP.md` and `supabase/README.md`. Do not put provider credentials in website JavaScript, repository files, or chat. Deploy the required migration and redeploy `churchflow-admin` after merging. Supabase Auth invitations and security emails use their separate Auth email configuration.
 
 A permanent ban is represented in ChurchFlow as an indefinite administrative status and is enforced at Supabase Auth with a long-duration ban. A PRO CONTROLLER must explicitly restore the account to reverse it. Temporary bans use a bounded duration and Auth expiry. The audit table has no application update/delete grants.
 
@@ -85,7 +81,7 @@ Set `CHURCHFLOW_SITE_URL` to the full GitHub Pages project URL (`https://fmddars
 
 A PRO CONTROLLER can grant complimentary Pro access to any existing customer account with a verified email address. The grant form accepts a reason and a duration in whole days (1–3,650), or `0` for access with no scheduled expiry. The beneficiary receives an email describing the grant, duration and reason. If the email service rejects the message, the entitlement change is rolled back. Every successful grant is recorded in the append-only administrator audit log with the actor, beneficiary, reason, duration and email delivery ID.
 
-The action is server-side restricted to `PRO_CONTROLLER`. It preserves an existing longer active entitlement, does not create a fake order, and does not alter payment, refund, or Flutterwave records. Configure `RESEND_API_KEY` and `CHURCHFLOW_ADMIN_FROM_EMAIL` using a verified sender before using this feature.
+The action is server-side restricted to `PRO_CONTROLLER`. It preserves an existing longer active entitlement, does not create a fake order, and does not alter payment, refund, or Flutterwave records. Confirm that the shared Gmail-first/Mailjet-backup delivery route is configured before using this feature.
 
 ## Role-aware Email Studio
 
@@ -110,6 +106,6 @@ The subscription workspace is restricted server-side to PRO_CONTROLLER. CONTROLL
 
 ## Universal email delivery backup
 
-Admin Dashboard customer emails and account-action notices use ChurchFlow's shared transactional email route. Resend remains the primary sender; if it rejects a send or cannot be reached, the same message is attempted through the connected Gmail support mailbox. This includes suspension/restoration, administrator invitations, complimentary Pro grants, Pro entitlement notices and Email Studio messages. The action is applied only after the notice is confirmed as sent by one of the configured providers.
+Admin Dashboard customer emails and account-action notices use ChurchFlow's shared transactional email route: connected Gmail first, Mailjet only after a definitive Gmail rejection. Resend is not used. This includes suspension/restoration, administrator invitations, complimentary Pro grants, Pro entitlement notices and Email Studio messages. The action is applied only after the notice is confirmed as sent by one of the configured providers.
 
-Keep the Resend sender configuration and the Gmail OAuth backup connection active. The Gmail backup requires the server-side secrets and OAuth connection described in `supabase/GMAIL_OAUTH_SETUP.md`; never paste credentials into the dashboard, GitHub source, or chat. Supabase Auth security messages (signup verification, password reset and Auth-managed invitations) remain on the separate Supabase Auth SMTP configuration.
+Keep the Gmail OAuth connection and Mailjet backup configuration active as described in `supabase/GMAIL_OAUTH_SETUP.md` and `supabase/README.md`; never paste credentials into the dashboard, GitHub source, or chat. Supabase Auth security messages (signup verification, password reset and Auth-managed invitations) remain on the separate Supabase Auth SMTP configuration.
