@@ -46,8 +46,9 @@ async function verifyProDevice(req: Request, deviceId: string) {
 }
 
 function providerKeys() {
-  // Pro assistants use a separate credential set so rotating or changing
-  // email-generator provider keys cannot interrupt Email Studio.
+  // Pro assistants intentionally use a separate credential set so
+  // Email Studio key rotation or provider configuration cannot affect them.
+  // Provider secrets are never returned to the renderer.
   return {
     openai: Deno.env.get("CHURCHFLOW_ASSISTANTS_OPENAI_API_KEY") || "",
     gemini: Deno.env.get("CHURCHFLOW_ASSISTANTS_GEMINI_API_KEY") || "",
@@ -116,12 +117,14 @@ async function runTextAssistant(action: string, context: string) {
       if (result.text.trim()) return { text: result.text.trim().slice(0, 24000), provider: result.provider, model: result.model };
       failures.push(name + " returned an empty response");
     } catch (error) {
-      failures.push(name + " request failed");
-      console.warn("ChurchFlow Pro AI provider fallback:", name, error instanceof Error ? error.name : "provider error");
+      const detail = error instanceof Error ? error.message : "";
+      const httpCode = detail.match(/HTTP\s+(\d{3})/i)?.[1];
+      failures.push(name + (httpCode ? " HTTP " + httpCode : " unavailable"));
+      console.warn("ChurchFlow Pro AI provider fallback:", name, httpCode ? "HTTP " + httpCode : error instanceof Error ? error.name : "provider error");
     }
   }
-  if (!providers.some(([, key]) => Boolean(key))) throw new Error("ChurchFlow AI is not configured yet. An authorised administrator must configure at least one server-side AI provider.");
-  throw new Error("ChurchFlow AI could not complete this request with the configured providers. Please try again later.");
+  if (!providers.some(([, key]) => Boolean(key))) throw new Error("ChurchFlow AI has no dedicated assistant provider credentials. An authorised administrator must configure the CHURCHFLOW_ASSISTANTS provider secrets in Supabase; Email Studio credentials are intentionally separate.");
+  throw new Error("ChurchFlow AI could not complete this request. Provider checks: " + (failures.join(", ") || "no provider returned a response") + ". Check model access, API billing/limits and Supabase function logs.");
 }
 
 async function transcribeWithOpenAI(key: string, bytes: Uint8Array, mimeType: string) {
