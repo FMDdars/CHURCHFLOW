@@ -46,24 +46,29 @@
       const response = await desktop.proAiRun({ action: actionSelect.value, context });
       if (actionMode) {
         const plan = response.plan;
-        if (!plan || !Array.isArray(plan.actions) || plan.actions.length > 8) throw new Error('The AI Operator did not return a valid action proposal.');
+        if (!plan || !Array.isArray(plan.actions) || plan.actions.length > 8) throw new Error('ChurchFlow AI returned an invalid action proposal. No app changes were made.');
         const descriptions = window.churchflowAiOperator.describe(plan.actions);
-        resultNode.textContent = String(plan.message || response.text || 'Review the proposed task.') +
-          (descriptions.length ? '\n\nPROPOSED APP ACTIONS\n' + descriptions.map((label, i) => (i + 1) + '. ' + label).join('\n') : '\n\nNo supported app actions were proposed.');
+        let completion = '';
         if (plan.actions.length) {
-          // Consent above covers provider processing. These allowlisted changes
-          // are reversible, so routine operator work needs no second approval.
+          // Execute and validate before showing any success-oriented proposal text.
+          // Consent above covers provider processing; supported changes are reversible.
           const outcome = window.churchflowAiOperator.execute(plan.actions);
-          resultNode.textContent += '\n\nCOMPLETED\n' + outcome.results.join('\n');
+          completion = '\n\nCOMPLETED\n' + outcome.results.join('\n');
           if (undoButton) undoButton.hidden = false;
           status('Actions completed. You can undo this change set.');
         } else status('Guidance only. No app changes were made.');
+        resultNode.textContent = String(plan.message || response.text || 'Review the response.') +
+          (descriptions.length ? '\n\nAPP ACTIONS\n' + descriptions.map((label, i) => (i + 1) + '. ' + label).join('\n') : '\n\nNo app changes were proposed.') + completion;
       } else {
         resultNode.textContent = response.text || 'The AI provider returned an empty response.';
         status('Completed using ' + String(response.provider || 'a configured provider') + '. Review before using in a live service.');
       }
       studio?.classList.add('has-response');
-    } catch (error) { status(error.message || 'The AI request failed.', true); }
+    } catch (error) {
+      resultNode.textContent = 'ChurchFlow could not complete this request. No success is being reported.\n\n' + (error.message || 'The AI request failed.');
+      studio?.classList.add('has-response');
+      status(error.message || 'The AI request failed.', true);
+    }
     finally { busy = false; studio?.classList.remove('is-thinking'); update(); }
   });
   window.addEventListener('churchflow:ai-undo-invalidated', () => {
