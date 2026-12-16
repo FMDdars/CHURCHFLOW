@@ -1066,6 +1066,9 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .scripture-ai-media-generator label{font-size:11px;font-weight:700;color:var(--text-secondary)}
 .scripture-ai-media-generator textarea{width:100%;min-height:78px;resize:vertical;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text-primary);padding:10px;font:inherit;font-size:12px;line-height:1.5}
 .scripture-ai-media-actions{display:flex;flex-wrap:wrap;gap:8px}
+.scripture-ai-media-presets{display:flex;flex-wrap:wrap;gap:6px}
+.scripture-ai-media-presets button{border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text-secondary);padding:6px 10px;font:inherit;font-size:10px;font-weight:650;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.scripture-ai-media-presets button:hover,.scripture-ai-media-presets button:focus-visible{border-color:#c7a66a;background:color-mix(in srgb,#c7a66a 13%,var(--surface));color:var(--text-primary);outline-offset:2px}
 .scripture-ai-media-actions button{min-height:36px}
 .scripture-ai-media-status{margin:0;color:var(--text-muted);font-size:11px;line-height:1.5}
 .scripture-ai-media-actions button:disabled{opacity:.55;cursor:wait}
