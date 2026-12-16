@@ -3164,7 +3164,8 @@ themeToggle?.addEventListener('click', () => {
     { tool: 'remove_from_service', category: 'service', description: 'Remove an item from the service order without deleting it from the library.', confirmation: false },
     { tool: 'reorder_service', category: 'service', description: 'Reorder every current service item using exact titles.', confirmation: false },
     { tool: 'open_scripture', category: 'scripture', description: 'Open Scripture Display and load a Bible reference using the selected Bible version.', confirmation: false },
-    { tool: 'navigate_scripture', category: 'scripture', description: 'Move to the previous or next verse in the currently loaded Scripture passage.', confirmation: false }
+    { tool: 'navigate_scripture', category: 'scripture', description: 'Move to the previous or next verse in the currently loaded Scripture passage.', confirmation: false },
+    { tool: 'set_presentation_preferences', category: 'presentation', description: 'Adjust slide transition style, transition duration and lyric lines per slide. Changes are reversible.', confirmation: false }
   ]);
   const labels = Object.freeze(Object.fromEntries(capabilities.map((entry) => [entry.tool, entry.description])));
   const findItem = (query) => {
@@ -3191,6 +3192,7 @@ themeToggle?.addEventListener('click', () => {
       return {
         currentScreen: String(tab || 'library').slice(0, 40),
         outputMode: String(data.outputMode || 'standard').slice(0, 40),
+        presentationPreferences: { transition: data.transition, transitionDuration: data.transitionDuration, lyricsLinesPerSlide: data.lyricsLinesPerSlide },
         selectedItem: item ? { title: String(item.title || '').slice(0, 100), type: item.type, ...(item.type === 'slide' || item.type === 'song' ? { body: String(item.body || '').slice(0, 4200) } : {}) } : null,
         library: data.items.slice(0, 30).map((entry) => ({ title: String(entry.title || '').slice(0, 100), type: String(entry.type || 'item') })),
         availableActions: capabilities,
@@ -3226,6 +3228,7 @@ themeToggle?.addEventListener('click', () => {
         if (entry?.tool === 'reorder_service') return 'Reorder service as: ' + (Array.isArray(entry.titles) ? entry.titles.slice(0, 30).map((title) => String(title).slice(0, 80)).join(' → ') : 'invalid order');
         if (entry?.tool === 'open_scripture') return 'Open Scripture Display and load ' + String(entry.reference || 'an unspecified Bible reference').slice(0, 120) + '.';
         if (entry?.tool === 'navigate_scripture') return 'Move to the ' + (entry.direction === 'next' ? 'next' : 'previous') + ' Scripture verse.';
+        if (entry?.tool === 'set_presentation_preferences') return 'Update presentation preferences' + (entry.transition ? ' · transition: ' + entry.transition : '') + (entry.transitionDuration !== undefined ? ' · duration: ' + entry.transitionDuration + ' ms' : '') + (entry.lyricsLinesPerSlide !== undefined ? ' · lyric lines: ' + entry.lyricsLinesPerSlide : '') + '.';
         return 'Unsupported action';
       });
     },
@@ -3306,6 +3309,32 @@ themeToggle?.addEventListener('click', () => {
             const ids = action.titles.map((title) => findItem(title).id);
             if (new Set(ids).size !== data.service.length || ids.some((id) => !data.service.includes(id))) throw new Error('Reorder must contain exactly the current service items.');
             data.service = ids; results.push('Reordered the service.');
+          } else if (action.tool === 'set_presentation_preferences') {
+            const hasTransition = action.transition !== undefined;
+            const hasDuration = action.transitionDuration !== undefined;
+            const hasLines = action.lyricsLinesPerSlide !== undefined;
+            if (!hasTransition && !hasDuration && !hasLines) throw new Error('Specify at least one presentation preference to update.');
+            if (hasTransition) {
+              if (!['none', 'fade', 'slide-left', 'slide-right', 'zoom'].includes(action.transition)) throw new Error('Choose a supported slide transition.');
+              data.transition = action.transition;
+              $('#slideTransition').value = action.transition;
+            }
+            if (hasDuration) {
+              const duration = Number(action.transitionDuration);
+              if (!Number.isInteger(duration) || duration < 100 || duration > 1200) throw new Error('Transition duration must be between 100 and 1200 milliseconds.');
+              data.transitionDuration = duration;
+              $('#slideTransitionDuration').value = String(duration);
+              $('#slideTransitionDurationValue').textContent = duration + ' ms';
+            }
+            if (hasLines) {
+              const lines = Number(action.lyricsLinesPerSlide);
+              if (!Number.isInteger(lines) || lines < 1 || lines > 8) throw new Error('Lyrics per slide must be between 1 and 8.');
+              data.lyricsLinesPerSlide = lines;
+              $('#lyricsLinesPerSlide').value = String(lines);
+              if (current()) slideIndex = Math.min(slideIndex, slides(current()).length - 1);
+              if (liveItem) liveIndex = Math.min(liveIndex, slides(liveItem).length - 1);
+            }
+            results.push('Updated presentation preferences. Changes can be undone.');
           } else if (action.tool === 'open_scripture') {
             const reference = String(action.reference || '').trim();
             if (!reference || reference.length > 120 || /[<>\x00-\x1f]/.test(reference)) throw new Error('Enter a valid Bible reference (up to 120 characters).');
@@ -3322,7 +3351,9 @@ themeToggle?.addEventListener('click', () => {
             results.push('Moved to the ' + action.direction + ' Scripture verse.');
           }
         }
-        persist(); return { results, undoAvailable: true };
+        persist();
+        if (actions.some((entry) => entry.tool === 'set_presentation_preferences')) sendDisplays().catch(console.warn);
+        return { results, undoAvailable: true };
       } catch (error) {
         data = rollback.data; selected = rollback.selected; slideIndex = rollback.slideIndex; previous = null; persist(); throw error;
       }
@@ -3335,6 +3366,7 @@ themeToggle?.addEventListener('click', () => {
       if (current()) slideIndex = Math.min(slideIndex, Math.max(0, slides(current()).length - 1));
       else slideIndex = 0;
       persist();
+      sendDisplays().catch(console.warn);
       return { undone: true };
     }
   });
