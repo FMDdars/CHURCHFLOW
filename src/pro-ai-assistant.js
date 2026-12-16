@@ -116,7 +116,7 @@
   contextInput.addEventListener('input', update);
   function updateVoiceControls() {
     if (!voiceStartButton || !voiceStopButton) return;
-    const recording = voiceRecorder?.state === 'recording';
+    const recording = voiceRequestPending || voiceRecorder?.state === 'recording';
     const online = runtimeSelect?.value === 'cloud';
     voiceStartButton.disabled = recording || !online || !voiceConsent?.checked || !allowed;
     voiceStopButton.disabled = !recording;
@@ -153,6 +153,7 @@
       voiceStartButton.disabled = true;
       if (voiceStatus) voiceStatus.textContent = 'Requesting microphone permission…';
       voiceRequestPending = true;
+      updateVoiceControls();
       voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (!voiceRequestPending || document.hidden) {
         voiceStream.getTracks().forEach((track) => track.stop());
