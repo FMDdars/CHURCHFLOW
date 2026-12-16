@@ -296,7 +296,8 @@
     // Wikimedia Commons' API does not use the Google-style filetype:bitmap
     // and filetype:video operators. Search ordinary Commons terms, then classify
     // every result by its actual upload extension and MIME metadata below.
-    const searchTerm = requestedKind === 'video' ? term + ' video' : term;
+    const searchTokens = term.match(/[a-z0-9]+/gi) || [];
+    const searchTerm = [...searchTokens, ...(requestedKind === 'video' ? ['video'] : [])].join(' OR ') || term;
     const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'50',gsrsort:'relevance',gsrsearch:searchTerm,prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'LicenseShortName|LicenseUrl|Artist|Credit|ImageDescription'});
     const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{headers:{Accept:'application/json'}});
     if(!response.ok)throw new Error('The media catalogue returned HTTP '+response.status+'.');
