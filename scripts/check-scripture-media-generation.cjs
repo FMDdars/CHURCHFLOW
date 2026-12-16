@@ -16,6 +16,7 @@ const checks = [
  ['local engine cannot be redirected to a remote host', runtime.includes("if (url.origin !== BASE)") && runtime.includes("redirect: 'error'")],
  ['prompts are bounded and screened', runtime.includes('prompt.length < 8 || prompt.length > 1200') && runtime.includes('safePrompt')],
  ['Pro Scripture entitlement remains enforced', main.includes("await requireProAiAccess('scripture-assistant')") && main.includes('scriptureMediaRuntime.generateImage')],
+ ['local generated media is confined to ChurchFlow managed media folder', main.includes("source.protocol === 'file:'") && main.includes('fileURLToPath(source)') && main.includes('fsp.realpath(mediaRoot())') && main.includes('path.relative(directory, target)')],
  ['motion clips are written locally as WebM', runtime.includes("scripture-motion-") && runtime.includes(".webm") && runtime.includes('saveMotionVideo') && main.includes("action === 'video-save'")],
  ['preload exposes local runtime status', preload.includes('scriptureMediaStatus:') && preload.includes('generateScriptureMedia:')],
  ['generated media is previewed before applying', ui.includes('Use generated background') && ui.includes('churchflow:scripture-media-generated')],
