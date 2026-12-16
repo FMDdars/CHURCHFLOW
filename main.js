@@ -286,7 +286,7 @@ async function downloadScriptureBackground(asset) {
       throw new Error('Local Scripture media must be inside ChurchFlow’s managed media folder.');
     }
     const extension = path.extname(target).toLowerCase();
-    const localImageExtensions = ['.jpg','.jpeg','.png','.webp'];
+    const localImageExtensions = ['.jpg','.jpeg','.png','.webp','.svg'];
     const localVideoExtensions = ['.mp4','.webm','.ogv'];
     const mediaType = localImageExtensions.includes(extension) ? 'image' : localVideoExtensions.includes(extension) ? 'video' : '';
     if (!mediaType || (asset.type && asset.type !== mediaType)) throw new Error('This local Scripture media format is not supported.');
@@ -974,6 +974,7 @@ ipcMain.handle('churchflow:scripture-media-generate', async (_event, request) =>
   const directory = mediaRoot();
   if (action === 'image') return scriptureMediaRuntime.generateImage(request?.prompt, directory);
   if (action === 'video-save') return scriptureMediaRuntime.saveMotionVideo(request?.bytes, directory);
+  if (action === 'builtin-save') return scriptureMediaRuntime.saveBuiltInBackground(request?.sceneId, directory);
   throw new Error('Choose local image generation or local motion-background export. No cloud generation provider is configured.');
 });
 
