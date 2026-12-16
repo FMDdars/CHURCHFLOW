@@ -99,7 +99,7 @@ async function saveBuiltInBackground(sceneId, mediaDirectory) {
   const id = String(sceneId || '');
   const svg = BUILTIN_SCENES[id];
   if (!svg) throw new Error('Choose one of ChurchFlow’s built-in Scripture scenes.');
-  if (/<script|foreignObject|on[a-z]+\s*=|href\s*=|url\\(\s*https?:/i.test(svg)) throw new Error('The built-in artwork failed its safety check.');
+  if (/<script|foreignObject|on[a-z]+\s*=|href\s*=|url\(\s*https?:/i.test(svg)) throw new Error('The built-in artwork failed its safety check.');
   await fs.mkdir(mediaDirectory, { recursive: true });
   const target = path.join(mediaDirectory, 'scripture-builtin-' + id + '-' + crypto.randomUUID() + '.svg');
   await fs.writeFile(target, svg, { encoding: 'utf8', flag: 'wx' });
