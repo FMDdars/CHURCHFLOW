@@ -1,0 +1,125 @@
+'use strict';
+
+const LOCAL_OLLAMA_ORIGIN = 'http://127.0.0.1:11434';
+const REQUEST_TIMEOUT_MS = 120000;
+const MAX_CONTEXT_CHARS = 12000;
+const ACTIONS = Object.freeze({
+  slides: {
+    tools: new Set(['create_slides', 'edit_slides']),
+    system: 'You are ChurchFlow Slide Designer. Return ONLY valid JSON with shape {"message":"...","actions":[...]}. Allowed tools: create_slides and edit_slides. create_slides requires title and slides:[{title,body}]. edit_slides requires exact query and slides:[{title,body}]. Create a new deck unless the user explicitly asks to edit an existing deck. Preserve unrelated content. Create original content only. Never reproduce copyrighted lyrics or invent Bible quotations. Scripture references must be verified. Use 1-12 slides, titles up to 100 characters and bodies up to 700 characters. If ambiguous or unsupported, return actions:[] and explain.'
+  },
+  operator: {
+    tools: new Set(['create_slides', 'edit_slides', 'select_item', 'add_to_service', 'remove_from_service', 'reorder_service']),
+    system: 'You are ChurchFlow AI Operator. Interpret natural-language requests and propose safe ChurchFlow desktop actions. Return ONLY valid JSON with shape {"message":"...","actions":[...]}. Allowed tools: create_slides, edit_slides, select_item, add_to_service, remove_from_service, reorder_service. create_slides requires title and slides:[{title,body}]. edit_slides requires exact query and slides:[{title,body}]. select_item, add_to_service and remove_from_service require exact query. reorder_service requires titles listing every current service item exactly once and only when the supplied app context explicitly says serviceOrderComplete:true. Never propose go-live, blackout, clear output, start/stop streaming, deletion, account, licence, billing or security changes. Never use shell, arbitrary code, filesystem, network or unrestricted IPC. Preserve unrelated content. Create original content only; never reproduce copyrighted lyrics or invent Bible quotations. Use 1-12 slides, titles up to 100 characters, bodies up to 700 characters, and no more than 8 actions. If unsupported or ambiguous, return actions:[] and explain.'
+  },
+  scripture: {
+    tools: null,
+    system: 'You are ChurchFlow Scripture Assistant. Work only from passage text and references supplied by the user. Explain context, key themes, discussion questions and a concise sermon outline. Do not invent verse wording or claim a translation when none was supplied. If passage text is absent, ask for it.'
+  },
+  song: {
+    tools: null,
+    system: 'You are ChurchFlow Song Assistant. Help identify songs from user-provided clues, suggest likely title and artist search terms, themes, metadata and suitable service placement. Do not provide, complete or reproduce copyrighted song lyrics. Clearly state uncertainty.'
+  }
+});
+
+function safeModelName(value) {
+  const model = String(value || '').trim();
+  return model.length > 0 && model.length <= 160 && /^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/.test(model);
+}
+
+async function requestLocal(pathname, body, timeoutMs = REQUEST_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(LOCAL_OLLAMA_ORIGIN + pathname, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: controller.signal
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const detail = String(data?.error || '').replace(/[\r\n]+/g, ' ').slice(0, 180);
+      throw new Error('Local model service returned HTTP ' + response.status + (detail ? ': ' + detail : '.'));
+    }
+    return data;
+  } catch (error) {
+    if (error?.name === 'AbortError') throw new Error('The local AI request timed out. Try a smaller model or a shorter request.');
+    if (error instanceof TypeError || error?.code === 'ECONNREFUSED') {
+      throw new Error('ChurchFlow could not reach the local model runtime at 127.0.0.1:11434. Install and start Ollama, then download a compatible model.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function getLocalAiStatus() {
+  try {
+    const data = await requestLocal('/api/tags', undefined, 5000);
+    const models = Array.isArray(data?.models) ? data.models.map((item) => ({
+      name: String(item?.name || item?.model || '').slice(0, 160),
+      size: Number.isFinite(Number(item?.size)) ? Number(item.size) : null,
+      modifiedAt: String(item?.modified_at || '').slice(0, 40)
+    })).filter((item) => safeModelName(item.name)) : [];
+    return { available: true, runtime: 'ollama', origin: LOCAL_OLLAMA_ORIGIN, models };
+  } catch (error) {
+    return { available: false, runtime: 'ollama', origin: LOCAL_OLLAMA_ORIGIN, models: [], message: error.message };
+  }
+}
+
+function validatePlan(action, plan) {
+  const definition = ACTIONS[action];
+  if (!definition || !definition.tools || !plan || typeof plan !== 'object' || !Array.isArray(plan.actions) || plan.actions.length > 8) {
+    throw new Error('The local model returned an invalid ChurchFlow action proposal. No app changes were made.');
+  }
+  const validText = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.trim().length <= max;
+  const validSlides = (slides) => Array.isArray(slides) && slides.length >= 1 && slides.length <= 12
+    && slides.every((slide) => slide && validText(slide.title, 100) && validText(slide.body, 700));
+  const valid = plan.actions.every((item) => {
+    if (!item || typeof item !== 'object' || !definition.tools.has(item.tool)) return false;
+    if (item.tool === 'create_slides') return validText(item.title, 100) && validSlides(item.slides);
+    if (item.tool === 'edit_slides') return validText(item.query, 100) && validSlides(item.slides)
+      && (item.title === undefined || validText(item.title, 100));
+    if (['select_item', 'add_to_service', 'remove_from_service'].includes(item.tool)) return validText(item.query, 100);
+    if (item.tool === 'reorder_service') return Array.isArray(item.titles) && item.titles.length >= 1
+      && item.titles.length <= 100 && item.titles.every((title) => validText(title, 100));
+    return false;
+  });
+  if (!valid) throw new Error('The local model proposed an unsupported or malformed ChurchFlow action. No app changes were made.');
+  return plan;
+}
+
+async function runLocalAssistant({ action, context, model }) {
+  const definition = ACTIONS[String(action || '')];
+  const prompt = String(context || '').trim();
+  if (!definition) throw new Error('Choose a supported ChurchFlow AI mode.');
+  if (prompt.length < 8 || prompt.length > MAX_CONTEXT_CHARS) throw new Error('Enter between 8 and 12,000 characters of context.');
+  if (model && !safeModelName(model)) throw new Error('The selected local model name is invalid.');
+  const status = await getLocalAiStatus();
+  if (!status.available) throw new Error(status.message);
+  const selected = model ? status.models.find((item) => item.name === model) : status.models[0];
+  if (!selected) throw new Error(model ? 'The selected model is not installed in the local runtime.' : 'No local AI model is installed. Download a compatible model in Ollama first.');
+  const data = await requestLocal('/api/chat', {
+    model: selected.name,
+    stream: false,
+    messages: [
+      { role: 'system', content: definition.system },
+      { role: 'user', content: prompt }
+    ],
+    options: { temperature: 0.2 }
+  });
+  const text = String(data?.message?.content || '').trim();
+  if (!text) throw new Error('The local model returned an empty response.');
+  if (definition.tools) {
+    const cleaned = text.replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}$/, '');
+    let plan;
+    try { plan = JSON.parse(cleaned); }
+    catch { throw new Error('The local model did not return valid structured actions. Try a clearer request or another model.'); }
+    validatePlan(action, plan);
+    return { text: String(plan.message || 'Review the proposed ChurchFlow actions.'), plan, provider: 'ChurchFlow Local', model: selected.name };
+  }
+  return { text: text.slice(0, 24000), provider: 'ChurchFlow Local', model: selected.name };
+}
+
+module.exports = Object.freeze({ getLocalAiStatus, runLocalAssistant, validatePlan, LOCAL_OLLAMA_ORIGIN });
