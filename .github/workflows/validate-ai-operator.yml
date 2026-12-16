@@ -1,0 +1,49 @@
+name: Validate ChurchFlow AI operator and Scripture search
+
+on:
+  push:
+    branches: [feat/ai-document-voice-chat-scripture-search]
+    paths:
+      - "src/pro-ai-assistant.js"
+      - "src/scripture-display.js"
+      - "src/ai/local-runtime.js"
+      - "index.html"
+      - "src/styles.css"
+      - "scripts/check-independent-ai.cjs"
+      - "scripts/check-scripture-media-generation.cjs"
+      - ".github/workflows/validate-ai-operator.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/pro-ai-assistant.js"
+      - "src/scripture-display.js"
+      - "src/ai/local-runtime.js"
+      - "index.html"
+      - "src/styles.css"
+      - "scripts/check-independent-ai.cjs"
+      - "scripts/check-scripture-media-generation.cjs"
+      - ".github/workflows/validate-ai-operator.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out ChurchFlow
+        uses: actions/checkout@v5
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/pro-ai-assistant.js
+          node --check src/scripture-display.js
+          node --check src/ai/local-runtime.js
+      - name: Validate AI document and voice workflows
+        run: node scripts/check-independent-ai.cjs
+      - name: Validate Scripture background search and media safety
+        run: node scripts/check-scripture-media-generation.cjs
