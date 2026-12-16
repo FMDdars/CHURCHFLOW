@@ -6,6 +6,55 @@
   const runtimeSelect = $('proAiRuntime'), modelSelect = $('proAiModel'), refreshModelsButton = $('proAiRefreshModels'), runtimeStatus = $('proAiRuntimeStatus');
   const cards = [...document.querySelectorAll('[data-ai-action]')];
   if (!desktop?.proAiRun || !actionSelect || !contextInput || !runButton || !resultNode || !statusNode) return;
+
+  // Keep one assistant workspace mounted outside dialogs so it remains available
+  // while the operator navigates between ChurchFlow screens.
+  const aiDock = document.createElement('aside');
+  aiDock.id = 'churchflowAiDock';
+  aiDock.className = 'churchflow-ai-dock';
+  aiDock.setAttribute('aria-label', 'ChurchFlow AI workspace');
+  const dockToggle = document.createElement('button');
+  dockToggle.id = 'churchflowAiDockToggle';
+  dockToggle.className = 'churchflow-ai-dock-toggle';
+  dockToggle.type = 'button';
+  dockToggle.setAttribute('aria-expanded', 'false');
+  dockToggle.setAttribute('aria-controls', 'churchflowAiDockPanel');
+  dockToggle.innerHTML = '<span aria-hidden="true">✦</span><span>ChurchFlow AI</span>';
+  const dockPanel = document.createElement('div');
+  dockPanel.id = 'churchflowAiDockPanel';
+  dockPanel.className = 'churchflow-ai-dock-panel';
+  dockPanel.hidden = true;
+  const dockHeader = document.createElement('div');
+  dockHeader.className = 'churchflow-ai-dock-header';
+  const dockTitle = document.createElement('strong');
+  dockTitle.textContent = 'ChurchFlow AI';
+  const dockHint = document.createElement('span');
+  dockHint.textContent = 'Persistent app assistant';
+  const dockClose = document.createElement('button');
+  dockClose.type = 'button';
+  dockClose.className = 'churchflow-ai-dock-close';
+  dockClose.textContent = 'Minimise';
+  dockClose.setAttribute('aria-label', 'Minimise ChurchFlow AI workspace');
+  dockHeader.append(dockTitle, dockHint, dockClose);
+  dockPanel.append(dockHeader, studio);
+  aiDock.append(dockToggle, dockPanel);
+  document.body.append(aiDock);
+
+  const setDockOpen = (open, focusPrompt = false) => {
+    dockPanel.hidden = !open;
+    dockToggle.setAttribute('aria-expanded', String(open));
+    dockToggle.classList.toggle('is-open', open);
+    if (open && focusPrompt) contextInput.focus();
+    if (!open) dockToggle.focus();
+  };
+  dockToggle.addEventListener('click', () => setDockOpen(dockPanel.hidden, dockPanel.hidden));
+  dockClose.addEventListener('click', () => setDockOpen(false));
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey && event.shiftKey && event.code === 'Space' && !event.repeat) {
+      event.preventDefault();
+      setDockOpen(dockPanel.hidden, dockPanel.hidden);
+    }
+  });
   const features = { slides: 'ai-slide-designer', scripture: 'scripture-assistant', song: 'song-assistant', operator: 'command-centre' };
   let allowed = false, busy = false;
   const status = (message, error = false) => { statusNode.textContent = message; statusNode.dataset.state = error ? 'error' : 'info'; };
