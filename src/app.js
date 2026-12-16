@@ -3152,7 +3152,18 @@ themeToggle?.addEventListener('click', () => {
 
 // AI Operator bridge: expose only typed, validated presentation actions to the renderer.
 (() => {
-  const labels = { create_slides: 'Create editable slides', edit_slides: 'Edit the selected slide deck', select_item: 'Select a library item', add_to_service: 'Add to service', remove_from_service: 'Remove from service', reorder_service: 'Reorder service' };
+  const capabilities = Object.freeze([
+    { tool: 'create_slides', category: 'presentation', description: 'Create a new editable announcement or teaching-support slide deck.', confirmation: false },
+    { tool: 'edit_slides', category: 'presentation', description: 'Edit an existing announcement slide deck by exact title.', confirmation: false },
+    { tool: 'create_song', category: 'library', description: 'Create an original song item using operator-supplied or original text.', confirmation: false },
+    { tool: 'edit_song', category: 'library', description: 'Edit an existing song item by exact title.', confirmation: false },
+    { tool: 'delete_library_item', category: 'library', description: 'Delete a song or announcement item from the local library and service.', confirmation: true },
+    { tool: 'select_item', category: 'library', description: 'Select an existing library item by exact title.', confirmation: false },
+    { tool: 'add_to_service', category: 'service', description: 'Add an existing library item to the service order.', confirmation: false },
+    { tool: 'remove_from_service', category: 'service', description: 'Remove an item from the service order without deleting it from the library.', confirmation: false },
+    { tool: 'reorder_service', category: 'service', description: 'Reorder every current service item using exact titles.', confirmation: false }
+  ]);
+  const labels = Object.freeze(Object.fromEntries(capabilities.map((entry) => [entry.tool, entry.description])));
   const findItem = (query) => {
     const title = String(query || '').trim().toLocaleLowerCase();
     if (!title || title.length > 120) throw new Error('A valid exact library title is required.');
@@ -3175,8 +3186,9 @@ themeToggle?.addEventListener('click', () => {
     getContext() {
       const item = data.items.find((entry) => entry.id === selected);
       return {
-        selectedItem: item ? { title: String(item.title || '').slice(0, 100), type: item.type, ...(item.type === 'slide' ? { body: String(item.body || '').slice(0, 4200) } : {}) } : null,
+        selectedItem: item ? { title: String(item.title || '').slice(0, 100), type: item.type, ...(item.type === 'slide' || item.type === 'song' ? { body: String(item.body || '').slice(0, 4200) } : {}) } : null,
         library: data.items.slice(0, 30).map((entry) => ({ title: String(entry.title || '').slice(0, 100), type: String(entry.type || 'item') })),
+        availableActions: capabilities,
         serviceOrder: data.service.slice(0, 60).map((id) => data.items.find((entry) => entry.id === id)).filter(Boolean).map((entry) => String(entry.title || '').slice(0, 80)),
         serviceOrderCount: data.service.length,
         serviceOrderComplete: data.service.length <= 60 && data.service.slice(0, 60).every((id) => data.items.some((entry) => entry.id === id)),
@@ -3190,6 +3202,9 @@ themeToggle?.addEventListener('click', () => {
           const slideTitles = Array.isArray(entry.slides) ? entry.slides.slice(0, 12).map((slide) => String(slide?.title || 'Untitled slide').slice(0, 80)) : [];
           return (entry.tool === 'edit_slides' ? 'Edit ' : 'Create ') + '"' + String(entry.title || entry.query || 'Untitled deck').slice(0, 80) + '" (' + slideTitles.length + ' slides): ' + slideTitles.join('; ');
         }
+        if (entry?.tool === 'create_song') return 'Create original song "' + String(entry.title || 'Untitled song').slice(0, 80) + '".';
+        if (entry?.tool === 'edit_song') return 'Edit song "' + String(entry.query || 'unspecified song').slice(0, 80) + '".';
+        if (entry?.tool === 'delete_library_item') return 'Delete library item "' + String(entry.query || 'unspecified item').slice(0, 80) + '" (confirmation required).';
         if (entry?.tool === 'select_item' || entry?.tool === 'add_to_service' || entry?.tool === 'remove_from_service') {
           return labels[entry.tool] + ': "' + String(entry.query || 'unspecified item').slice(0, 100) + '"';
         }
@@ -3228,6 +3243,32 @@ themeToggle?.addEventListener('click', () => {
               results.push('Created "' + title + '" with ' + pages.length + ' editable slides.');
             }
             slideIndex = 0;
+          } else if (action.tool === 'create_song') {
+            const title = String(action.title || '').trim().slice(0, 100);
+            const body = String(action.body || '').trim().slice(0, 10000);
+            if (!title || !body) throw new Error('A song needs a title and original text.');
+            const created = { id: crypto.randomUUID(), type: 'song', title, body };
+            data.items.push(created);
+            if (action.addToService === true) data.service.push(created.id);
+            selected = created.id; slideIndex = 0;
+            results.push('Created original song item "' + title + '".');
+          } else if (action.tool === 'edit_song') {
+            const existing = findItem(action.query);
+            if (existing.type !== 'song') throw new Error('Only a song library item can be edited with this action.');
+            const title = String(action.title || existing.title).trim().slice(0, 100);
+            const body = String(action.body || '').trim().slice(0, 10000);
+            if (!title || !body) throw new Error('An edited song needs a title and text.');
+            existing.title = title; existing.body = body; selected = existing.id; slideIndex = 0;
+            results.push('Updated song item "' + title + '".');
+          } else if (action.tool === 'delete_library_item') {
+            const existing = findItem(action.query);
+            if (!['song', 'slide'].includes(existing.type)) throw new Error('AI deletion is limited to song and announcement items; media and imported presentations require their dedicated management tools.');
+            if (liveItem?.id === existing.id) throw new Error('The selected item is currently live. Take it off air before deleting it.');
+            if (!window.confirm('Permanently delete "' + existing.title + '" from the local library and remove it from the service? This can be undone only until another presentation change is saved.')) throw new Error('Deletion cancelled. No library item was deleted.');
+            data.items = data.items.filter((entry) => entry.id !== existing.id);
+            data.service = data.service.filter((id) => id !== existing.id);
+            if (selected === existing.id) { selected = null; slideIndex = 0; }
+            results.push('Deleted "' + existing.title + '" from the local library and service.');
           } else if (action.tool === 'select_item') {
             const item = findItem(action.query); selected = item.id; slideIndex = 0; results.push('Selected "' + item.title + '".');
           } else if (action.tool === 'add_to_service') {
