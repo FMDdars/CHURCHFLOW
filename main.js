@@ -14,6 +14,7 @@ const execFileAsync = promisify(execFile);
 const proConfig = require('./src/pro-config.js');
 const { ObsWebSocketClient, isPrivateIPv4, validateRtmpServerUrl } = require('./src/obs-websocket-client.js');
 const controllerAccess = require('./src/controller-access.js');
+const localAiRuntime = require('./src/ai/local-runtime.js');
 const { runDownloadWithRetry } = require('./src/updater-download.js');
 
 // Stable feature identifiers shared by the desktop's Pro feature gates.
@@ -909,6 +910,11 @@ ipcMain.handle('churchflow:pro-ai-run', async (_event, request) => {
   await requireProAiAccess(feature);
   const context = String(request?.context || '').trim();
   if (context.length < 8 || context.length > 12000) throw new Error('Enter between 8 and 12,000 characters of context.');
+  if (request?.runtime === 'local') {
+    // Local inference stays on loopback and never falls back to cloud providers.
+    // Pro entitlement is still verified before the model is allowed to act.
+    return localAiRuntime.runLocalAssistant({ action, context, model: request?.model });
+  }
   return proFunction('pro-ai-assistant', { action, deviceId: getProDeviceId(), context }, 65000);
 });
 
