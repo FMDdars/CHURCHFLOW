@@ -227,7 +227,7 @@
   voiceStartButton?.addEventListener('click', startVoiceRequest);
   voiceStopButton?.addEventListener('click', stopVoiceRequest);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && voiceRecorder?.state === 'recording') stopVoiceRequest();
+    if (document.hidden && (voiceRequestPending || voiceRecorder?.state === 'recording')) stopVoiceRequest();
   });
   window.addEventListener('beforeunload', () => {
     if (voiceRecorder?.state === 'recording') voiceRecorder.stop();
