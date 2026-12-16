@@ -276,15 +276,25 @@ async function downloadScriptureBackground(asset) {
   if (!asset || typeof asset !== 'object' || typeof asset.url !== 'string') throw new Error('Choose a valid Scripture background.');
   let source;
   try { source = new URL(asset.url); } catch { throw new Error('The background source URL is invalid.'); }
-  if (source.protocol !== 'https:' || source.hostname !== 'upload.wikimedia.org' || !source.pathname.startsWith('/wikipedia/commons/')) {
-    throw new Error('Only verified Wikimedia Commons media downloads are supported.');
-  }
+  const configuredSupabase = proConfig.supabaseUrl ? new URL(proConfig.supabaseUrl) : null;
+  const isGeneratedMedia = Boolean(configuredSupabase && source.origin === configuredSupabase.origin &&
+    source.pathname.startsWith('/storage/v1/object/sign/churchflow-generated-media/') && source.searchParams.has('token'));
+  const isWikimediaMedia = source.protocol === 'https:' && source.hostname === 'upload.wikimedia.org' &&
+    source.pathname.startsWith('/wikipedia/commons/');
+  if (!isWikimediaMedia && !isGeneratedMedia) throw new Error('Only verified Wikimedia or signed ChurchFlow generated media can be downloaded.');
   const extension = path.extname(source.pathname).toLowerCase();
   const imageExtensions = ['.jpg','.jpeg','.png','.webp'];
   const videoExtensions = ['.mp4','.webm','.ogv'];
   const mediaType = imageExtensions.includes(extension) ? 'image' : videoExtensions.includes(extension) ? 'video' : '';
   if (!mediaType || (asset.type && asset.type !== mediaType)) throw new Error('This background format is not supported by ChurchFlow.');
-  const response = await net.fetch(source.toString(), { headers: { Accept: mediaType === 'video' ? 'video/*' : 'image/*' } });
+  const configuredSupabase = proConfig.supabaseUrl ? new URL(proConfig.supabaseUrl) : null;
+  const isGeneratedMedia = Boolean(configuredSupabase && source.origin === configuredSupabase.origin &&
+    source.pathname.startsWith('/storage/v1/object/sign/churchflow-generated-media/') &&
+    source.searchParams.has('token'));
+  const isWikimediaMedia = source.protocol === 'https:' && source.hostname === 'upload.wikimedia.org' &&
+    source.pathname.startsWith('/wikipedia/commons/');
+  if (!isWikimediaMedia && !isGeneratedMedia) throw new Error('Only verified Wikimedia or signed ChurchFlow generated media can be downloaded.');
+  const response = await net.fetch(source.toString(), { headers: { Accept: mediaType === 'video' ? 'video/*' : 'image/*' }, redirect: 'error' });
   if (!response.ok) throw new Error('The background source returned HTTP ' + response.status + '.');
   const declaredSize = Number(response.headers.get('content-length') || 0);
   const MAX_SCRIPTURE_BACKGROUND_BYTES = 250 * 1024 * 1024;
@@ -932,6 +942,20 @@ ipcMain.handle('churchflow:pro-ai-run', async (_event, request) => {
     return localAiRuntime.runLocalAssistant({ action, context, model: request?.model });
   }
   return proFunction('pro-ai-assistant', { action, deviceId: getProDeviceId(), context }, 65000);
+});
+
+ipcMain.handle('churchflow:scripture-media-generate', async (_event, request) => {
+  await requireProAiAccess('scripture-assistant');
+  const action = String(request?.action || '');
+  if (!['image', 'video-start', 'video-status'].includes(action)) throw new Error('Choose a supported Scripture media-generation action.');
+  const prompt = String(request?.prompt || '').trim();
+  if (action !== 'video-status' && (prompt.length < 8 || prompt.length > 1200)) throw new Error('Describe the Scripture background in 8–1,200 characters.');
+  const jobId = String(request?.jobId || '');
+  if (action === 'video-status' && !/^[a-f0-9-]{36}$/i.test(jobId)) throw new Error('Invalid Scripture video job.');
+  return proFunction('scripture-media-generate', {
+    action, deviceId: getProDeviceId(),
+    ...(action === 'video-status' ? { jobId } : { prompt })
+  }, 65000);
 });
 
 ipcMain.handle('churchflow:pro-ai-transcribe-audio', async (_event, request) => {
