@@ -11,7 +11,7 @@ const docs = fs.readFileSync(path.join(root, 'docs/SCRIPTURE_AI_MEDIA_GENERATION
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const checks = [
  ['image engine uses fixed loopback ComfyUI endpoint', runtime.includes("const BASE = 'http://127.0.0.1:8188'") && runtime.includes('/object_info/CheckpointLoaderSimple') && runtime.includes("'/prompt'")],
- ['local workflow generates an SDXL image with bounded dimensions', runtime.includes('CheckpointLoaderSimple') && runtime.includes('EmptyLatentImage') && runtime.includes('width: 1536, height: 864') && runtime.includes('MAX_IMAGE_BYTES') && runtime.includes('previewDataUrl')],
+ ['local workflow generates an SDXL image with bounded dimensions', runtime.includes('CheckpointLoaderSimple') && runtime.includes('EmptyLatentImage') && runtime.includes('width: 1344, height: 768') && runtime.includes('MAX_IMAGE_BYTES') && runtime.includes('previewDataUrl')],
  ['no paid cloud providers or billing dependencies remain in runtime', !/aiplatform\.googleapis|api\.openai\.com|veo-|service.account|CHURCHFLOW_VEO/i.test(runtime)],
  ['local engine cannot be redirected to a remote host', runtime.includes("if (url.origin !== BASE)") && runtime.includes("redirect: 'error'")],
  ['prompts are bounded and screened', runtime.includes('prompt.length < 8 || prompt.length > 1200') && runtime.includes('safePrompt')],
