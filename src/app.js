@@ -3158,6 +3158,7 @@ themeToggle?.addEventListener('click', () => {
     { tool: 'create_song', category: 'library', description: 'Create an original song item using operator-supplied or original text.', confirmation: false },
     { tool: 'edit_song', category: 'library', description: 'Edit an existing song item by exact title.', confirmation: false },
     { tool: 'delete_library_item', category: 'library', description: 'Delete a song or announcement item from the local library and service.', confirmation: true },
+    { tool: 'navigate_library', category: 'navigation', description: 'Open the Songs, PowerPoint or Online lyrics library tab.', confirmation: false },
     { tool: 'select_item', category: 'library', description: 'Select an existing library item by exact title.', confirmation: false },
     { tool: 'add_to_service', category: 'service', description: 'Add an existing library item to the service order.', confirmation: false },
     { tool: 'remove_from_service', category: 'service', description: 'Remove an item from the service order without deleting it from the library.', confirmation: false },
@@ -3207,6 +3208,7 @@ themeToggle?.addEventListener('click', () => {
         if (entry?.tool === 'create_song') return 'Create original song "' + String(entry.title || 'Untitled song').slice(0, 80) + '".';
         if (entry?.tool === 'edit_song') return 'Edit song "' + String(entry.query || 'unspecified song').slice(0, 80) + '".';
         if (entry?.tool === 'delete_library_item') return 'Delete library item "' + String(entry.query || 'unspecified item').slice(0, 80) + '" (confirmation required).';
+        if (entry?.tool === 'navigate_library') return 'Open the ' + String(entry.tab || 'songs') + ' library tab.';
         if (entry?.tool === 'select_item' || entry?.tool === 'add_to_service' || entry?.tool === 'remove_from_service') {
           return labels[entry.tool] + ': "' + String(entry.query || 'unspecified item').slice(0, 100) + '"';
         }
@@ -3271,6 +3273,14 @@ themeToggle?.addEventListener('click', () => {
             data.service = data.service.filter((id) => id !== existing.id);
             if (selected === existing.id) { selected = null; slideIndex = 0; }
             results.push('Deleted "' + existing.title + '" from the local library and service.');
+          } else if (action.tool === 'navigate_library') {
+            if (!['songs', 'presentations', 'online'].includes(action.tab)) throw new Error('Choose Songs, PowerPoint or Online lyrics.');
+            tab = action.tab;
+            searchOpen = tab === 'online';
+            clearTimeout(onlineSearchTimer); onlineSearchRequest += 1;
+            document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
+            renderLibrary();
+            results.push('Opened the ' + (tab === 'songs' ? 'Songs' : tab === 'presentations' ? 'PowerPoint' : 'Online lyrics') + ' library tab.');
           } else if (action.tool === 'select_item') {
             const item = findItem(action.query); selected = item.id; slideIndex = 0; results.push('Selected "' + item.title + '".');
           } else if (action.tool === 'add_to_service') {
