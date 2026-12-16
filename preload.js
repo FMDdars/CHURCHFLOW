@@ -17,6 +17,11 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   checkProFeatureAccess: (featureKey) => ipcRenderer.invoke('churchflow:pro-feature-access', featureKey),
   proAiRun: (request) => ipcRenderer.invoke('churchflow:pro-ai-run', request),
   localAiStatus: () => ipcRenderer.invoke('churchflow:local-ai-status'),
+  onLocalAiProgress: (callback) => {
+    const listener = (_event, progress) => callback(progress);
+    ipcRenderer.on('churchflow:local-ai-progress', listener);
+    return () => ipcRenderer.removeListener('churchflow:local-ai-progress', listener);
+  },
   obsRtmpConfigGet: () => ipcRenderer.invoke('churchflow:obs-rtmp-config-get'),
   obsRtmpConfigSave: (request) => ipcRenderer.invoke('churchflow:obs-rtmp-config-save', request),
   obsRtmpApply: () => ipcRenderer.invoke('churchflow:obs-rtmp-apply'),
