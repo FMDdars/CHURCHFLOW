@@ -341,6 +341,10 @@
         : await fetchBackgroundAssets(term,kind);
       const unique=[...new Map(assets.map(asset=>[asset.url,asset])).values()];
       renderBackgroundResults(unique);
+      if (!unique.length) {
+        backgroundStatus.textContent = 'No verified online backgrounds matched this search. You can still use ChurchFlow’s built-in offline Scripture scenes below.';
+        renderBuiltInBackgroundOptions();
+      }
       if(kind==='all') {
         const images=unique.filter(asset=>asset.type==='image').length;
         const videos=unique.filter(asset=>asset.type==='video').length;
@@ -352,8 +356,36 @@
         backgroundStatus.textContent=unique.length?unique.length+' church-appropriate, reusable '+kind+(unique.length===1?'':'s')+' found for “'+term+'”. Choose Preview or Use background.':'No suitable reusable media was found for “'+term+'”. Try another search phrase or choose a Scripture & worship collection.';
       }
     } catch(error) {
-      backgroundStatus.textContent=error.message||'Could not search the media catalogue.';
+      backgroundStatus.textContent=(error.message||'Could not search the media catalogue.')+' ChurchFlow’s built-in offline scenes are available below.';
+      renderBuiltInBackgroundOptions();
     } finally {backgroundSearchBusy=false;backgroundSearchButton.disabled=false;}
+  }
+  function renderBuiltInBackgroundOptions() {
+    backgroundResults.replaceChildren();
+    const section=document.createElement('section');section.className='scripture-background-media-group';
+    const heading=document.createElement('h4');heading.className='scripture-background-media-heading';heading.textContent='Built-in offline Scripture scenes';
+    const grid=document.createElement('div');grid.className='scripture-background-media-grid';
+    const scenes=[['creation','Creation'],['still-waters','Still Waters'],['cross','Cross & Resurrection'],['prayer','Prayer Garden']];
+    for (const [sceneId,label] of scenes) {
+      const card=document.createElement('article');card.className='scripture-background-result scripture-background-offline-result';
+      const content=document.createElement('div');content.className='scripture-background-result-content';
+      const title=document.createElement('strong');title.className='scripture-background-result-title';title.textContent=label;
+      const meta=document.createElement('span');meta.className='scripture-background-result-meta';meta.textContent='OFFLINE · CHURCHFLOW ORIGINAL ARTWORK';
+      const button=document.createElement('button');button.type='button';button.className='btn btn-primary';button.textContent='Use offline scene';
+      button.addEventListener('click',async()=>{
+        button.disabled=true;button.textContent='Preparing…';
+        try {
+          if (!window.churchflowDesktop?.generateScriptureMedia) throw new Error('This ChurchFlow build does not include built-in Scripture artwork.');
+          const asset=await window.churchflowDesktop.generateScriptureMedia({action:'builtin-save',sceneId});
+          await applyBackground(asset,button);
+        } catch(error) {
+          backgroundStatus.textContent=error.message||'Could not prepare this offline scene.';
+          button.disabled=false;button.textContent='Try again';
+        }
+      });
+      content.append(title,meta,button);card.append(content);grid.append(card);
+    }
+    section.append(heading,grid);backgroundResults.append(section);
   }
   function renderBackgroundResults(assets) {
     backgroundResults.replaceChildren();
