@@ -293,7 +293,10 @@
     return Boolean(suitableBackgroundSubject.test(subject) && !unsuitableBackgroundSubject.test(subject));
   }
   async function fetchBackgroundAssets(term, requestedKind) {
-    const searchTerm = requestedKind === 'image' ? term + ' filetype:bitmap' : requestedKind === 'video' ? term + ' filetype:video' : term;
+    // Wikimedia Commons' API does not use the Google-style filetype:bitmap
+    // and filetype:video operators. Search ordinary Commons terms, then classify
+    // every result by its actual upload extension and MIME metadata below.
+    const searchTerm = requestedKind === 'video' ? term + ' video' : term;
     const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'50',gsrsort:'relevance',gsrsearch:searchTerm,prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'LicenseShortName|LicenseUrl|Artist|Credit|ImageDescription'});
     const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{headers:{Accept:'application/json'}});
     if(!response.ok)throw new Error('The media catalogue returned HTTP '+response.status+'.');
@@ -343,7 +346,7 @@
         const complete=images>=2&&videos>=2;
         backgroundStatus.textContent=complete
           ? 'Collection ready: '+images+' reusable images and '+videos+' reusable videos found for “'+term+'”.'
-          : 'Collection incomplete for “'+term+'”: '+images+'/2 images and '+videos+'/2 videos found. Try another search phrase; ChurchFlow will not count an item unless its reuse licence and attribution are verified.';
+          : 'Found '+images+' verified reusable image(s) and '+videos+' verified reusable video(s) for “'+term+'”. You can use any result shown below; more videos may be available with a video-specific search. ChurchFlow never counts an item unless its reuse licence and attribution are verified.';
       } else {
         backgroundStatus.textContent=unique.length?unique.length+' church-appropriate, reusable '+kind+(unique.length===1?'':'s')+' found for “'+term+'”. Choose Preview or Use background.':'No suitable reusable media was found for “'+term+'”. Try another search phrase or choose a Scripture & worship collection.';
       }
