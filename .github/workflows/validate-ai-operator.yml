@@ -5,6 +5,9 @@ on:
     branches: [feat/ai-document-voice-chat-scripture-search]
     paths:
       - "src/pro-ai-assistant.js"
+      - "src/app.js"
+      - "supabase/functions/pro-ai-assistant/index.ts"
+      - "scripts/check-pro-ai-operator.cjs"
       - "src/scripture-display.js"
       - "src/ai/local-runtime.js"
       - "index.html"
@@ -17,6 +20,9 @@ on:
     branches: [main]
     paths:
       - "src/pro-ai-assistant.js"
+      - "src/app.js"
+      - "supabase/functions/pro-ai-assistant/index.ts"
+      - "scripts/check-pro-ai-operator.cjs"
       - "src/scripture-display.js"
       - "src/ai/local-runtime.js"
       - "index.html"
@@ -42,11 +48,13 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check src/pro-ai-assistant.js
+          node --check src/app.js
           node --check src/scripture-display.js
           node --check src/ai/local-runtime.js
       - name: Validate AI document and voice workflows
         run: |
           node scripts/check-independent-ai.cjs
+          node scripts/check-pro-ai-operator.cjs
           node scripts/check-pro-ai-server.cjs
       - name: Validate Scripture background search and media safety
         run: node scripts/check-scripture-media-generation.cjs
