@@ -1,6 +1,6 @@
 # ChurchFlow
 
-ChurchFlow is an offline-first Windows worship presentation application. It provides a local song and slide library, service order, audience display windows, PowerPoint/PDF presentation import, Presenter View, clean capture output, lyrics search through Gospel Hymns & Songs, LRCLIB and lrc.red, transparent lower-thirds lyrics output, and an optional native NDI sender.
+ChurchFlow is an offline-first Windows worship presentation application. ChurchFlow Standard provides a local song and slide library, service order, audience display windows, PowerPoint/PDF presentation import, Presenter View, clean capture output, local media/background playback, configurable lyric formatting and keyboard shortcuts, OpenLyrics import, online lyrics search through Gospel Hymns & Songs, LRCLIB, lrc.red and Lyrics.ovh, and a local-network Web Controller. ChurchFlow Pro adds licensed production, AI, team and cloud capabilities, including optional NDI output.
 
 ## Build on Windows
 
@@ -26,7 +26,7 @@ ChurchFlow Pro extends the offline presentation application with licensed produc
 - AI slide design, scripture assistance using passage text supplied by the operator, song assistance and consent-based live sermon captions. Customers do not need an API key: requests are authenticated and processed by ChurchFlow's server-managed AI service using configured OpenAI, Gemini, Groq and Claude providers (transcription uses OpenAI/Groq). Daily server-enforced limits are 50 text requests and 30 minutes of transcription per device, resetting at 00:00 UTC. An active Pro entitlement and internet access are required. Submitted text/audio is sent to ChurchFlow's AI service and then to the selected provider; review provider terms and church data-handling policies before use.
 - Independent content and layout routing for additional displays, confidence-monitor layouts and configurable slide transitions.
 - Service automation, timed cues, scheduling, service history and recovery.
-- A LAN-only Web Controller with named operator sessions and Administrator, Operator, Pastor and Monitor roles. The controlling device and ChurchFlow computer must be on the same local network; internet/universal remote control is not supported.
+- The Standard Web Controller works on the local network without internet access. Pro adds account/device-authenticated Internet Controller pairing and named operator sessions/roles; cloud controller use depends on the production service being deployed and accepted.
 - OBS WebSocket control as an optional integration, plus a separate standalone RTMP Studio. Standalone RTMP uses a separately supplied compatible FFmpeg executable; it does not require OBS to encode. OBS integration and standalone RTMP are separate workflows.
 - Optional NDI output/receiver diagnostics and camera compositing.
 - Pro team accounts, shared media, shared service plans and encrypted cloud backup/restore. Automatic backup is opt-in, debounced after local changes and periodically while the app is open. A newer remote revision is restored automatically only when the local library still matches the last successfully backed-up snapshot; otherwise automatic writes pause and the operator must resolve the conflict explicitly. The passphrase is remembered only in Windows secure storage on that device. This is revision-aware backup/restore, not live two-way multi-device sync.
@@ -40,7 +40,7 @@ Pro cloud, team and AI functions require their corresponding online services and
 
 ChurchFlow checks for updates at startup and when you select **Check for updates**. New Windows releases are published automatically by the project build workflow. When an update is found, select **Download update**, then **Restart and install** when the download completes. You do not need to visit GitHub or download an installer manually. Automatic in-app updates are supported by the installed NSIS setup version; the portable build should be updated by downloading and running the latest setup installer.
 
-## Optional NDI output
+## Pro: Optional NDI output
 
 The C++ NDI addon is optional. Building it requires the official NDI SDK and licence for the intended use, Windows x64, Visual Studio Build Tools with the MSVC C++ workload, and Node.js 24.x–26.x.
 
