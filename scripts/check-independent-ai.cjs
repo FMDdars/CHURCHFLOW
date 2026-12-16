@@ -6,6 +6,7 @@ const runtime = require('../src/ai/local-runtime.js');
 const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
 const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
 const assistantUi = fs.readFileSync(path.join(__dirname, '..', 'src', 'pro-ai-assistant.js'), 'utf8');
+const proHub = fs.readFileSync(path.join(__dirname, '..', 'src', 'pro-hub.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const styles = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
 
@@ -63,6 +64,7 @@ assert.match(html, /value="local" selected/);
 assert.match(assistantUi, /runtime: localRuntime \? 'local' : 'cloud'/);
 assert.match(assistantUi, /No prompt or app context will be sent to an online AI provider/);
 assert.match(assistantUi, /churchflowAiDock/);
+assert.match(proHub, /churchflow:open-ai-dock/);
 assert.match(assistantUi, /aria-controls', 'churchflowAiDockPanel'/);
 assert.match(assistantUi, /event\.ctrlKey && event\.shiftKey && event\.code === 'Space'/);
 assert.match(styles, /\.churchflow-ai-dock\{position:fixed/);
