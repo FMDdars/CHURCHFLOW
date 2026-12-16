@@ -50,6 +50,7 @@
   };
   dockToggle.addEventListener('click', () => setDockOpen(dockPanel.hidden, dockPanel.hidden));
   dockClose.addEventListener('click', () => setDockOpen(false));
+  window.addEventListener('churchflow:open-ai-dock', () => setDockOpen(true, true));
   document.addEventListener('keydown', (event) => {
     if (event.ctrlKey && event.shiftKey && event.code === 'Space' && !event.repeat) {
       event.preventDefault();
