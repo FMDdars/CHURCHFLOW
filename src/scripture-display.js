@@ -293,7 +293,11 @@
     return Boolean(suitableBackgroundSubject.test(subject) && !unsuitableBackgroundSubject.test(subject));
   }
   async function fetchBackgroundAssets(term, requestedKind) {
-    const searchTerm = requestedKind === 'image' ? term + ' filetype:bitmap' : requestedKind === 'video' ? term + ' filetype:video' : term;
+    // Wikimedia Commons' API does not use the Google-style filetype:bitmap
+    // and filetype:video operators. Search ordinary Commons terms, then classify
+    // every result by its actual upload extension and MIME metadata below.
+    const searchTokens = term.match(/[a-z0-9]+/gi) || [];
+    const searchTerm = [...searchTokens, ...(requestedKind === 'video' ? ['video'] : [])].join(' OR ') || term;
     const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'50',gsrsort:'relevance',gsrsearch:searchTerm,prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:'480',iiextmetadatafilter:'LicenseShortName|LicenseUrl|Artist|Credit|ImageDescription'});
     const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString(),{headers:{Accept:'application/json'}});
     if(!response.ok)throw new Error('The media catalogue returned HTTP '+response.status+'.');
@@ -337,19 +341,52 @@
         : await fetchBackgroundAssets(term,kind);
       const unique=[...new Map(assets.map(asset=>[asset.url,asset])).values()];
       renderBackgroundResults(unique);
+      if (!unique.length) {
+        backgroundStatus.textContent = 'No verified online backgrounds matched this search. You can still use ChurchFlow’s built-in offline Scripture scenes below.';
+        renderBuiltInBackgroundOptions();
+      }
       if(kind==='all') {
         const images=unique.filter(asset=>asset.type==='image').length;
         const videos=unique.filter(asset=>asset.type==='video').length;
         const complete=images>=2&&videos>=2;
         backgroundStatus.textContent=complete
           ? 'Collection ready: '+images+' reusable images and '+videos+' reusable videos found for “'+term+'”.'
-          : 'Collection incomplete for “'+term+'”: '+images+'/2 images and '+videos+'/2 videos found. Try another search phrase; ChurchFlow will not count an item unless its reuse licence and attribution are verified.';
+          : 'Found '+images+' verified reusable image(s) and '+videos+' verified reusable video(s) for “'+term+'”. You can use any result shown below; more videos may be available with a video-specific search. ChurchFlow never counts an item unless its reuse licence and attribution are verified.';
       } else {
         backgroundStatus.textContent=unique.length?unique.length+' church-appropriate, reusable '+kind+(unique.length===1?'':'s')+' found for “'+term+'”. Choose Preview or Use background.':'No suitable reusable media was found for “'+term+'”. Try another search phrase or choose a Scripture & worship collection.';
       }
+      if (!unique.length) backgroundStatus.textContent += ' ChurchFlow’s built-in offline scenes are available below.';
     } catch(error) {
-      backgroundStatus.textContent=error.message||'Could not search the media catalogue.';
+      backgroundStatus.textContent=(error.message||'Could not search the media catalogue.')+' ChurchFlow’s built-in offline scenes are available below.';
+      renderBuiltInBackgroundOptions();
     } finally {backgroundSearchBusy=false;backgroundSearchButton.disabled=false;}
+  }
+  function renderBuiltInBackgroundOptions() {
+    backgroundResults.replaceChildren();
+    const section=document.createElement('section');section.className='scripture-background-media-group';
+    const heading=document.createElement('h4');heading.className='scripture-background-media-heading';heading.textContent='Built-in offline Scripture scenes';
+    const grid=document.createElement('div');grid.className='scripture-background-media-grid';
+    const scenes=[['creation','Creation'],['still-waters','Still Waters'],['cross','Cross & Resurrection'],['prayer','Prayer Garden']];
+    for (const [sceneId,label] of scenes) {
+      const card=document.createElement('article');card.className='scripture-background-result scripture-background-offline-result';
+      const content=document.createElement('div');content.className='scripture-background-result-content';
+      const title=document.createElement('strong');title.className='scripture-background-result-title';title.textContent=label;
+      const meta=document.createElement('span');meta.className='scripture-background-result-meta';meta.textContent='OFFLINE · CHURCHFLOW ORIGINAL ARTWORK';
+      const button=document.createElement('button');button.type='button';button.className='btn btn-primary';button.textContent='Use offline scene';
+      button.addEventListener('click',async()=>{
+        button.disabled=true;button.textContent='Preparing…';
+        try {
+          if (!window.churchflowDesktop?.generateScriptureMedia) throw new Error('This ChurchFlow build does not include built-in Scripture artwork.');
+          const asset=await window.churchflowDesktop.generateScriptureMedia({action:'builtin-save',sceneId});
+          await applyBackground(asset,button);
+        } catch(error) {
+          backgroundStatus.textContent=error.message||'Could not prepare this offline scene.';
+          button.disabled=false;button.textContent='Try again';
+        }
+      });
+      content.append(title,meta,button);card.append(content);grid.append(card);
+    }
+    section.append(heading,grid);backgroundResults.append(section);
   }
   function renderBackgroundResults(assets) {
     backgroundResults.replaceChildren();

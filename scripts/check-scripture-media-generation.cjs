@@ -11,6 +11,10 @@ const docs = fs.readFileSync(path.join(root, 'docs/SCRIPTURE_AI_MEDIA_GENERATION
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const styles = fs.readFileSync(path.join(root, 'src/styles.css'), 'utf8');
 const checks = [
+ ['Commons search uses supported plain search terms instead of invalid filetype operators', desktop.includes(".join(' OR ')") && !desktop.includes("term + ' filetype:bitmap'") && !desktop.includes("term + ' filetype:video'")],
+ ['empty Commons searches offer built-in offline Scripture backgrounds', desktop.includes('renderBuiltInBackgroundOptions') && desktop.includes("action:'builtin-save',sceneId") && ['creation','still-waters','cross','prayer'].every(scene => desktop.includes("['"+scene+"'"))],
+ ['Commons results are classified by verified upload extension and licence', desktop.includes("videoExtensions=['mp4','webm','ogv']") && desktop.includes("imageExtensions=['jpg','jpeg','png','webp']") && desktop.includes('allowedLicense(license)')],
+ ['incomplete mixed media search still exposes available verified results', desktop.includes('You can use any result shown below') && desktop.includes('verified reusable image(s)')],
  ['image engine uses fixed loopback ComfyUI endpoint', runtime.includes("const BASE = 'http://127.0.0.1:8188'") && runtime.includes('/object_info/CheckpointLoaderSimple') && runtime.includes("'/prompt'")],
  ['local workflow generates an SDXL image with bounded dimensions', runtime.includes('CheckpointLoaderSimple') && runtime.includes('EmptyLatentImage') && runtime.includes('width: 1344, height: 768') && runtime.includes('MAX_IMAGE_BYTES') && runtime.includes('previewDataUrl')],
  ['generated image bytes are validated as PNG before saving', runtime.includes('0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a') && runtime.includes('not a valid PNG image')],
