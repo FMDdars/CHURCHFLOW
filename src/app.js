@@ -2483,8 +2483,8 @@ function showUpdateState(state) {
     lastUpdatePercent = 0;
     title.textContent = `ChurchFlow ${state.version} is available`;
     progressBar.hidden = true; progressFill.style.width = '0%';
-    message.textContent = 'A new version is ready. Download it here, then restart ChurchFlow to finish the update—no setup wizard or manual reinstall.';
-    install.hidden = false; install.textContent = 'Download update'; updateReadyToInstall = false;
+    message.textContent = state.portable ? (state.message || 'A new Pro portable build is available. Open your account downloads to install it.') : 'A new version is ready. Download it here, then restart ChurchFlow to finish the update—no setup wizard or manual reinstall.';
+    install.hidden = false; install.textContent = state.portable ? 'Open account downloads' : 'Download update'; updateReadyToInstall = false;
     if (!updateDialog.open) updateDialog.showModal();
   } else if (state.status === 'current') {
     title.textContent = 'ChurchFlow is up to date'; message.textContent = `You are using the latest available version (v${state.version}).`; progress.textContent = ''; progressBar.hidden = true; install.hidden = true;
