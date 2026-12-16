@@ -181,6 +181,8 @@ async function runTextAssistant(action: string, context: string) {
             if (["select_item", "add_to_service", "remove_from_service"].includes(item.tool)) return validText(item.query, 100);
             if (item.tool === "reorder_service") return Array.isArray(item.titles) && item.titles.length >= 1
               && item.titles.length <= 100 && item.titles.every((title: any) => validText(title, 100));
+            if (item.tool === "open_scripture") return validText(item.reference, 120) && !/[<>\\x00-\\x1f]/.test(item.reference);
+            if (item.tool === "navigate_scripture") return ["previous", "next"].includes(item.direction);
             return false;
           };
           if (!plan || typeof plan !== "object" || !Array.isArray(plan.actions) || plan.actions.length > 8 || !plan.actions.every(validAction)) {
