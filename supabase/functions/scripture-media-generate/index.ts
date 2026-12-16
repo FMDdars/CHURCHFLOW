@@ -189,6 +189,8 @@ async function checkVideo(jobId: string, admin: any, userId: string, deviceId: s
     "/o/" + encodeURIComponent(objectName) + "?alt=media";
   const download = await fetch(downloadUrl, { headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(45000) });
   if (!download.ok) throw new Error("ChurchFlow could not retrieve the completed video.");
+  const declaredSize = Number(download.headers.get("content-length") || 0);
+  if (declaredSize > 100 * 1024 * 1024) throw new Error("The generated video exceeds the 100 MB limit.");
   const bytes = new Uint8Array(await download.arrayBuffer());
   if (!bytes.length || bytes.length > 100 * 1024 * 1024) throw new Error("The generated video is empty or exceeds the 100 MB limit.");
   const objectPath = userId + "/" + deviceId + "/" + jobId + ".mp4";
