@@ -10,6 +10,7 @@ on:
       - "index.html"
       - "src/styles.css"
       - "scripts/check-independent-ai.cjs"
+      - "scripts/check-pro-ai-server.cjs"
       - "scripts/check-scripture-media-generation.cjs"
       - ".github/workflows/validate-ai-operator.yml"
   pull_request:
@@ -44,6 +45,8 @@ jobs:
           node --check src/scripture-display.js
           node --check src/ai/local-runtime.js
       - name: Validate AI document and voice workflows
-        run: node scripts/check-independent-ai.cjs
+        run: |
+          node scripts/check-independent-ai.cjs
+          node scripts/check-pro-ai-server.cjs
       - name: Validate Scripture background search and media safety
         run: node scripts/check-scripture-media-generation.cjs
