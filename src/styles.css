@@ -1249,3 +1249,18 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
   .top-actions { gap: 6px; }
   .top-actions .btn { padding: 7px 8px; font-size: 10px; }
 }
+
+
+/* ChurchFlow AI document attachments */
+.pro-ai-file-input{margin:10px 0 14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:rgba(20,39,61,.42)}
+.pro-ai-file-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pro-ai-file-heading strong,.pro-ai-file-heading small{display:block}
+.pro-ai-file-heading strong{font-size:12px}
+.pro-ai-file-heading small{margin-top:4px;color:var(--muted);font-size:10px;line-height:1.5}
+.pro-ai-file-heading label{white-space:nowrap;cursor:pointer}
+.pro-ai-attachments{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.pro-ai-attachment-chip{display:flex;align-items:center;gap:9px;max-width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:rgba(70,115,164,.12);font-size:10px}
+.pro-ai-attachment-chip span{overflow-wrap:anywhere}
+.pro-ai-attachment-chip button{border:0;background:transparent;color:var(--muted);font:inherit;cursor:pointer;text-decoration:underline}
+.pro-ai-file-note{margin:9px 0 0;font-size:9px;line-height:1.6}
+@media(max-width:600px){.pro-ai-file-heading{align-items:flex-start;flex-direction:column}.pro-ai-file-heading label{width:100%;text-align:center}}
