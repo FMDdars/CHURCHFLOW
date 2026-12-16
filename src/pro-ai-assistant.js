@@ -387,6 +387,10 @@
           contextInput.dispatchEvent(new Event('input', { bubbles: true }));
           if (voiceStatus) voiceStatus.textContent = 'Transcript ready. Sending it to ChurchFlow AI for a response…';
           status('Voice request transcribed. ChurchFlow AI is processing it.');
+          if (runButton.disabled) {
+            if (voiceStatus) voiceStatus.textContent = 'Your transcript is ready, but ChurchFlow AI is not ready to run. Check Pro access and install/select a local model, or choose the online compatibility runtime.';
+            return;
+          }
           voiceChatAutoRun = true;
           runButton.click();
         } catch (error) {
