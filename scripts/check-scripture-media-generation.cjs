@@ -2,27 +2,28 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const backend = fs.readFileSync(path.join(root, 'supabase/functions/scripture-media-generate/index.ts'), 'utf8');
+const runtime = fs.readFileSync(path.join(root, 'src/ai/scripture-media-runtime.js'), 'utf8');
 const ui = fs.readFileSync(path.join(root, 'src/scripture-media-generation.js'), 'utf8');
 const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
 const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 const desktop = fs.readFileSync(path.join(root, 'src/scripture-display.js'), 'utf8');
-const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261216000100_scripture_media_generation.sql'), 'utf8');
+const docs = fs.readFileSync(path.join(root, 'docs/SCRIPTURE_AI_MEDIA_GENERATION.md'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const checks = [
- ['image generation uses current GPT Image API and current model', backend.includes('https://api.openai.com/v1/images/generations') && backend.includes('gpt-image-2.6-flare') && backend.includes('gemini-3.1-flash-image') && backend.includes('generateContent')],
- ['video generation uses Veo 3.1 Fast through Vertex AI', backend.includes('veo-3.1-fast-generate-001:predictLongRunning') && backend.includes(':fetchPredictOperation')],
- ['all generation requests verify the signed-in Pro device', backend.includes('verifyProDevice(req, deviceId)') && backend.includes('validate-device')],
- ['image and video generation have separate daily quotas', migration.includes("'media_image'") && migration.includes("'media_video'") && migration.includes('v_limit := 8') && migration.includes('v_limit := 2')],
- ['generated media is stored in a private bucket', migration.includes("'churchflow-generated-media', 'churchflow-generated-media', false,") && backend.includes('createSignedUrl')],
- ['video operations are bound to account and device', backend.includes('.eq("user_id", userId).eq("device_id", deviceId)') && migration.includes('pro_scripture_media_jobs')],
- ['generated media prompts are bounded and screened', backend.includes('MAX_PROMPT = 1200') && backend.includes('safePrompt')],
- ['desktop bridge exposes protected generation action', main.includes("churchflow:scripture-media-generate") && preload.includes('generateScriptureMedia:')],
- ['generated media is saved locally before application', main.includes('downloadScriptureBackground') && ui.includes('saveAndOffer(media)')],
- ['generated media can be applied to Scripture background workflow', desktop.includes('churchflow:scripture-media-generated') && desktop.includes('applyBackground(asset')],
- ['generator UI exposes image and video controls', ui.includes('Generate image') && ui.includes('Generate video')],
+ ['image engine uses fixed loopback ComfyUI endpoint', runtime.includes("const BASE = 'http://127.0.0.1:8188'") && runtime.includes('/object_info/CheckpointLoaderSimple') && runtime.includes("'/prompt'")],
+ ['local workflow generates an SDXL image with bounded dimensions', runtime.includes('CheckpointLoaderSimple') && runtime.includes('EmptyLatentImage') && runtime.includes('width: 1536, height: 864') && runtime.includes('MAX_IMAGE_BYTES')],
+ ['no paid cloud providers or billing dependencies remain in runtime', !/aiplatform\.googleapis|api\.openai\.com|veo-|service.account|CHURCHFLOW_VEO/i.test(runtime)],
+ ['local engine cannot be redirected to a remote host', runtime.includes("if (url.origin !== BASE)")],
+ ['prompts are bounded and screened', runtime.includes('prompt.length < 8 || prompt.length > 1200') && runtime.includes('safePrompt')],
+ ['Pro Scripture entitlement remains enforced', main.includes("await requireProAiAccess('scripture-assistant')") && main.includes('scriptureMediaRuntime.generateImage')],
+ ['motion clips are written locally as WebM', runtime.includes("'.webm'") && runtime.includes('saveMotionVideo') && main.includes("action === 'video-save'")],
+ ['preload exposes local runtime status', preload.includes('scriptureMediaStatus:') && preload.includes('generateScriptureMedia:')],
+ ['generated media is previewed before applying', ui.includes('Use generated background') && ui.includes('churchflow:scripture-media-generated')],
+ ['video is accurately described as local image animation', ui.includes('not a cloud video model') && ui.includes('not a generated Veo clip')],
+ ['existing Scripture background workflow receives the approved asset', desktop.includes('churchflow:scripture-media-generated') && desktop.includes('applyBackground(asset')],
+ ['no-cost setup documentation and official ComfyUI links exist', docs.includes('no paid AI services') && docs.includes('https://docs.comfy.org/get_started/introduction')],
  ['generator module is loaded by the app', html.includes('src/scripture-media-generation.js')]
 ];
 const failed = checks.filter(([, ok]) => !ok);
 if (failed.length) { for (const [name] of failed) console.error('FAIL:', name); process.exitCode = 1; }
-else console.log('Scripture AI media generation checks passed (' + checks.length + ' checks).');
+else console.log('Local Scripture media checks passed (' + checks.length + ' checks).');
