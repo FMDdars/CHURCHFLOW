@@ -74,7 +74,7 @@ async function generateImage(prompt, mediaDirectory) {
   const response = await fetch(view, { redirect: 'error', signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error('ChurchFlow could not retrieve the generated image from ComfyUI.');
   const bytes = Buffer.from(await response.arrayBuffer());
-  if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) throw new Error('The generated image is empty or exceeds ChurchFlow’s 18 MB limit.');
+  if (bytes.length < 8 || bytes.length > MAX_IMAGE_BYTES || !bytes.subarray(0, 8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]))) throw new Error('The generated result is not a valid PNG image or exceeds ChurchFlow’s 18 MB limit.');
   await fs.mkdir(mediaDirectory, { recursive: true });
   const target = path.join(mediaDirectory, 'scripture-ai-' + crypto.randomUUID() + '.png');
   await fs.writeFile(target, bytes, { flag: 'wx' });
