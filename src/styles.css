@@ -1049,3 +1049,8 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
   .churchflow-ai-dock-header{margin:-10px -10px 10px;padding:10px}
   .churchflow-ai-dock-panel #proAiTools .pro-ai-assistant-grid{grid-template-columns:1fr 1fr}
 }
+
+.churchflow-ai-dock-panel .pro-ai-voice-input{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.churchflow-ai-dock-panel .pro-ai-voice-input>strong{font-size:12px}
+.churchflow-ai-dock-panel .pro-ai-voice-input>p{margin:0;font-size:11px;line-height:1.45}
+.churchflow-ai-dock-panel .pro-ai-voice-input .caption-consent{font-size:11px;line-height:1.45}
