@@ -46,7 +46,7 @@
     if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
       throw new Error('This installation does not support local WebM recording. You can still use the generated image.');
     }
-    const image = await loadImage(imageAsset.url);
+    const image = await loadImage(imageAsset.previewDataUrl || imageAsset.url);
     const canvas = document.createElement('canvas');
     canvas.width = 1280; canvas.height = 720;
     const ctx = canvas.getContext('2d', { alpha: false });
