@@ -71,7 +71,7 @@ async function getLocalAiStatus() {
 function validatePlan(action, plan) {
   const definition = ACTIONS[action];
   if (!definition || !definition.tools || !plan || typeof plan !== 'object' || !Array.isArray(plan.actions) || plan.actions.length > 8) {
-    throw new Error('The local model returned an invalid ChurchFlow action proposal. No app changes were made.');
+    throw new Error('The local model returned an unsupported or malformed ChurchFlow action proposal. No app changes were made.');
   }
   const validText = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.trim().length <= max;
   const validSlides = (slides) => Array.isArray(slides) && slides.length >= 1 && slides.length <= 12
