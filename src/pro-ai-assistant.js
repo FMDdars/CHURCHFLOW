@@ -5,7 +5,7 @@
   const resultNode = $('proAiResult'), statusNode = $('proAiStatus'), studio = $('proAiTools'), undoButton = $('proAiUndo');
   const speakButton = $('proAiSpeak'), stopSpeakingButton = $('proAiStopSpeaking');
   const voiceConsent = $('proAiVoiceConsent'), voiceStartButton = $('proAiVoiceStart'), voiceStopButton = $('proAiVoiceStop'), voiceStatus = $('proAiVoiceStatus');
-  let voiceRecorder = null, voiceStream = null, voiceChunks = [], voiceStopTimer = null;
+  let voiceRecorder = null, voiceStream = null, voiceChunks = [], voiceStopTimer = null, voiceRequestPending = false;
   const runtimeSelect = $('proAiRuntime'), modelSelect = $('proAiModel'), refreshModelsButton = $('proAiRefreshModels'), runtimeStatus = $('proAiRuntimeStatus');
   const cards = [...document.querySelectorAll('[data-ai-action]')];
   if (!desktop?.proAiRun || !actionSelect || !contextInput || !runButton || !resultNode || !statusNode) return;
@@ -125,6 +125,7 @@
   function releaseVoiceStream() {
     if (voiceStopTimer) clearTimeout(voiceStopTimer);
     voiceStopTimer = null;
+    voiceRequestPending = false;
     voiceStream?.getTracks().forEach((track) => track.stop());
     voiceStream = null;
     voiceRecorder = null;
@@ -132,6 +133,10 @@
     updateVoiceControls();
   }
   async function startVoiceRequest() {
+    if (!allowed) {
+      if (voiceStatus) voiceStatus.textContent = 'An active ChurchFlow Pro entitlement and device session are required for online transcription.';
+      return;
+    }
     if (runtimeSelect?.value !== 'cloud') {
       if (voiceStatus) voiceStatus.textContent = 'Select online compatibility mode to use its explicitly consented external transcription service. Offline microphone recognition is not available yet.';
       return;
@@ -147,7 +152,13 @@
     try {
       voiceStartButton.disabled = true;
       if (voiceStatus) voiceStatus.textContent = 'Requesting microphone permission…';
+      voiceRequestPending = true;
       voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!voiceRequestPending || document.hidden) {
+        voiceStream.getTracks().forEach((track) => track.stop());
+        voiceStream = null;
+        return;
+      }
       const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg']
         .find((type) => MediaRecorder.isTypeSupported(type));
       voiceRecorder = preferred ? new MediaRecorder(voiceStream, { mimeType: preferred }) : new MediaRecorder(voiceStream);
@@ -202,7 +213,14 @@
   function stopVoiceRequest() {
     if (voiceStopTimer) clearTimeout(voiceStopTimer);
     voiceStopTimer = null;
+    voiceRequestPending = false;
     if (voiceRecorder?.state === 'recording') voiceRecorder.stop();
+    else {
+      voiceStream?.getTracks().forEach((track) => track.stop());
+      voiceStream = null;
+      updateVoiceControls();
+      if (voiceStatus) voiceStatus.textContent = 'Microphone request cancelled. No recording was submitted.';
+    }
   }
   voiceConsent?.addEventListener('change', updateVoiceControls);
   voiceStartButton?.addEventListener('click', startVoiceRequest);
