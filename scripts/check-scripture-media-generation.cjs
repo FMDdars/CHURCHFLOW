@@ -9,6 +9,7 @@ const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 const desktop = fs.readFileSync(path.join(root, 'src/scripture-display.js'), 'utf8');
 const docs = fs.readFileSync(path.join(root, 'docs/SCRIPTURE_AI_MEDIA_GENERATION.md'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const styles = fs.readFileSync(path.join(root, 'src/styles.css'), 'utf8');
 const checks = [
  ['image engine uses fixed loopback ComfyUI endpoint', runtime.includes("const BASE = 'http://127.0.0.1:8188'") && runtime.includes('/object_info/CheckpointLoaderSimple') && runtime.includes("'/prompt'")],
  ['local workflow generates an SDXL image with bounded dimensions', runtime.includes('CheckpointLoaderSimple') && runtime.includes('EmptyLatentImage') && runtime.includes('width: 1344, height: 768') && runtime.includes('MAX_IMAGE_BYTES') && runtime.includes('previewDataUrl')],
@@ -25,7 +26,11 @@ const checks = [
  ['existing Scripture background workflow receives the approved asset', desktop.includes('churchflow:scripture-media-generated') && desktop.includes('applyBackground(asset')],
  ['no-cost setup documentation and official ComfyUI links exist', docs.includes('no paid AI services') && docs.includes('https://docs.comfy.org/get_started/introduction')],
  ['generator module is loaded by the app', html.includes('src/scripture-media-generation.js')],
- ['curated Scripture scene prompts cover core themes', ['creation','still-waters','mountains','cross','prayer','good-shepherd','promises','worship'].every(scene => ui.includes(`data-scene=\"${scene}\"`) && ui.includes(`${scene}:`))]
+ ['curated Scripture scene prompts cover core themes', ['creation','still-waters','mountains','cross','prayer','good-shepherd','promises','worship'].every(scene => ui.includes(`data-scene="${scene}"`) && ui.includes(`${scene}:`))],
+ ['built-in Scripture artwork works offline without ComfyUI', ['creation','still-waters','cross','prayer'].every(scene => runtime.includes(`  '${scene}': `)) && runtime.includes('saveBuiltInBackground') && main.includes("action === 'builtin-save'")],
+ ['built-in artwork is saved as local SVG in managed media folder', runtime.includes('scripture-builtin-') && runtime.includes('.svg') && runtime.includes('ChurchFlow built-in artwork')],
+ ['AI advanced settings, voice and privacy are collapsed by default', html.includes('class="pro-ai-advanced"') && html.includes('pro-ai-voice-advanced') && html.includes('pro-ai-privacy-details')],
+ ['AI dock is compact and resizable', styles.includes('.churchflow-ai-dock-panel{width:min(430px') && styles.includes('resize:both') && styles.includes('height:min(70vh')],
 ];
 const failed = checks.filter(([, ok]) => !ok);
 if (failed.length) { for (const [name] of failed) console.error('FAIL:', name); process.exitCode = 1; }
