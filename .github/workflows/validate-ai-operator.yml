@@ -2,9 +2,17 @@ name: Validate ChurchFlow AI operator and Scripture search
 
 on:
   push:
-    branches: [feat/ai-document-voice-chat-scripture-search]
+    branches: [main, feat/ai-document-voice-chat-scripture-search]
     paths:
       - "src/pro-ai-assistant.js"
+      - "main.js"
+      - "preload.js"
+      - "src/ai/scripture-media-runtime.js"
+      - "src/scripture-media-generation.js"
+      - "main.js"
+      - "preload.js"
+      - "src/ai/scripture-media-runtime.js"
+      - "src/scripture-media-generation.js"
       - "src/app.js"
       - "supabase/functions/pro-ai-assistant/index.ts"
       - "scripts/check-pro-ai-operator.cjs"
@@ -14,6 +22,7 @@ on:
       - "website/pro.html"
       - "src/styles.css"
       - "scripts/check-independent-ai.cjs"
+      - "scripts/check-pro-ai-server.cjs"
       - "scripts/check-pro-ai-server.cjs"
       - "scripts/check-scripture-media-generation.cjs"
       - ".github/workflows/validate-ai-operator.yml"
