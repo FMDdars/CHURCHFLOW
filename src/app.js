@@ -3352,7 +3352,10 @@ themeToggle?.addEventListener('click', () => {
           }
         }
         persist();
-        if (actions.some((entry) => entry.tool === 'set_presentation_preferences')) sendDisplays().catch(console.warn);
+        if (actions.some((entry) => entry.tool === 'set_presentation_preferences')) {
+          displayWindows.filter((display) => !display.closed && !display.__churchflowTransition).forEach((display) => { display.__churchflowLastTransitionKey = null; });
+          sendDisplays().catch(console.warn);
+        }
         return { results, undoAvailable: true };
       } catch (error) {
         data = rollback.data; selected = rollback.selected; slideIndex = rollback.slideIndex; previous = null; persist(); throw error;
@@ -3366,6 +3369,7 @@ themeToggle?.addEventListener('click', () => {
       if (current()) slideIndex = Math.min(slideIndex, Math.max(0, slides(current()).length - 1));
       else slideIndex = 0;
       persist();
+      displayWindows.filter((display) => !display.closed && !display.__churchflowTransition).forEach((display) => { display.__churchflowLastTransitionKey = null; });
       sendDisplays().catch(console.warn);
       return { undone: true };
     }
