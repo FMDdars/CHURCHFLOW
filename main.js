@@ -902,6 +902,8 @@ async function requireProAiAccess(feature) {
   if (!access.allowed) throw new Error(access.message || "An active ChurchFlow Pro licence and activated device are required.");
   return access;
 }
+ipcMain.handle('churchflow:local-ai-status', async () => localAiRuntime.getLocalAiStatus());
+
 ipcMain.handle('churchflow:pro-ai-run', async (_event, request) => {
   const action = String(request?.action || '');
   const featureByAction = { slides: 'ai-slide-designer', scripture: 'scripture-assistant', song: 'song-assistant', operator: 'command-centre' };
