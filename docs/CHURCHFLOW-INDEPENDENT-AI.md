@@ -31,7 +31,7 @@ Initial operations:
 - Return provider/model identity as ChurchFlow Local.
 - Never contact external inference endpoints from local mode.
 
-The model runtime is not bundled with the application and model weights are not included in the installer. A compatible local runtime and model must be installed separately. The application must not download model weights without an explicit user action and clear storage-size information.
+The model runtime is not bundled with the application and model weights are not included in the installer. ChurchFlow now exposes an in-app setup flow for the approved Ollama Qwen3 starter models (`qwen3:0.6b`, approximately 523 MB; `qwen3:4b`, approximately 2.5 GB). Both are published under Apache-2.0 according to the Qwen project. The operator must install Ollama through its official Windows installer, choose a model and explicitly confirm each model download. Downloads show progress, can be cancelled, and approved downloaded models can be removed. The app never silently downloads model weights. These are starter candidates, not a claim that either model is production-optimal for every PC; hardware benchmarking and model-quality evaluation remain required.
 
 ## Security and licensing
 

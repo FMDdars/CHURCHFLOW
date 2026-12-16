@@ -905,6 +905,18 @@ async function requireProAiAccess(feature) {
 ipcMain.handle('churchflow:local-ai-status', async () => localAiRuntime.getLocalAiStatus());
 
 ipcMain.handle('churchflow:pro-ai-run', async (_event, request) => {
+  const modelTask = String(request?.modelTask || '');
+  if (modelTask === 'cancel') return localAiRuntime.cancelLocalModelPull();
+  if (modelTask === 'install') {
+    await requireProAiAccess('command-centre');
+    return localAiRuntime.pullLocalModel(request?.model, (progress) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('churchflow:local-ai-progress', progress);
+    });
+  }
+  if (modelTask === 'remove') {
+    await requireProAiAccess('command-centre');
+    return localAiRuntime.deleteLocalModel(request?.model);
+  }
   const action = String(request?.action || '');
   const featureByAction = { slides: 'ai-slide-designer', scripture: 'scripture-assistant', song: 'song-assistant', operator: 'command-centre' };
   const feature = featureByAction[action];
