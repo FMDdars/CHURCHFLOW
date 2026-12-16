@@ -912,7 +912,9 @@ ipcMain.handle('churchflow:pro-ai-run', async (_event, request) => {
   await requireProAiAccess(feature);
   const context = String(request?.context || '').trim();
   if (context.length < 8 || context.length > 12000) throw new Error('Enter between 8 and 12,000 characters of context.');
-  if (request?.runtime === 'local') {
+  const runtime = String(request?.runtime || 'cloud');
+  if (!['local', 'cloud'].includes(runtime)) throw new Error('Choose a supported ChurchFlow AI runtime.');
+  if (runtime === 'local') {
     // Local inference stays on loopback and never falls back to cloud providers.
     // Pro entitlement is still verified before the model is allowed to act.
     return localAiRuntime.runLocalAssistant({ action, context, model: request?.model });
