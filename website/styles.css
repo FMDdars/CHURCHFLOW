@@ -25,3 +25,11 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 select option, select optgroup { color: #f4f8ff; background: #10243d; }
 select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appearance: auto; padding: 10px 14px; background-image: none; cursor: default; }
 @media (prefers-reduced-motion: reduce) { select { transition: none; } }
+
+/* ChurchFlow Standard feature coverage */
+.standard-pro-boundary{display:flex;align-items:center;justify-content:space-between;gap:28px;margin-top:24px;padding:26px;border:1px solid rgba(119,170,255,.28);border-radius:12px;background:linear-gradient(120deg,rgba(18,48,80,.78),rgba(9,26,45,.82))}
+.standard-pro-boundary>div{max-width:760px}
+.standard-pro-boundary h3{font:700 21px var(--display);margin:9px 0}
+.standard-pro-boundary p{font-size:12px;line-height:1.8;color:#a9bdd3;margin:0}
+.standard-pro-boundary .button{flex-shrink:0}
+@media(max-width:650px){.standard-pro-boundary{align-items:flex-start;flex-direction:column;padding:20px}.standard-pro-boundary .button{width:100%}}
