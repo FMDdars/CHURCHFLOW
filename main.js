@@ -969,12 +969,12 @@ ipcMain.handle('churchflow:scripture-media-status', async () => {
 });
 
 ipcMain.handle('churchflow:scripture-media-generate', async (_event, request) => {
-  await requireProAiAccess('scripture-assistant');
   const action = String(request?.action || '');
   const directory = mediaRoot();
+  if (action === 'builtin-save') return scriptureMediaRuntime.saveBuiltInBackground(request?.sceneId, directory);
+  await requireProAiAccess('scripture-assistant');
   if (action === 'image') return scriptureMediaRuntime.generateImage(request?.prompt, directory);
   if (action === 'video-save') return scriptureMediaRuntime.saveMotionVideo(request?.bytes, directory);
-  if (action === 'builtin-save') return scriptureMediaRuntime.saveBuiltInBackground(request?.sceneId, directory);
   throw new Error('Choose local image generation or local motion-background export. No cloud generation provider is configured.');
 });
 
