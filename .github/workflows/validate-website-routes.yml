@@ -6,6 +6,7 @@ on:
     paths:
       - "website/**"
       - "scripts/build-clean-website-routes.mjs"
+      - "scripts/check-standard-website-features.cjs"
       - ".github/workflows/validate-website-routes.yml"
   pull_request:
     branches: [main]
@@ -28,5 +29,7 @@ jobs:
           node-version: 24
       - name: Check route builder syntax
         run: node --check scripts/build-clean-website-routes.mjs
+      - name: Verify Standard feature coverage and edition boundaries
+        run: node scripts/check-standard-website-features.cjs
       - name: Build and verify clean routes
         run: node scripts/build-clean-website-routes.mjs
