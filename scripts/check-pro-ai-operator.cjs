@@ -13,6 +13,8 @@ assert.match(server, /action === "slides" \? new Set\(\["create_slides", "edit_s
 assert.match(server, /new Set\(\["create_slides", "edit_slides", "create_song", "edit_song", "delete_library_item", "select_item", "add_to_service", "remove_from_service", "reorder_service"\]\)/);
 assert.match(app, /window\.churchflowAiOperator\s*=\s*Object\.freeze/);
 assert.match(app, /availableActions: capabilities/);
+assert.match(app, /currentScreen: String\(tab/);
+assert.match(app, /outputMode: String\(data\.outputMode/);
 assert.match(app, /confirmation: true/);
 assert.match(app, /window\.confirm\('Permanently delete/);
 assert.ok(app.includes('Edit slides'), 'AI-created slide items must be editable in the library');
