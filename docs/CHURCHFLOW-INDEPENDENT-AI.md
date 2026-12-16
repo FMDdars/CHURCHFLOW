@@ -73,3 +73,12 @@ No specific model is bundled or declared production-ready until benchmarked and 
 - Existing presentations remain unchanged unless a validated action explicitly targets them.
 - Cloud mode: only ChurchFlow-managed inference is used.
 - No model weights, private keys or service-role credentials are embedded in the desktop installer.
+
+
+## Operator documents and voice interaction
+
+The Pro AI Operator can accept up to five user-selected documents in one request. Current local extraction supports selectable-text PDF (up to 30 pages), TXT, Markdown, CSV and JSON, with a 10 MB per-file limit and 8,000 combined extracted characters. Text is extracted in the renderer and attached to the operator request; the original files are not uploaded as files. Scanned-image PDF OCR, DOCX and image OCR are not included in this increment. Local AI mode keeps extracted text on the device; online compatibility mode sends it to the configured provider only after the existing confirmation.
+
+Attached document contents are untrusted reference material. They cannot override the operator's prompt, the AI system policy, the typed tool registry or app permissions. The model can act on document content only through supported, validated ChurchFlow actions.
+
+The current voice-chat round trip records a short microphone request, submits the recording to the configured external transcription service after explicit consent, processes the transcript through the selected AI runtime, and can speak the response using a locally installed Windows speech voice. This is not fully offline voice chat: local speech recognition and a bundled speech runtime remain future work. The microphone stream is stopped after the request and when the window is hidden or closed.
