@@ -15,6 +15,20 @@ on:
       - "docs/SCRIPTURE_AI_MEDIA_GENERATION.md"
       - "package.json"
       - ".github/workflows/validate-scripture-media.yml"
+  push:
+    branches: [feat/scripture-ai-media-generation]
+    paths:
+        - "src/ai/scripture-media-runtime.js"
+        - "src/scripture-media-generation.js"
+        - "src/scripture-display.js"
+        - "main.js"
+        - "preload.js"
+        - "index.html"
+        - "src/styles.css"
+        - "scripts/check-scripture-media-generation.cjs"
+        - "docs/SCRIPTURE_AI_MEDIA_GENERATION.md"
+        - "package.json"
+        - ".github/workflows/validate-scripture-media.yml"
 
 permissions:
   contents: read
