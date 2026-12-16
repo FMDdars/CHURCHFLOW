@@ -355,6 +355,7 @@
       } else {
         backgroundStatus.textContent=unique.length?unique.length+' church-appropriate, reusable '+kind+(unique.length===1?'':'s')+' found for “'+term+'”. Choose Preview or Use background.':'No suitable reusable media was found for “'+term+'”. Try another search phrase or choose a Scripture & worship collection.';
       }
+      if (!unique.length) backgroundStatus.textContent += ' ChurchFlow’s built-in offline scenes are available below.';
     } catch(error) {
       backgroundStatus.textContent=(error.message||'Could not search the media catalogue.')+' ChurchFlow’s built-in offline scenes are available below.';
       renderBuiltInBackgroundOptions();
