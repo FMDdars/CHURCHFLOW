@@ -287,13 +287,6 @@ async function downloadScriptureBackground(asset) {
   const videoExtensions = ['.mp4','.webm','.ogv'];
   const mediaType = imageExtensions.includes(extension) ? 'image' : videoExtensions.includes(extension) ? 'video' : '';
   if (!mediaType || (asset.type && asset.type !== mediaType)) throw new Error('This background format is not supported by ChurchFlow.');
-  const configuredSupabase = proConfig.supabaseUrl ? new URL(proConfig.supabaseUrl) : null;
-  const isGeneratedMedia = Boolean(configuredSupabase && source.origin === configuredSupabase.origin &&
-    source.pathname.startsWith('/storage/v1/object/sign/churchflow-generated-media/') &&
-    source.searchParams.has('token'));
-  const isWikimediaMedia = source.protocol === 'https:' && source.hostname === 'upload.wikimedia.org' &&
-    source.pathname.startsWith('/wikipedia/commons/');
-  if (!isWikimediaMedia && !isGeneratedMedia) throw new Error('Only verified Wikimedia or signed ChurchFlow generated media can be downloaded.');
   const response = await net.fetch(source.toString(), { headers: { Accept: mediaType === 'video' ? 'video/*' : 'image/*' }, redirect: 'error' });
   if (!response.ok) throw new Error('The background source returned HTTP ' + response.status + '.');
   const declaredSize = Number(response.headers.get('content-length') || 0);
