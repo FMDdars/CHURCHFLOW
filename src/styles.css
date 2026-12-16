@@ -1074,3 +1074,11 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .scripture-ai-media-preview>strong{font-size:11px;color:var(--text-primary)}
 .scripture-ai-media-preview-content{display:block;width:100%;max-height:240px;object-fit:contain;border-radius:9px;background:#090b10}
 .scripture-ai-media-preview .btn{justify-self:start;min-height:36px}
+
+/* Local-only Scripture AI media studio */
+.scripture-ai-media-runtime{margin:10px 0;padding:10px 12px;border:1px solid var(--border-color,rgba(127,127,127,.25));border-radius:10px;font-size:.9rem}
+.scripture-ai-media-runtime.is-ready{border-color:rgba(34,160,100,.55)}
+.scripture-ai-media-help{margin-top:12px;padding:12px;border-radius:10px;background:rgba(127,127,127,.08);font-size:.88rem}
+.scripture-ai-media-help p{margin:6px 0}
+.scripture-ai-media-help a{display:inline-block;margin:3px 8px 0 0}
+.scripture-ai-media-actions button:disabled{opacity:.55;cursor:not-allowed}
