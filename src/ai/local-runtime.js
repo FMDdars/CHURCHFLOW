@@ -3,6 +3,27 @@
 const LOCAL_OLLAMA_ORIGIN = 'http://127.0.0.1:11434';
 const REQUEST_TIMEOUT_MS = 120000;
 const MAX_CONTEXT_CHARS = 12000;
+const LOCAL_MODEL_CATALOG = Object.freeze([
+  Object.freeze({
+    id: 'qwen3:0.6b',
+    label: 'Qwen3 0.6B · Starter',
+    sizeBytes: 523 * 1024 * 1024,
+    sizeLabel: '523 MB',
+    license: 'Apache-2.0',
+    licenseUrl: 'https://github.com/QwenLM/Qwen3'
+  }),
+  Object.freeze({
+    id: 'qwen3:4b',
+    label: 'Qwen3 4B · Higher capability',
+    sizeBytes: Math.round(2.5 * 1024 * 1024 * 1024),
+    sizeLabel: '2.5 GB',
+    license: 'Apache-2.0',
+    licenseUrl: 'https://github.com/QwenLM/Qwen3'
+  })
+]);
+const LOCAL_MODEL_BY_ID = new Map(LOCAL_MODEL_CATALOG.map((model) => [model.id, model]));
+let activeModelPull = null;
+
 const ACTIONS = Object.freeze({
   slides: {
     tools: new Set(['create_slides', 'edit_slides']),
@@ -62,10 +83,89 @@ async function getLocalAiStatus() {
       size: Number.isFinite(Number(item?.size)) ? Number(item.size) : null,
       modifiedAt: String(item?.modified_at || '').slice(0, 40)
     })).filter((item) => safeModelName(item.name)) : [];
-    return { available: true, runtime: 'ollama', origin: LOCAL_OLLAMA_ORIGIN, models };
+    return { available: true, runtime: 'ollama', origin: LOCAL_OLLAMA_ORIGIN, models, catalog: LOCAL_MODEL_CATALOG };
   } catch (error) {
-    return { available: false, runtime: 'ollama', origin: LOCAL_OLLAMA_ORIGIN, models: [], message: error.message };
+    return { available: false, runtime: 'ollama', origin: LOCAL_OLLAMA_ORIGIN, models: [], catalog: LOCAL_MODEL_CATALOG, message: error.message };
   }
+}
+
+
+async function pullLocalModel(modelId, onProgress = () => {}) {
+  const model = LOCAL_MODEL_BY_ID.get(String(modelId || ''));
+  if (!model) throw new Error('Choose a ChurchFlow-approved local model from the model list.');
+  if (activeModelPull) throw new Error('A local model download is already running. Cancel it before starting another.');
+  const controller = new AbortController();
+  activeModelPull = { modelId: model.id, controller };
+  let completedSuccessfully = false;
+  try {
+    const response = await fetch(LOCAL_OLLAMA_ORIGIN + '/api/pull', {
+      method: 'POST',
+      headers: { Accept: 'application/x-ndjson', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: model.id, stream: true }),
+      signal: controller.signal
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      throw new Error('Local model download failed with HTTP ' + response.status +
+        (detail ? ': ' + detail.replace(/[\\r\\n]+/g, ' ').slice(0, 160) : '.'));
+    }
+    if (!response.body?.getReader) throw new Error('The local model runtime did not provide download progress. Update Ollama and try again.');
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const consumeLine = (line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+      let item;
+      try { item = JSON.parse(trimmed); }
+      catch { throw new Error('The local model runtime returned invalid download progress.'); }
+      if (item.error) throw new Error(String(item.error).replace(/[\\r\\n]+/g, ' ').slice(0, 180));
+      const total = Number(item.total);
+      const done = Number(item.completed);
+      const progress = {
+        model: model.id,
+        status: String(item.status || 'Downloading model').slice(0, 80),
+        total: Number.isFinite(total) && total > 0 ? total : null,
+        completed: Number.isFinite(done) && done >= 0 ? done : 0,
+        percent: Number.isFinite(total) && total > 0 && Number.isFinite(done)
+          ? Math.max(0, Math.min(100, Math.floor((done / total) * 100))) : null
+      };
+      onProgress(progress);
+      if (progress.status.toLowerCase() === 'success') completedSuccessfully = true;
+    };
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) consumeLine(line);
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) consumeLine(buffer);
+    if (!completedSuccessfully) throw new Error('The local model download ended before Ollama confirmed success.');
+    return { installed: true, model: model.id };
+  } catch (error) {
+    if (controller.signal.aborted || error?.name === 'AbortError') throw new Error('Local model download cancelled. Incomplete model data was not reported as installed.');
+    if (error instanceof TypeError) throw new Error('ChurchFlow could not reach Ollama at 127.0.0.1:11434. Check that Ollama is installed and running.');
+    throw error;
+  } finally {
+    if (activeModelPull?.controller === controller) activeModelPull = null;
+  }
+}
+
+function cancelLocalModelPull() {
+  if (!activeModelPull) return { cancelled: false };
+  activeModelPull.controller.abort();
+  return { cancelled: true, model: activeModelPull.modelId };
+}
+
+async function deleteLocalModel(modelId) {
+  const model = LOCAL_MODEL_BY_ID.get(String(modelId || ''));
+  if (!model) throw new Error('Only models in the ChurchFlow-approved model list can be removed here.');
+  if (activeModelPull?.modelId === model.id) throw new Error('Cancel the active model download before removing this model.');
+  await requestLocal('/api/delete', { model: model.id }, 30000);
+  return { removed: true, model: model.id };
 }
 
 function validatePlan(action, plan) {
@@ -128,4 +228,4 @@ async function runLocalAssistant({ action, context, model }) {
   return { text: text.slice(0, 24000), provider: 'ChurchFlow Local', model: selected.name };
 }
 
-module.exports = Object.freeze({ getLocalAiStatus, runLocalAssistant, validatePlan, LOCAL_OLLAMA_ORIGIN });
+module.exports = Object.freeze({ getLocalAiStatus, runLocalAssistant, validatePlan, pullLocalModel, cancelLocalModelPull, deleteLocalModel, LOCAL_OLLAMA_ORIGIN, LOCAL_MODEL_CATALOG });
