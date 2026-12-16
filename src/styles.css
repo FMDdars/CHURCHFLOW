@@ -1035,7 +1035,7 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .churchflow-ai-dock-header{position:sticky;top:-14px;z-index:4;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;margin:-14px -14px 12px;padding:12px 14px;border-bottom:1px solid var(--border);border-radius:16px 16px 0 0;background:var(--panel)}
 .churchflow-ai-dock-header strong{font-size:14px;letter-spacing:.01em}
 .churchflow-ai-dock-header>span{font-size:11px;color:var(--text-muted)}
-.churchflow-ai-dock-close{grid-column:2;grid-row:1 / span 2;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text-primary);padding:7px 10px;font:600 11px inherit;cursor:pointer}
+.churchflow-ai-dock-close{grid-column:2;grid-row:1 / span 2;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text-primary);padding:7px 10px;font:inherit;font-size:11px;font-weight:600;cursor:pointer}
 .churchflow-ai-dock-panel #proAiTools{display:grid;gap:12px;margin:0;padding:0;border:0}
 .churchflow-ai-dock-panel #proAiTools .pro-ai-hero{min-height:0;padding:18px}
 .churchflow-ai-dock-panel #proAiTools .pro-ai-hero h4{font-size:20px}
