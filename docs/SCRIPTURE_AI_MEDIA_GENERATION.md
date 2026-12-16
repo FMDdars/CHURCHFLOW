@@ -15,7 +15,7 @@ Never put these credentials in the desktop app, website, repository, issue comme
 
 ## Google Cloud configuration
 
-An authorized project administrator must enable Vertex AI API and billing, grant the dedicated service account permission to invoke Vertex AI and create/read objects in the selected output bucket, and configure the three Veo secrets in the Supabase Edge Function environment. Use a dedicated service account and least-privilege bucket scope. The generated-media Supabase bucket is private; ChurchFlow issues short-lived signed URLs and the desktop app copies generated media into its local managed media folder for offline playback.
+An authorized project administrator must enable Vertex AI API and billing, grant the dedicated service account `roles/aiplatform.user` on the project and `roles/storage.objectAdmin` on the dedicated output bucket, and configure the three Veo secrets in the Supabase Edge Function environment. Keep the bucket private, use a dedicated service account, and limit its storage role to this bucket. The same Vertex project and service account are used for Gemini image generation. The generated-media Supabase bucket is private; ChurchFlow issues short-lived signed URLs and the desktop app copies generated media into its local managed media folder for offline playback.
 
 The Veo endpoint is asynchronous. ChurchFlow stores each operation against the signed-in account and activated device, polls the provider operation, verifies the returned Google Storage URI is inside the expected per-job prefix, and copies the completed MP4 into private Supabase storage before returning it to the desktop app.
 
