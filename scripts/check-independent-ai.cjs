@@ -7,6 +7,7 @@ const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
 const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
 const assistantUi = fs.readFileSync(path.join(__dirname, '..', 'src', 'pro-ai-assistant.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const styles = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
 
 assert.equal(runtime.LOCAL_OLLAMA_ORIGIN, 'http://127.0.0.1:11434');
 assert.equal(typeof runtime.getLocalAiStatus, 'function');
@@ -48,4 +49,9 @@ assert.match(html, /id="proAiRuntime"/);
 assert.match(html, /value="local" selected/);
 assert.match(assistantUi, /runtime: localRuntime \? 'local' : 'cloud'/);
 assert.match(assistantUi, /No prompt or app context will be sent to an online AI provider/);
+assert.match(assistantUi, /churchflowAiDock/);
+assert.match(assistantUi, /aria-controls', 'churchflowAiDockPanel'/);
+assert.match(assistantUi, /event\.ctrlKey && event\.shiftKey && event\.code === 'Space'/);
+assert.match(styles, /\.churchflow-ai-dock\{position:fixed/);
+assert.match(html, /data-ai-action="operator"/);
 console.log('ChurchFlow independent local AI runtime checks passed.');
