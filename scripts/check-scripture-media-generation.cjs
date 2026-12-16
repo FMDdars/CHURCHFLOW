@@ -22,7 +22,8 @@ const checks = [
  ['video is accurately described as local image animation', ui.includes('not a cloud video model') && ui.includes('not a generated Veo clip')],
  ['existing Scripture background workflow receives the approved asset', desktop.includes('churchflow:scripture-media-generated') && desktop.includes('applyBackground(asset')],
  ['no-cost setup documentation and official ComfyUI links exist', docs.includes('no paid AI services') && docs.includes('https://docs.comfy.org/get_started/introduction')],
- ['generator module is loaded by the app', html.includes('src/scripture-media-generation.js')]
+ ['generator module is loaded by the app', html.includes('src/scripture-media-generation.js')],
+ ['curated Scripture scene prompts cover core themes', ['creation','still-waters','mountains','cross','prayer','good-shepherd','promises','worship'].every(scene => ui.includes(`data-scene=\"${scene}\"`) && ui.includes(`${scene}:`))]
 ];
 const failed = checks.filter(([, ok]) => !ok);
 if (failed.length) { for (const [name] of failed) console.error('FAIL:', name); process.exitCode = 1; }
