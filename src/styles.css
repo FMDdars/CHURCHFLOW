@@ -1093,3 +1093,37 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .scripture-ai-media-help p{margin:6px 0}
 .scripture-ai-media-help a{display:inline-block;margin:3px 8px 0 0}
 .scripture-ai-media-actions button:disabled{opacity:.55;cursor:not-allowed}
+
+/* Compact, operator-adjustable AI workspace */
+.churchflow-ai-dock-panel{width:min(430px,calc(100vw - 28px));height:min(70vh,680px);min-width:min(320px,calc(100vw - 20px));min-height:300px;max-width:calc(100vw - 20px);max-height:88vh;resize:both;overflow:auto;}
+.churchflow-ai-dock-panel #proAiTools{gap:8px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-hero{padding:12px 14px;min-height:0;border-radius:12px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-hero h4{font-size:17px;line-height:1.15;margin:5px 0}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-hero p{font-size:11px;line-height:1.4;margin:4px 0 0;max-width:42ch}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-section-heading{margin:2px 0;gap:8px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-section-heading h5{font-size:12px;margin:2px 0}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-step{font-size:9px;letter-spacing:.08em}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-assistant-grid{gap:6px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-choice{min-height:68px;padding:8px;gap:3px;border-radius:9px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-choice-icon{font-size:15px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-choice-title{font-size:11px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-choice-copy{font-size:9px;line-height:1.25}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-prompt-wrap textarea{min-height:76px;max-height:180px;font-size:12px;padding:10px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-prompt-footer{font-size:9px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-generate{min-height:38px;padding:9px 12px;font-size:12px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-result{max-height:190px;min-height:56px;font-size:11px;line-height:1.5;padding:10px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-response-card{padding:10px;gap:7px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-response-head h5{font-size:12px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-response-actions{gap:5px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-response-actions .btn{padding:6px 8px;font-size:10px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-advanced{border:1px solid var(--border);border-radius:9px;background:var(--surface);padding:0 9px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-advanced>summary{cursor:pointer;list-style:none;padding:8px 0;font-size:10px;font-weight:700;color:var(--text-secondary);display:flex;align-items:center;justify-content:space-between}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-advanced>summary::-webkit-details-marker{display:none}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-advanced>summary::after{content:'＋';font-size:12px;color:var(--text-muted)}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-advanced[open]>summary::after{content:'−'}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-advanced .pro-ai-runtime-row{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:0 0 8px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-advanced .pro-account-notice{margin:0 0 8px;font-size:10px;line-height:1.35}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-voice-input{margin:0 0 8px;padding:8px;gap:6px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-privacy-details .pro-ai-privacy{margin:0 0 9px;font-size:10px;line-height:1.45}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-status{font-size:10px;line-height:1.35}
+@media(max-width:560px){.churchflow-ai-dock-panel{width:calc(100vw - 20px);height:76vh;resize:vertical;min-width:0}.churchflow-ai-dock-panel #proAiTools .pro-ai-advanced .pro-ai-runtime-row{grid-template-columns:1fr}}
