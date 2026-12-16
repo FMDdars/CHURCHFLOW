@@ -37,6 +37,14 @@ assert.equal(runtime.validatePlan('operator', {
   message: 'Delete requested item',
   actions: [{ tool: 'delete_library_item', query: 'Old announcement' }]
 }).actions[0].tool, 'delete_library_item');
+assert.equal(runtime.validatePlan('operator', {
+  message: 'Open PowerPoint library',
+  actions: [{ tool: 'navigate_library', tab: 'presentations' }]
+}).actions[0].tab, 'presentations');
+assert.throws(() => runtime.validatePlan('operator', {
+  message: 'Open unknown screen',
+  actions: [{ tool: 'navigate_library', tab: 'admin-secrets' }]
+}), /unsupported or malformed/);
 assert.throws(() => runtime.validatePlan('operator', {
   message: 'Unsafe action',
   actions: [{ tool: 'run_shell', command: 'whoami' }]
