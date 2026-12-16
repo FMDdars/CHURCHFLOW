@@ -3186,6 +3186,8 @@ themeToggle?.addEventListener('click', () => {
     getContext() {
       const item = data.items.find((entry) => entry.id === selected);
       return {
+        currentScreen: String(tab || 'library').slice(0, 40),
+        outputMode: String(data.outputMode || 'standard').slice(0, 40),
         selectedItem: item ? { title: String(item.title || '').slice(0, 100), type: item.type, ...(item.type === 'slide' || item.type === 'song' ? { body: String(item.body || '').slice(0, 4200) } : {}) } : null,
         library: data.items.slice(0, 30).map((entry) => ({ title: String(entry.title || '').slice(0, 100), type: String(entry.type || 'item') })),
         availableActions: capabilities,
