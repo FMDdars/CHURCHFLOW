@@ -231,7 +231,9 @@ async function checkVideo(jobId: string, admin: any, userId: string, deviceId: s
   if (uploadError) throw new Error("ChurchFlow could not securely save the completed video.");
   await admin.from("pro_scripture_media_jobs").update({ status: "completed", object_path: objectPath, completed_at: new Date().toISOString() }).eq("id", jobId);
   // Remove the temporary Vertex output after the private Supabase copy is safely stored.
-  await fetch(downloadUrl, { method: "DELETE", headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(12000) }).catch(() => undefined);
+  const temporaryObjectDeleteUrl = "https://storage.googleapis.com/storage/v1/b/" + encodeURIComponent(job.storage_bucket) +
+    "/o/" + encodeURIComponent(objectName);
+  await fetch(temporaryObjectDeleteUrl, { method: "DELETE", headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(12000) }).catch(() => undefined);
   const { data: signed } = await admin.storage.from(MEDIA_BUCKET).createSignedUrl(objectPath, 3600);
   if (!signed?.signedUrl) throw new Error("ChurchFlow could not prepare the generated video for download.");
   return { status: "completed", media: { url: signed.signedUrl, name: "ChurchFlow AI Scripture video", type: "video" } };
