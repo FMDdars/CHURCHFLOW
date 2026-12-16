@@ -971,6 +971,7 @@ ipcMain.handle('churchflow:scripture-media-status', async () => {
 ipcMain.handle('churchflow:scripture-media-generate', async (_event, request) => {
   const action = String(request?.action || '');
   const directory = mediaRoot();
+  if (action === 'builtin-preview') return scriptureMediaRuntime.previewBuiltInBackground(request?.sceneId);
   if (action === 'builtin-save') return scriptureMediaRuntime.saveBuiltInBackground(request?.sceneId, directory);
   await requireProAiAccess('scripture-assistant');
   if (action === 'image') return scriptureMediaRuntime.generateImage(request?.prompt, directory);
