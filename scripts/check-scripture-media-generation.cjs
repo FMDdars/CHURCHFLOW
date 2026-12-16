@@ -30,6 +30,7 @@ const checks = [
  ['curated Scripture scene prompts cover core themes', ['creation','still-waters','mountains','cross','prayer','good-shepherd','promises','worship'].every(scene => ui.includes(`data-scene="${scene}"`) && ui.includes(`${scene}:`))],
  ['built-in Scripture artwork works offline without ComfyUI', ['creation','still-waters','cross','prayer'].every(scene => runtime.includes(`  '${scene}': `)) && runtime.includes('saveBuiltInBackground') && main.includes("action === 'builtin-save'")],
  ['built-in artwork is saved as local SVG in managed media folder', runtime.includes('scripture-builtin-') && runtime.includes('.svg') && runtime.includes('ChurchFlow built-in artwork')],
+ ['managed local media accepts built-in SVG backgrounds', main.includes("'.svg'") && main.includes('localImageExtensions')],
  ['AI advanced settings, voice and privacy are collapsed by default', html.includes('class="pro-ai-advanced"') && html.includes('pro-ai-voice-advanced') && html.includes('pro-ai-privacy-details')],
  ['AI dock is compact and resizable', styles.includes('.churchflow-ai-dock-panel{width:min(430px') && styles.includes('resize:both') && styles.includes('height:min(70vh')],
 ];
