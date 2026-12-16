@@ -351,7 +351,7 @@ document.getElementById("adminForgotPassword").addEventListener("click", async (
   button.disabled = true;
   message(loginMessage, "Requesting password recovery…");
   try {
-    const redirectTo = new URL("./admin.html", window.location.href).href;
+    const redirectTo = new URL("/CHURCHFLOW/admin/", window.location.origin).href;
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
     if (error) throw error;
     message(loginMessage, "If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.");
