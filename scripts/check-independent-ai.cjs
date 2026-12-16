@@ -23,6 +23,19 @@ const good = {
   }]
 };
 assert.equal(runtime.validatePlan('operator', good), good);
+const songPlan = {
+  message: 'Created an original song item.',
+  actions: [{ tool: 'create_song', title: 'A New Song', body: 'Original text written for this service.', addToService: true }]
+};
+assert.equal(runtime.validatePlan('operator', songPlan), songPlan);
+assert.throws(() => runtime.validatePlan('operator', {
+  message: 'Malformed song',
+  actions: [{ tool: 'create_song', title: 'Song', body: '' }]
+}), /unsupported or malformed/);
+assert.equal(runtime.validatePlan('operator', {
+  message: 'Delete requested item',
+  actions: [{ tool: 'delete_library_item', query: 'Old announcement' }]
+}).actions[0].tool, 'delete_library_item');
 assert.throws(() => runtime.validatePlan('operator', {
   message: 'Unsafe action',
   actions: [{ tool: 'run_shell', command: 'whoami' }]
