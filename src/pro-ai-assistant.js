@@ -117,7 +117,7 @@
   modelManager.append(modelManagerTitle, modelManagerHelp, ollamaLink, modelChoice, modelActions, modelManagerStatus);
   runtimeStatus?.insertAdjacentElement('afterend', modelManager);
   let localModelCatalog = [];
-  let installedLocalModels = [];
+  let localRuntimeAvailable = false;
   let removeModelBusy = false;
   const formatModelProgress = (progress) => {
     const pct = Number.isFinite(progress?.percent) ? ' · ' + progress.percent + '%' : '';
@@ -129,7 +129,7 @@
   const refreshModelManager = () => {
     const local = runtimeSelect?.value === 'local';
     modelManager.hidden = !local;
-    installModelButton.disabled = !local || !allowed || modelInstallBusy || !localModelCatalog.length;
+    installModelButton.disabled = !local || !localRuntimeAvailable || !allowed || modelInstallBusy || !localModelCatalog.length;
     cancelModelButton.hidden = !modelInstallBusy;
     cancelModelButton.disabled = !modelInstallBusy;
     removeModelButton.disabled = !local || !allowed || removeModelBusy || modelInstallBusy || !modelSelect?.value;
@@ -189,6 +189,7 @@
       if (!desktop.localAiStatus) throw new Error('This ChurchFlow build does not include the local runtime bridge. Update the desktop application.');
       const result = await desktop.localAiStatus();
       localModelCatalog = Array.isArray(result.catalog) ? result.catalog : [];
+      localRuntimeAvailable = result.available === true;
       modelChoice.replaceChildren();
       localModelCatalog.forEach((item) => modelChoice.add(new Option(item.label + ' · ' + item.sizeLabel, item.id)));
       modelSelect.replaceChildren();
