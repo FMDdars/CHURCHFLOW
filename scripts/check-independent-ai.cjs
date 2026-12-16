@@ -10,6 +10,7 @@ const localRuntimeSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'ai
 const proHub = fs.readFileSync(path.join(__dirname, '..', 'src', 'pro-hub.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const styles = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
+const proWebsite = fs.readFileSync(path.join(__dirname, '..', 'website', 'pro.html'), 'utf8');
 
 assert.equal(runtime.LOCAL_OLLAMA_ORIGIN, 'http://127.0.0.1:11434');
 assert.equal(typeof runtime.getLocalAiStatus, 'function');
@@ -127,6 +128,11 @@ assert.match(html, /id="proAiVoiceConsent"/);
 assert.match(html, /id="proAiVoiceStart"/);
 assert.match(html, /id="proAiVoiceStop"/);
 assert.match(assistantUi, /voice\.localService === true/);
+assert.match(proWebsite, /ChurchFlow AI Operator selected as the default assistant/);
+assert.match(proWebsite, /selectable-text PDF, TXT, Markdown, CSV and JSON attachments/);
+assert.match(proWebsite, /Voice chat: speak a request, receive an AI response and hear it spoken locally/);
+assert.match(proWebsite, /Online mode sends extracted text only after confirmation/);
+assert.match(proWebsite, /Fully offline speech recognition is not yet available/);
 assert.match(assistantUi, /SpeechSynthesisUtterance/);
 assert.match(assistantUi, /window\.speechSynthesis\?\.cancel\(\)/);
 assert.match(assistantUi, /desktop\.proAiTranscribeAudio\(bytes, mimeType\)/);
