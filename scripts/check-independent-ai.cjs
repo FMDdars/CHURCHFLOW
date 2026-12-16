@@ -14,6 +14,11 @@ assert.equal(runtime.LOCAL_OLLAMA_ORIGIN, 'http://127.0.0.1:11434');
 assert.equal(typeof runtime.getLocalAiStatus, 'function');
 assert.equal(typeof runtime.runLocalAssistant, 'function');
 assert.equal(typeof runtime.validatePlan, 'function');
+assert.equal(typeof runtime.pullLocalModel, 'function');
+assert.equal(typeof runtime.cancelLocalModelPull, 'function');
+assert.equal(typeof runtime.deleteLocalModel, 'function');
+assert.deepEqual(runtime.LOCAL_MODEL_CATALOG.map((model) => model.id), ['qwen3:0.6b', 'qwen3:4b']);
+assert.ok(runtime.LOCAL_MODEL_CATALOG.every((model) => model.license === 'Apache-2.0'));
 
 const good = {
   message: 'Created a new presentation.',
@@ -67,6 +72,14 @@ assert.match(main, /\['local', 'cloud'\]\.includes\(runtime\)/);
 assert.match(main, /runtime === 'local'/);
 assert.match(main, /runLocalAssistant\(/);
 assert.match(preload, /localAiStatus: \(\) => ipcRenderer\.invoke\('churchflow:local-ai-status'\)/);
+assert.match(preload, /onLocalAiProgress/);
+assert.match(main, /modelTask === 'install'/);
+assert.match(main, /modelTask === 'cancel'/);
+assert.match(main, /modelTask === 'remove'/);
+assert.match(main, /churchflow:local-ai-progress/);
+assert.match(assistantUi, /Install selected model/);
+assert.match(assistantUi, /Get Ollama for Windows/);
+assert.match(assistantUi, /Download .* uses approximately/);
 assert.match(html, /id="proAiRuntime"/);
 assert.match(html, /value="local" selected/);
 assert.match(assistantUi, /runtime: localRuntime \? 'local' : 'cloud'/);
