@@ -98,7 +98,7 @@ const BUILTIN_SCENES = Object.freeze({
 function previewBuiltInBackground(sceneId) {
   const svg = BUILTIN_SCENES[String(sceneId || '')];
   if (!svg) throw new Error('Choose one of ChurchFlow’s built-in Scripture scenes.');
-  if (/<script|foreignObject|on[a-z]+\\s*=|href\\s*=|url\\(\\s*https?:/i.test(svg)) throw new Error('The built-in artwork failed its safety check.');
+  if (/<script|foreignObject|on[a-z]+\s*=|href\s*=|url\(\s*https?:/i.test(svg)) throw new Error('The built-in artwork failed its safety check.');
   return { name: 'ChurchFlow built-in Scripture preview', type: 'image', previewDataUrl: 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'), local: true };
 }
 async function saveBuiltInBackground(sceneId, mediaDirectory) {
