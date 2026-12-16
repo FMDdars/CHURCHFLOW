@@ -351,7 +351,7 @@
         const complete=images>=2&&videos>=2;
         backgroundStatus.textContent=complete
           ? 'Collection ready: '+images+' reusable images and '+videos+' reusable videos found for “'+term+'”.'
-          : 'Found '+images+' verified reusable image(s) and '+videos+' verified reusable video(s) for “'+term+'”. You can use any result shown below; more videos may be available with a video-specific search. ChurchFlow never counts an item unless its reuse licence and attribution are verified.';
+          : 'Collection incomplete: found '+images+' verified reusable image(s) and '+videos+' verified reusable video(s) for “'+term+'”. You can use any result shown below; more videos may be available with a video-specific search. ChurchFlow never counts an item unless its reuse licence and attribution are verified.';
       } else {
         backgroundStatus.textContent=unique.length?unique.length+' church-appropriate, reusable '+kind+(unique.length===1?'':'s')+' found for “'+term+'”. Choose Preview or Use background.':'No suitable reusable media was found for “'+term+'”. Try another search phrase or choose a Scripture & worship collection.';
       }
