@@ -68,31 +68,62 @@ async function saveGeneratedMedia(admin: any, userId: string, deviceId: string, 
 }
 
 async function generateImage(prompt: string, admin: any, userId: string, deviceId: string) {
-  const key = Deno.env.get("CHURCHFLOW_ASSISTANTS_OPENAI_API_KEY") || "";
-  if (!key) throw new Error("ChurchFlow image generation is not configured. An administrator must configure the image provider secret.");
   const fullPrompt = "Create a reverent, church-appropriate Scripture presentation background. " +
     "Wide cinematic 16:9 landscape composition with clear negative space for readable Bible text, no typography, no lettering, no watermark, no logos. " +
     "Peaceful and hopeful, tasteful visual storytelling, natural light, high-quality cinematic realism. " +
     "Do not depict injury, violence, weapons, frightening imagery, or identifiable real people. Scene: " + prompt;
-  const response = await fetch("https://api.openai.com/v1/images/generations", {
-    method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: Deno.env.get("CHURCHFLOW_SCRIPTURE_IMAGE_MODEL") || "gpt-image-2.6-flare",
-      prompt: fullPrompt, n: 1, size: "1536x864", quality: "medium", output_format: "png",
-    }),
-    signal: AbortSignal.timeout(55000),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const category = String(data?.error?.code || data?.error?.type || "provider_error").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 60);
-    throw new Error("ChurchFlow image generation provider returned HTTP " + response.status + " (" + category + ").");
+
+  const project = Deno.env.get("CHURCHFLOW_VEO_PROJECT_ID") || "";
+  if (project && Deno.env.get("CHURCHFLOW_VEO_SERVICE_ACCOUNT_JSON")) {
+    try {
+      const token = await googleAccessToken();
+      const model = Deno.env.get("CHURCHFLOW_SCRIPTURE_GEMINI_IMAGE_MODEL") || "gemini-3.1-flash-image";
+      const response = await fetch("https://aiplatform.googleapis.com/v1/projects/" + project +
+        "/locations/global/publishers/google/models/" + model + ":generateContent", {
+        method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: fullPrompt }] }],
+          generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "16:9", imageSize: "1K" } },
+          safetySettings: [{ category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" }],
+        }),
+        signal: AbortSignal.timeout(55000),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error("Vertex image HTTP " + response.status);
+      const part = (data?.candidates?.[0]?.content?.parts || []).find((item: any) => item?.inlineData?.data);
+      const encoded = String(part?.inlineData?.data || "");
+      if (!encoded || encoded.length > 24_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) throw new Error("Vertex returned no supported image.");
+      const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+      if (!bytes.length || bytes.length > 18 * 1024 * 1024) throw new Error("The generated image exceeds ChurchFlow's 18 MB limit.");
+      return await saveGeneratedMedia(admin, userId, deviceId, bytes, "image/png");
+    } catch {
+      console.warn("ChurchFlow Scripture image provider fallback: Google Vertex unavailable");
+    }
   }
-  const encoded = String(data?.data?.[0]?.b64_json || "");
-  if (!encoded || encoded.length > 24_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) throw new Error("The image provider returned an invalid or oversized image.");
-  const binary = atob(encoded);
-  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  if (bytes.length > 18 * 1024 * 1024) throw new Error("The generated image exceeds ChurchFlow's 18 MB limit.");
-  return await saveGeneratedMedia(admin, userId, deviceId, bytes, "image/png");
+
+  const key = Deno.env.get("CHURCHFLOW_ASSISTANTS_OPENAI_API_KEY") || "";
+  if (key) {
+    try {
+      const response = await fetch("https://api.openai.com/v1/images/generations", {
+        method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: Deno.env.get("CHURCHFLOW_SCRIPTURE_IMAGE_MODEL") || "gpt-image-2.6-flare",
+          prompt: fullPrompt, n: 1, size: "1536x864", quality: "medium", output_format: "png",
+        }),
+        signal: AbortSignal.timeout(55000),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error("OpenAI image HTTP " + response.status);
+      const encoded = String(data?.data?.[0]?.b64_json || "");
+      if (!encoded || encoded.length > 24_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) throw new Error("OpenAI returned no supported image.");
+      const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+      if (!bytes.length || bytes.length > 18 * 1024 * 1024) throw new Error("The generated image exceeds ChurchFlow's 18 MB limit.");
+      return await saveGeneratedMedia(admin, userId, deviceId, bytes, "image/png");
+    } catch {
+      console.warn("ChurchFlow Scripture image provider fallback: OpenAI unavailable");
+    }
+  }
+  throw new Error("ChurchFlow could not generate the image. Check the approved Vertex image configuration or the OpenAI image provider's model access and usage limits.");
 }
 
 function base64Url(value: string) {
