@@ -15,6 +15,7 @@ const proConfig = require('./src/pro-config.js');
 const { ObsWebSocketClient, isPrivateIPv4, validateRtmpServerUrl } = require('./src/obs-websocket-client.js');
 const controllerAccess = require('./src/controller-access.js');
 const localAiRuntime = require('./src/ai/local-runtime.js');
+const scriptureMediaRuntime = require('./src/ai/scripture-media-runtime.js');
 const { runDownloadWithRetry } = require('./src/updater-download.js');
 
 // Stable feature identifiers shared by the desktop's Pro feature gates.
@@ -937,18 +938,18 @@ ipcMain.handle('churchflow:pro-ai-run', async (_event, request) => {
   return proFunction('pro-ai-assistant', { action, deviceId: getProDeviceId(), context }, 65000);
 });
 
+ipcMain.handle('churchflow:scripture-media-status', async () => {
+  await requireProAiAccess('scripture-assistant');
+  return scriptureMediaRuntime.checkStatus();
+});
+
 ipcMain.handle('churchflow:scripture-media-generate', async (_event, request) => {
   await requireProAiAccess('scripture-assistant');
   const action = String(request?.action || '');
-  if (!['image', 'video-start', 'video-status'].includes(action)) throw new Error('Choose a supported Scripture media-generation action.');
-  const prompt = String(request?.prompt || '').trim();
-  if (action !== 'video-status' && (prompt.length < 8 || prompt.length > 1200)) throw new Error('Describe the Scripture background in 8–1,200 characters.');
-  const jobId = String(request?.jobId || '');
-  if (action === 'video-status' && !/^[a-f0-9-]{36}$/i.test(jobId)) throw new Error('Invalid Scripture video job.');
-  return proFunction('scripture-media-generate', {
-    action, deviceId: getProDeviceId(),
-    ...(action === 'video-status' ? { jobId } : { prompt })
-  }, 65000);
+  const directory = mediaRoot();
+  if (action === 'image') return scriptureMediaRuntime.generateImage(request?.prompt, directory);
+  if (action === 'video-save') return scriptureMediaRuntime.saveMotionVideo(request?.bytes, directory);
+  throw new Error('Choose local image generation or local motion-background export. No cloud generation provider is configured.');
 });
 
 ipcMain.handle('churchflow:pro-ai-transcribe-audio', async (_event, request) => {
