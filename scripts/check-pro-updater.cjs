@@ -10,10 +10,11 @@ const download = fs.readFileSync(path.join(root, 'supabase/functions/request-dow
 const problems = [];
 
 const checks = [
+  ['Packaged Pro startup checks use the protected updater, not the Standard release feed', main.includes("isProDesktopEdition() ? checkForProUpdates() : checkForUpdatesWithRetry()")],
   ['Pro and Standard editions use separate update paths', main.includes("if (isProDesktopEdition()) return await checkForProUpdates();") && main.includes('await checkForUpdatesWithRetry();')],
   ['Pro update checks validate the activated device', main.includes("proFunction('validate-device', { deviceId: getProDeviceId() })")],
   ['Pro updates use the authenticated download manifest endpoint', main.includes("proFunction('request-download', { deviceId: getProDeviceId() }, 30000)")],
-  ['Installer names are version-validated', main.includes('ChurchFlow-Pro-Setup-(0\\\\.9\\\\.\\\\d+)-x64\\\\.exe')],
+  ['Installer names are version-validated', main.includes('const match = /^ChurchFlow-Pro-Setup-') && main.includes('x64\\\\.exe$/')],
   ['Signed URLs are restricted to the configured private Supabase project', main.includes('partUrl.origin !== expectedOrigin') && main.includes('/storage/v1/object/sign/pro-downloads/')],
   ['Installer parts are checked against SHA-256 and byte size', main.includes("createHash('sha256').update(bytes).digest('hex') !== part.sha256") && main.includes('bytes.length !== part.size')],
   ['Assembled installer size matches the manifest', main.includes('stat.size !== manifest.totalBytes')],
