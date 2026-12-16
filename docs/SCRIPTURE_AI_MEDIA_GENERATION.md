@@ -1,10 +1,11 @@
 # ChurchFlow AI Scripture media generation
 
-The Scripture Display media panel supports original image generation through the configured ChurchFlow OpenAI image credential and short 16:9 video generation through Google Cloud Vertex AI Veo 3.1 Fast.
+The Scripture Display media panel supports original image generation through Google Cloud Vertex AI Gemini 3.1 Flash Image (with the existing OpenAI GPT Image credential as fallback) and short 16:9 video generation through Google Cloud Vertex AI Veo 3.1 Fast.
 
 ## Supabase Edge Function secrets
 
-- `CHURCHFLOW_ASSISTANTS_OPENAI_API_KEY`: existing server-only ChurchFlow assistant key; used for GPT Image generation.
+- `CHURCHFLOW_ASSISTANTS_OPENAI_API_KEY`: existing server-only ChurchFlow assistant key; used as a GPT Image fallback if Vertex image generation is unavailable.
+- `CHURCHFLOW_SCRIPTURE_GEMINI_IMAGE_MODEL`: optional Vertex image model override; defaults to `gemini-3.1-flash-image`.
 - `CHURCHFLOW_VEO_SERVICE_ACCOUNT_JSON`: JSON service-account credential for a dedicated Google Cloud service account.
 - `CHURCHFLOW_VEO_PROJECT_ID`: Google Cloud project ID.
 - `CHURCHFLOW_VEO_OUTPUT_BUCKET`: private Google Cloud Storage bucket name for temporary Veo output.
