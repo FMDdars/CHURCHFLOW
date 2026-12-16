@@ -40,7 +40,8 @@ assert.throws(() => runtime.validatePlan('operator', {
 }), /unsupported or malformed/);
 
 assert.match(main, /churchflow:local-ai-status/);
-assert.match(main, /request\?\.runtime === 'local'/);
+assert.match(main, /\['local', 'cloud'\]\.includes\(runtime\)/);
+assert.match(main, /runtime === 'local'/);
 assert.match(main, /runLocalAssistant\(/);
 assert.match(preload, /localAiStatus: \(\) => ipcRenderer\.invoke\('churchflow:local-ai-status'\)/);
 assert.match(html, /id="proAiRuntime"/);
