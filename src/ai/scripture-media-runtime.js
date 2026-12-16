@@ -40,7 +40,7 @@ function workflow(prompt, checkpoint) {
     '1': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: checkpoint } },
     '2': { class_type: 'CLIPTextEncode', inputs: { text: scene, clip: ['1', 1] } },
     '3': { class_type: 'CLIPTextEncode', inputs: { text: 'text, letters, watermark, logo, low quality, blurry, distorted, frightening, violent', clip: ['1', 1] } },
-    '4': { class_type: 'EmptyLatentImage', inputs: { width: 1536, height: 864, batch_size: 1 } },
+    '4': { class_type: 'EmptyLatentImage', inputs: { width: 1344, height: 768, batch_size: 1 } },
     '5': { class_type: 'KSampler', inputs: { seed, steps: 24, cfg: 6.5, sampler_name: 'dpmpp_2m', scheduler: 'karras', denoise: 1, model: ['1', 0], positive: ['2', 0], negative: ['3', 0], latent_image: ['4', 0] } },
     '6': { class_type: 'VAEDecode', inputs: { samples: ['5', 0], vae: ['1', 2] } },
     '7': { class_type: 'SaveImage', inputs: { filename_prefix: 'ChurchFlow-Scripture', images: ['6', 0] } }
@@ -82,7 +82,7 @@ async function generateImage(prompt, mediaDirectory) {
 }
 async function saveMotionVideo(bytesInput, mediaDirectory) {
   const bytes = Buffer.from(bytesInput || []);
-  if (!bytes.length || bytes.length > 24 * 1024 * 1024) throw new Error('The motion background is empty or exceeds 24 MB.');
+  if (bytes.length < 4 || bytes.length > 24 * 1024 * 1024 || bytes[0] !== 0x1a || bytes[1] !== 0x45 || bytes[2] !== 0xdf || bytes[3] !== 0xa3) throw new Error('The motion background is not a valid WebM file or exceeds 24 MB.');
   // WebM is produced locally by the renderer's MediaRecorder; no network upload.
   await fs.mkdir(mediaDirectory, { recursive: true });
   const target = path.join(mediaDirectory, 'scripture-motion-' + crypto.randomUUID() + '.webm');
