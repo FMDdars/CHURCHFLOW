@@ -30,8 +30,8 @@ Do not reuse the Google client secret as either encryption or internal API key. 
 2. Set the secrets above in Supabase.
 3. Create the Google OAuth client and add the callback URL exactly as shown.
 4. Ensure the mailbox owner has a verified ChurchFlow account whose sign-in email is `support.churchflow@gmail.com`.
-5. Sign in to that account at `https://fmddars.github.io/CHURCHFLOW/account.html`.
-6. Open `https://fmddars.github.io/CHURCHFLOW/gmail-connect.html` and choose **Connect automated sender**.
+5. Sign in to that account at `https://fmddars.github.io/CHURCHFLOW/account/`.
+6. Open `https://fmddars.github.io/CHURCHFLOW/gmail-connect/` and choose **Connect automated sender**.
 7. On Google's page, choose `support.churchflow@gmail.com` and approve the Gmail send permission.
 8. The callback verifies the signed, one-use state, checks the returned Gmail account, encrypts the refresh token with AES-256-GCM and stores it in a table inaccessible to anon/authenticated roles.
 
