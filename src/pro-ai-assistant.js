@@ -36,7 +36,7 @@
   const dockTitle = document.createElement('strong');
   dockTitle.textContent = 'ChurchFlow AI';
   const dockHint = document.createElement('span');
-  dockHint.textContent = 'Persistent app assistant';
+  dockHint.textContent = 'Your app-wide assistant';
   const dockClose = document.createElement('button');
   dockClose.type = 'button';
   dockClose.className = 'churchflow-ai-dock-close';
@@ -64,6 +64,7 @@
     }
   });
   const features = { slides: 'ai-slide-designer', scripture: 'scripture-assistant', song: 'song-assistant', operator: 'command-centre' };
+  actionSelect.value = 'operator';
   let allowed = false, busy = false, modelInstallBusy = false;
   const status = (message, error = false) => { statusNode.textContent = message; statusNode.dataset.state = error ? 'error' : 'info'; };
   const syncCards = () => cards.forEach((card) => { const active = card.dataset.aiAction === actionSelect.value; card.classList.toggle('is-selected', active); card.setAttribute('aria-pressed', String(active)); });
@@ -75,7 +76,7 @@
     if (speakButton) speakButton.disabled = !resultNode.textContent.trim() || !window.speechSynthesis || !window.SpeechSynthesisUtterance;
     updateVoiceControls();
     const label = runButton.querySelector('span:nth-child(2)');
-    if (label) label.textContent = actionSelect.value === 'operator' ? 'Ask ChurchFlow AI Operator' : 'Generate with ChurchFlow AI';
+    if (label) label.textContent = 'Ask ChurchFlow AI';
   }
 
   // Local model provisioning uses a short, fixed allowlist. Model weights are
@@ -437,7 +438,7 @@
   modelChoice?.addEventListener('change', refreshModelManager);
   refreshModelsButton?.addEventListener('click', refreshLocalModels);
   runButton.addEventListener('click', async () => {
-    const prompt = contextInput.value.trim(), operator = actionSelect.value === 'operator', slideDesigner = actionSelect.value === 'slides', actionMode = operator || slideDesigner;
+    const prompt = contextInput.value.trim(), operator = true, slideDesigner = false, actionMode = true;
     if (!allowed || prompt.length < 8 || busy) return;
     if (actionMode && !window.churchflowAiOperator?.getContext) { status('The app action bridge is unavailable. Update ChurchFlow and try again.', true); return; }
     const localRuntime = runtimeSelect?.value === 'local';
