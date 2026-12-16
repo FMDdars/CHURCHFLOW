@@ -78,7 +78,7 @@ async function generateImage(prompt, mediaDirectory) {
   await fs.mkdir(mediaDirectory, { recursive: true });
   const target = path.join(mediaDirectory, 'scripture-ai-' + crypto.randomUUID() + '.png');
   await fs.writeFile(target, bytes, { flag: 'wx' });
-  return { name: 'ChurchFlow AI Scripture background', type: 'image', url: pathToFileURL(target).toString(), local: true };
+  return { name: 'ChurchFlow AI Scripture background', type: 'image', url: pathToFileURL(target).toString(), previewDataUrl: 'data:image/png;base64,' + bytes.toString('base64'), local: true };
 }
 async function saveMotionVideo(bytesInput, mediaDirectory) {
   const bytes = Buffer.from(bytesInput || []);
