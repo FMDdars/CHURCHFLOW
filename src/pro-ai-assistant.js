@@ -3,6 +3,7 @@
   const desktop = window.churchflowDesktop, $ = (id) => document.getElementById(id);
   const actionSelect = $('proAiAction'), contextInput = $('proAiContext'), runButton = $('proAiRun'), copyButton = $('proAiCopy');
   const resultNode = $('proAiResult'), statusNode = $('proAiStatus'), studio = $('proAiTools'), undoButton = $('proAiUndo');
+  const speakButton = $('proAiSpeak'), stopSpeakingButton = $('proAiStopSpeaking');
   const runtimeSelect = $('proAiRuntime'), modelSelect = $('proAiModel'), refreshModelsButton = $('proAiRefreshModels'), runtimeStatus = $('proAiRuntimeStatus');
   const cards = [...document.querySelectorAll('[data-ai-action]')];
   if (!desktop?.proAiRun || !actionSelect || !contextInput || !runButton || !resultNode || !statusNode) return;
@@ -63,6 +64,7 @@
   function update() {
     runButton.disabled = !allowed || busy || contextInput.value.trim().length < 8 || (runtimeSelect?.value === 'local' && (!modelSelect || !modelSelect.value));
     if (copyButton) copyButton.disabled = !resultNode.textContent.trim();
+    if (speakButton) speakButton.disabled = !resultNode.textContent.trim() || !window.speechSynthesis || !window.SpeechSynthesisUtterance;
     const label = runButton.querySelector('span:nth-child(2)');
     if (label) label.textContent = actionSelect.value === 'operator' ? 'Ask ChurchFlow AI Operator' : 'Generate with ChurchFlow AI';
   }
@@ -160,6 +162,42 @@
     try { const result = window.churchflowAiOperator?.undo(); if (result?.undone) { resultNode.textContent += '\n\nThe last AI change set was undone.'; undoButton.hidden = true; status('The last AI changes were undone.'); } else status('No AI change set is available to undo.', true); }
     catch (error) { status(error.message || 'Could not undo the AI changes.', true); }
   });
+  speakButton?.addEventListener('click', () => {
+    const text = resultNode.textContent.trim();
+    if (!text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      status('Spoken responses are unavailable on this computer.', true);
+      return;
+    }
+    const localVoice = window.speechSynthesis.getVoices().find((voice) => voice.localService === true);
+    if (!localVoice) {
+      status('No locally installed speech voice is available. Install a Windows speech voice to use offline spoken replies.', true);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = localVoice;
+    utterance.lang = localVoice.lang || 'en-US';
+    utterance.onstart = () => {
+      if (stopSpeakingButton) stopSpeakingButton.disabled = false;
+      status('Speaking with the locally installed voice. Audio is not sent to an online speech service.');
+    };
+    utterance.onend = () => {
+      if (stopSpeakingButton) stopSpeakingButton.disabled = true;
+      status('Spoken response finished.');
+    };
+    utterance.onerror = () => {
+      if (stopSpeakingButton) stopSpeakingButton.disabled = true;
+      status('The local speech voice could not finish this response.', true);
+    };
+    window.speechSynthesis.speak(utterance);
+  });
+  stopSpeakingButton?.addEventListener('click', () => {
+    window.speechSynthesis?.cancel();
+    stopSpeakingButton.disabled = true;
+    status('Spoken response stopped.');
+  });
+  window.addEventListener('beforeunload', () => window.speechSynthesis?.cancel());
+
   copyButton?.addEventListener('click', async () => {
     const value = resultNode.textContent.trim(); if (!value) return;
     try { await navigator.clipboard.writeText(value); status('AI response copied.'); }
