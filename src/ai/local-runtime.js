@@ -107,7 +107,7 @@ async function pullLocalModel(modelId, onProgress = () => {}) {
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
       throw new Error('Local model download failed with HTTP ' + response.status +
-        (detail ? ': ' + detail.replace(/[\\r\\n]+/g, ' ').slice(0, 160) : '.'));
+        (detail ? ': ' + detail.replace(/[\r\n]+/g, ' ').slice(0, 160) : '.'));
     }
     if (!response.body?.getReader) throw new Error('The local model runtime did not provide download progress. Update Ollama and try again.');
     const reader = response.body.getReader();
@@ -119,7 +119,7 @@ async function pullLocalModel(modelId, onProgress = () => {}) {
       let item;
       try { item = JSON.parse(trimmed); }
       catch { throw new Error('The local model runtime returned invalid download progress.'); }
-      if (item.error) throw new Error(String(item.error).replace(/[\\r\\n]+/g, ' ').slice(0, 180));
+      if (item.error) throw new Error(String(item.error).replace(/[\r\n]+/g, ' ').slice(0, 180));
       const total = Number(item.total);
       const done = Number(item.completed);
       const progress = {
@@ -137,7 +137,7 @@ async function pullLocalModel(modelId, onProgress = () => {}) {
       const { value, done } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\\n');
+      const lines = buffer.split('\n');
       buffer = lines.pop() || '';
       for (const line of lines) consumeLine(line);
     }
