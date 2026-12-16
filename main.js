@@ -277,6 +277,31 @@ async function downloadScriptureBackground(asset) {
   if (!asset || typeof asset !== 'object' || typeof asset.url !== 'string') throw new Error('Choose a valid Scripture background.');
   let source;
   try { source = new URL(asset.url); } catch { throw new Error('The background source URL is invalid.'); }
+  if (source.protocol === 'file:') {
+    const directory = await fsp.realpath(mediaRoot());
+    const requestedPath = fileURLToPath(source);
+    const target = await fsp.realpath(requestedPath).catch(() => '');
+    const relative = target ? path.relative(directory, target) : '';
+    if (!target || !relative || relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+      throw new Error('Local Scripture media must be inside ChurchFlow’s managed media folder.');
+    }
+    const extension = path.extname(target).toLowerCase();
+    const localImageExtensions = ['.jpg','.jpeg','.png','.webp'];
+    const localVideoExtensions = ['.mp4','.webm','.ogv'];
+    const mediaType = localImageExtensions.includes(extension) ? 'image' : localVideoExtensions.includes(extension) ? 'video' : '';
+    if (!mediaType || (asset.type && asset.type !== mediaType)) throw new Error('This local Scripture media format is not supported.');
+    const stat = await fsp.stat(target);
+    if (!stat.isFile() || stat.size <= 0 || stat.size > 250 * 1024 * 1024) throw new Error('The local Scripture media file is empty or exceeds 250 MB.');
+    return {
+      name: String(asset.name || 'Scripture background').slice(0, 180),
+      type: mediaType,
+      url: pathToFileURL(target).toString(),
+      local: true,
+      license: String(asset.license || '').slice(0, 120),
+      attribution: String(asset.attribution || '').slice(0, 500),
+      sourcePage: String(asset.sourcePage || '').slice(0, 500)
+    };
+  }
   const configuredSupabase = proConfig.supabaseUrl ? new URL(proConfig.supabaseUrl) : null;
   const isGeneratedMedia = Boolean(configuredSupabase && source.origin === configuredSupabase.origin &&
     source.pathname.startsWith('/storage/v1/object/sign/churchflow-generated-media/') && source.searchParams.has('token'));
