@@ -1054,3 +1054,18 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .churchflow-ai-dock-panel .pro-ai-voice-input>strong{font-size:12px}
 .churchflow-ai-dock-panel .pro-ai-voice-input>p{margin:0;font-size:11px;line-height:1.45}
 .churchflow-ai-dock-panel .pro-ai-voice-input .caption-consent{font-size:11px;line-height:1.45}
+
+
+/* AI-generated Scripture backgrounds */
+.scripture-ai-media-generator{display:grid;gap:10px;margin:14px 0 18px;padding:16px;border:1px solid color-mix(in srgb,#c7a66a 45%,var(--border));border-radius:14px;background:linear-gradient(145deg,color-mix(in srgb,#c7a66a 11%,var(--panel)),var(--panel) 70%)}
+.scripture-ai-media-heading{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.scripture-ai-media-heading h4{margin:4px 0 5px;font-size:15px;color:var(--text-primary)}
+.scripture-ai-media-heading p{margin:0;color:var(--text-muted);font-size:11px;line-height:1.55;max-width:520px}
+.scripture-ai-media-eyebrow{font-size:9px;font-weight:850;letter-spacing:.14em;color:#c7a66a}
+.scripture-ai-media-mark{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,#c7a66a 18%,var(--surface));color:#c7a66a;font-size:20px}
+.scripture-ai-media-generator label{font-size:11px;font-weight:700;color:var(--text-secondary)}
+.scripture-ai-media-generator textarea{width:100%;min-height:78px;resize:vertical;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text-primary);padding:10px;font:inherit;font-size:12px;line-height:1.5}
+.scripture-ai-media-actions{display:flex;flex-wrap:wrap;gap:8px}
+.scripture-ai-media-actions button{min-height:36px}
+.scripture-ai-media-status{margin:0;color:var(--text-muted);font-size:11px;line-height:1.5}
+.scripture-ai-media-actions button:disabled{opacity:.55;cursor:wait}
