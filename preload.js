@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   getProAccountStatus: () => ipcRenderer.invoke('churchflow:pro-status'),
   checkProFeatureAccess: (featureKey) => ipcRenderer.invoke('churchflow:pro-feature-access', featureKey),
   proAiRun: (request) => ipcRenderer.invoke('churchflow:pro-ai-run', request),
+  generateScriptureMedia: (request) => ipcRenderer.invoke('churchflow:scripture-media-generate', request),
+  scriptureMediaStatus: () => ipcRenderer.invoke('churchflow:scripture-media-status'),
   localAiStatus: () => ipcRenderer.invoke('churchflow:local-ai-status'),
   onLocalAiProgress: (callback) => {
     const listener = (_event, progress) => callback(progress);

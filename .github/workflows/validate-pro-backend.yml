@@ -15,7 +15,7 @@ on:
       - "supabase/**"
       - ".github/workflows/validate-pro-backend.yml"
   push:
-    branches: [main]
+    branches: [main, feat/scripture-ai-media-generation]
     paths:
       - "website/account.html"
       - "website/account.js"

@@ -441,6 +441,12 @@
     $('cancelScriptureDisplay')?.addEventListener('click',()=>dialog.close());
     retry?.addEventListener('click',loadCatalogue);
     backgroundSearchButton?.addEventListener('click',searchBackgrounds);
+    window.addEventListener('churchflow:scripture-media-generated', event => {
+      const asset = event.detail;
+      if (!asset || !['image','video'].includes(asset.type) || typeof asset.url !== 'string') return;
+      const applyButton = document.createElement('button');
+      applyBackground(asset, applyButton);
+    });
     document.querySelectorAll('[data-scripture-background-query]').forEach(button=>button.addEventListener('click',()=>{
       const term=String(button.dataset.scriptureBackgroundQuery||'').trim();
       if(!term)return;

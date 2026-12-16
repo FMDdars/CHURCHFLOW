@@ -1,0 +1,57 @@
+name: Validate local Scripture AI media
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/ai/scripture-media-runtime.js"
+      - "src/scripture-media-generation.js"
+      - "src/scripture-display.js"
+      - "main.js"
+      - "preload.js"
+      - "index.html"
+      - "src/styles.css"
+      - "scripts/check-scripture-media-generation.cjs"
+      - "docs/SCRIPTURE_AI_MEDIA_GENERATION.md"
+      - "package.json"
+      - ".github/workflows/validate-scripture-media.yml"
+  push:
+    branches: [feat/scripture-ai-media-generation]
+    paths:
+        - "src/ai/scripture-media-runtime.js"
+        - "src/scripture-media-generation.js"
+        - "src/scripture-display.js"
+        - "main.js"
+        - "preload.js"
+        - "index.html"
+        - "src/styles.css"
+        - "scripts/check-scripture-media-generation.cjs"
+        - "docs/SCRIPTURE_AI_MEDIA_GENERATION.md"
+        - "package.json"
+        - ".github/workflows/validate-scripture-media.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-local-scripture-media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out ChurchFlow
+        uses: actions/checkout@v5
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm ci
+      - name: Check desktop and local media JavaScript syntax
+        run: |
+          node --check main.js
+          node --check preload.js
+          node --check src/ai/scripture-media-runtime.js
+          node --check src/scripture-display.js
+          node --check src/scripture-media-generation.js
+      - name: Run local Scripture media security and integration checks
+        run: node scripts/check-scripture-media-generation.cjs

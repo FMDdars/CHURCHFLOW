@@ -159,6 +159,7 @@
             <button class="pro-ai-choice" type="button" data-ai-action="operator" aria-pressed="false"><span class="pro-ai-choice-icon">⌘</span><span class="pro-ai-choice-title">General AI Operator</span><span class="pro-ai-choice-copy">Work across ChurchFlow’s supported app features</span><span class="pro-ai-choice-arrow">↗</span></button>
           </div>
           <select id="proAiAction" class="pro-ai-action-native" aria-label="Assistant"><option value="slides">AI slide designer</option><option value="scripture">Scripture assistant</option><option value="song">Song assistant</option><option value="operator">ChurchFlow AI Operator · App-wide tasks</option></select>
+          <details class="pro-ai-advanced"><summary>AI engine &amp; model settings</summary>
           <div class="pro-ai-runtime-row" aria-label="AI runtime selection">
             <label class="compact-label">AI runtime
               <select id="proAiRuntime">
@@ -172,8 +173,10 @@
             <button id="proAiRefreshModels" class="btn btn-subtle" type="button">Refresh models</button>
           </div>
           <p id="proAiRuntimeStatus" class="pro-account-notice" aria-live="polite">Checking local AI runtime…</p>
+          </details>
           <div class="pro-ai-section-heading pro-ai-prompt-heading"><div><span class="pro-ai-step">02 / YOUR BRIEF</span><h5>Tell us what you have in mind</h5></div><span class="pro-ai-char-hint">Be as specific as you like</span></div>
-          <label class="pro-ai-prompt-wrap"><span class="pro-ai-prompt-icon">✎</span><textarea id="proAiContext" rows="5" maxlength="12000" placeholder="Ask ChurchFlow to prepare slides, organise your service, select content, or help with any supported app task…"></textarea><span class="pro-ai-prompt-footer"><span>✦ Your ideas stay in your control</span><span>Up to 12,000 characters</span></span></label>
+          <label class="pro-ai-prompt-wrap"><span class="pro-ai-prompt-icon">✎</span><textarea id="proAiContext" rows="3" maxlength="12000" placeholder="Ask ChurchFlow to prepare slides, organise your service, select content, or help with any supported app task…"></textarea><span class="pro-ai-prompt-footer"><span>✦ Your ideas stay in your control</span><span>Up to 12,000 characters</span></span></label>
+          <details class="pro-ai-advanced pro-ai-voice-advanced"><summary>Voice input · online compatibility only</summary>
           <section class="pro-ai-voice-input" aria-label="Voice request input">
             <strong>Speak a request</strong>
             <p class="muted">Online compatibility only for now. Audio is sent to the configured external transcription provider after you consent. Offline microphone recognition is not available yet.</p>
@@ -181,10 +184,13 @@
             <div class="pro-account-actions"><button id="proAiVoiceStart" class="btn btn-subtle" type="button">Start voice request</button><button id="proAiVoiceStop" class="btn btn-subtle" type="button" disabled>Stop and transcribe</button></div>
             <p id="proAiVoiceStatus" class="pro-account-notice" role="status" aria-live="polite">Microphone is off.</p>
           </section>
+          </details>
           <button id="proAiRun" class="btn btn-primary full pro-ai-generate" type="button" disabled><span class="pro-ai-generate-icon">✦</span><span>Generate with ChurchFlow AI</span><span class="pro-ai-generate-arrow">→</span></button>
           <p id="proAiStatus" class="pro-account-notice pro-ai-status" aria-live="polite">Checking ChurchFlow Pro access…</p>
           <section class="pro-ai-response-card" aria-label="AI response"><div class="pro-ai-response-head"><div><span class="pro-ai-step">YOUR CREATION SPACE</span><h5>Assistant response</h5></div><span class="pro-ai-response-mark">✧</span></div><pre id="proAiResult" class="pro-ai-result" aria-live="polite">Your next great idea starts here. Choose an assistant, describe what you need, and let’s create something meaningful.</pre><div class="pro-ai-response-actions"><span class="pro-ai-response-caption">Review every response before presenting.</span><button id="proAiUndo" class="btn btn-subtle" type="button" hidden>↶ Undo AI changes</button><button id="proAiSpeak" class="btn btn-subtle" type="button" disabled>▶ Speak response</button><button id="proAiStopSpeaking" class="btn btn-subtle" type="button" disabled>■ Stop speaking</button><button id="proAiCopy" class="btn btn-subtle" type="button" disabled>▣ Copy response</button></div></section>
+          <details class="pro-ai-advanced pro-ai-privacy-details"><summary>Privacy, voice and AI limitations</summary>
           <p class="muted pro-ai-privacy">ChurchFlow Local uses the Ollama model installed on this computer; prompts and app context stay on this device and are not sent to online providers. Online compatibility mode is a separate legacy route that sends submitted text to the configured external provider service; it is not the independent ChurchFlow cloud runtime. No customer API key is needed. Do not submit confidential pastoral, personal or sensitive information to online compatibility mode unless your church has approved that use. Spoken replies use a locally installed Windows speech voice where available. Push-to-talk transcription is available only in legacy online compatibility mode after explicit consent; offline microphone recognition is not available yet. The scripture assistant works from passage text you provide. The song assistant helps identify songs and themes; it will not generate or reproduce full copyrighted song lyrics.</p>
+          </details>
         </section>
         <div id="proLiveCaptionsPanel" class="pro-live-captions" hidden>
           <h4>Live sermon captions · Pro</h4>
@@ -588,6 +594,7 @@
   <script src="src/pro-hub.js"></script>
   <script src="src/app.js"></script>
   <script src="src/scripture-display.js"></script>
+  <script src="src/scripture-media-generation.js"></script>
   <script src="src/pro-account.js"></script>
   <script src="src/pro-cloud-backup.js"></script>
   <script src="src/pro-media-sharing.js"></script>
