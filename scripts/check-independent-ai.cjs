@@ -1,6 +1,12 @@
 'use strict';
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const runtime = require('../src/ai/local-runtime.js');
+const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
+const assistantUi = fs.readFileSync(path.join(__dirname, '..', 'src', 'pro-ai-assistant.js'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 assert.equal(runtime.LOCAL_OLLAMA_ORIGIN, 'http://127.0.0.1:11434');
 assert.equal(typeof runtime.getLocalAiStatus, 'function');
@@ -33,4 +39,12 @@ assert.throws(() => runtime.validatePlan('operator', {
   actions: Array.from({ length: 9 }, () => ({ tool: 'select_item', query: 'Welcome' }))
 }), /unsupported or malformed/);
 
+assert.match(main, /churchflow:local-ai-status/);
+assert.match(main, /request\?\.runtime === 'local'/);
+assert.match(main, /runLocalAssistant\(/);
+assert.match(preload, /localAiStatus: \(\) => ipcRenderer\.invoke\('churchflow:local-ai-status'\)/);
+assert.match(html, /id="proAiRuntime"/);
+assert.match(html, /value="local" selected/);
+assert.match(assistantUi, /runtime: localRuntime \? 'local' : 'cloud'/);
+assert.match(assistantUi, /No prompt or app context will be sent to an online AI provider/);
 console.log('ChurchFlow independent local AI runtime checks passed.');
