@@ -3308,7 +3308,7 @@ themeToggle?.addEventListener('click', () => {
             data.service = ids; results.push('Reordered the service.');
           } else if (action.tool === 'open_scripture') {
             const reference = String(action.reference || '').trim();
-            if (!reference || reference.length > 120 || /[<>\\u0000-\\u001f]/.test(reference)) throw new Error('Enter a valid Bible reference (up to 120 characters).');
+            if (!reference || reference.length > 120 || /[<>\x00-\x1f]/.test(reference)) throw new Error('Enter a valid Bible reference (up to 120 characters).');
             const dialog = document.getElementById('scriptureDisplayDialog');
             if (!dialog) throw new Error('Scripture Display is unavailable in this ChurchFlow build.');
             if (!dialog.open) dialog.showModal();
