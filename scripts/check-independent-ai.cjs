@@ -46,6 +46,18 @@ assert.equal(runtime.validatePlan('operator', {
   message: 'Open PowerPoint library',
   actions: [{ tool: 'navigate_library', tab: 'presentations' }]
 }).actions[0].tab, 'presentations');
+assert.equal(runtime.validatePlan('operator', {
+  message: 'Open John 3:16',
+  actions: [{ tool: 'open_scripture', reference: 'John 3:16' }]
+}).actions[0].reference, 'John 3:16');
+assert.equal(runtime.validatePlan('operator', {
+  message: 'Next verse',
+  actions: [{ tool: 'navigate_scripture', direction: 'next' }]
+}).actions[0].direction, 'next');
+assert.throws(() => runtime.validatePlan('operator', {
+  message: 'Unsafe Scripture reference',
+  actions: [{ tool: 'open_scripture', reference: 'John 3:16\\u0000<script>' }]
+}), /unsupported or malformed/);
 assert.throws(() => runtime.validatePlan('operator', {
   message: 'Open unknown screen',
   actions: [{ tool: 'navigate_library', tab: 'admin-secrets' }]

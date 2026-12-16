@@ -3162,7 +3162,9 @@ themeToggle?.addEventListener('click', () => {
     { tool: 'select_item', category: 'library', description: 'Select an existing library item by exact title.', confirmation: false },
     { tool: 'add_to_service', category: 'service', description: 'Add an existing library item to the service order.', confirmation: false },
     { tool: 'remove_from_service', category: 'service', description: 'Remove an item from the service order without deleting it from the library.', confirmation: false },
-    { tool: 'reorder_service', category: 'service', description: 'Reorder every current service item using exact titles.', confirmation: false }
+    { tool: 'reorder_service', category: 'service', description: 'Reorder every current service item using exact titles.', confirmation: false },
+    { tool: 'open_scripture', category: 'scripture', description: 'Open Scripture Display and load a Bible reference using the selected Bible version.', confirmation: false },
+    { tool: 'navigate_scripture', category: 'scripture', description: 'Move to the previous or next verse in the currently loaded Scripture passage.', confirmation: false }
   ]);
   const labels = Object.freeze(Object.fromEntries(capabilities.map((entry) => [entry.tool, entry.description])));
   const findItem = (query) => {
@@ -3195,7 +3197,16 @@ themeToggle?.addEventListener('click', () => {
         serviceOrder: data.service.slice(0, 60).map((id) => data.items.find((entry) => entry.id === id)).filter(Boolean).map((entry) => String(entry.title || '').slice(0, 80)),
         serviceOrderCount: data.service.length,
         serviceOrderComplete: data.service.length <= 60 && data.service.slice(0, 60).every((id) => data.items.some((entry) => entry.id === id)),
-        liveState: liveBlank ? 'black-screen' : liveCleared ? 'interface-cleared' : liveItem ? 'live' : 'not-live'
+        liveState: liveBlank ? 'black-screen' : liveCleared ? 'interface-cleared' : liveItem ? 'live' : 'not-live',
+        scriptureDisplay: (() => {
+          const dialog = document.getElementById('scriptureDisplayDialog');
+          return {
+            open: Boolean(dialog?.open),
+            reference: String(document.getElementById('scriptureCurrentReference')?.textContent || '').slice(0, 120),
+            primaryVersion: String(document.getElementById('scriptureOnlineTranslation')?.selectedOptions?.[0]?.textContent || '').slice(0, 80),
+            comparisonCount: Number(document.getElementById('scriptureCompareCount')?.value || 1)
+          };
+        })()
       };
     },
     describe(actions) {
@@ -3213,6 +3224,8 @@ themeToggle?.addEventListener('click', () => {
           return labels[entry.tool] + ': "' + String(entry.query || 'unspecified item').slice(0, 100) + '"';
         }
         if (entry?.tool === 'reorder_service') return 'Reorder service as: ' + (Array.isArray(entry.titles) ? entry.titles.slice(0, 30).map((title) => String(title).slice(0, 80)).join(' → ') : 'invalid order');
+        if (entry?.tool === 'open_scripture') return 'Open Scripture Display and load ' + String(entry.reference || 'an unspecified Bible reference').slice(0, 120) + '.';
+        if (entry?.tool === 'navigate_scripture') return 'Move to the ' + (entry.direction === 'next' ? 'next' : 'previous') + ' Scripture verse.';
         return 'Unsupported action';
       });
     },
@@ -3293,6 +3306,20 @@ themeToggle?.addEventListener('click', () => {
             const ids = action.titles.map((title) => findItem(title).id);
             if (new Set(ids).size !== data.service.length || ids.some((id) => !data.service.includes(id))) throw new Error('Reorder must contain exactly the current service items.');
             data.service = ids; results.push('Reordered the service.');
+          } else if (action.tool === 'open_scripture') {
+            const reference = String(action.reference || '').trim();
+            if (!reference || reference.length > 120 || /[<>\x00-\x1f]/.test(reference)) throw new Error('Enter a valid Bible reference (up to 120 characters).');
+            const dialog = document.getElementById('scriptureDisplayDialog');
+            if (!dialog) throw new Error('Scripture Display is unavailable in this ChurchFlow build.');
+            if (!dialog.open) dialog.showModal();
+            window.dispatchEvent(new CustomEvent('churchflow:operator-scripture-load', { detail: { type: 'scripture', id: '', reference } }));
+            results.push('Opened Scripture Display and requested ' + reference + ' using the currently selected Bible version.');
+          } else if (action.tool === 'navigate_scripture') {
+            if (!['previous', 'next'].includes(action.direction)) throw new Error('Choose previous or next Scripture verse.');
+            const dialog = document.getElementById('scriptureDisplayDialog');
+            if (!dialog?.open) throw new Error('Open Scripture Display and load a passage before moving between verses.');
+            window.dispatchEvent(new CustomEvent('churchflow:operator-scripture-navigation', { detail: { direction: action.direction === 'next' ? 1 : -1 } }));
+            results.push('Moved to the ' + action.direction + ' Scripture verse.');
           }
         }
         persist(); return { results, undoAvailable: true };
