@@ -151,6 +151,10 @@
     const target = document.querySelector(action.dataset.proTarget);
     if (!target) return;
     closeHub();
+    if (target.id === 'proAiTools') {
+      window.dispatchEvent(new CustomEvent('churchflow:open-ai-dock'));
+      return;
+    }
     openFeatureDialog(action, target);
   });
 
