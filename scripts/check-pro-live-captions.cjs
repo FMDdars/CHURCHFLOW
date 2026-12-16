@@ -25,7 +25,7 @@ const checks = [
   ['audio chunks are tagged with their originating session', /queue\.push\(\{ blob, sessionId: ownerSession \}\)/],
   ['late transcription responses from stopped sessions are ignored', /await desktop\.proAiTranscribeAudio[\s\S]*?if \(entry\.sessionId !== sessionId\) continue;/],
   ['stale transcription errors do not overwrite the current session status', /if \(entry\.sessionId === sessionId\) status\(error\.message/],
-  ['AI assistant requires explicit per-request data-sharing confirmation', /window\.confirm[\s\S]*configured AI provider/],
+  ['AI assistant requires explicit per-request consent for local and online processing', /window\.confirm\(localRuntime[\s\S]*?No prompt or app context will be sent to an online AI provider[\s\S]*?existing online AI provider service/],
   ['cancelling AI cost confirmation prevents the provider request', /if \(!approved\)[\s\S]*?return;[\s\S]*?desktop\.proAiRun/],
   ['cancelled permission resolution releases the busy UI lock', /if \(activeSession !== sessionId\)[\s\S]*?busy = false;[\s\S]*?controls\(\);[\s\S]*?return;/],
   ['cancelled permission rejection releases the busy UI lock', /busy = false;[\s\S]*?if \(activeSession === sessionId\)[\s\S]*?else \{[\s\S]*?Microphone permission request cancelled/],

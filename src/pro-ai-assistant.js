@@ -3,25 +3,108 @@
   const desktop = window.churchflowDesktop, $ = (id) => document.getElementById(id);
   const actionSelect = $('proAiAction'), contextInput = $('proAiContext'), runButton = $('proAiRun'), copyButton = $('proAiCopy');
   const resultNode = $('proAiResult'), statusNode = $('proAiStatus'), studio = $('proAiTools'), undoButton = $('proAiUndo');
+  const speakButton = $('proAiSpeak'), stopSpeakingButton = $('proAiStopSpeaking');
+  const voiceConsent = $('proAiVoiceConsent'), voiceStartButton = $('proAiVoiceStart'), voiceStopButton = $('proAiVoiceStop'), voiceStatus = $('proAiVoiceStatus');
+  let voiceRecorder = null, voiceStream = null, voiceChunks = [], voiceStopTimer = null, voiceRequestPending = false;
+  const runtimeSelect = $('proAiRuntime'), modelSelect = $('proAiModel'), refreshModelsButton = $('proAiRefreshModels'), runtimeStatus = $('proAiRuntimeStatus');
   const cards = [...document.querySelectorAll('[data-ai-action]')];
   if (!desktop?.proAiRun || !actionSelect || !contextInput || !runButton || !resultNode || !statusNode) return;
+
+  // Keep one assistant workspace mounted outside dialogs so it remains available
+  // while the operator navigates between ChurchFlow screens.
+  const aiDock = document.createElement('aside');
+  aiDock.id = 'churchflowAiDock';
+  aiDock.className = 'churchflow-ai-dock';
+  aiDock.setAttribute('aria-label', 'ChurchFlow AI workspace');
+  const dockToggle = document.createElement('button');
+  dockToggle.id = 'churchflowAiDockToggle';
+  dockToggle.className = 'churchflow-ai-dock-toggle';
+  dockToggle.type = 'button';
+  dockToggle.setAttribute('aria-expanded', 'false');
+  dockToggle.setAttribute('aria-controls', 'churchflowAiDockPanel');
+  dockToggle.innerHTML = '<span aria-hidden="true">✦</span><span>ChurchFlow AI</span>';
+  const dockPanel = document.createElement('div');
+  dockPanel.id = 'churchflowAiDockPanel';
+  dockPanel.className = 'churchflow-ai-dock-panel';
+  dockPanel.hidden = true;
+  const dockHeader = document.createElement('div');
+  dockHeader.className = 'churchflow-ai-dock-header';
+  const dockTitle = document.createElement('strong');
+  dockTitle.textContent = 'ChurchFlow AI';
+  const dockHint = document.createElement('span');
+  dockHint.textContent = 'Persistent app assistant';
+  const dockClose = document.createElement('button');
+  dockClose.type = 'button';
+  dockClose.className = 'churchflow-ai-dock-close';
+  dockClose.textContent = 'Minimise';
+  dockClose.setAttribute('aria-label', 'Minimise ChurchFlow AI workspace');
+  dockHeader.append(dockTitle, dockHint, dockClose);
+  dockPanel.append(dockHeader, studio);
+  aiDock.append(dockToggle, dockPanel);
+  document.body.append(aiDock);
+
+  const setDockOpen = (open, focusPrompt = false) => {
+    dockPanel.hidden = !open;
+    dockToggle.setAttribute('aria-expanded', String(open));
+    dockToggle.classList.toggle('is-open', open);
+    if (open && focusPrompt) contextInput.focus();
+    if (!open) dockToggle.focus();
+  };
+  dockToggle.addEventListener('click', () => setDockOpen(dockPanel.hidden, dockPanel.hidden));
+  dockClose.addEventListener('click', () => setDockOpen(false));
+  window.addEventListener('churchflow:open-ai-dock', () => setDockOpen(true, true));
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey && event.shiftKey && event.code === 'Space' && !event.repeat) {
+      event.preventDefault();
+      setDockOpen(dockPanel.hidden, dockPanel.hidden);
+    }
+  });
   const features = { slides: 'ai-slide-designer', scripture: 'scripture-assistant', song: 'song-assistant', operator: 'command-centre' };
   let allowed = false, busy = false;
   const status = (message, error = false) => { statusNode.textContent = message; statusNode.dataset.state = error ? 'error' : 'info'; };
   const syncCards = () => cards.forEach((card) => { const active = card.dataset.aiAction === actionSelect.value; card.classList.toggle('is-selected', active); card.setAttribute('aria-pressed', String(active)); });
   cards.forEach((card) => card.addEventListener('click', () => { actionSelect.value = card.dataset.aiAction; actionSelect.dispatchEvent(new Event('change', { bubbles: true })); }));
   function update() {
-    runButton.disabled = !allowed || busy || contextInput.value.trim().length < 8;
+    runButton.disabled = !allowed || busy || contextInput.value.trim().length < 8 || (runtimeSelect?.value === 'local' && (!modelSelect || !modelSelect.value));
     if (copyButton) copyButton.disabled = !resultNode.textContent.trim();
+    if (speakButton) speakButton.disabled = !resultNode.textContent.trim() || !window.speechSynthesis || !window.SpeechSynthesisUtterance;
+    updateVoiceControls();
     const label = runButton.querySelector('span:nth-child(2)');
     if (label) label.textContent = actionSelect.value === 'operator' ? 'Ask ChurchFlow AI Operator' : 'Generate with ChurchFlow AI';
+  }
+  async function refreshLocalModels() {
+    if (!runtimeSelect || !modelSelect || !runtimeStatus) return;
+    const local = runtimeSelect.value === 'local';
+    modelSelect.disabled = !local;
+    if (!local) { runtimeStatus.textContent = 'Online compatibility mode sends the request to the existing configured provider service.'; update(); return; }
+    modelSelect.replaceChildren(new Option('Checking installed models…', ''));
+    try {
+      if (!desktop.localAiStatus) throw new Error('This ChurchFlow build does not include the local runtime bridge. Update the desktop application.');
+      const result = await desktop.localAiStatus();
+      modelSelect.replaceChildren();
+      if (result.available && result.models.length) {
+        result.models.forEach((model) => {
+          const size = Number(model.size) > 0 ? ' · ' + (Number(model.size) / 1073741824).toFixed(1) + ' GB' : '';
+          modelSelect.add(new Option(model.name + size, model.name));
+        });
+        runtimeStatus.textContent = 'Local runtime ready. Requests stay on this computer and do not fall back to online providers.';
+      } else {
+        modelSelect.add(new Option('No local models installed', ''));
+        runtimeStatus.textContent = result.message || 'Install and start Ollama, then download a compatible model. Local mode never sends requests to online providers.';
+      }
+    } catch (error) {
+      modelSelect.replaceChildren(new Option('Local runtime unavailable', ''));
+      runtimeStatus.textContent = error.message || 'Could not inspect the local AI runtime.';
+    }
+    update();
   }
   async function refresh() {
     try {
       const [account, access] = await Promise.all([desktop.getProAccountStatus(), desktop.checkProFeatureAccess(features[actionSelect.value])]);
       allowed = account?.hasProAccess === true && access?.allowed === true;
-      status(allowed ? 'ChurchFlow AI is ready through the secure, administrator-managed provider service.' : 'An active ChurchFlow Pro licence and activated device are required.', !allowed);
+      status(allowed ? 'ChurchFlow AI access verified for this assistant.' : 'An active ChurchFlow Pro licence and activated device are required.', !allowed);
     } catch (error) { allowed = false; status(error.message || 'Could not verify ChurchFlow Pro access.', true); }
+    await refreshLocalModels();
     update();
   }
   actionSelect.addEventListener('change', async () => {
@@ -31,19 +114,151 @@
     update();
   });
   contextInput.addEventListener('input', update);
+  function updateVoiceControls() {
+    if (!voiceStartButton || !voiceStopButton) return;
+    const recording = voiceRequestPending || voiceRecorder?.state === 'recording';
+    const online = runtimeSelect?.value === 'cloud';
+    voiceStartButton.disabled = recording || !online || !voiceConsent?.checked || !allowed;
+    voiceStopButton.disabled = !recording;
+    if (!recording && voiceStatus && !online) voiceStatus.textContent = 'Offline mode selected. Microphone speech recognition will be available when a local speech model is integrated.';
+  }
+  function releaseVoiceStream() {
+    if (voiceStopTimer) clearTimeout(voiceStopTimer);
+    voiceStopTimer = null;
+    voiceRequestPending = false;
+    if (voiceConsent) voiceConsent.checked = false;
+    voiceStream?.getTracks().forEach((track) => track.stop());
+    voiceStream = null;
+    voiceRecorder = null;
+    if (runtimeSelect) runtimeSelect.disabled = false;
+    updateVoiceControls();
+  }
+  async function startVoiceRequest() {
+    if (!allowed) {
+      if (voiceStatus) voiceStatus.textContent = 'An active ChurchFlow Pro entitlement and device session are required for online transcription.';
+      return;
+    }
+    if (runtimeSelect?.value !== 'cloud') {
+      if (voiceStatus) voiceStatus.textContent = 'Select online compatibility mode to use its explicitly consented external transcription service. Offline microphone recognition is not available yet.';
+      return;
+    }
+    if (!voiceConsent?.checked) {
+      if (voiceStatus) voiceStatus.textContent = 'Consent is required before microphone access.';
+      return;
+    }
+    try {
+      const transcriptionAccess = await desktop.checkProFeatureAccess('ai-live-captions');
+      if (transcriptionAccess?.allowed !== true) throw new Error('Your current Pro entitlement does not include microphone transcription.');
+    } catch (error) {
+      if (voiceStatus) voiceStatus.textContent = error.message || 'Could not verify microphone transcription access.';
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      if (voiceStatus) voiceStatus.textContent = 'This computer does not provide a supported microphone recording interface.';
+      return;
+    }
+    try {
+      voiceStartButton.disabled = true;
+      if (voiceStatus) voiceStatus.textContent = 'Requesting microphone permission…';
+      voiceRequestPending = true;
+      updateVoiceControls();
+      voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!voiceRequestPending || document.hidden) {
+        voiceStream.getTracks().forEach((track) => track.stop());
+        voiceStream = null;
+        return;
+      }
+      const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg']
+        .find((type) => MediaRecorder.isTypeSupported(type));
+      voiceRecorder = preferred ? new MediaRecorder(voiceStream, { mimeType: preferred }) : new MediaRecorder(voiceStream);
+      voiceChunks = [];
+      const recorder = voiceRecorder;
+      recorder.addEventListener('dataavailable', (event) => { if (event.data?.size) voiceChunks.push(event.data); });
+      recorder.addEventListener('error', () => {
+        releaseVoiceStream();
+        if (voiceStatus) voiceStatus.textContent = 'Microphone recording failed. No transcription was submitted.';
+      });
+      recorder.addEventListener('stop', async () => {
+        const chunks = voiceChunks;
+        voiceChunks = [];
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+        releaseVoiceStream();
+        if (!blob.size) {
+          if (voiceStatus) voiceStatus.textContent = 'No speech audio was captured.';
+          return;
+        }
+        if (blob.size > 4 * 1024 * 1024) {
+          if (voiceStatus) voiceStatus.textContent = 'Recording exceeded the 4 MB limit. Try a shorter voice request.';
+          return;
+        }
+        try {
+          if (voiceStatus) voiceStatus.textContent = 'Sending the recording for transcription…';
+          const mimeType = String(blob.type || 'audio/webm').split(';')[0].toLowerCase();
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          const response = await desktop.proAiTranscribeAudio(bytes, mimeType);
+          const transcript = String(response?.text || '').trim();
+          if (!transcript) throw new Error('The transcription service returned no words.');
+          contextInput.value = (contextInput.value.trim() ? contextInput.value.trim() + '\n' : '') + transcript;
+          contextInput.value = contextInput.value.slice(0, 12000);
+          contextInput.dispatchEvent(new Event('input', { bubbles: true }));
+          if (voiceStatus) voiceStatus.textContent = 'Transcript ready. Review it, then submit your request to ChurchFlow AI.';
+          status('Voice request transcribed. Review the text before sending it to AI.');
+        } catch (error) {
+          if (voiceStatus) voiceStatus.textContent = error.message || 'Could not transcribe the voice request.';
+        }
+      }, { once: true });
+      if (runtimeSelect) runtimeSelect.disabled = true;
+      recorder.start(500);
+      updateVoiceControls();
+      if (voiceStatus) voiceStatus.textContent = 'Recording for up to 15 seconds. Select Stop and transcribe when finished.';
+      voiceStopTimer = setTimeout(() => {
+        if (voiceRecorder?.state === 'recording') voiceRecorder.stop();
+      }, 15000);
+    } catch (error) {
+      releaseVoiceStream();
+      if (voiceStatus) voiceStatus.textContent = error.message || 'Microphone permission was not granted.';
+    }
+  }
+  function stopVoiceRequest() {
+    if (voiceStopTimer) clearTimeout(voiceStopTimer);
+    voiceStopTimer = null;
+    voiceRequestPending = false;
+    if (voiceRecorder?.state === 'recording') voiceRecorder.stop();
+    else {
+      voiceStream?.getTracks().forEach((track) => track.stop());
+      voiceStream = null;
+      updateVoiceControls();
+      if (voiceStatus) voiceStatus.textContent = 'Microphone request cancelled. No recording was submitted.';
+    }
+  }
+  voiceConsent?.addEventListener('change', updateVoiceControls);
+  voiceStartButton?.addEventListener('click', startVoiceRequest);
+  voiceStopButton?.addEventListener('click', stopVoiceRequest);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && (voiceRequestPending || voiceRecorder?.state === 'recording')) stopVoiceRequest();
+  });
+  window.addEventListener('beforeunload', () => {
+    if (voiceRecorder?.state === 'recording') voiceRecorder.stop();
+    voiceStream?.getTracks().forEach((track) => track.stop());
+  });
+
+    runtimeSelect?.addEventListener('change', () => { refreshLocalModels(); update(); });
+  modelSelect?.addEventListener('change', update);
+  refreshModelsButton?.addEventListener('click', refreshLocalModels);
   runButton.addEventListener('click', async () => {
     const prompt = contextInput.value.trim(), operator = actionSelect.value === 'operator', slideDesigner = actionSelect.value === 'slides', actionMode = operator || slideDesigner;
     if (!allowed || prompt.length < 8 || busy) return;
     if (actionMode && !window.churchflowAiOperator?.getContext) { status('The app action bridge is unavailable. Update ChurchFlow and try again.', true); return; }
-    const approved = window.confirm(actionMode
-      ? (operator ? 'Send your request and current library/service titles to ChurchFlow AI? After consent, supported reversible changes may be applied automatically and can be undone.' : 'Send your slide brief and selected slide context to ChurchFlow AI Slide Designer? After consent, supported reversible slide changes may be applied automatically and can be undone.')
-      : "Send this request to ChurchFlow's secure AI service? The text is processed by a configured AI provider. Do not submit confidential or sensitive information unless your church has approved that use.");
+    const localRuntime = runtimeSelect?.value === 'local';
+    const approved = window.confirm(localRuntime
+      ? (actionMode ? 'Process this request and the selected app context using the local model on this computer? No prompt or app context will be sent to an online AI provider. Supported reversible changes may be applied and can be undone.' : 'Process this request using the local model on this computer? No prompt will be sent to an online AI provider.')
+      : (actionMode ? (operator ? 'Send your request and current library/service titles to the existing online AI provider service? After consent, supported reversible changes may be applied automatically and can be undone.' : 'Send your slide brief and selected slide context to the existing online AI provider service? After consent, supported reversible slide changes may be applied automatically and can be undone.') : 'Send this request to the existing online AI provider service? Your text will be processed by a configured external provider. Do not submit confidential or sensitive information unless your church has approved that use.'));
     if (!approved) { status('AI request cancelled. No request was sent.'); return; }
     busy = true; studio?.classList.add('is-thinking'); studio?.classList.remove('has-response'); resultNode.textContent = ''; update(); status('ChurchFlow AI is preparing your response…');
     try {
       const context = actionMode ? JSON.stringify({ request: prompt, mode: operator ? 'operator' : 'slide-designer', app: window.churchflowAiOperator.getContext() }) : prompt;
       if (context.length > 12000) throw new Error('This request and app context exceed the AI service limit. Shorten the request or reduce the library/service list.');
-      const response = await desktop.proAiRun({ action: actionSelect.value, context });
+      const response = await desktop.proAiRun({ action: actionSelect.value, context, runtime: localRuntime ? 'local' : 'cloud', model: localRuntime ? modelSelect?.value : undefined });
       if (actionMode) {
         const plan = response.plan;
         if (!plan || !Array.isArray(plan.actions) || plan.actions.length > 8) throw new Error('ChurchFlow AI returned an invalid action proposal. No app changes were made.');
@@ -61,7 +276,7 @@
           (descriptions.length ? '\n\nAPP ACTIONS\n' + descriptions.map((label, i) => (i + 1) + '. ' + label).join('\n') : '\n\nNo app changes were proposed.') + completion;
       } else {
         resultNode.textContent = response.text || 'The AI provider returned an empty response.';
-        status('Completed using ' + String(response.provider || 'a configured provider') + '. Review before using in a live service.');
+        status('Completed using ' + String(response.provider || (localRuntime ? 'ChurchFlow Local' : 'the configured online provider')) + '. Review before using in a live service.');
       }
       studio?.classList.add('has-response');
     } catch (error) {
@@ -79,6 +294,42 @@
     try { const result = window.churchflowAiOperator?.undo(); if (result?.undone) { resultNode.textContent += '\n\nThe last AI change set was undone.'; undoButton.hidden = true; status('The last AI changes were undone.'); } else status('No AI change set is available to undo.', true); }
     catch (error) { status(error.message || 'Could not undo the AI changes.', true); }
   });
+  speakButton?.addEventListener('click', () => {
+    const text = resultNode.textContent.trim();
+    if (!text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      status('Spoken responses are unavailable on this computer.', true);
+      return;
+    }
+    const localVoice = window.speechSynthesis.getVoices().find((voice) => voice.localService === true);
+    if (!localVoice) {
+      status('No locally installed speech voice is available. Install a Windows speech voice to use offline spoken replies.', true);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = localVoice;
+    utterance.lang = localVoice.lang || 'en-US';
+    utterance.onstart = () => {
+      if (stopSpeakingButton) stopSpeakingButton.disabled = false;
+      status('Speaking with the locally installed voice. Audio is not sent to an online speech service.');
+    };
+    utterance.onend = () => {
+      if (stopSpeakingButton) stopSpeakingButton.disabled = true;
+      status('Spoken response finished.');
+    };
+    utterance.onerror = () => {
+      if (stopSpeakingButton) stopSpeakingButton.disabled = true;
+      status('The local speech voice could not finish this response.', true);
+    };
+    window.speechSynthesis.speak(utterance);
+  });
+  stopSpeakingButton?.addEventListener('click', () => {
+    window.speechSynthesis?.cancel();
+    stopSpeakingButton.disabled = true;
+    status('Spoken response stopped.');
+  });
+  window.addEventListener('beforeunload', () => window.speechSynthesis?.cancel());
+
   copyButton?.addEventListener('click', async () => {
     const value = resultNode.textContent.trim(); if (!value) return;
     try { await navigator.clipboard.writeText(value); status('AI response copied.'); }

@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   getProAccountStatus: () => ipcRenderer.invoke('churchflow:pro-status'),
   checkProFeatureAccess: (featureKey) => ipcRenderer.invoke('churchflow:pro-feature-access', featureKey),
   proAiRun: (request) => ipcRenderer.invoke('churchflow:pro-ai-run', request),
+  localAiStatus: () => ipcRenderer.invoke('churchflow:local-ai-status'),
   obsRtmpConfigGet: () => ipcRenderer.invoke('churchflow:obs-rtmp-config-get'),
   obsRtmpConfigSave: (request) => ipcRenderer.invoke('churchflow:obs-rtmp-config-save', request),
   obsRtmpApply: () => ipcRenderer.invoke('churchflow:obs-rtmp-apply'),

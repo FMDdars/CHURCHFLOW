@@ -1,0 +1,94 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const runtime = require('../src/ai/local-runtime.js');
+const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
+const assistantUi = fs.readFileSync(path.join(__dirname, '..', 'src', 'pro-ai-assistant.js'), 'utf8');
+const proHub = fs.readFileSync(path.join(__dirname, '..', 'src', 'pro-hub.js'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const styles = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
+
+assert.equal(runtime.LOCAL_OLLAMA_ORIGIN, 'http://127.0.0.1:11434');
+assert.equal(typeof runtime.getLocalAiStatus, 'function');
+assert.equal(typeof runtime.runLocalAssistant, 'function');
+assert.equal(typeof runtime.validatePlan, 'function');
+
+const good = {
+  message: 'Created a new presentation.',
+  actions: [{
+    tool: 'create_slides',
+    title: 'Sunday Worship Service',
+    slides: [{ title: 'Welcome', body: 'Welcome to worship.' }]
+  }]
+};
+assert.equal(runtime.validatePlan('operator', good), good);
+const songPlan = {
+  message: 'Created an original song item.',
+  actions: [{ tool: 'create_song', title: 'A New Song', body: 'Original text written for this service.', addToService: true }]
+};
+assert.equal(runtime.validatePlan('operator', songPlan), songPlan);
+assert.throws(() => runtime.validatePlan('operator', {
+  message: 'Malformed song',
+  actions: [{ tool: 'create_song', title: 'Song', body: '' }]
+}), /unsupported or malformed/);
+assert.equal(runtime.validatePlan('operator', {
+  message: 'Delete requested item',
+  actions: [{ tool: 'delete_library_item', query: 'Old announcement' }]
+}).actions[0].tool, 'delete_library_item');
+assert.equal(runtime.validatePlan('operator', {
+  message: 'Open PowerPoint library',
+  actions: [{ tool: 'navigate_library', tab: 'presentations' }]
+}).actions[0].tab, 'presentations');
+assert.throws(() => runtime.validatePlan('operator', {
+  message: 'Open unknown screen',
+  actions: [{ tool: 'navigate_library', tab: 'admin-secrets' }]
+}), /unsupported or malformed/);
+assert.throws(() => runtime.validatePlan('operator', {
+  message: 'Unsafe action',
+  actions: [{ tool: 'run_shell', command: 'whoami' }]
+}), /unsupported or malformed/);
+assert.throws(() => runtime.validatePlan('slides', {
+  message: 'Not allowed',
+  actions: [{ tool: 'remove_from_service', query: 'old item' }]
+}), /unsupported or malformed/);
+assert.throws(() => runtime.validatePlan('operator', {
+  message: 'Invalid slide',
+  actions: [{ tool: 'create_slides', title: 'Deck', slides: [{ title: '', body: 'Content' }] }]
+}), /unsupported or malformed/);
+assert.throws(() => runtime.validatePlan('operator', {
+  message: 'Too many',
+  actions: Array.from({ length: 9 }, () => ({ tool: 'select_item', query: 'Welcome' }))
+}), /unsupported or malformed/);
+
+assert.match(main, /churchflow:local-ai-status/);
+assert.match(main, /\['local', 'cloud'\]\.includes\(runtime\)/);
+assert.match(main, /runtime === 'local'/);
+assert.match(main, /runLocalAssistant\(/);
+assert.match(preload, /localAiStatus: \(\) => ipcRenderer\.invoke\('churchflow:local-ai-status'\)/);
+assert.match(html, /id="proAiRuntime"/);
+assert.match(html, /value="local" selected/);
+assert.match(assistantUi, /runtime: localRuntime \? 'local' : 'cloud'/);
+assert.match(assistantUi, /No prompt or app context will be sent to an online AI provider/);
+assert.match(assistantUi, /churchflowAiDock/);
+assert.match(proHub, /churchflow:open-ai-dock/);
+assert.match(assistantUi, /aria-controls', 'churchflowAiDockPanel'/);
+assert.match(assistantUi, /event\.ctrlKey && event\.shiftKey && event\.code === 'Space'/);
+assert.match(styles, /\.churchflow-ai-dock\{position:fixed/);
+assert.match(html, /data-ai-action="operator"/);
+assert.match(html, /id="proAiSpeak"/);
+assert.match(html, /id="proAiStopSpeaking"/);
+assert.match(html, /offline microphone recognition is not available yet/);
+assert.match(html, /id="proAiVoiceConsent"/);
+assert.match(html, /id="proAiVoiceStart"/);
+assert.match(html, /id="proAiVoiceStop"/);
+assert.match(assistantUi, /voice\.localService === true/);
+assert.match(assistantUi, /SpeechSynthesisUtterance/);
+assert.match(assistantUi, /window\.speechSynthesis\?\.cancel\(\)/);
+assert.match(assistantUi, /desktop\.proAiTranscribeAudio\(bytes, mimeType\)/);
+assert.match(assistantUi, /runtimeSelect\?\.value !== 'cloud'/);
+assert.match(assistantUi, /voiceConsent\?\.checked/);
+assert.match(assistantUi, /document\.hidden && \(voiceRequestPending/);
+assert.match(assistantUi, /No recording was submitted/);
+console.log('ChurchFlow independent local AI runtime checks passed.');
