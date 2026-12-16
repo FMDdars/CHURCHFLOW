@@ -1056,6 +1056,14 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .churchflow-ai-dock-panel .pro-ai-voice-input .caption-consent{font-size:11px;line-height:1.45}
 
 
+/* Built-in Scripture artwork works offline and without Pro AI access. */
+.scripture-ai-offline{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:11px;background:color-mix(in srgb,#6e9b8a 9%,var(--surface))}
+.scripture-ai-offline>strong{font-size:12px;color:var(--text-primary)}
+.scripture-ai-offline>p{margin:0;color:var(--text-muted);font-size:11px;line-height:1.5}
+.scripture-ai-offline-grid{display:flex;flex-wrap:wrap;gap:6px}
+.scripture-ai-offline-grid button{border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text-primary);padding:7px 10px;font:inherit;font-size:10px;font-weight:650;cursor:pointer}
+.scripture-ai-offline-grid button:hover,.scripture-ai-offline-grid button:focus-visible{border-color:#6e9b8a;background:color-mix(in srgb,#6e9b8a 15%,var(--panel));outline-offset:2px}
+.scripture-ai-offline-grid button:disabled{opacity:.55;cursor:wait}
 /* AI-generated Scripture backgrounds */
 .scripture-ai-media-generator{display:grid;gap:10px;margin:14px 0 18px;padding:16px;border:1px solid color-mix(in srgb,#c7a66a 45%,var(--border));border-radius:14px;background:linear-gradient(145deg,color-mix(in srgb,#c7a66a 11%,var(--panel)),var(--panel) 70%)}
 .scripture-ai-media-heading{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
