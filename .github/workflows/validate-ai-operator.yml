@@ -3,7 +3,7 @@ name: Validate ChurchFlow AI operator and Scripture search
 on:
   push:
     branches: [main, feat/ai-document-voice-chat-scripture-search]
-    paths: &ai_paths
+    paths:
       - "main.js"
       - "preload.js"
       - "src/app.js"
@@ -23,7 +23,24 @@ on:
       - ".github/workflows/validate-ai-operator.yml"
   pull_request:
     branches: [main]
-    paths: *ai_paths
+    paths:
+      - "main.js"
+      - "preload.js"
+      - "src/app.js"
+      - "src/pro-ai-assistant.js"
+      - "src/ai/local-runtime.js"
+      - "src/ai/scripture-media-runtime.js"
+      - "src/scripture-display.js"
+      - "src/scripture-media-generation.js"
+      - "supabase/functions/pro-ai-assistant/index.ts"
+      - "scripts/check-independent-ai.cjs"
+      - "scripts/check-pro-ai-operator.cjs"
+      - "scripts/check-pro-ai-server.cjs"
+      - "scripts/check-scripture-media-generation.cjs"
+      - "index.html"
+      - "src/styles.css"
+      - "website/pro.html"
+      - ".github/workflows/validate-ai-operator.yml"
 
 permissions:
   contents: read
