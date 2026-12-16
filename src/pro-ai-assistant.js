@@ -126,6 +126,7 @@
     if (voiceStopTimer) clearTimeout(voiceStopTimer);
     voiceStopTimer = null;
     voiceRequestPending = false;
+    if (voiceConsent) voiceConsent.checked = false;
     voiceStream?.getTracks().forEach((track) => track.stop());
     voiceStream = null;
     voiceRecorder = null;
@@ -143,6 +144,13 @@
     }
     if (!voiceConsent?.checked) {
       if (voiceStatus) voiceStatus.textContent = 'Consent is required before microphone access.';
+      return;
+    }
+    try {
+      const transcriptionAccess = await desktop.checkProFeatureAccess('ai-live-captions');
+      if (transcriptionAccess?.allowed !== true) throw new Error('Your current Pro entitlement does not include microphone transcription.');
+    } catch (error) {
+      if (voiceStatus) voiceStatus.textContent = error.message || 'Could not verify microphone transcription access.';
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
