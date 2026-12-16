@@ -1,0 +1,32 @@
+name: Validate ChurchFlow clean website routes
+
+on:
+  push:
+    branches: [main, feat/clean-website-urls]
+    paths:
+      - "website/**"
+      - "scripts/build-clean-website-routes.mjs"
+      - ".github/workflows/validate-website-routes.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "website/**"
+      - "scripts/build-clean-website-routes.mjs"
+      - ".github/workflows/validate-website-routes.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check route builder syntax
+        run: node --check scripts/build-clean-website-routes.mjs
+      - name: Build and verify clean routes
+        run: node scripts/build-clean-website-routes.mjs
