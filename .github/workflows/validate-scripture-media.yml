@@ -36,8 +36,12 @@ jobs:
           deno-version: v2.x
       - name: Install dependencies
         run: npm ci
-      - name: Check generated media UI JavaScript syntax
-        run: node --check src/scripture-media-generation.js
+      - name: Check desktop bridge and generated media UI JavaScript syntax
+        run: |
+          node --check main.js
+          node --check preload.js
+          node --check src/scripture-display.js
+          node --check src/scripture-media-generation.js
       - name: Run Scripture media security and integration checks
         run: node scripts/check-scripture-media-generation.cjs
       - name: Type-check Scripture media generation Edge Function
