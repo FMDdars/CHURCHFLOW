@@ -21,7 +21,7 @@ function safePrompt(value) {
 async function requestJson(route, options = {}) {
   const url = new URL(route, BASE);
   if (url.origin !== BASE) throw new Error('The local image engine address is not allowed.');
-  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(options.timeout || 15000) });
+  const response = await fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(options.timeout || 15000) });
   if (!response.ok) throw new Error('The local image engine returned HTTP ' + response.status + '.');
   return response.json();
 }
@@ -71,7 +71,7 @@ async function generateImage(prompt, mediaDirectory) {
   view.searchParams.set('filename', String(imageRecord.filename));
   view.searchParams.set('subfolder', String(imageRecord.subfolder || ''));
   view.searchParams.set('type', String(imageRecord.type || 'output'));
-  const response = await fetch(view, { signal: AbortSignal.timeout(30000) });
+  const response = await fetch(view, { redirect: 'error', signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error('ChurchFlow could not retrieve the generated image from ComfyUI.');
   const bytes = Buffer.from(await response.arrayBuffer());
   if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) throw new Error('The generated image is empty or exceeds ChurchFlow’s 18 MB limit.');
