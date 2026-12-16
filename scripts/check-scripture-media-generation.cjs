@@ -27,7 +27,7 @@ const checks = [
  ['existing Scripture background workflow receives the approved asset', desktop.includes('churchflow:scripture-media-generated') && desktop.includes('applyBackground(asset')],
  ['no-cost setup documentation and official ComfyUI links exist', docs.includes('no paid AI services') && docs.includes('https://docs.comfy.org/get_started/introduction')],
  ['generator module is loaded by the app', html.includes('src/scripture-media-generation.js')],
- ['curated Scripture scene prompts cover core themes', ui.includes('data-scene=') && ['creation','still-waters','mountains','cross','prayer','good-shepherd','promises','worship'].every(scene => ui.includes(`${scene}:`))],
+ ['curated Scripture scene prompts cover core themes', ui.includes('data-scene=') && ['creation','still-waters','mountains','cross','prayer','good-shepherd','promises','worship'].every(scene => ui.includes(`${scene}:`) || ui.includes(`'${scene}':`))],
  ['built-in Scripture artwork works offline without ComfyUI', ['creation','still-waters','cross','prayer'].every(scene => runtime.includes(`${scene}: \u0060<svg`) || runtime.includes(`'${scene}': \u0060<svg`)) && runtime.includes('saveBuiltInBackground') && main.includes("action === 'builtin-save'")],
  ['built-in artwork is saved as local SVG in managed media folder', runtime.includes('scripture-builtin-') && runtime.includes('.svg') && runtime.includes('ChurchFlow built-in artwork')],
  ['managed local media accepts built-in SVG backgrounds', main.includes("'.svg'") && main.includes('localImageExtensions')],
