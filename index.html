@@ -542,18 +542,14 @@
     </div>
   </dialog>
   <dialog id="scriptureDisplayDialog" class="scripture-display-dialog" aria-labelledby="scriptureDisplayTitle">
-  <div class="dialog-head"><div><h2 id="scriptureDisplayTitle">Scripture Display</h2><p class="muted">Choose Bible versions, move verse by verse, and compare up to three editions. No Bible files or API keys required.</p></div><button id="closeScriptureDisplay" class="icon-btn" type="button" aria-label="Close Scripture Display">×</button></div>
+  <div class="dialog-head"><div><h2 id="scriptureDisplayTitle">Scripture Display</h2><p class="muted">Choose one Bible version, move verse by verse, and add passages to your service. No Bible files or API keys required.</p></div><button id="closeScriptureDisplay" class="icon-btn" type="button" aria-label="Close Scripture Display">×</button></div>
   <section class="scripture-online-library">
     <label class="compact-label">Primary Bible version<input id="scriptureVersionSearch1" class="scripture-version-search" type="search" placeholder="Search versions, abbreviations or languages…" autocomplete="off" aria-label="Search primary Bible versions"><select id="scriptureOnlineTranslation"><option value="">Loading Bible versions…</option></select></label>
     <div class="scripture-reference-search">
       <label class="compact-label" for="scriptureOnlineQuery">Bible reference or keyword<input id="scriptureOnlineQuery" type="text" placeholder="e.g. John 3:16" autocomplete="off"></label>
       <button id="scriptureOnlineSearch" class="btn btn-primary" type="button" disabled>Load Scripture</button>
     </div>
-    <div class="scripture-compare-controls">
-      <label class="compact-label">Versions shown<select id="scriptureCompareCount"><option value="1">1 version</option><option value="2">2 versions</option><option value="3">3 versions</option></select></label>
-      <label class="compact-label scripture-compare-select" id="scriptureCompareSlot2" hidden>Second Bible version<input id="scriptureVersionSearch2" class="scripture-version-search" type="search" placeholder="Search versions…" autocomplete="off" aria-label="Search second Bible versions"><select id="scriptureCompareVersion2"><option value="">Choose a second version</option></select></label>
-      <label class="compact-label scripture-compare-select" id="scriptureCompareSlot3" hidden>Third Bible version<input id="scriptureVersionSearch3" class="scripture-version-search" type="search" placeholder="Search versions…" autocomplete="off" aria-label="Search third Bible versions"><select id="scriptureCompareVersion3"><option value="">Choose a third version</option></select></label>
-    </div>
+    <p class="muted scripture-single-version-note">One Bible version is shown at a time. Choose the translation above to switch editions.</p>
     <div class="scripture-verse-controls">
       <button id="scripturePreviousVerse" class="btn btn-subtle" type="button" disabled>← Previous verse</button>
       <strong id="scriptureCurrentReference" aria-live="polite">No verse selected</strong>
@@ -566,26 +562,8 @@
   </section>
   <section class="scripture-background-library" aria-labelledby="scriptureBackgroundTitle">
     <div class="scripture-background-heading"><div><h3 id="scriptureBackgroundTitle">Background studio</h3><p class="muted">Choose reverent, church-appropriate backgrounds: open Bibles, peaceful nature, mountains, skies, water, worship spaces, creation and biblical scenes. Preview licensed images or motion backgrounds and apply them without leaving ChurchFlow.</p></div></div>
-    <div class="scripture-background-search">
-      <label class="compact-label" for="scriptureBackgroundQuery">Search backgrounds<input id="scriptureBackgroundQuery" type="search" placeholder="Search open Bibles, peaceful nature, worship, light…" value="open Bible scripture warm light" autocomplete="off"></label>
-      <label class="compact-label" for="scriptureBackgroundKind">Media type<select id="scriptureBackgroundKind"><option value="all" selected>Images and videos</option><option value="image">Images only</option><option value="video">Videos only</option></select></label>
-      <button id="scriptureBackgroundSearch" class="btn btn-primary" type="button">Find backgrounds</button>
-    </div>
-    <div class="scripture-background-presets" role="group" aria-label="Church-appropriate Scripture and worship collections">
-      <span class="scripture-background-presets-label">Scripture &amp; worship collections</span>
-      <button type="button" class="scripture-background-preset is-active" data-scripture-background-query="open Bible scripture book warm light">Open Bible</button>
-      <button type="button" class="scripture-background-preset" data-scripture-background-query="peaceful nature green landscape">Peaceful Nature</button>
-      <button type="button" class="scripture-background-preset" data-scripture-background-query="sunrise golden light clouds sky">Sunrise &amp; Light</button>
-      <button type="button" class="scripture-background-preset" data-scripture-background-query="mountains clouds scenic landscape">Mountains &amp; Sky</button>
-      <button type="button" class="scripture-background-preset" data-scripture-background-query="calm ocean lake water reflection">Water &amp; Stillness</button>
-      <button type="button" class="scripture-background-preset" data-scripture-background-query="church interior stained glass worship">Church &amp; Worship</button>
-      <button type="button" class="scripture-background-preset" data-scripture-background-query="Christian cross sunrise empty tomb">Cross &amp; Resurrection</button>
-      <button type="button" class="scripture-background-preset" data-scripture-background-query="biblical shepherd lamb peaceful landscape">Biblical Scenes</button>
-      <button type="button" class="scripture-background-preset" data-scripture-background-query="creation stars mountains nature">Creation</button>
-    </div>
-    <p id="scriptureBackgroundStatus" class="muted" role="status">Search the curated church-appropriate media catalogue. Results are filtered for suitable subjects and reuse licences; preview before applying.</p>
+    <p id="scriptureBackgroundStatus" class="muted" role="status">Preview one of the four built-in ChurchFlow backgrounds, then apply it to the selected Scripture item.</p>
     <div id="scriptureBackgroundResults" class="scripture-background-results" aria-live="polite"></div>
-    <p class="scripture-rights-note">ChurchFlow filters for public-domain and Creative Commons reuse licences and keeps the creator and licence attribution with the selected background. An internet connection is needed to search and download; downloaded backgrounds are stored locally for offline use.</p>
   </section>
   <div class="dialog-actions"><button id="cancelScriptureDisplay" class="btn btn-subtle" type="button">Close</button></div>
 </dialog>
