@@ -4,6 +4,8 @@
   const actionSelect = $('proAiAction'), contextInput = $('proAiContext'), runButton = $('proAiRun'), copyButton = $('proAiCopy');
   const resultNode = $('proAiResult'), statusNode = $('proAiStatus'), studio = $('proAiTools'), undoButton = $('proAiUndo');
   const speakButton = $('proAiSpeak'), stopSpeakingButton = $('proAiStopSpeaking');
+  const voiceConsent = $('proAiVoiceConsent'), voiceStartButton = $('proAiVoiceStart'), voiceStopButton = $('proAiVoiceStop'), voiceStatus = $('proAiVoiceStatus');
+  let voiceRecorder = null, voiceStream = null, voiceChunks = [], voiceStopTimer = null;
   const runtimeSelect = $('proAiRuntime'), modelSelect = $('proAiModel'), refreshModelsButton = $('proAiRefreshModels'), runtimeStatus = $('proAiRuntimeStatus');
   const cards = [...document.querySelectorAll('[data-ai-action]')];
   if (!desktop?.proAiRun || !actionSelect || !contextInput || !runButton || !resultNode || !statusNode) return;
@@ -66,6 +68,7 @@
     runButton.disabled = !allowed || busy || contextInput.value.trim().length < 8 || (runtimeSelect?.value === 'local' && (!modelSelect || !modelSelect.value));
     if (copyButton) copyButton.disabled = !resultNode.textContent.trim();
     if (speakButton) speakButton.disabled = !resultNode.textContent.trim() || !window.speechSynthesis || !window.SpeechSynthesisUtterance;
+    updateVoiceControls();
     const label = runButton.querySelector('span:nth-child(2)');
     if (label) label.textContent = actionSelect.value === 'operator' ? 'Ask ChurchFlow AI Operator' : 'Generate with ChurchFlow AI';
   }
@@ -111,7 +114,108 @@
     update();
   });
   contextInput.addEventListener('input', update);
-  runtimeSelect?.addEventListener('change', () => { refreshLocalModels(); update(); });
+  function updateVoiceControls() {
+    if (!voiceStartButton || !voiceStopButton) return;
+    const recording = voiceRecorder?.state === 'recording';
+    const online = runtimeSelect?.value === 'cloud';
+    voiceStartButton.disabled = recording || !online || !voiceConsent?.checked || !allowed;
+    voiceStopButton.disabled = !recording;
+    if (!recording && voiceStatus && !online) voiceStatus.textContent = 'Offline mode selected. Microphone speech recognition will be available when a local speech model is integrated.';
+  }
+  function releaseVoiceStream() {
+    if (voiceStopTimer) clearTimeout(voiceStopTimer);
+    voiceStopTimer = null;
+    voiceStream?.getTracks().forEach((track) => track.stop());
+    voiceStream = null;
+    voiceRecorder = null;
+    if (runtimeSelect) runtimeSelect.disabled = false;
+    updateVoiceControls();
+  }
+  async function startVoiceRequest() {
+    if (runtimeSelect?.value !== 'cloud') {
+      if (voiceStatus) voiceStatus.textContent = 'Select online compatibility mode to use its explicitly consented external transcription service. Offline microphone recognition is not available yet.';
+      return;
+    }
+    if (!voiceConsent?.checked) {
+      if (voiceStatus) voiceStatus.textContent = 'Consent is required before microphone access.';
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      if (voiceStatus) voiceStatus.textContent = 'This computer does not provide a supported microphone recording interface.';
+      return;
+    }
+    try {
+      voiceStartButton.disabled = true;
+      if (voiceStatus) voiceStatus.textContent = 'Requesting microphone permission…';
+      voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg']
+        .find((type) => MediaRecorder.isTypeSupported(type));
+      voiceRecorder = preferred ? new MediaRecorder(voiceStream, { mimeType: preferred }) : new MediaRecorder(voiceStream);
+      voiceChunks = [];
+      const recorder = voiceRecorder;
+      recorder.addEventListener('dataavailable', (event) => { if (event.data?.size) voiceChunks.push(event.data); });
+      recorder.addEventListener('error', () => {
+        releaseVoiceStream();
+        if (voiceStatus) voiceStatus.textContent = 'Microphone recording failed. No transcription was submitted.';
+      });
+      recorder.addEventListener('stop', async () => {
+        const chunks = voiceChunks;
+        voiceChunks = [];
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+        releaseVoiceStream();
+        if (!blob.size) {
+          if (voiceStatus) voiceStatus.textContent = 'No speech audio was captured.';
+          return;
+        }
+        if (blob.size > 4 * 1024 * 1024) {
+          if (voiceStatus) voiceStatus.textContent = 'Recording exceeded the 4 MB limit. Try a shorter voice request.';
+          return;
+        }
+        try {
+          if (voiceStatus) voiceStatus.textContent = 'Sending the recording for transcription…';
+          const mimeType = String(blob.type || 'audio/webm').split(';')[0].toLowerCase();
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          const response = await desktop.proAiTranscribeAudio(bytes, mimeType);
+          const transcript = String(response?.text || '').trim();
+          if (!transcript) throw new Error('The transcription service returned no words.');
+          contextInput.value = (contextInput.value.trim() ? contextInput.value.trim() + '\n' : '') + transcript;
+          contextInput.value = contextInput.value.slice(0, 12000);
+          contextInput.dispatchEvent(new Event('input', { bubbles: true }));
+          if (voiceStatus) voiceStatus.textContent = 'Transcript ready. Review it, then submit your request to ChurchFlow AI.';
+          status('Voice request transcribed. Review the text before sending it to AI.');
+        } catch (error) {
+          if (voiceStatus) voiceStatus.textContent = error.message || 'Could not transcribe the voice request.';
+        }
+      }, { once: true });
+      if (runtimeSelect) runtimeSelect.disabled = true;
+      recorder.start(500);
+      updateVoiceControls();
+      if (voiceStatus) voiceStatus.textContent = 'Recording for up to 15 seconds. Select Stop and transcribe when finished.';
+      voiceStopTimer = setTimeout(() => {
+        if (voiceRecorder?.state === 'recording') voiceRecorder.stop();
+      }, 15000);
+    } catch (error) {
+      releaseVoiceStream();
+      if (voiceStatus) voiceStatus.textContent = error.message || 'Microphone permission was not granted.';
+    }
+  }
+  function stopVoiceRequest() {
+    if (voiceStopTimer) clearTimeout(voiceStopTimer);
+    voiceStopTimer = null;
+    if (voiceRecorder?.state === 'recording') voiceRecorder.stop();
+  }
+  voiceConsent?.addEventListener('change', updateVoiceControls);
+  voiceStartButton?.addEventListener('click', startVoiceRequest);
+  voiceStopButton?.addEventListener('click', stopVoiceRequest);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && voiceRecorder?.state === 'recording') stopVoiceRequest();
+  });
+  window.addEventListener('beforeunload', () => {
+    if (voiceRecorder?.state === 'recording') voiceRecorder.stop();
+    voiceStream?.getTracks().forEach((track) => track.stop());
+  });
+
+    runtimeSelect?.addEventListener('change', () => { refreshLocalModels(); update(); });
   modelSelect?.addEventListener('change', update);
   refreshModelsButton?.addEventListener('click', refreshLocalModels);
   runButton.addEventListener('click', async () => {
