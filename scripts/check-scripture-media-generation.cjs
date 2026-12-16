@@ -15,6 +15,7 @@ const checks = [
  ['local workflow generates an SDXL image with bounded dimensions', runtime.includes('CheckpointLoaderSimple') && runtime.includes('EmptyLatentImage') && runtime.includes('width: 1344, height: 768') && runtime.includes('MAX_IMAGE_BYTES') && runtime.includes('previewDataUrl')],
  ['generated image bytes are validated as PNG before saving', runtime.includes('0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a') && runtime.includes('not a valid PNG image')],
  ['no paid cloud providers or billing dependencies remain in runtime', !/aiplatform\.googleapis|api\.openai\.com|veo-|service.account|CHURCHFLOW_VEO/i.test(runtime)],
+ ['obsolete paid cloud Scripture generator and quota migration are removed', !fs.existsSync(path.join(root, 'supabase/functions/scripture-media/index.ts')) && !fs.existsSync(path.join(root, 'supabase/migrations/20261216000100_scripture_ai_media.sql'))],
  ['local engine cannot be redirected to a remote host', runtime.includes("if (url.origin !== BASE)") && runtime.includes("redirect: 'error'")],
  ['prompts are bounded and screened', runtime.includes('prompt.length < 8 || prompt.length > 1200') && runtime.includes('safePrompt')],
  ['Pro Scripture entitlement remains enforced', main.includes("await requireProAiAccess('scripture-assistant')") && main.includes('scriptureMediaRuntime.generateImage')],
