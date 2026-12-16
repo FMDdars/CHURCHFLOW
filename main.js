@@ -1412,7 +1412,7 @@ async function requestProUpdateManifest() {
     }
     const partUrl = new URL(part.url);
     if (partUrl.protocol !== 'https:' || partUrl.origin !== expectedOrigin ||
-        !partUrl.pathname.includes('/storage/v1/object/sign/pro-downloads/')) {
+        !partUrl.pathname.startsWith('/storage/v1/object/sign/pro-downloads/')) {
       throw new Error('The Pro update service returned an untrusted download location.');
     }
     return sum + part.size;
@@ -1448,7 +1448,7 @@ async function downloadProUpdate() {
   try {
     for (let index = 0; index < manifest.parts.length; index += 1) {
       const part = manifest.parts[index];
-      const response = await fetch(part.url, { signal: AbortSignal.timeout(120000) });
+      const response = await fetch(part.url, { signal: AbortSignal.timeout(120000), redirect: 'error' });
       if (!response.ok) throw new Error('A Pro update download part could not be retrieved (HTTP ' + response.status + ').');
       const bytes = Buffer.from(await response.arrayBuffer());
       if (bytes.length !== part.size || crypto.createHash('sha256').update(bytes).digest('hex') !== part.sha256) {
@@ -2616,7 +2616,7 @@ app.whenReady().then(() => {
     resumeCloudRemoteHost().catch((error) => console.warn('Could not resume cloud controller host:', error.message));
   });
   if (app.isPackaged) {
-    setTimeout(() => checkForUpdatesWithRetry().catch((error) => publishUpdateState('error', { message: error.message })), 5000);
+    setTimeout(() => (isProDesktopEdition() ? checkForProUpdates() : checkForUpdatesWithRetry()).catch((error) => publishUpdateState('error', { message: error.message })), 5000);
   }
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
