@@ -680,6 +680,7 @@
     const text = String(textOverride || speechResponseText).trim();
     if (!text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
       status('Spoken responses are unavailable on this computer.', true);
+      if (voiceCallActive && voiceSessionConsent) scheduleVoiceResume(900);
       return;
     }
     const availableVoices = window.speechSynthesis.getVoices();
