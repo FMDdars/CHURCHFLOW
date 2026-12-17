@@ -37,8 +37,7 @@ const checks = [
  ['managed local media accepts built-in SVG backgrounds', main.includes("'.svg'") && main.includes('localImageExtensions')],
  ['AI advanced settings, voice and privacy are collapsed by default', html.includes('class="pro-ai-advanced"') && html.includes('pro-ai-voice-advanced') && html.includes('pro-ai-privacy-details')],
  ['AI dock is compact and resizable', styles.includes('.churchflow-ai-dock-panel{width:min(430px') && styles.includes('resize:both') && styles.includes('height:min(70vh')],
- ['operator workspace uses a compact multi-panel console at desktop widths', styles.includes('BibleShow-inspired operator console') && styles.includes('grid-template-columns: minmax(225px,.76fr) minmax(500px,1.62fr) minmax(355px,1fr)')],
- ['central slide monitor is enlarged and framed for live presentation', styles.includes('.center-bottom .slide-preview {') && styles.includes('min-height: 330px') && styles.includes('border: 2px solid #4e83b8')],
+ ['original ChurchFlow workspace styling is preserved without the BibleShow-inspired console override', !styles.includes('BibleShow-inspired operator console') && !styles.includes('grid-template-columns: minmax(225px,.76fr) minmax(500px,1.62fr) minmax(355px,1fr)')],
 ];
 const failed = checks.filter(([, ok]) => !ok);
 if (failed.length) { for (const [name] of failed) console.error('FAIL:', name); process.exitCode = 1; }
