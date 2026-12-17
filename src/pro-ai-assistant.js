@@ -382,6 +382,10 @@
     try {
       const transcriptionAccess = await desktop.checkProFeatureAccess('ai-live-captions');
       if (transcriptionAccess?.allowed !== true) throw new Error('Your current Pro entitlement does not include microphone transcription.');
+      if (!voiceCallActive || !voiceConsent?.checked || !dataConsent?.checked) {
+        if (voiceStatus) voiceStatus.textContent = 'Voice session or consent ended before microphone access. No recording was started.';
+        return;
+      }
     } catch (error) {
       if (voiceStatus) voiceStatus.textContent = error.message || 'Could not verify microphone transcription access.';
       return;
