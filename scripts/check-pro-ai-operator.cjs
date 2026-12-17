@@ -17,7 +17,7 @@ assert.match(app, /availableActions: capabilities/);
 assert.match(app, /async execute\(actions\)/);
 assert.match(app, /action\.tool === 'check_for_updates'/);
 assert.match(app, /action\.tool === 'get_app_status'/);
-for (const tool of ['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide', 'media_playback', 'end_presentation', 'obs_start_stream', 'obs_stop_stream', 'obs_set_scene']) {
+for (const tool of ['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide', 'media_playback', 'activate_control', 'set_control_value', 'end_presentation', 'obs_start_stream', 'obs_stop_stream', 'obs_set_scene']) {
   assert.ok(app.includes("tool: '" + tool + "'"), tool + ' must be exposed in the app capability registry');
   assert.ok(server.includes('"' + tool + '"'), tool + ' must be allowlisted and validated by the server');
   assert.ok(localRuntime.includes("'" + tool + "'"), tool + ' must be included in the local schema');
@@ -30,6 +30,10 @@ assert.match(app, /window\.confirm\('Start the configured OBS stream now/);
 assert.match(app, /window\.confirm\('Stop the active OBS stream now/);
 assert.match(app, /window\.churchflowDesktop\?\.obsStreamStart/);
 assert.match(app, /window\.churchflowDesktop\?\.obsStreamStop/);
+assert.match(app, /control\.click\(\)/);
+assert.match(app, /field\.dispatchEvent\(new Event\('input'/);
+assert.match(app, /availableControls:/);
+assert.match(app, /availableFields:/);
 assert.match(server, /hasLiveAction && plan\.actions\.length !== 1/);
 assert.match(app, /await searchOnline\(query\)/);
 assert.match(app, /lyricFragmentSearch/);
