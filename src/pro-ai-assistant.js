@@ -234,6 +234,12 @@
     update();
   });
   contextInput.addEventListener('input', update);
+  contextInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      if (contextInput.value.trim().split(/\\s+/).filter(Boolean).length >= 2 && dataConsent?.checked && !runButton.disabled) runButton.click();
+    }
+  });
 
   function renderAttachments() {
     if (!attachmentList) return;
@@ -307,7 +313,7 @@
   function updateVoiceControls() {
     if (!voiceStartButton || !voiceStopButton) return;
     const recording = voiceRequestPending || voiceRecorder?.state === 'recording';
-    voiceStartButton.disabled = recording || !voiceConsent?.checked || !allowed;
+    voiceStartButton.disabled = recording || !voiceConsent?.checked || !dataConsent?.checked || !allowed;
     voiceStopButton.disabled = !recording;
     if (!recording && voiceStatus) voiceStatus.textContent = 'Voice chat sends microphone audio to the external transcription provider after consent; the selected AI runtime processes the resulting text. Offline speech recognition is not available yet.';
   }
@@ -500,7 +506,8 @@
       status('Spoken responses are unavailable on this computer.', true);
       return;
     }
-    const localVoice = window.speechSynthesis.getVoices().find((voice) => voice.localService === true);
+    const localVoices = window.speechSynthesis.getVoices().filter((voice) => voice.localService === true);
+    const localVoice = localVoices.find((voice) => /natural|neural|aria|guy|jenny|mark/i.test(voice.name)) || localVoices[0];
     if (!localVoice) {
       status('No locally installed speech voice is available. Install a Windows speech voice to use offline spoken replies.', true);
       return;
@@ -509,6 +516,8 @@
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = localVoice;
     utterance.lang = localVoice.lang || 'en-US';
+    utterance.rate = 1.04;
+    utterance.pitch = 0.82;
     utterance.onstart = () => {
       if (stopSpeakingButton) stopSpeakingButton.disabled = false;
       status('Speaking with the locally installed voice. Audio is not sent to an online speech service.');
