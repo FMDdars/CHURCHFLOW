@@ -3181,6 +3181,7 @@ themeToggle?.addEventListener('click', () => {
     { tool: 'next_slide', category: 'live-output', description: 'Advance the live presentation by one slide.', confirmation: false },
     { tool: 'previous_slide', category: 'live-output', description: 'Return the live presentation by one slide.', confirmation: false },
     { tool: 'media_playback', category: 'live-media', description: 'Play, pause, restart, mute, unmute, loop or adjust volume for the currently live video.', confirmation: false },
+    { tool: 'inspect_controls', category: 'app-controls', description: 'Find currently visible ChurchFlow buttons and non-sensitive fields by their displayed labels or IDs.', confirmation: false },
     { tool: 'activate_control', category: 'app-controls', description: 'Activate a currently visible ChurchFlow app button by its exact ID; always asks for confirmation.', confirmation: true },
     { tool: 'set_control_value', category: 'app-controls', description: 'Fill a visible, non-sensitive ChurchFlow text, number, select, checkbox or textarea field by exact ID without submitting it.', confirmation: false },
     { tool: 'end_presentation', category: 'live-output', description: 'End the current presentation and return the audience output to its ready state.', confirmation: true },
@@ -3262,8 +3263,8 @@ themeToggle?.addEventListener('click', () => {
         if (entry?.tool === 'next_slide') return 'Advance the live presentation by one slide.';
         if (entry?.tool === 'previous_slide') return 'Return the live presentation by one slide.';
         if (entry?.tool === 'media_playback') return 'Control the live video: ' + String(entry.operation || 'unspecified') + (entry.volume !== undefined ? ' · volume ' + entry.volume : '') + '.';
-        if (entry?.tool === 'activate_control') return 'Activate ChurchFlow button ' + String(entry.controlId || 'unspecified') + ' (confirmation required).';
-        if (entry?.tool === 'set_control_value') return 'Set ChurchFlow field ' + String(entry.fieldId || 'unspecified') + ' to the supplied value (does not submit the form).';
+        if (entry?.tool === 'inspect_controls') return 'Find visible ChurchFlow controls matching "' + String(entry.query || '').slice(0, 100) + '".';
+        if (entry?.tool === 'activate_control') return 'Activate ChurchFlow button ' + String(entry.controlId || 'unspecified') + ' (confirmation required).';        if (entry?.tool === 'set_control_value') return 'Set ChurchFlow field ' + String(entry.fieldId || 'unspecified') + ' to the supplied value (does not submit the form).';
         if (entry?.tool === 'end_presentation') return 'End the current presentation and return the audience output to its ready state (confirmation required).';
         if (entry?.tool === 'obs_start_stream') return 'Start the configured OBS stream (confirmation required).';
         if (entry?.tool === 'obs_stop_stream') return 'Stop the active OBS stream (confirmation required).';
@@ -3428,6 +3429,13 @@ themeToggle?.addEventListener('click', () => {
             if (!liveItem || liveBlank || liveCleared) throw new Error('Go Live with a presentation item before navigating live slides.');
             await moveLiveSlide(action.tool === 'next_slide' ? 1 : -1);
             results.push(action.tool === 'next_slide' ? 'Advanced the live presentation by one slide.' : 'Moved the live presentation back by one slide.');
+          } else if (action.tool === 'inspect_controls') {
+            const query = String(action.query || '').trim().toLocaleLowerCase();
+            if (query.length < 2 || query.length > 100) throw new Error('Enter at least two characters to search visible ChurchFlow controls.');
+            const controls = Array.from(document.querySelectorAll('button[id], input[type="button"][id], input[type="submit"][id]')).filter((element) => !element.disabled && element.getClientRects().length > 0).map((element) => ({ id: element.id, kind: 'button', label: String(element.getAttribute('aria-label') || element.innerText || element.textContent || element.value || element.id).trim().replace(/\\s+/g, ' ').slice(0, 100) }));
+            const fields = Array.from(document.querySelectorAll('input[id], select[id], textarea[id]')).filter((element) => { const type = String(element.type || '').toLowerCase(); return !element.disabled && !element.readOnly && element.getClientRects().length > 0 && !['password', 'file', 'hidden', 'email'].includes(type) && !/(password|secret|token|credential|api.?key|stream.?key|email|account|payment|billing)/i.test(element.id); }).map((element) => ({ id: element.id, kind: 'field', label: String(element.labels?.[0]?.textContent || element.getAttribute('aria-label') || element.placeholder || element.id).trim().replace(/\\s+/g, ' ').slice(0, 80), value: element.type === 'checkbox' || element.type === 'radio' ? Boolean(element.checked) : String(element.value || '').slice(0, 100) }));
+            const matches = [...controls, ...fields].filter((entry) => (entry.id + ' ' + entry.label).toLocaleLowerCase().includes(query)).slice(0, 20);
+            results.push(matches.length ? 'Matching visible ChurchFlow controls: ' + matches.map((entry) => entry.kind + ' ID=' + entry.id + ' label=' + entry.label + (entry.kind === 'field' ? ' value=' + entry.value : '')).join('; ') : 'No visible ChurchFlow controls matched "' + query + '". Open the relevant app panel or dialog and search again.');
           } else if (action.tool === 'activate_control') {
             const controlId = String(action.controlId || '').trim();
             if (!controlId || controlId.length > 100) throw new Error('Choose an exact visible ChurchFlow button ID from the available controls.');
