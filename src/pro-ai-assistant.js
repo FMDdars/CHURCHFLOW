@@ -405,6 +405,7 @@
     updateVoiceControls();
   }
   async function startVoiceRequest() {
+    if (voiceRequestPending || voiceRecorder?.state === 'recording' || busy) return;
     if (!voiceCallActive) {
       if (voiceStatus) voiceStatus.textContent = 'Start a voice session before turning on the microphone.';
       return;
@@ -417,25 +418,32 @@
       if (voiceStatus) voiceStatus.textContent = 'Start a new voice session and accept its one-time consent before microphone access.';
       return;
     }
+    voiceRequestPending = true;
+    updateVoiceControls();
     try {
       const transcriptionAccess = await desktop.checkProFeatureAccess('ai-live-captions');
       if (transcriptionAccess?.allowed !== true) throw new Error('Your current Pro entitlement does not include microphone transcription.');
       if (!voiceCallActive || !voiceSessionConsent) {
+        voiceRequestPending = false;
+        updateVoiceControls();
         if (voiceStatus) voiceStatus.textContent = 'Voice session or consent ended before microphone access. No recording was started.';
         return;
       }
     } catch (error) {
+      voiceRequestPending = false;
+      updateVoiceControls();
       if (voiceStatus) voiceStatus.textContent = error.message || 'Could not verify microphone transcription access.';
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      voiceRequestPending = false;
+      updateVoiceControls();
       if (voiceStatus) voiceStatus.textContent = 'This computer does not provide a supported microphone recording interface.';
       return;
     }
     try {
       voiceStartButton.disabled = true;
       if (voiceStatus) voiceStatus.textContent = 'Requesting microphone permission…';
-      voiceRequestPending = true;
       updateVoiceControls();
       voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (!voiceRequestPending || document.hidden) {
@@ -655,6 +663,7 @@
         voiceChatAutoRun = false;
         if (voiceCallActive && voiceResponseSucceeded && resultNode.textContent.trim()) speakResponse();
         else if (!voiceCallActive) setVoiceStage('ended', 'Voice session ended', 'The microphone is off. No spoken reply will play after the session ends.');
+        else if (voiceCallActive && voiceSessionConsent) scheduleVoiceResume(1400);
         else setVoiceStage('error', 'ChurchFlow AI could not finish that turn', 'Review the response and status, then retry when ready.');
       }
     }
