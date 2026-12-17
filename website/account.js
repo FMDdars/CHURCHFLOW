@@ -720,9 +720,25 @@ document.getElementById("signOut").addEventListener("click", async () => {
 
 document.getElementById("downloadPro").addEventListener("click", async () => {
   const button = document.getElementById("downloadPro");
+  // Open the native save dialog while the click still has user activation.
+  // This avoids a synthetic download click after long installer fetches.
+  let saveFilePromise = null;
+  if (typeof window.showSaveFilePicker === "function") {
+    try {
+      saveFilePromise = window.showSaveFilePicker({
+        suggestedName: "ChurchFlow-Pro-Setup.exe",
+        types: [{ description: "ChurchFlow Pro Windows installer", accept: { "application/vnd.microsoft.portable-executable": [".exe"] } }],
+      });
+    } catch (error) {
+      saveFilePromise = Promise.reject(error);
+    }
+  }
+
   button.disabled = true;
   button.textContent = "Preparing download…";
+  let writable = null;
   try {
+    const fileHandle = saveFilePromise ? await saveFilePromise : null;
     const { data, error } = await supabase.functions.invoke("request-download", { body: {} });
     if (error || !Array.isArray(data?.parts) || !data.parts.length || data.parts.length > 16 ||
         typeof data.fileName !== "string" || !/^ChurchFlow-Pro-Setup-0\.9\.\d+-x64\.exe$/.test(data.fileName) ||
@@ -730,35 +746,61 @@ document.getElementById("downloadPro").addEventListener("click", async () => {
         !data.parts.every((part) => part && typeof part.url === "string" && /^https:\/\//i.test(part.url) &&
           /^[a-f0-9]{64}$/.test(part.sha256) && Number.isSafeInteger(part.size) && part.size > 0 && part.size <= 33554432) ||
         data.parts.reduce((total, part) => total + part.size, 0) !== data.totalBytes) {
-      throw new Error(data?.error || error?.message || "Your download could not be prepared.");
+      throw new Error(await getFunctionErrorMessage(error, data, "Your download could not be prepared."));
     }
-    const chunks = [];
-    for (let index = 0; index < data.parts.length; index += 1) {
-      const part = data.parts[index];
-      button.textContent = `Downloading and verifying part ${index + 1} of ${data.parts.length}…`;
-      const bytes = await fetchVerifiedDownloadPart(part, {
-        onRetry: (attempt) => {
-          button.textContent = `Retrying part ${index + 1} (attempt ${attempt} of 3)…`;
-        },
-      });
-      chunks.push(new Uint8Array(bytes));
+
+    if (fileHandle) {
+      writable = await fileHandle.createWritable();
+      for (let index = 0; index < data.parts.length; index += 1) {
+        const part = data.parts[index];
+        button.textContent = `Downloading and verifying part ${index + 1} of ${data.parts.length}…`;
+        const bytes = await fetchVerifiedDownloadPart(part, {
+          onRetry: (attempt) => {
+            button.textContent = `Retrying part ${index + 1} (attempt ${attempt} of 3)…`;
+          },
+        });
+        await writable.write(bytes);
+      }
+      button.textContent = "Finishing installer…";
+      await writable.close();
+      writable = null;
+      showNotice("Your ChurchFlow Pro installer has been saved and verified.", "success");
+    } else {
+      // Compatibility fallback for browsers without the File System Access API.
+      const chunks = [];
+      for (let index = 0; index < data.parts.length; index += 1) {
+        const part = data.parts[index];
+        button.textContent = `Downloading and verifying part ${index + 1} of ${data.parts.length}…`;
+        const bytes = await fetchVerifiedDownloadPart(part, {
+          onRetry: (attempt) => {
+            button.textContent = `Retrying part ${index + 1} (attempt ${attempt} of 3)…`;
+          },
+        });
+        chunks.push(new Uint8Array(bytes));
+      }
+      button.textContent = "Preparing installer…";
+      const installer = new Blob(chunks, { type: "application/octet-stream" });
+      if (installer.size !== data.totalBytes) {
+        throw new Error("The downloaded installer failed its size check. Please retry the download.");
+      }
+      const objectUrl = URL.createObjectURL(installer);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = data.fileName;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      showNotice("Your ChurchFlow Pro installer download has started.", "success");
     }
-    button.textContent = "Preparing installer…";
-    const installer = new Blob(chunks, { type: "application/octet-stream" });
-    if (data.totalBytes && installer.size !== data.totalBytes) {
-      throw new Error("The downloaded installer failed its size check. Please retry the download.");
-    }
-    const objectUrl = URL.createObjectURL(installer);
-    const link = document.createElement("a");
-    link.href = objectUrl;
-    link.download = data.fileName;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
-    showNotice("Your ChurchFlow Pro installer download has started.", "success");
   } catch (error) {
-    showNotice(error.message || "Your download could not be completed.", "error");
+    if (writable) {
+      try { await writable.abort(); } catch { /* discard a partial installer if possible */ }
+    }
+    const message = error?.name === "AbortError"
+      ? "Download cancelled. No installer was saved."
+      : error.message || "Your download could not be completed.";
+    showNotice(message, "error");
   } finally {
     button.textContent = "Download Pro ↓";
     renderEntitlement();
