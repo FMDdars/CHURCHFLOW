@@ -17,7 +17,7 @@ assert.match(app, /availableActions: capabilities/);
 assert.match(app, /async execute\(actions\)/);
 assert.match(app, /action\.tool === 'check_for_updates'/);
 assert.match(app, /action\.tool === 'get_app_status'/);
-for (const tool of ['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide', 'end_presentation', 'obs_start_stream', 'obs_stop_stream', 'obs_set_scene']) {
+for (const tool of ['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide', 'media_playback', 'end_presentation', 'obs_start_stream', 'obs_stop_stream', 'obs_set_scene']) {
   assert.ok(app.includes("tool: '" + tool + "'"), tool + ' must be exposed in the app capability registry');
   assert.ok(server.includes('"' + tool + '"'), tool + ' must be allowlisted and validated by the server');
   assert.ok(localRuntime.includes("'" + tool + "'"), tool + ' must be included in the local schema');
