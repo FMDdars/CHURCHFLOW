@@ -26,7 +26,7 @@ const checks = [
   ['late transcription responses from stopped sessions are ignored', /await desktop\.proAiTranscribeAudio[\s\S]*?if \(entry\.sessionId !== sessionId\) continue;/],
   ['stale transcription errors do not overwrite the current session status', /if \(entry\.sessionId === sessionId\) status\(error\.message/],
   ['AI assistant requires explicit per-request consent for local and online processing', /dataConsent\?\.checked[\s\S]*?Enable AI data permission before sending a request[\s\S]*?return;/],
-  ['missing inline AI permission prevents the provider request', /if \(!dataConsent\?\.checked\)[\s\S]*?return;[\s\S]*?desktop\.proAiRun/],
+  ['AI assistant missing inline permission prevents the provider request', /if \(!dataConsent\?\.checked\)[\s\S]*?return;[\s\S]*?desktop\.proAiRun/],
   ['cancelled permission resolution releases the busy UI lock', /if \(activeSession !== sessionId\)[\s\S]*?busy = false;[\s\S]*?controls\(\);[\s\S]*?return;/],
   ['cancelled permission rejection releases the busy UI lock', /busy = false;[\s\S]*?if \(activeSession === sessionId\)[\s\S]*?else \{[\s\S]*?Microphone permission request cancelled/],
   ['cancelling pending permission clears one-session consent', /if \(!recorder\) consent\.checked = false;/]
