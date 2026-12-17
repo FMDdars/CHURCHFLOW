@@ -3226,6 +3226,8 @@ themeToggle?.addEventListener('click', () => {
         if (entry?.tool === 'delete_library_item') return 'Delete library item "' + String(entry.query || 'unspecified item').slice(0, 80) + '" (confirmation required).';
         if (entry?.tool === 'navigate_library') return 'Open the ' + String(entry.tab || 'songs') + ' library tab.';
         if (entry?.tool === 'search_online_lyrics') return 'Search online song and hymn catalogues for: "' + String(entry.query || '').slice(0, 100) + '".';
+        if (entry?.tool === 'check_for_updates') return 'Check the official ChurchFlow update service.';
+        if (entry?.tool === 'get_app_status') return 'Inspect non-sensitive ChurchFlow version and runtime status.';
         if (entry?.tool === 'select_item' || entry?.tool === 'add_to_service' || entry?.tool === 'remove_from_service') {
           return labels[entry.tool] + ': "' + String(entry.query || 'unspecified item').slice(0, 100) + '"';
         }
