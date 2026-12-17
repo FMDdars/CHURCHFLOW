@@ -12,6 +12,9 @@
   const fileInput = $('proAiFiles'), attachmentList = $('proAiAttachments');
   const attachedDocuments = [];
   let voiceChatAutoRun = false;
+  let voiceSessionConsent = false;
+  let speechResponseText = '';
+  let pendingPrompt = '';
   const MAX_ATTACHMENT_CHARS = 8000;
   if (!desktop?.proAiRun || !actionSelect || !contextInput || !runButton || !resultNode || !statusNode) return;
 
@@ -71,7 +74,7 @@
   const syncCards = () => cards.forEach((card) => { const active = card.dataset.aiAction === actionSelect.value; card.classList.toggle('is-selected', active); card.setAttribute('aria-pressed', String(active)); });
   cards.forEach((card) => card.addEventListener('click', () => { actionSelect.value = card.dataset.aiAction; actionSelect.dispatchEvent(new Event('change', { bubbles: true })); }));
   function update() {
-    runButton.disabled = !allowed || busy || modelInstallBusy || !dataConsent?.checked || contextInput.value.trim().split(/\s+/).filter(Boolean).length < 2;
+    runButton.disabled = !allowed || busy || modelInstallBusy || (!dataConsent?.checked && !voiceSessionConsent) || contextInput.value.trim().split(/\s+/).filter(Boolean).length < 2;
     refreshModelManager();
     if (copyButton) copyButton.disabled = !resultNode.textContent.trim();
     if (speakButton) speakButton.disabled = !resultNode.textContent.trim() || !window.speechSynthesis || !window.SpeechSynthesisUtterance;
@@ -330,7 +333,9 @@
     const recording = voiceRequestPending || voiceRecorder?.state === 'recording';
     if (voiceCallStart) voiceCallStart.hidden = voiceCallActive;
     if (voiceCallEnd) voiceCallEnd.hidden = !voiceCallActive;
-    voiceStartButton.disabled = !voiceCallActive || recording || !voiceConsent?.checked || !dataConsent?.checked || !allowed;
+    voiceStartButton.disabled = !voiceCallActive || recording || !voiceSessionConsent || !allowed;
+    if (voiceConsent) voiceConsent.disabled = voiceCallActive;
+    if (dataConsent) dataConsent.disabled = voiceCallActive;
     voiceStopButton.disabled = !recording;
   }
   voiceCallStart?.addEventListener('click', async () => {
@@ -353,6 +358,7 @@
       const permissionStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       permissionStream.getTracks().forEach((track) => track.stop());
       voiceCallActive = true;
+      voiceSessionConsent = true;
       setVoiceStage('ready', 'You are connected to ChurchFlow AI', 'Hands-free voice is active. Speak naturally; ChurchFlow will detect when you finish and answer aloud.');
       if (voiceStatus) voiceStatus.textContent = 'Connected. Listening will start automatically; no per-turn button is needed.';
       updateVoiceControls();
@@ -378,8 +384,9 @@
       voiceCancelled = false;
       releaseVoiceStream();
     }
-    if (voiceConsent) voiceConsent.checked = false;
-    if (dataConsent) dataConsent.checked = false;
+    voiceSessionConsent = false;
+    if (voiceConsent) { voiceConsent.checked = false; voiceConsent.disabled = false; }
+    if (dataConsent) { dataConsent.checked = false; dataConsent.disabled = false; }
     setVoiceStage('ended', 'Voice session ended', 'Your microphone is off. Start a new session whenever you are ready.');
     if (voiceStatus) voiceStatus.textContent = 'Voice session ended. No microphone is active.';
     updateVoiceControls();
@@ -406,14 +413,14 @@
       if (voiceStatus) voiceStatus.textContent = 'An active ChurchFlow Pro entitlement and device session are required for online transcription.';
       return;
     }
-    if (!voiceConsent?.checked) {
-      if (voiceStatus) voiceStatus.textContent = 'Consent is required before microphone access.';
+    if (!voiceSessionConsent) {
+      if (voiceStatus) voiceStatus.textContent = 'Start a new voice session and accept its one-time consent before microphone access.';
       return;
     }
     try {
       const transcriptionAccess = await desktop.checkProFeatureAccess('ai-live-captions');
       if (transcriptionAccess?.allowed !== true) throw new Error('Your current Pro entitlement does not include microphone transcription.');
-      if (!voiceCallActive || !voiceConsent?.checked || !dataConsent?.checked) {
+      if (!voiceCallActive || !voiceSessionConsent) {
         if (voiceStatus) voiceStatus.textContent = 'Voice session or consent ended before microphone access. No recording was started.';
         return;
       }
@@ -586,7 +593,11 @@
     if (!allowed || prompt.split(/\s+/).filter(Boolean).length < 2 || busy) return;
     if (actionMode && !window.churchflowAiOperator?.getContext) { status('The app action bridge is unavailable. Update ChurchFlow and try again.', true); return; }
     const localRuntime = false; // Single ChurchFlow-managed AI engine; provider/model routing stays server-side.
-    if (!dataConsent?.checked) { voiceChatAutoRun = false; status('Enable AI data permission before sending a request.', true); return; }
+    if (!dataConsent?.checked && !voiceSessionConsent) { voiceChatAutoRun = false; status('Allow AI data processing before sending a request.', true); return; }
+    pendingPrompt = prompt;
+    contextInput.value = '';
+    contextInput.dispatchEvent(new Event('input', { bubbles: true }));
+    speechResponseText = '';
     busy = true; studio?.classList.add('is-thinking'); studio?.classList.remove('has-response'); resultNode.textContent = ''; update(); status('ChurchFlow AI is preparing your response…');
     if (voiceChatAutoRun) { voiceResponseSucceeded = false; setVoiceStage('thinking', 'ChurchFlow AI is thinking', 'Your voice request has been transcribed.'); }
     try {
@@ -603,27 +614,31 @@
         if (plan.actions.length) {
           // Execute and validate before showing any success-oriented proposal text.
           // Consent above covers provider processing; supported changes are reversible.
-          const outcome = window.churchflowAiOperator.execute(plan.actions);
+          const outcome = await window.churchflowAiOperator.execute(plan.actions);
           completion = '\n\nCOMPLETED\n' + outcome.results.join('\n');
           if (undoButton) undoButton.hidden = false;
           status('Actions completed. You can undo this change set.');
         } else status('Guidance only. No app changes were made.');
+        speechResponseText = String(plan.message || response.text || '').trim();
         resultNode.textContent = String(plan.message || response.text || 'Review the response.') +
           (descriptions.length ? '\n\nAPP ACTIONS\n' + descriptions.map((label, i) => (i + 1) + '. ' + label).join('\n') : '\n\nNo app changes were proposed.') + completion;
       } else {
+        speechResponseText = String(response.text || '').trim();
         resultNode.textContent = response.text || 'The AI provider returned an empty response.';
         status('Completed using ' + String(response.provider || (localRuntime ? 'ChurchFlow Local' : 'the configured online provider')) + '. Review before using in a live service.');
       }
       studio?.classList.add('has-response');
       if (voiceChatAutoRun) voiceResponseSucceeded = true;
     } catch (error) {
+      speechResponseText = String(error.message || 'The AI request failed.');
+      if (!contextInput.value.trim() && pendingPrompt && !voiceChatAutoRun) contextInput.value = pendingPrompt;
       resultNode.textContent = 'ChurchFlow could not complete this request. No success is being reported.\n\n' + (error.message || 'The AI request failed.');
       studio?.classList.add('has-response');
       status(error.message || 'The AI request failed.', true);
     }
     finally {
       busy = false; studio?.classList.remove('is-thinking');
-      if (dataConsent && !voiceCallActive) dataConsent.checked = false; // In a voice call, consent remains active until the operator ends the session.
+      if (dataConsent && !voiceCallActive) dataConsent.checked = false; // Voice-session consent remains active until End session.
       update();
       if (voiceChatAutoRun) {
         voiceChatAutoRun = false;
@@ -641,8 +656,8 @@
     try { const result = window.churchflowAiOperator?.undo(); if (result?.undone) { resultNode.textContent += '\n\nThe last AI change set was undone.'; undoButton.hidden = true; status('The last AI changes were undone.'); } else status('No AI change set is available to undo.', true); }
     catch (error) { status(error.message || 'Could not undo the AI changes.', true); }
   });
-  function speakResponse() {
-    const text = resultNode.textContent.trim();
+  function speakResponse(textOverride = '') {
+    const text = String(textOverride || speechResponseText || resultNode.textContent).trim();
     if (!text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
       status('Spoken responses are unavailable on this computer.', true);
       return;
@@ -662,10 +677,10 @@
     };
     utterance.onend = () => {
       if (stopSpeakingButton) stopSpeakingButton.disabled = true;
-      if (voiceCallActive && voiceConsent?.checked && dataConsent?.checked) {
+      if (voiceCallActive && voiceSessionConsent) {
         setVoiceStage('ready', 'Your turn', 'I’m ready for your next request. Speak whenever you are ready.');
         status('Reply finished. Listening for your next request automatically.');
-        setTimeout(() => { if (voiceCallActive && voiceConsent?.checked && dataConsent?.checked && !busy) startVoiceRequest(); }, 250);
+        setTimeout(() => { if (voiceCallActive && voiceSessionConsent && !busy) startVoiceRequest(); }, 250);
       } else {
         if (voiceCallActive) setVoiceStage('ready', 'Your turn', 'ChurchFlow AI has finished speaking.');
         status('Spoken response finished.');
