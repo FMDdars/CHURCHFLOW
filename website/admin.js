@@ -620,7 +620,7 @@ function activateAdminView(viewName) {
     button.classList.toggle("is-active", active);
     if (button.matches("button")) button.setAttribute("aria-current", active ? "page" : "false");
   });
-  const titles = { overview: "Platform overview", accounts: "Account directory", subscriptions: "Pro subscriptions", "account-tools": "Account controls", devices: "Active devices", admins: "Administrator access", support: "Support Centre", email: "Email studio" };
+  const titles = { overview: "Platform overview", accounts: "Account directory", subscriptions: "Pro subscriptions", "account-tools": "Account controls", devices: "Active devices", admins: "Administrator access", support: "Support Centre", email: "Email studio", "admin-ai": "ChurchFlow Admin AI" };
   const heading = document.querySelector(".admin-heading h1");
   if (heading) heading.textContent = titles[viewName] || "Control centre";
 }
