@@ -3174,7 +3174,12 @@ themeToggle?.addEventListener('click', () => {
     { tool: 'reorder_service', category: 'service', description: 'Reorder every current service item using exact titles.', confirmation: false },
     { tool: 'open_scripture', category: 'scripture', description: 'Open Scripture Display and load a Bible reference using the selected Bible version.', confirmation: false },
     { tool: 'navigate_scripture', category: 'scripture', description: 'Move to the previous or next verse in the currently loaded Scripture passage.', confirmation: false },
-    { tool: 'set_presentation_preferences', category: 'presentation', description: 'Adjust slide transition style, transition duration and lyric lines per slide. Changes are reversible.', confirmation: false }
+    { tool: 'set_presentation_preferences', category: 'presentation', description: 'Adjust slide transition style, transition duration and lyric lines per slide. Changes are reversible.', confirmation: false },
+    { tool: 'go_live', category: 'live-output', description: 'Put the currently selected service item on the live audience output.', confirmation: true },
+    { tool: 'blackout', category: 'live-output', description: 'Temporarily black out the live audience output.', confirmation: true },
+    { tool: 'clear_interface', category: 'live-output', description: 'Clear the live audience output without advancing the service.', confirmation: true },
+    { tool: 'next_slide', category: 'live-output', description: 'Advance the live presentation by one slide.', confirmation: false },
+    { tool: 'previous_slide', category: 'live-output', description: 'Return the live presentation by one slide.', confirmation: false }
   ]);
   const labels = Object.freeze(Object.fromEntries(capabilities.map((entry) => [entry.tool, entry.description])));
   const findItem = (query) => {
@@ -3241,12 +3246,19 @@ themeToggle?.addEventListener('click', () => {
         if (entry?.tool === 'open_scripture') return 'Open Scripture Display and load ' + String(entry.reference || 'an unspecified Bible reference').slice(0, 120) + '.';
         if (entry?.tool === 'navigate_scripture') return 'Move to the ' + (entry.direction === 'next' ? 'next' : 'previous') + ' Scripture verse.';
         if (entry?.tool === 'set_presentation_preferences') return 'Update presentation preferences' + (entry.transition ? ' · transition: ' + entry.transition : '') + (entry.transitionDuration !== undefined ? ' · duration: ' + entry.transitionDuration + ' ms' : '') + (entry.lyricsLinesPerSlide !== undefined ? ' · lyric lines: ' + entry.lyricsLinesPerSlide : '') + '.';
+        if (entry?.tool === 'go_live') return 'Put the currently selected item on the live audience output (confirmation required).';
+        if (entry?.tool === 'blackout') return 'Black out the live audience output (confirmation required).';
+        if (entry?.tool === 'clear_interface') return 'Clear the live audience output without advancing (confirmation required).';
+        if (entry?.tool === 'next_slide') return 'Advance the live presentation by one slide.';
+        if (entry?.tool === 'previous_slide') return 'Return the live presentation by one slide.';
         return 'Unsupported action';
       });
     },
     async execute(actions) {
       const allowed = new Set(Object.keys(labels));
       if (!Array.isArray(actions) || !actions.length || actions.length > 8 || actions.some((entry) => !entry || typeof entry !== 'object' || !allowed.has(entry.tool))) throw new Error('The proposal contains unsupported actions.');
+      const liveTools = new Set(['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide']);
+      if (actions.some((entry) => liveTools.has(entry.tool)) && actions.length !== 1) throw new Error('Live-output controls must be requested as a single action so they cannot be combined with unrelated changes.');
       const rollback = { data: JSON.parse(JSON.stringify(data)), selected, slideIndex };
       previous = { data: rollback.data };
       const results = [];
@@ -3371,6 +3383,33 @@ themeToggle?.addEventListener('click', () => {
               if (liveItem) liveIndex = Math.min(liveIndex, slides(liveItem).length - 1);
             }
             results.push('Updated presentation preferences. Changes can be undone.');
+          } else if (action.tool === 'go_live') {
+            const item = current();
+            if (!item) throw new Error('Select a service item before asking ChurchFlow to Go Live.');
+            if (!window.confirm('Put "' + String(item.title || 'the selected item').slice(0, 100) + '" on the live audience output now?')) throw new Error('Go Live cancelled. The audience output was not changed.');
+            liveItem = JSON.parse(JSON.stringify(item));
+            liveIndex = Math.max(0, Math.min(slides(liveItem).length - 1, slideIndex));
+            liveBlank = false; liveCleared = false;
+            if (liveItem?.type === 'media' && liveItem.mediaType === 'video') { liveItem.paused = false; startBackgroundRefreshLoop(); }
+            render(); await sendDisplays();
+            results.push('The selected item was sent to the live audience output.');
+          } else if (action.tool === 'blackout') {
+            if (!liveItem && !liveBlank && !liveCleared) throw new Error('There is no active live presentation to black out.');
+            if (!window.confirm('Black out the live audience output now? The presentation will remain loaded.')) throw new Error('Blackout cancelled. The audience output was not changed.');
+            liveBlank = true; liveCleared = false;
+            if (programMediaVideo) { programMediaVideo.pause(); if (liveItem?.type === 'media') liveItem.paused = true; }
+            render(); await sendDisplays();
+            results.push('The live audience output is blacked out.');
+          } else if (action.tool === 'clear_interface') {
+            if (!window.confirm('Clear the live audience output now? This does not delete the item or advance the service.')) throw new Error('Clear Interface cancelled. The audience output was not changed.');
+            liveCleared = true; liveBlank = false;
+            if (programMediaVideo) { programMediaVideo.pause(); if (liveItem?.type === 'media') liveItem.paused = true; }
+            render(); await sendDisplays(); publishWebControllerState();
+            results.push('The live audience output was cleared. The service order and library were not changed.');
+          } else if (action.tool === 'next_slide' || action.tool === 'previous_slide') {
+            if (!liveItem || liveBlank || liveCleared) throw new Error('Go Live with a presentation item before navigating live slides.');
+            await moveLiveSlide(action.tool === 'next_slide' ? 1 : -1);
+            results.push(action.tool === 'next_slide' ? 'Advanced the live presentation by one slide.' : 'Moved the live presentation back by one slide.');
           } else if (action.tool === 'open_scripture') {
             const reference = String(action.reference || '').trim();
             if (!reference || reference.length > 120 || /[<>\x00-\x1f]/.test(reference)) throw new Error('Enter a valid Bible reference (up to 120 characters).');
