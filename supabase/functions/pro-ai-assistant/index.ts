@@ -141,21 +141,25 @@ async function claudeText(key: string, system: string, context: string) {
   return { text: (data?.content || []).filter((p: any) => p?.type === "text").map((p: any) => String(p.text || "")).join("\n"), model, provider: "Claude" };
 }
 
-function detectMaintenanceIntent(context: string): "get_app_status" | "check_for_updates" | null {
+function detectMaintenanceIntent(context: string): "get_app_status" | "check_for_updates" | "clear_interface" | null {
   let request = context;
   try {
     const parsed = JSON.parse(context);
     if (parsed && typeof parsed.request === "string") request = parsed.request;
   } catch { /* Plain-text requests are also supported. */ }
   const normalized = request.normalize("NFKC").toLowerCase().replace(/[’']/g, "'");
-  const asksForVersion = /\\b(app|application|churchflow|desktop)\\s+(app\\s+)?(version|build|version number)\\b/.test(normalized)
-    || /\\b(what|which)\\s+version\\s+(is|am)\\s+(my|i|this|churchflow)\\b/.test(normalized)
-    || /\\b(check|show|tell|display|get)\\s+(my|the|this)?\\s*(app|application|churchflow|desktop)?\\s*(version|build)\\b/.test(normalized);
+  const asksForVersion = /\b(app|application|churchflow|desktop)\s+(app\s+)?(version|build|version number)\b/.test(normalized)
+    || /\b(what|which)\s+version\s+(is|am)\s+(my|i|this|churchflow)\b/.test(normalized)
+    || /\b(check|show|tell|display|get)\s+(my|the|this)?\s*(app|application|churchflow|desktop)?\s*(version|build)\b/.test(normalized);
   if (asksForVersion) return "get_app_status";
-  const asksForUpdates = /\\b(check|look|see|find)\\s+(for\\s+)?(app\\s+)?(churchflow\\s+)?updates?\\b/.test(normalized)
-    || /\\b(is|are)\\s+(there|any)\\s+(a|an)?\\s*updates?\\b/.test(normalized)
-    || /\\b(update|upgrade)\\s+(churchflow|the\\s+app|my\\s+app)\\b/.test(normalized);
-  return asksForUpdates ? "check_for_updates" : null;
+  const asksForUpdates = /\b(check|look|see|find)\s+(for\s+)?(app\s+)?(churchflow\s+)?updates?\b/.test(normalized)
+    || /\b(is|are)\s+(there|any)\s+(a|an)?\s*updates?\b/.test(normalized)
+    || /\b(update|upgrade)\s+(churchflow|the\s+app|my\s+app)\b/.test(normalized);
+  if (asksForUpdates) return "check_for_updates";
+  // Only an explicit imperative is routed. Questions about clearing remain conversational.
+  const asksToClearInterface = /^\s*(please\s+)?(clear|empty)\s+(the\s+)?(churchflow\s+)?(app\s+)?(live\s+)?interface(?:\s+(now|please))?[.!\s]*$/.test(normalized)
+    || /^\s*(please\s+)?clear\s+(the\s+)?live\s+output(?:\s+(now|please))?[.!\s]*$/.test(normalized);
+  return asksToClearInterface ? "clear_interface" : null;
 }
 
 async function runTextAssistant(action: string, context: string) {
@@ -164,7 +168,9 @@ async function runTextAssistant(action: string, context: string) {
     if (maintenanceTool) {
       const message = maintenanceTool === "get_app_status"
         ? "I’m checking the version and basic runtime details of this ChurchFlow installation."
-        : "I’m checking the official ChurchFlow update service. This check will not download or install an update.";
+        : maintenanceTool === "check_for_updates"
+          ? "I’m checking the official ChurchFlow update service. This check will not download or install an update."
+          : "I’ll clear the live audience interface after ChurchFlow’s normal confirmation prompt.";
       return {
         text: message,
         plan: { message, actions: [{ tool: maintenanceTool }] },
@@ -334,6 +340,11 @@ Deno.serve(async (req) => {
     const context = String(body.context || "").trim();
     const wordCount = context ? context.split(/\s+/).filter(Boolean).length : 0;
     if (wordCount < 2 || context.length > 12000) return reply({ error: "Enter at least two words and no more than 12,000 characters." }, 400);
+    // Explicit local controls and maintenance checks do not consume model quota.
+    // The desktop bridge still enforces confirmation and live-output safeguards.
+    if (action === "operator" && detectMaintenanceIntent(context)) {
+      return reply(await runTextAssistant(action, context));
+    }
     const requestKind = action === "transcribe" ? "transcription" : "text";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
     const projectUrl = Deno.env.get("SUPABASE_URL");
