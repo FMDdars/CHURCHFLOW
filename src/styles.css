@@ -1245,3 +1245,43 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 @keyframes cf-avatar-breathe{0%,100%{transform:scale(.96);box-shadow:0 0 18px rgba(187,225,255,.48)}50%{transform:scale(1.05);box-shadow:0 0 30px rgba(187,225,255,.82)}}
 @keyframes cf-avatar-ring{0%{transform:scale(.72);opacity:.72}100%{transform:scale(1.34);opacity:0}}
 @media(prefers-reduced-motion:reduce){.pro-ai-avatar-core,.pro-ai-call-avatar i{animation:none!important}.pro-ai-call-avatar i{opacity:.18}}
+
+
+/* ChurchFlow AI: consistent hierarchy and a compact consent switch. */
+.churchflow-ai-dock-panel #proAiTools{display:flex;flex-direction:column;gap:12px;max-width:760px;margin:0 auto}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-hero{min-height:0;padding:15px 18px;border-radius:14px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-composer{gap:12px;padding:16px;border-radius:14px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-prompt-heading{align-items:flex-start}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-prompt-heading h5{margin:4px 0 0;font-size:16px;line-height:1.3}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-prompt-wrap{gap:8px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-prompt-wrap textarea{min-height:132px;max-height:280px;padding:14px;border-radius:11px;font-size:14px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-prompt-footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-composer-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-data-consent{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;margin:0;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.pro-ai-consent-copy{font-size:10px;line-height:1.45;color:var(--text-muted)}
+.pro-ai-consent-toggle{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;cursor:pointer;font-size:10px;font-weight:700;color:var(--text-secondary)}
+.pro-ai-consent-toggle input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.pro-ai-consent-track{position:relative;width:32px;height:18px;border-radius:999px;background:var(--border);transition:background .16s}
+.pro-ai-consent-track:after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px #0003;transition:transform .16s}
+.pro-ai-consent-toggle input:checked+.pro-ai-consent-track{background:var(--accent)}
+.pro-ai-consent-toggle input:checked+.pro-ai-consent-track:after{transform:translateX(14px)}
+.pro-ai-consent-toggle input:focus-visible+.pro-ai-consent-track{outline:2px solid var(--accent);outline-offset:3px}
+.pro-ai-consent-toggle input:checked~.pro-ai-consent-label{color:var(--text-primary)}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-generate{min-height:42px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-advanced{border-radius:12px;background:var(--surface)}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-advanced>summary{min-height:46px;padding:0 2px;font-size:12px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-file-input{padding:8px 2px 12px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-file-heading{align-items:center}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-voice-advanced .pro-ai-voice-input{display:grid;gap:12px;padding:10px 2px 14px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-call-stage{padding:16px 12px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-call-avatar{width:88px;height:88px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-response-card{padding:15px;border-radius:14px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-result{min-height:110px;max-height:320px;padding:14px;line-height:1.6}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-response-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-response-caption{flex:1 1 100%}
+@media(max-width:620px){
+ .churchflow-ai-dock-panel #proAiTools .pro-ai-composer-actions{grid-template-columns:1fr}
+ .churchflow-ai-dock-panel #proAiTools .pro-ai-data-consent{align-items:flex-start;flex-direction:column}
+ .churchflow-ai-dock-panel #proAiTools .pro-ai-generate{width:100%}
+ .churchflow-ai-dock-panel #proAiTools .pro-ai-prompt-wrap textarea{min-height:110px}
+}
