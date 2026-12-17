@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const account = fs.readFileSync(path.join(__dirname, '..', 'website', 'account.js'), 'utf8');
+const account = fs.readFileSync(path.join(__dirname, '..', 'website', 'account.js'), 'utf8').replace(/\\r\\n/g, '\\n');
 
 const marker = 'document.getElementById("downloadPro").addEventListener("click"';
 const start = account.indexOf(marker);
