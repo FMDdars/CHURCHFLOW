@@ -17,6 +17,15 @@ assert.match(app, /availableActions: capabilities/);
 assert.match(app, /async execute\(actions\)/);
 assert.match(app, /action\.tool === 'check_for_updates'/);
 assert.match(app, /action\.tool === 'get_app_status'/);
+for (const tool of ['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide']) {
+  assert.ok(app.includes("tool: '" + tool + "'"), tool + ' must be exposed in the app capability registry');
+  assert.ok(server.includes('"' + tool + '"'), tool + ' must be allowlisted and validated by the server');
+  assert.ok(localRuntime.includes("'" + tool + "'"), tool + ' must be included in the local schema');
+}
+assert.match(app, /window\.confirm\('Put "/);
+assert.match(app, /window\.confirm\('Black out the live audience output now/);
+assert.match(app, /window\.confirm\('Clear the live audience output now/);
+assert.match(server, /hasLiveAction && plan\.actions\.length !== 1/);
 assert.match(app, /await searchOnline\(query\)/);
 assert.match(app, /lyricFragmentSearch/);
 assert.match(app, /lyric-fragment suggestions/);
