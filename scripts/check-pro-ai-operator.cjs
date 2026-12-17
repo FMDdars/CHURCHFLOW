@@ -127,3 +127,8 @@ assert.match(server, /"clear_interface" \| null/, 'explicit clear-interface requ
 assert.match(server, /asksToClearInterface/, 'clear-interface routing must require an explicit imperative');
 assert.match(server, /if \(action === "operator" && detectMaintenanceIntent\(context\)\)/, 'explicit local controls must bypass the model request quota');
 assert.match(server, /normal confirmation prompt/, 'clear-interface routing must retain the desktop confirmation safeguard');
+
+assert.match(ui, /dockToggle\.hidden = true/, 'AI dock button must start hidden until Pro entitlement is verified');
+assert.match(ui, /dockToggle\.hidden = !allowed/, 'AI dock button must only show for an active Pro subscriber');
+assert.match(ui, /studio\.hidden = !allowed/, 'AI workspace must be hidden without active Pro entitlement');
+assert.match(ui, /if \(open && !allowed\) return/, 'AI dock must fail closed without Pro access');
