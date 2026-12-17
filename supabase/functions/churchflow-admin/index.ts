@@ -233,6 +233,61 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return reply({ error: "Invalid request." }, 400); }
   const action = String(body.action || "dashboard");
 
+  if (action === "admin-ai") {
+    const prompt = String(body.prompt || "").trim();
+    if (!prompt || prompt.length > 4000) return reply({ error: "Enter a question of no more than 4,000 characters." }, 400);
+    const apiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
+    if (!apiKey) return reply({ error: "Admin AI is not configured yet. The platform owner must add the server-side AI provider key before this assistant can answer." }, 503);
+    const roleSummary = role === "PRO_CONTROLLER"
+      ? "PRO_CONTROLLER: full platform administration, including administrator access, account controls, licence controls, support and authorised account deletion."
+      : role === "CONTROLLER"
+        ? "CONTROLLER: account and licence oversight plus support/contact workflows allowed by the current permission flags; cannot manage administrator roles or perform PRO_CONTROLLER-only actions."
+        : "OPERATOR: account-directory read access only; no contact details, device details, role management, account enforcement, customer email or licence-changing permissions.";
+    const systemPrompt = [
+      "You are ChurchFlow Admin AI, a read-only assistant embedded in the private administration dashboard.",
+      "Explain dashboard features, role boundaries, safe troubleshooting and administrative procedures clearly.",
+      "The authenticated administrator role is " + role + ".",
+      "Effective permissions: " + JSON.stringify(permissions) + ".",
+      "Role description: " + roleSummary,
+      "Never claim to have performed an action. You have no tools and cannot change accounts, send emails, grant/revoke/suspend licences, edit administrator roles, delete data, run SQL, access files or execute code.",
+      "Never ask for passwords, API keys, tokens, or other credentials. Do not expose customer personal data.",
+      "If asked to perform a change, explain that this assistant is read-only and direct the administrator to the appropriate existing dashboard workflow, which remains server permission-checked.",
+      "For permanent or destructive operations, emphasise the existing confirmation and reason requirements and that only the authorised role can proceed.",
+      "If the question requires live account-specific information not supplied in the prompt, say you cannot inspect that information in this read-only conversation and point to the relevant dashboard view.",
+      "Be concise, factual, and do not invent policies or capabilities."
+    ].join("\\n");
+    try {
+      const response = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: Deno.env.get("CHURCHFLOW_ADMIN_AI_MODEL") || "gpt-4o-mini",
+          temperature: 0.2,
+          messages: [{ role: "system", content: systemPrompt }, { role: "user", content: prompt }],
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        console.error("ChurchFlow Admin AI provider request failed:", response.status);
+        return reply({ error: "Admin AI could not reach its configured provider. Please try again later." }, 502);
+      }
+      const answer = String(payload?.choices?.[0]?.message?.content || "").trim().slice(0, 12000);
+      if (!answer) return reply({ error: "Admin AI returned an empty response. Please try again." }, 502);
+      const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({
+        actor_user_id: authData.user.id,
+        action: "admin-ai-readonly-query",
+        reason: "Read-only Admin AI request",
+        new_status: "answered",
+      });
+      return reply({ answer, auditRecorded: !auditError });
+    } catch (error) {
+      console.error("ChurchFlow Admin AI request failed:", error instanceof Error ? error.name : "unknown error");
+      return reply({ error: "Admin AI is temporarily unavailable. Please try again later." }, 502);
+    }
+  }
+
+
+
   if (action === "invite-admin" || action === "grant-admin-access" || action === "set-admin-access" || action === "set-role") {
     if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can manage administrator access." }, 403);
     const reason = String(body.reason || "").trim();
