@@ -6,7 +6,7 @@
   const speakButton = $('proAiSpeak'), stopSpeakingButton = $('proAiStopSpeaking');
   const dataConsent = $('proAiDataConsent'), voiceConsent = $('proAiVoiceConsent'), voiceStartButton = $('proAiVoiceStart'), voiceStopButton = $('proAiVoiceStop'), voiceStatus = $('proAiVoiceStatus');
   const voiceCallStart = $('proAiVoiceCallStart'), voiceCallEnd = $('proAiVoiceCallEnd'), voiceCallStage = $('proAiCallStage'), voiceCallLabel = $('proAiCallLabel'), voiceCallHint = $('proAiCallHint'), voiceCallMode = $('proAiCallMode');
-  let voiceRecorder = null, voiceStream = null, voiceChunks = [], voiceStopTimer = null, voiceRequestPending = false, voiceCallActive = false, voiceCancelled = false, voiceResponseSucceeded = false;
+  let voiceRecorder = null, voiceStream = null, voiceChunks = [], voiceStopTimer = null, voiceRequestPending = false, voiceCallActive = false, voiceCancelled = false, voiceResponseSucceeded = false, voiceAudioContext = null, voiceAnalyserFrame = 0;
   const runtimeSelect = $('proAiRuntime'), modelSelect = $('proAiModel'), refreshModelsButton = $('proAiRefreshModels'), runtimeStatus = $('proAiRuntimeStatus');
   const cards = [...document.querySelectorAll('[data-ai-action]')];
   const fileInput = $('proAiFiles'), attachmentList = $('proAiAttachments');
@@ -353,9 +353,10 @@
       const permissionStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       permissionStream.getTracks().forEach((track) => track.stop());
       voiceCallActive = true;
-      setVoiceStage('ready', 'You are connected to ChurchFlow AI', 'Microphone permission is ready. The microphone stays off until you select Start speaking.');
-      if (voiceStatus) voiceStatus.textContent = 'Microphone permission granted. Select Start speaking whenever you are ready.';
+      setVoiceStage('ready', 'You are connected to ChurchFlow AI', 'Hands-free voice is active. Speak naturally; ChurchFlow will detect when you finish and answer aloud.');
+      if (voiceStatus) voiceStatus.textContent = 'Connected. Listening will start automatically; no per-turn button is needed.';
       updateVoiceControls();
+      startVoiceRequest();
     } catch (error) {
       voiceCallActive = false;
       if (voiceStatus) voiceStatus.textContent = error.name === 'NotAllowedError' ? 'Microphone permission was blocked. Allow microphone access for ChurchFlow in your browser or system settings, then try again.' : (error.message || 'Could not request microphone permission.');
@@ -366,6 +367,9 @@
   voiceCallEnd?.addEventListener('click', () => {
     voiceCallActive = false;
     window.speechSynthesis?.cancel();
+    if (voiceAnalyserFrame) cancelAnimationFrame(voiceAnalyserFrame);
+    voiceAnalyserFrame = 0;
+    if (voiceAudioContext) { voiceAudioContext.close().catch(() => {}); voiceAudioContext = null; }
     if (stopSpeakingButton) stopSpeakingButton.disabled = true;
     if (voiceRecorder?.state === 'recording') {
       voiceCancelled = true;
@@ -375,6 +379,7 @@
       releaseVoiceStream();
     }
     if (voiceConsent) voiceConsent.checked = false;
+    if (dataConsent) dataConsent.checked = false;
     setVoiceStage('ended', 'Voice session ended', 'Your microphone is off. Start a new session whenever you are ready.');
     if (voiceStatus) voiceStatus.textContent = 'Voice session ended. No microphone is active.';
     updateVoiceControls();
@@ -383,7 +388,9 @@
     if (voiceStopTimer) clearTimeout(voiceStopTimer);
     voiceStopTimer = null;
     voiceRequestPending = false;
-    if (voiceConsent) voiceConsent.checked = false;
+    if (voiceAnalyserFrame) cancelAnimationFrame(voiceAnalyserFrame);
+    voiceAnalyserFrame = 0;
+    if (voiceAudioContext) { voiceAudioContext.close().catch(() => {}); voiceAudioContext = null; }
     voiceStream?.getTracks().forEach((track) => track.stop());
     voiceStream = null;
     voiceRecorder = null;
@@ -491,11 +498,40 @@
       if (runtimeSelect) runtimeSelect.disabled = true;
       recorder.start(500);
       updateVoiceControls();
-      if (voiceStatus) voiceStatus.textContent = 'Recording for up to 15 seconds. Select Send turn & hear reply when finished.';
-      setVoiceStage('listening', 'I’m listening', 'Speak clearly. Your microphone will stop after 15 seconds or when you send the turn.');
+      if (voiceStatus) voiceStatus.textContent = 'Listening automatically. Pause naturally when you finish; ChurchFlow will respond aloud.';
+      setVoiceStage('listening', 'I’m listening', 'Speak naturally. I will detect the end of your turn and reply automatically.');
       voiceStopTimer = setTimeout(() => {
         if (voiceRecorder?.state === 'recording') voiceRecorder.stop();
-      }, 15000);
+      }, 20000);
+      // Detect the end of the operator's speech locally. Audio is only uploaded
+      // after this turn ends; the analyser never records or transmits audio.
+      try {
+        const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextCtor) {
+          voiceAudioContext = new AudioContextCtor();
+          const source = voiceAudioContext.createMediaStreamSource(voiceStream);
+          const analyser = voiceAudioContext.createAnalyser();
+          analyser.fftSize = 1024;
+          source.connect(analyser);
+          const samples = new Uint8Array(analyser.fftSize);
+          let speechStartedAt = 0;
+          let lastVoiceAt = 0;
+          const monitor = () => {
+            if (!voiceCallActive || voiceRecorder !== recorder || recorder.state !== 'recording') return;
+            analyser.getByteTimeDomainData(samples);
+            let energy = 0;
+            for (let i = 0; i < samples.length; i += 1) { const value = (samples[i] - 128) / 128; energy += value * value; }
+            const rms = Math.sqrt(energy / samples.length);
+            const now = Date.now();
+            if (rms > 0.022) { if (!speechStartedAt) speechStartedAt = now; lastVoiceAt = now; }
+            if (speechStartedAt && now - lastVoiceAt > 1150) { recorder.stop(); return; }
+            if (!speechStartedAt && now - recordingStartedAt > 9000) { recorder.stop(); return; }
+            voiceAnalyserFrame = requestAnimationFrame(monitor);
+          };
+          const recordingStartedAt = Date.now();
+          voiceAnalyserFrame = requestAnimationFrame(monitor);
+        }
+      } catch (error) { console.warn('ChurchFlow voice activity detection unavailable:', error?.message || error); }
     } catch (error) {
       releaseVoiceStream();
       if (voiceStatus) voiceStatus.textContent = error.message || 'Microphone permission was not granted.';
@@ -587,7 +623,7 @@
     }
     finally {
       busy = false; studio?.classList.remove('is-thinking');
-      if (dataConsent) dataConsent.checked = false; // Consent is scoped to one AI request.
+      if (dataConsent && !voiceCallActive) dataConsent.checked = false; // In a voice call, consent remains active until the operator ends the session.
       update();
       if (voiceChatAutoRun) {
         voiceChatAutoRun = false;
@@ -611,11 +647,8 @@
       status('Spoken responses are unavailable on this computer.', true);
       return;
     }
-    const localVoice = window.speechSynthesis.getVoices().find((voice) => voice.localService === true);
-    if (!localVoice) {
-      status('No locally installed speech voice is available. Install a Windows speech voice to use offline spoken replies.', true);
-      return;
-    }
+    const availableVoices = window.speechSynthesis.getVoices();
+    const localVoice = availableVoices.find((voice) => voice.localService === true) || availableVoices[0] || null;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = localVoice;
@@ -623,14 +656,20 @@
     utterance.rate = 1.04;
     utterance.pitch = 0.82;
     utterance.onstart = () => {
-      setVoiceStage('speaking', 'ChurchFlow AI is speaking', 'You can listen to the reply. Start another speaking turn when it finishes.');
+      setVoiceStage('speaking', 'ChurchFlow AI is speaking', 'Your avatar is active while I speak. You can interrupt or end the call at any time.');
       if (stopSpeakingButton) stopSpeakingButton.disabled = false;
       status('Speaking with the locally installed voice. Audio is not sent to an online speech service.');
     };
     utterance.onend = () => {
-      if (voiceCallActive) setVoiceStage('ready', 'Your turn', 'ChurchFlow AI has finished speaking. Start another turn whenever you are ready.');
       if (stopSpeakingButton) stopSpeakingButton.disabled = true;
-      status('Spoken response finished.');
+      if (voiceCallActive && voiceConsent?.checked && dataConsent?.checked) {
+        setVoiceStage('ready', 'Your turn', 'I’m ready for your next request. Speak whenever you are ready.');
+        status('Reply finished. Listening for your next request automatically.');
+        setTimeout(() => { if (voiceCallActive && voiceConsent?.checked && dataConsent?.checked && !busy) startVoiceRequest(); }, 250);
+      } else {
+        if (voiceCallActive) setVoiceStage('ready', 'Your turn', 'ChurchFlow AI has finished speaking.');
+        status('Spoken response finished.');
+      }
     };
     utterance.onerror = () => {
       setVoiceStage('error', 'Speech playback stopped', 'Check that a local Windows speech voice is installed, then try again.');
