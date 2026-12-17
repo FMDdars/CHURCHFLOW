@@ -61,12 +61,25 @@ jobs:
       - name: Assign a unique release version
         run: npm version "0.9.${{ github.run_number }}" --no-git-tag-version
 
-      - name: Create release tag for the updater
+      - name: Create or verify release tag for the updater
         shell: bash
         run: |
-          gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-            -f "ref=refs/tags/v0.9.${{ github.run_number }}" \
-            -f "sha=${GITHUB_SHA}"
+          set -euo pipefail
+          tag="v0.9.${{ github.run_number }}"
+          # A failed run may already have created its tag. Reuse it only when
+          # it points to this exact workflow commit; never move an existing tag.
+          existing_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq '.object.sha' 2>/dev/null || true)"
+          if [[ -n "$existing_sha" ]]; then
+            if [[ "$existing_sha" != "$GITHUB_SHA" ]]; then
+              echo "::error::Tag $tag already exists at $existing_sha, not $GITHUB_SHA. Refusing to overwrite it."
+              exit 1
+            fi
+            echo "Tag $tag already points to this commit; continuing the retry."
+          else
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f "ref=refs/tags/${tag}" \
+              -f "sha=${GITHUB_SHA}"
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
