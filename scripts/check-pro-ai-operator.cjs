@@ -11,7 +11,7 @@ const localRuntime = read('src/ai/local-runtime.js');
 assert.match(main, /operator:\s*'command-centre'/);
 assert.match(server, /operator:\s*"command-centre"/);
 assert.match(server, /action === "slides" \? new Set\(\["create_slides", "edit_slides"\]\)/);
-assert.match(server, /new Set\(\["create_slides", "edit_slides", "create_song", "edit_song", "delete_library_item", "navigate_library", "select_item", "add_to_service", "remove_from_service", "reorder_service", "open_scripture", "navigate_scripture", "set_presentation_preferences"\]\)/);
+assert.match(server, /new Set\(\["create_slides", "edit_slides", "create_song", "edit_song", "delete_library_item", "navigate_library", "search_online_lyrics", "select_item", "add_to_service", "remove_from_service", "reorder_service", "open_scripture", "navigate_scripture", "set_presentation_preferences"\]\)/);
 assert.match(app, /window\.churchflowAiOperator\s*=\s*Object\.freeze/);
 assert.match(app, /availableActions: capabilities/);
 assert.match(app, /currentScreen: String\(tab/);
@@ -19,7 +19,7 @@ assert.match(app, /outputMode: String\(data\.outputMode/);
 assert.match(app, /confirmation: true/);
 assert.match(app, /window\.confirm\('Permanently delete/);
 assert.ok(app.includes('Edit slides'), 'AI-created slide items must be editable in the library');
-for (const tool of ['create_slides', 'edit_slides', 'create_song', 'edit_song', 'delete_library_item', 'navigate_library', 'select_item', 'add_to_service', 'remove_from_service', 'reorder_service', 'open_scripture', 'navigate_scripture', 'set_presentation_preferences']) assert.ok(app.includes(tool));
+for (const tool of ['create_slides', 'edit_slides', 'create_song', 'edit_song', 'delete_library_item', 'navigate_library', 'search_online_lyrics', 'select_item', 'add_to_service', 'remove_from_service', 'reorder_service', 'open_scripture', 'navigate_scripture', 'set_presentation_preferences']) assert.ok(app.includes(tool));
 assert.match(app, /undo\(\)\s*\{[\s\S]*?previous\.data/);
 assert.doesNotMatch(ui, /Execute these proposed ChurchFlow changes/);
 assert.match(ui, /window\.churchflowAiOperator\.execute\(plan\.actions\)/);
@@ -85,3 +85,7 @@ assert.equal((ui.match(/split\(\/\\s\+\/\)\.filter\(Boolean\)\.length < 2/g) || 
 assert.doesNotMatch(ui, /window\.confirm\(localRuntime/, 'AI sending does not use a blocking confirmation dialog');
 assert.match(ui, /utterance\.pitch = 0\.82/, 'spoken AI replies use the tuned synthetic voice profile');
 assert.match(ui, /dataConsent\?\.checked/, 'AI provider calls require inline permission');
+
+assert.match(app, /action\.tool === 'search_online_lyrics'/, 'AI song lookup must invoke the supported Online lyrics catalogue search');
+assert.match(server, /item\.tool === \"search_online_lyrics\"/, 'server must validate AI-triggered online lyrics search actions');
+assert.match(localRuntime, /search_online_lyrics/, 'local operator schema must describe the same search action');
