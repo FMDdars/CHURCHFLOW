@@ -59,7 +59,7 @@ assert.match(server, /open_scripture/);
 assert.match(server, /navigate_scripture/);
 assert.match(app, /window\.addEventListener\('churchflow:data-saved'/);
 assert.match(app, /if \(selected && !data\.items\.some/);
-assert.match(app, /const rollback = \{ data: JSON\.parse\(JSON\.stringify\(data\)\), selected, slideIndex \}/);
+assert.match(app, /const rollback = \\{ data: JSON\\.parse\\(JSON\\.stringify\\(data\\)\\), selected, slideIndex, liveItem:/);
 assert.match(app, /data = rollback\.data; selected = rollback\.selected; slideIndex = rollback\.slideIndex/);
 assert.match(ui, /window\.addEventListener\('churchflow:ai-undo-invalidated'/);
 
