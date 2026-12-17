@@ -7,9 +7,9 @@
   <meta name="theme-color" content="#071426">
   <title>ChurchFlow Private Administration</title>
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="admin.css?v=admin-pro-subscriptions-20261211">
+  <link rel="stylesheet" href="admin.css?v=admin-ai-20261217">
   <script src="config.js"></script>
-  <script type="module" src="admin.js?v=admin-pro-subscriptions-20261211"></script>
+  <script type="module" src="admin.js?v=admin-ai-20261217"></script>
 </head>
 <body class="admin-page">
   <main class="admin-shell">
@@ -58,6 +58,7 @@
           <button class="admin-nav-item" type="button" data-admin-view="devices" data-requires="viewDeviceDetails"><span class="admin-nav-icon">▣</span>Devices</button>
           <button class="admin-nav-item" type="button" data-admin-view="admins" data-requires="manageAdminRoles"><span class="admin-nav-icon">♧</span>Administrator access</button>
           <button class="admin-nav-item" type="button" data-admin-view="support" data-requires="viewContactDetails"><span class="admin-nav-icon">✉</span>Support centre</button>
+          <button class="admin-nav-item" type="button" data-admin-view="admin-ai"><span class="admin-nav-icon">✦</span>Admin AI</button>
           <button class="admin-nav-item" type="button" data-admin-view="email" data-requires="viewContactDetails"><span class="admin-nav-icon">✉</span>Email studio</button>
           <div class="admin-sidebar-note"><span class="admin-sidebar-dot"></span>Secure administration</div>
         </aside>
@@ -130,6 +131,19 @@
             <section id="deviceSection" class="admin-section" hidden>
               <div class="admin-section-head"><div><div class="eyebrow">LICENCE ACTIVITY</div><h2>Active devices</h2><p class="admin-section-subtitle">Devices currently associated with Pro accounts.</p></div></div>
               <div class="admin-table-wrap"><table><thead><tr><th>ACCOUNT</th><th>DEVICE</th><th>ACTIVATED</th><th>LAST SEEN</th></tr></thead><tbody id="deviceRows"></tbody></table></div>
+            </section>
+          </section>
+          <section class="admin-view" data-admin-panel="admin-ai">
+            <section class="admin-section admin-ai-section">
+              <div class="admin-section-head"><div><div class="eyebrow">ROLE-AWARE ADMIN ASSISTANT</div><h2>ChurchFlow Admin AI</h2><p class="admin-section-subtitle">Get help understanding the dashboard, permissions, support workflows and safe administrative procedures.</p></div></div>
+              <div class="admin-ai-boundary"><strong>Read-only assistant</strong><span>It cannot change accounts, licences, administrator roles or send emails. Existing dashboard permissions still apply.</span></div>
+              <div id="adminAiMessages" class="admin-ai-messages" role="log" aria-live="polite"><p class="admin-ai-welcome">Ask about the administration dashboard, role permissions, account and licence workflows, or how to investigate an issue safely.</p></div>
+              <form id="adminAiForm" class="admin-ai-form">
+                <label for="adminAiPrompt">Your question</label>
+                <textarea id="adminAiPrompt" rows="3" maxlength="4000" required placeholder="e.g. Explain what a CONTROLLER can do, or how to review an expiring Pro licence."></textarea>
+                <div class="admin-ai-form-footer"><span class="admin-footnote">Do not enter passwords, access tokens or private customer information.</span><button id="adminAiSubmit" class="button button-primary" type="submit">Ask Admin AI</button></div>
+              </form>
+              <p id="adminAiStatus" class="admin-message" role="status" aria-live="polite"></p>
             </section>
           </section>
           <section class="admin-view" data-admin-panel="email">
