@@ -3259,8 +3259,9 @@ themeToggle?.addEventListener('click', () => {
       if (!Array.isArray(actions) || !actions.length || actions.length > 8 || actions.some((entry) => !entry || typeof entry !== 'object' || !allowed.has(entry.tool))) throw new Error('The proposal contains unsupported actions.');
       const liveTools = new Set(['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide']);
       if (actions.some((entry) => liveTools.has(entry.tool)) && actions.length !== 1) throw new Error('Live-output controls must be requested as a single action so they cannot be combined with unrelated changes.');
-      const rollback = { data: JSON.parse(JSON.stringify(data)), selected, slideIndex };
-      previous = { data: rollback.data };
+      const rollback = { data: JSON.parse(JSON.stringify(data)), selected, slideIndex, liveItem: liveItem ? JSON.parse(JSON.stringify(liveItem)) : null, liveIndex, liveBlank, liveCleared };
+      const hasLiveAction = actions.some((entry) => liveTools.has(entry.tool));
+      previous = hasLiveAction ? null : { data: rollback.data };
       const results = [];
       try {
         for (const action of actions) {
@@ -3431,9 +3432,13 @@ themeToggle?.addEventListener('click', () => {
           displayWindows.filter((display) => !display.closed && !display.__churchflowTransition).forEach((display) => { display.__churchflowLastTransitionKey = null; });
           sendDisplays().catch(console.warn);
         }
-        return { results, undoAvailable: true };
+        return { results, undoAvailable: !hasLiveAction };
       } catch (error) {
-        data = rollback.data; selected = rollback.selected; slideIndex = rollback.slideIndex; previous = null; persist(); throw error;
+        data = rollback.data; selected = rollback.selected; slideIndex = rollback.slideIndex;
+        liveItem = rollback.liveItem; liveIndex = rollback.liveIndex; liveBlank = rollback.liveBlank; liveCleared = rollback.liveCleared;
+        previous = null; persist();
+        if (hasLiveAction) await sendDisplays().catch(() => {});
+        throw error;
       }
     },
     undo() {
