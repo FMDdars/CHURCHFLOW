@@ -170,7 +170,7 @@
             <div class="pro-ai-section-heading pro-ai-prompt-heading"><div><span class="pro-ai-step">1 · YOUR REQUEST</span><h5>What would you like ChurchFlow AI to do?</h5></div><span class="pro-ai-char-hint">Be as specific as you like</span></div>
             <label class="pro-ai-prompt-wrap"><span class="pro-ai-prompt-icon">✎</span><textarea id="proAiContext" rows="4" maxlength="12000" placeholder="Ask a question or describe what you need. ChurchFlow AI can help with services, slides, Scripture, songs and supported app tasks…"></textarea><span class="pro-ai-prompt-footer"><span>✦ Your ideas stay in your control</span><span>At least 2 words · Up to 12,000 characters</span></span></label>
             <div class="pro-ai-composer-actions">
-              <div class="pro-ai-data-consent"><span class="pro-ai-consent-copy">Your request and any attached text are sent to ChurchFlow AI only when you allow it.</span><label class="pro-ai-consent-toggle"><input id="proAiDataConsent" type="checkbox" aria-label="Allow this request to be sent to ChurchFlow AI"><span class="pro-ai-consent-track" aria-hidden="true"></span><span class="pro-ai-consent-label">Allow request sharing</span></label></div>
+              <div class="pro-ai-data-consent"><span class="pro-ai-consent-copy">Allow once for normal AI requests. Voice-call permission stays active until you end that call.</span><label class="pro-ai-consent-toggle"><input id="proAiDataConsent" type="checkbox" aria-label="Allow this request to be sent to ChurchFlow AI"><span class="pro-ai-consent-track" aria-hidden="true"></span><span class="pro-ai-consent-label">Allow AI processing</span></label></div>
               <button id="proAiRun" class="btn btn-primary pro-ai-generate" type="button" disabled><span class="pro-ai-generate-icon">✦</span><span>Send to ChurchFlow AI</span><span class="pro-ai-generate-arrow">→</span></button>
             </div>
           </section>
@@ -188,20 +188,20 @@
             <div id="proAiCallStage" class="pro-ai-call-stage" data-state="idle">
               <div class="pro-ai-call-avatar" aria-hidden="true"><span class="pro-ai-avatar-core">✦</span><i></i><i></i><i></i></div>
               <strong id="proAiCallLabel">Your ChurchFlow AI voice space</strong>
-              <p id="proAiCallHint">Start a session, then speak when you are ready. The microphone stays off until you start a voice turn.</p>
+              <p id="proAiCallHint">Start once, then speak naturally. ChurchFlow listens, detects when you finish, answers aloud and listens again until you end the call.</p>
               <span id="proAiCallMode" class="pro-ai-call-mode">MICROPHONE OFF · READY WHEN YOU ARE</span>
             </div>
-            <p class="muted">Each turn records up to 15 seconds, sends it for transcription after you stop, then speaks the AI reply using a voice installed on this computer. Start another turn to continue. This is not yet continuous, full-duplex calling or offline speech recognition.</p>
-            <label class="caption-consent"><input id="proAiVoiceConsent" type="checkbox"> I agree to send each short microphone recording to the configured transcription service. I have permission to use this microphone.</label>
+            <p class="muted">Hands-free voice conversation: one consent and one session start. Each spoken turn is transcribed after you finish, and the AI automatically speaks its reply before listening again. This uses online transcription and is not offline speech recognition.</p>
+            <label class="caption-consent"><input id="proAiVoiceConsent" type="checkbox"> I agree to microphone use and to send my voice turns to ChurchFlow's configured transcription service for this session.</label>
             <div class="pro-account-actions pro-ai-call-session-actions">
               <button id="proAiVoiceCallStart" class="btn btn-primary" type="button">Start voice session</button>
               <button id="proAiVoiceCallEnd" class="btn btn-subtle" type="button" hidden>End session</button>
             </div>
-            <div class="pro-account-actions pro-ai-call-turn-actions">
+            <div class="pro-account-actions pro-ai-call-turn-actions" hidden>
               <button id="proAiVoiceStart" class="btn btn-subtle" type="button" disabled>Start speaking</button>
               <button id="proAiVoiceStop" class="btn btn-subtle" type="button" disabled>Send turn &amp; hear reply</button>
             </div>
-            <p id="proAiVoiceStatus" class="pro-account-notice" role="status" aria-live="polite">Microphone is off. AI data permission is also required before a voice request can be processed.</p>
+            <p id="proAiVoiceStatus" class="pro-account-notice" role="status" aria-live="polite">Microphone is off. Accept both permissions once, then start your voice session.</p>
           </section>
           </details>
 

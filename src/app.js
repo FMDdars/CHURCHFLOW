@@ -1700,11 +1700,17 @@ async function searchOnline(queryOverride = '') {
     const names = ['Gospel Hymns & Songs', 'LRCLIB', 'lrc.red', 'Lyrics.ovh'];
     const results = [];
     const sourceStatus = [];
+    const lyricFragmentSearch = query.split(/\s+/).filter((word) => word.length > 2).length >= 4;
     settled.forEach((entry, index) => {
       if (entry.status === 'fulfilled') {
-        const titleArtistMatches = (Array.isArray(entry.value) ? entry.value : []).filter((item) => onlineMetadataMatchesQuery(item, query));
-        results.push(...titleArtistMatches);
-        sourceStatus.push(`${names[index]}: ${titleArtistMatches.length}`);
+        const providerResults = Array.isArray(entry.value) ? entry.value : [];
+        const titleArtistMatches = providerResults.filter((item) => onlineMetadataMatchesQuery(item, query));
+        // Lyrics catalogue search APIs often return title/artist suggestions even
+        // when the query is a remembered lyric line rather than metadata.
+        // Keep a small provider-ranked suggestion set for longer lyric fragments.
+        const matches = titleArtistMatches.length ? titleArtistMatches : (lyricFragmentSearch ? providerResults.slice(0, 8) : []);
+        results.push(...matches);
+        sourceStatus.push(`${names[index]}: ${matches.length}${!titleArtistMatches.length && matches.length ? ' lyric-fragment suggestions' : ''}`);
       } else sourceStatus.push(`${names[index]}: ${String(entry.reason?.message || 'connection failed').slice(0, 100)}`);
     });
     const onlineMatchCount = results.length;
@@ -3160,6 +3166,8 @@ themeToggle?.addEventListener('click', () => {
     { tool: 'delete_library_item', category: 'library', description: 'Delete a song or announcement item from the local library and service.', confirmation: true },
     { tool: 'navigate_library', category: 'navigation', description: 'Open the Songs, PowerPoint or Online lyrics library tab.', confirmation: false },
     { tool: 'search_online_lyrics', category: 'music', description: 'Search supported online song and hymn catalogues by title, artist or lyric fragment.', confirmation: false },
+    { tool: 'check_for_updates', category: 'maintenance', description: 'Check the official ChurchFlow update channel and report whether an update is available.', confirmation: false },
+    { tool: 'get_app_status', category: 'diagnostics', description: 'Inspect ChurchFlow version and non-sensitive local application diagnostics.', confirmation: false },
     { tool: 'select_item', category: 'library', description: 'Select an existing library item by exact title.', confirmation: false },
     { tool: 'add_to_service', category: 'service', description: 'Add an existing library item to the service order.', confirmation: false },
     { tool: 'remove_from_service', category: 'service', description: 'Remove an item from the service order without deleting it from the library.', confirmation: false },
@@ -3224,6 +3232,8 @@ themeToggle?.addEventListener('click', () => {
         if (entry?.tool === 'delete_library_item') return 'Delete library item "' + String(entry.query || 'unspecified item').slice(0, 80) + '" (confirmation required).';
         if (entry?.tool === 'navigate_library') return 'Open the ' + String(entry.tab || 'songs') + ' library tab.';
         if (entry?.tool === 'search_online_lyrics') return 'Search online song and hymn catalogues for: "' + String(entry.query || '').slice(0, 100) + '".';
+        if (entry?.tool === 'check_for_updates') return 'Check the official ChurchFlow update service.';
+        if (entry?.tool === 'get_app_status') return 'Inspect non-sensitive ChurchFlow version and runtime status.';
         if (entry?.tool === 'select_item' || entry?.tool === 'add_to_service' || entry?.tool === 'remove_from_service') {
           return labels[entry.tool] + ': "' + String(entry.query || 'unspecified item').slice(0, 100) + '"';
         }
@@ -3234,7 +3244,7 @@ themeToggle?.addEventListener('click', () => {
         return 'Unsupported action';
       });
     },
-    execute(actions) {
+    async execute(actions) {
       const allowed = new Set(Object.keys(labels));
       if (!Array.isArray(actions) || !actions.length || actions.length > 8 || actions.some((entry) => !entry || typeof entry !== 'object' || !allowed.has(entry.tool))) throw new Error('The proposal contains unsupported actions.');
       const rollback = { data: JSON.parse(JSON.stringify(data)), selected, slideIndex };
@@ -3305,8 +3315,24 @@ themeToggle?.addEventListener('click', () => {
             tab = 'online'; searchOpen = true; clearTimeout(onlineSearchTimer); onlineSearchRequest += 1;
             document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === 'online'));
             $('#search').value = query; showMyLyricsLibrary = false; render();
-            searchOnline(query).catch((error) => { console.warn('AI online lyrics search failed:', error); });
-            results.push('Started an online song and hymn catalogue search for "' + query + '". Review the matching results in Online lyrics.');
+            await searchOnline(query);
+            const statusText = String($('#onlineStatus')?.textContent || '');
+            results.push('Online lyrics search finished for "' + query + '". ' + statusText.slice(0, 240));
+          } else if (action.tool === 'check_for_updates') {
+            if (typeof window.churchflowDesktop?.checkForUpdates !== 'function') throw new Error('The ChurchFlow update service is unavailable in this build.');
+            const update = await window.churchflowDesktop.checkForUpdates();
+            const state = String(update?.status || 'unknown');
+            if (state === 'available') results.push('An update is available: version ' + String(update.version || 'unknown') + '. Open ChurchFlow update controls to review and install it.');
+            else if (state === 'current') results.push('ChurchFlow is up to date' + (update.version ? ' (version ' + update.version + ')' : '') + '.');
+            else if (state === 'development') results.push('Update checks are available in the installed ChurchFlow application.');
+            else if (state === 'error') results.push('Update check failed: ' + String(update.message || 'Unknown update error').slice(0, 220));
+            else results.push('Update check status: ' + state + '.');
+          } else if (action.tool === 'get_app_status') {
+            const [version, diagnostics] = await Promise.all([
+              window.churchflowDesktop?.getVersion?.(),
+              window.churchflowDesktop?.runDiagnostics?.()
+            ]);
+            results.push('ChurchFlow app status: version ' + String(version || 'unknown') + '; ' + (diagnostics?.packaged ? 'installed desktop build' : 'development build') + '; platform ' + String(diagnostics?.platform || 'unknown') + '; architecture ' + String(diagnostics?.architecture || 'unknown') + '.');
           } else if (action.tool === 'select_item') {
             const item = findItem(action.query); selected = item.id; slideIndex = 0; results.push('Selected "' + item.title + '".');
           } else if (action.tool === 'add_to_service') {

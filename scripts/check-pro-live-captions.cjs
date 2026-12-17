@@ -25,15 +25,16 @@ const checks = [
   ['audio chunks are tagged with their originating session', /queue\.push\(\{ blob, sessionId: ownerSession \}\)/],
   ['late transcription responses from stopped sessions are ignored', /await desktop\.proAiTranscribeAudio[\s\S]*?if \(entry\.sessionId !== sessionId\) continue;/],
   ['stale transcription errors do not overwrite the current session status', /if \(entry\.sessionId === sessionId\) status\(error\.message/],
-  ['AI assistant requires explicit per-request consent for local and online processing', /dataConsent\?\.checked[\s\S]*?Enable AI data permission before sending a request[\s\S]*?return;/],
-  ['AI assistant missing inline permission prevents the provider request', /if \(!dataConsent\?\.checked\)[\s\S]*?return;[\s\S]*?desktop\.proAiRun/],
+  ['AI assistant requires consent for text requests and latches it for an active voice session', /if \(!dataConsent\?\.checked && !voiceSessionConsent\)[\s\S]*?Allow AI data processing before sending a request[\s\S]*?return;/],
+  ['AI voice session requires both one-time permissions before activation', /if \(!voiceConsent\?\.checked\)[\s\S]*?if \(!dataConsent\?\.checked\)[\s\S]*?voiceSessionConsent = true;/],
+  ['AI voice consent remains latched until the operator ends the session', /voiceSessionConsent = true;[\s\S]*?voiceSessionConsent = false;/],
   ['cancelled permission resolution releases the busy UI lock', /if \(activeSession !== sessionId\)[\s\S]*?busy = false;[\s\S]*?controls\(\);[\s\S]*?return;/],
   ['cancelled permission rejection releases the busy UI lock', /busy = false;[\s\S]*?if \(activeSession === sessionId\)[\s\S]*?else \{[\s\S]*?Microphone permission request cancelled/],
   ['cancelling pending permission clears one-session consent', /if \(!recorder\) consent\.checked = false;/]
 ];
 
 const failures = checks.filter(([label, pattern]) => {
-  const target = label.includes('AI assistant') || label.includes('cost confirmation') ? assistant : label.includes('duration control') ? html : source;
+  const target = label.includes('AI assistant') || label.includes('AI voice') || label.includes('cost confirmation') ? assistant : label.includes('duration control') ? html : source;
   return !pattern.test(target);
 });
 if (failures.length) {
