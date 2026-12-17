@@ -635,8 +635,8 @@
           // Consent above covers provider processing; supported changes are reversible.
           const outcome = await window.churchflowAiOperator.execute(plan.actions);
           completion = '\n\nCOMPLETED\n' + outcome.results.join('\n');
-          if (undoButton) undoButton.hidden = false;
-          status('Actions completed. You can undo this change set.');
+          if (undoButton) undoButton.hidden = outcome.undoAvailable !== true;
+          status(outcome.undoAvailable === true ? 'Actions completed. You can undo this change set.' : 'Live-output action completed. It is not part of the library-change undo history.');
         } else status('Guidance only. No app changes were made.');
         speechResponseText = String(plan.message || response.text || 'ChurchFlow has completed the requested task.').trim();
         resultNode.textContent = String(plan.message || response.text || 'Review the response.') +
