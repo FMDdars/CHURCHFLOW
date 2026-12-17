@@ -33,5 +33,8 @@ assert.match(css, /cf-avatar-ring/);
 assert.match(html, /offline speech recognition/);
 assert.match(js, /speechResponseText/);
 assert.match(js, /function speakResponse\(textOverride = ''\)/);
+assert.match(js, /String\(textOverride \|\| speechResponseText\)/);
+assert.doesNotMatch(js, /textOverride \|\| speechResponseText \|\| resultNode\.textContent/);
+assert.match(js, /localVoice\?\.lang/);
 assert.match(js, /contextInput\.value = ''/);
 console.log('ChurchFlow AI voice-call UI, hands-free consent, speech filtering, prompt isolation and reduced-motion checks passed.');
