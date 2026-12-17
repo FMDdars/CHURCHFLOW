@@ -291,7 +291,7 @@ Deno.serve(async (req) => {
     const feature = featureActions[action];
     if (!feature) return reply({ error: "Choose a supported ChurchFlow AI assistant." }, 400);
     const context = String(body.context || "").trim();
-    if (context.length < 8 || context.length > 12000) return reply({ error: "Enter between 8 and 12,000 characters of context." }, 400);
+    const wordCount = context ? context.split(/\\s+/).filter(Boolean).length : 0;\n    if (wordCount < 2 || context.length > 12000) return reply({ error: "Enter at least two words and no more than 12,000 characters." }, 400);
     const requestKind = action === "transcribe" ? "transcription" : "text";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
     const projectUrl = Deno.env.get("SUPABASE_URL");
