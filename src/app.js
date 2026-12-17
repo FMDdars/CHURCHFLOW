@@ -3440,7 +3440,7 @@ themeToggle?.addEventListener('click', () => {
             results.push('OBS confirms that the stream is stopped.');
           } else if (action.tool === 'obs_set_scene') {
             const scene = String(action.scene || '').trim();
-            if (!scene || scene.length > 160 || /[<>\\x00-\\x1f]/.test(scene)) throw new Error('Provide the exact OBS scene name.');
+            if (!scene || scene.length > 160 || /[<>\x00-\x1f]/.test(scene)) throw new Error('Provide the exact OBS scene name.');
             if (typeof window.churchflowDesktop?.obsSetScene !== 'function') throw new Error('OBS scene controls are unavailable in this build.');
             if (!window.confirm('Switch OBS to the scene "' + scene + '" now?')) throw new Error('OBS scene change cancelled.');
             const state = await window.churchflowDesktop.obsSetScene(scene);
