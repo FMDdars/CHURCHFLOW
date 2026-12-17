@@ -1242,6 +1242,13 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .pro-ai-call-session-actions,.pro-ai-call-turn-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .pro-ai-call-session-actions .btn,.pro-ai-call-turn-actions .btn{min-width:148px}
 .pro-ai-call-session-actions #proAiVoiceCallStart{background:linear-gradient(135deg,#527bd5,#6c63bd);border-color:transparent}
+.pro-ai-call-stage[data-state="speaking"] .pro-ai-call-avatar{animation:cf-avatar-speaking-glow .9s ease-in-out infinite alternate}
+.pro-ai-call-stage[data-state="speaking"] .pro-ai-call-avatar i{animation-duration:1.05s;inset:0;border-width:2px;border-color:rgba(155,190,255,.72)}
+.pro-ai-call-stage[data-state="speaking"] .pro-ai-call-avatar i:nth-of-type(2){animation-delay:.25s}
+.pro-ai-call-stage[data-state="speaking"] .pro-ai-call-avatar i:nth-of-type(3){animation-delay:.5s}
+.pro-ai-call-stage[data-state="listening"] .pro-ai-call-avatar i{animation-duration:1.5s;border-color:rgba(84,210,170,.75)}
+.pro-ai-call-stage[data-state="thinking"] .pro-ai-call-avatar i{animation-duration:1.2s;border-color:rgba(194,150,255,.7)}
+@keyframes cf-avatar-speaking-glow{from{filter:brightness(1);transform:scale(1)}to{filter:brightness(1.28);transform:scale(1.055)}}
 @keyframes cf-avatar-breathe{0%,100%{transform:scale(.96);box-shadow:0 0 18px rgba(187,225,255,.48)}50%{transform:scale(1.05);box-shadow:0 0 30px rgba(187,225,255,.82)}}
 @keyframes cf-avatar-ring{0%{transform:scale(.72);opacity:.72}100%{transform:scale(1.34);opacity:0}}
 @media(prefers-reduced-motion:reduce){.pro-ai-avatar-core,.pro-ai-call-avatar i{animation:none!important}.pro-ai-call-avatar i{opacity:.18}}
