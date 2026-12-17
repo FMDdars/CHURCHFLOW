@@ -33,3 +33,10 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .standard-pro-boundary p{font-size:12px;line-height:1.8;color:#a9bdd3;margin:0}
 .standard-pro-boundary .button{flex-shrink:0}
 @media(max-width:650px){.standard-pro-boundary{align-items:flex-start;flex-direction:column;padding:20px}.standard-pro-boundary .button{width:100%}}
+
+/* Authentic product screenshots used in place of illustrative app mockups. */
+.real-app-shot-wrap,.pro-real-app-shot{position:relative;min-width:0;margin:0;padding:14px;border:1px solid rgba(153,190,236,.28);border-radius:16px;background:linear-gradient(145deg,#10243d,#071426);box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.real-app-shot{display:block;width:auto;max-width:100%;height:auto;aspect-ratio:3/2;object-fit:contain;border-radius:8px;background:#061326}
+.real-app-shot-wrap figcaption,.pro-real-app-shot figcaption{padding:10px 4px 0;color:#91a9c5;font-size:10px;letter-spacing:.04em;text-align:center}
+.pro-real-app-shot{max-width:650px;margin-inline:auto;transform:perspective(1200px) rotateY(-2deg)}
+@media(max-width:650px){.real-app-shot-wrap,.pro-real-app-shot{padding:8px;border-radius:11px}.pro-real-app-shot{transform:none}}
