@@ -12,8 +12,13 @@ for (const state of ['idle','ready','listening','transcribing','thinking','speak
 }
 assert.match(js, /voiceCallActive/);
 assert.match(js, /voiceCancelled/);
-assert.match(js, /voiceConsent\?\.checked/);
+assert.match(js, /voiceSessionConsent/);
+assert.match(js, /voiceConsent\) voiceConsent\.disabled = voiceCallActive/);
+assert.match(html, /Hands-free voice conversation: one consent and one session start/);
+assert.match(html, /pro-ai-call-turn-actions" hidden/);
 assert.match(js, /dataConsent\?\.checked/);
+assert.match(js, /(!dataConsent\?\.checked && !voiceSessionConsent)/);
+assert.match(js, /setTimeout\(\(\) => \{ if \(voiceCallActive && voiceSessionConsent/);
 assert.match(js, /startVoiceRequest\(\);/, 'Voice session should start listening automatically');
 assert.match(js, /rms > 0\.022/, 'Voice activity detection should detect speech locally');
 assert.match(js, /now - lastVoiceAt > 1150/, 'Voice activity detection should stop after natural silence');
@@ -26,4 +31,7 @@ assert.match(js, /track\.stop\(\)/);
 assert.match(css, /prefers-reduced-motion/);
 assert.match(css, /cf-avatar-ring/);
 assert.match(html, /offline speech recognition/);
-console.log('ChurchFlow AI voice-call UI, state transitions, consent gates, cancellation and reduced-motion checks passed.');
+assert.match(js, /speechResponseText/);
+assert.match(js, /function speakResponse\(textOverride = ''\)/);
+assert.match(js, /contextInput\.value = ''/);
+console.log('ChurchFlow AI voice-call UI, hands-free consent, speech filtering, prompt isolation and reduced-motion checks passed.');
