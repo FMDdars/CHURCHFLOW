@@ -3276,10 +3276,15 @@ themeToggle?.addEventListener('click', () => {
       const allowed = new Set(Object.keys(labels));
       if (!Array.isArray(actions) || !actions.length || actions.length > 8 || actions.some((entry) => !entry || typeof entry !== 'object' || !allowed.has(entry.tool))) throw new Error('The proposal contains unsupported actions.');
       const liveTools = new Set(['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide', 'end_presentation', 'obs_start_stream', 'obs_stop_stream', 'obs_set_scene']);
-      if (actions.some((entry) => liveTools.has(entry.tool)) && actions.length !== 1) throw new Error('Live-output controls must be requested as a single action so they cannot be combined with unrelated changes.');
-      const rollback = { data: JSON.parse(JSON.stringify(data)), selected, slideIndex, liveItem: liveItem ? JSON.parse(JSON.stringify(liveItem)) : null, liveIndex, liveBlank, liveCleared };
+      const uiTools = new Set(['activate_control', 'set_control_value']);
       const hasLiveAction = actions.some((entry) => liveTools.has(entry.tool));
-      previous = hasLiveAction ? null : { data: rollback.data };
+      const hasUiAction = actions.some((entry) => uiTools.has(entry.tool));
+      if (hasLiveAction && actions.length !== 1) throw new Error('Live-output and broadcast controls must be requested as a single action so they cannot be combined with unrelated changes.');
+      if (hasUiAction && actions.some((entry) => !uiTools.has(entry.tool))) throw new Error('Generic ChurchFlow UI controls must be proposed separately from other app actions.');
+      if (actions.some((entry) => entry.tool === 'activate_control') && (actions.filter((entry) => entry.tool === 'activate_control').length !== 1 || actions[actions.length - 1].tool !== 'activate_control')) throw new Error('A button activation must be the final step, after any requested form fields are filled.');
+      const rollback = { data: JSON.parse(JSON.stringify(data)), selected, slideIndex, liveItem: liveItem ? JSON.parse(JSON.stringify(liveItem)) : null, liveIndex, liveBlank, liveCleared };
+      const uiFieldRollback = actions.filter((entry) => entry.tool === 'set_control_value').map((entry) => { const field = document.getElementById(String(entry.fieldId || '')); return field ? { id: field.id, value: field.value, checked: field.checked } : null; }).filter(Boolean);
+      previous = hasLiveAction || hasUiAction ? null : { data: rollback.data };
       const results = [];
       try {
         for (const action of actions) {
@@ -3516,10 +3521,11 @@ themeToggle?.addEventListener('click', () => {
           displayWindows.filter((display) => !display.closed && !display.__churchflowTransition).forEach((display) => { display.__churchflowLastTransitionKey = null; });
           sendDisplays().catch(console.warn);
         }
-        return { results, undoAvailable: !hasLiveAction };
+        return { results, undoAvailable: !hasLiveAction && !hasUiAction };
       } catch (error) {
         data = rollback.data; selected = rollback.selected; slideIndex = rollback.slideIndex;
         liveItem = rollback.liveItem; liveIndex = rollback.liveIndex; liveBlank = rollback.liveBlank; liveCleared = rollback.liveCleared;
+        uiFieldRollback.forEach((entry) => { const field = document.getElementById(entry.id); if (!field) return; if (field.type === 'checkbox' || field.type === 'radio') field.checked = entry.checked; else field.value = entry.value; field.dispatchEvent(new Event('input', { bubbles: true })); field.dispatchEvent(new Event('change', { bubbles: true })); });
         previous = null; persist();
         if (hasLiveAction) await sendDisplays().catch(() => {});
         throw error;
