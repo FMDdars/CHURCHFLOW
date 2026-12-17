@@ -95,6 +95,12 @@ const BUILTIN_SCENES = Object.freeze({
   cross: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#201e48"/><stop offset=".48" stop-color="#9b5873"/><stop offset=".78" stop-color="#f0a05e"/><stop offset="1" stop-color="#f8d8a0"/></linearGradient><radialGradient id="light"><stop stop-color="#fff4d2" stop-opacity=".95"/><stop offset="1" stop-color="#ffc477" stop-opacity="0"/></radialGradient></defs><rect width="1920" height="1080" fill="url(#sky)"/><circle cx="1030" cy="470" r="420" fill="url(#light)"/><circle cx="1030" cy="470" r="90" fill="#fff0c8" opacity=".7"/><path d="M0 760 240 620 480 730 720 590 980 760 1240 600 1490 730 1730 590 1920 700V1080H0Z" fill="#394052"/><path d="M0 870Q300 730 580 850T1120 840T1640 820T1920 850V1080H0Z" fill="#171d2d"/><path d="M0 990Q480 870 900 970T1920 930V1080H0Z" fill="#0d1726"/><g fill="#271b20"><rect x="500" y="310" width="44" height="490" rx="5"/><rect x="390" y="430" width="264" height="42" rx="5"/></g><path d="M505 315q-35 90-8 170 28 55 75 76l-3-94q-48-35-38-152Z" fill="#6e3158"/><path d="M0 1030q100-70 200-15t200 5 200-10 200 15 200-5 200 10 200-10 200 5 200-10 200 15v55H0Z" fill="#0a1721"/></svg>`,
   prayer: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#17223c"/><stop offset=".55" stop-color="#79647b"/><stop offset="1" stop-color="#e9b87f"/></linearGradient><linearGradient id="beam"><stop stop-color="#fff0c6" stop-opacity=".5"/><stop offset="1" stop-color="#fff0c6" stop-opacity="0"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#sky)"/><path d="M760 0 1040 0 1470 1080H1180Z" fill="url(#beam)"/><path d="M1090 0 1260 0 1600 1080H1410Z" fill="url(#beam)" opacity=".7"/><path d="M0 720 250 560 480 710 720 520 970 730 1200 540 1450 720 1700 550 1920 680V1080H0Z" fill="#3c4857"/><path d="M0 900Q300 780 600 900T1200 890T1920 880V1080H0Z" fill="#1c302f"/><path d="M0 1030Q500 900 900 1010T1920 980V1080H0Z" fill="#101e25"/><g stroke="#1a2c25" stroke-width="30" stroke-linecap="round" fill="none"><path d="M330 960Q350 730 300 500M320 650Q170 520 120 360M330 700Q480 560 520 390M300 540Q230 390 250 240M330 520Q430 370 430 240"/></g><g fill="#1d392b"><ellipse cx="140" cy="365" rx="180" ry="105"/><ellipse cx="500" cy="390" rx="190" ry="120"/><ellipse cx="260" cy="250" rx="170" ry="100"/><ellipse cx="430" cy="250" rx="150" ry="95"/><ellipse cx="310" cy="480" rx="210" ry="125"/></g><path d="M1250 1080Q1350 900 1500 860T1920 870V1080Z" fill="#243a36"/></svg>`
 });
+function previewBuiltInBackground(sceneId) {
+  const svg = BUILTIN_SCENES[String(sceneId || '')];
+  if (!svg) throw new Error('Choose one of ChurchFlow’s built-in Scripture scenes.');
+  if (/<script|foreignObject|on[a-z]+\s*=|href\s*=|url\(\s*https?:/i.test(svg)) throw new Error('The built-in artwork failed its safety check.');
+  return { name: 'ChurchFlow built-in Scripture preview', type: 'image', previewDataUrl: 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'), local: true };
+}
 async function saveBuiltInBackground(sceneId, mediaDirectory) {
   const id = String(sceneId || '');
   const svg = BUILTIN_SCENES[id];
@@ -113,4 +119,4 @@ async function checkStatus() {
     return { available: false, engine: 'ComfyUI', billing: 'none', message: 'ComfyUI is not running on this computer.' };
   }
 }
-module.exports = { generateImage, saveMotionVideo, saveBuiltInBackground, checkStatus };
+module.exports = { generateImage, saveMotionVideo, saveBuiltInBackground, previewBuiltInBackground, checkStatus };

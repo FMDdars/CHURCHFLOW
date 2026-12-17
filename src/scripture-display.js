@@ -11,12 +11,6 @@
   const preview = $('scriptureOnlinePreview');
   const add = $('addOnlineScriptureToService');
   const retry = $('scriptureOnlineRetry');
-  const count = $('scriptureCompareCount');
-  const compare2 = $('scriptureCompareVersion2');
-  const compare3 = $('scriptureCompareVersion3');
-  const versionSearches = [ $('scriptureVersionSearch1'), $('scriptureVersionSearch2'), $('scriptureVersionSearch3') ];
-  const slot2 = $('scriptureCompareSlot2');
-  const slot3 = $('scriptureCompareSlot3');
   const previous = $('scripturePreviousVerse');
   const next = $('scriptureNextVerse');
   const currentReference = $('scriptureCurrentReference');
@@ -63,18 +57,12 @@
     return [reference,...blocks].filter(Boolean).join('\n\n');
   }
   function selectedVersions() {
-    const ids = [primary.value];
-    if (Number(count.value) >= 2) ids.push(compare2.value);
-    if (Number(count.value) >= 3) ids.push(compare3.value);
-    return [...new Set(ids.filter(Boolean))].map(id => catalogue.find(item => item.id === id)).filter(Boolean);
+    const selected = catalogue.find(item => item.id === primary.value);
+    return selected ? [selected] : [];
   }
   function updateControls() {
-    const amount = Number(count.value || 1);
-    slot2.hidden = amount < 2;
-    slot3.hidden = amount < 3;
-    const valid = selectedVersions().length === amount;
     search.disabled = busy || !primary.value || query.value.trim().length < 2;
-    add.disabled = busy || !loadedPassages.length || !valid;
+    add.disabled = busy || loadedPassages.length !== 1;
     const parsedReference = parseReference(selectedReference);
     previous.disabled = busy || !parsedReference;
     next.disabled = busy || !parsedReference;
@@ -98,10 +86,7 @@
     primary.closest('label').before(label);
     languageFilter.addEventListener('change', () => {
       selectedLanguage = languageFilter.value;
-      [primary, compare2, compare3].forEach((select, index) => {
-        const placeholders = ['Choose a Bible version', 'Choose another Bible version', 'Choose another Bible version'];
-        setCatalogueOptions(select, placeholders[index], versionSearches[index]?.value || '');
-      });
+      setCatalogueOptions(primary, 'Choose a Bible version', $('scriptureVersionSearch1')?.value || '');
       updateControls();
     });
   }
@@ -152,9 +137,9 @@
       const response = await request({action:'list-bibles'});
       catalogue = Array.isArray(response.data) ? response.data : [];
       populateLanguageFilter();
-      [primary,compare2,compare3].forEach((select,index) => setCatalogueOptions(select,index===0?'Choose a Bible version':'Choose another Bible version',versionSearches[index]?.value || ''));
+      setCatalogueOptions(primary,'Choose a Bible version',$('scriptureVersionSearch1')?.value || '');
       const languageCount = new Set(catalogue.map(item => item.language?.nameLocal || item.language?.name || 'Unknown language')).size;
-      if (catalogue.length) status.textContent = catalogue.length + ' commercially redistributable/open-licence Bible versions are available across ' + languageCount + ' languages. Search by name or filter by language; select up to three editions.';
+      if (catalogue.length) status.textContent = catalogue.length + ' commercially redistributable/open-licence Bible versions are available across ' + languageCount + ' languages. Search by name or filter by language; one edition is displayed at a time.';
       else status.textContent = 'No eligible Bible versions were returned by the provider.';
       retry.hidden = true;
     } catch (error) {
@@ -165,68 +150,37 @@
   }
   function renderPassages(passages) {
     preview.replaceChildren();
-    passages.forEach((passage,index) => {
-      const card = document.createElement('article');
-      card.className = 'scripture-parallel-card';
-      const heading = document.createElement('header');
-      const name = document.createElement('strong');
-      name.textContent = passage.version;
-      const ref = document.createElement('span');
-      ref.textContent = passage.reference;
-      heading.append(name,ref);
-      const body = document.createElement('p');
-      body.textContent = passage.text;
-      card.append(heading,body);
-      if (passage.copyright) {
-        const rights = document.createElement('small');
-        rights.textContent = passage.copyright;
-        card.append(rights);
-      }
-      preview.append(card);
-    });
-    preview.classList.toggle('has-two',passages.length===2);
-    preview.classList.toggle('has-three',passages.length===3);
+    const passage = passages[0];
+    if (!passage) return;
+    const card = document.createElement('article');
+    card.className = 'scripture-parallel-card';
+    const heading = document.createElement('header');
+    const name = document.createElement('strong');
+    name.textContent = passage.version;
+    heading.append(name);
+    const body = document.createElement('p');
+    body.textContent = passage.text;
+    card.append(heading,body);
+    if (passage.copyright) { const rights=document.createElement('small');rights.textContent=passage.copyright;card.append(rights); }
+    preview.append(card);
+    preview.classList.remove('has-two','has-three');
   }
   async function loadReference(reference) {
-    const versions = selectedVersions();
-    if (!versions.length || versions.length !== Number(count.value)) {
-      status.textContent = 'Choose a different Bible version for each comparison column.';
-      updateControls();
-      return;
-    }
-    busy = true; loadedPassages=[]; add.disabled=true; updateControls();
-    status.textContent = 'Loading ' + reference + ' in ' + versions.length + ' Bible version(s)…';
+    const version = selectedVersions()[0];
+    if (!version) { status.textContent = 'Choose one Bible version first.'; updateControls(); return; }
+    busy=true; loadedPassages=[]; add.disabled=true; updateControls();
+    status.textContent='Loading '+reference+' in '+(version.nameLocal||version.name||'the selected version')+'…';
     try {
-      const responses = await Promise.all(versions.map(async version => {
-        const result = await request({action:'passage',bibleId:version.id,passageId:reference});
-        const passage = result.data || {};
-        const text = plainText(passage.content || '');
-        if (!text) throw new Error((version.nameLocal || version.name || 'A selected version') + ' returned no verse text.');
-        return {
-          reference:String(passage.reference || reference),
-          version:String(version.nameLocal || version.name || version.abbreviation || 'Bible'),
-          text,
-          copyright:String(version.copyright || passage.copyright || '')
-        };
-      }));
-      selectedReference = reference;
-      loadedPassages = responses;
-      if (currentServiceItemId) {
-        const body = scriptureSlideBody(responses);
-        window.dispatchEvent(new CustomEvent('churchflow:update-scripture-item',{detail:{id:currentServiceItemId,reference:responses[0].reference,title:responses[0].reference,translation:responses.map(item=>item.version).join(' / '),versionIds:selectedVersions().map(item=>item.id),body}}));
-      }
-      renderPassages(responses);
-      currentReference.textContent = responses[0].reference;
-      status.textContent = 'Loaded ' + responses.length + ' version(s). Use Previous verse and Next verse to move through the passage.';
-      query.value = responses[0].reference;
-    } catch (error) {
-      selectedReference = reference;
-      loadedPassages = [];
-      preview.textContent = error.message || 'Could not load the selected verse in every chosen version.';
-      status.textContent = error.message || 'Could not load the selected verse.';
-    } finally {
-      busy=false; updateControls();
-    }
+      const result=await request({action:'passage',bibleId:version.id,passageId:reference});
+      const passage=result.data||{};
+      const text=plainText(passage.content||'');
+      if(!text) throw new Error((version.nameLocal||version.name||'The selected version')+' returned no verse text.');
+      const response={reference:String(passage.reference||reference),version:String(version.nameLocal||version.name||version.abbreviation||'Bible'),text,copyright:String(version.copyright||passage.copyright||'')};
+      selectedReference=reference; loadedPassages=[response];
+      if(currentServiceItemId) window.dispatchEvent(new CustomEvent('churchflow:update-scripture-item',{detail:{id:currentServiceItemId,reference:response.reference,title:response.reference,translation:response.version,versionIds:[version.id],body:scriptureSlideBody([response])}}));
+      renderPassages([response]); currentReference.textContent=response.reference; status.textContent='Loaded '+response.version+'. Use Previous verse and Next verse to move through the passage.'; query.value=response.reference;
+    } catch(error) { selectedReference=reference;loadedPassages=[];preview.textContent=error.message||'Could not load the selected verse.';status.textContent=error.message||'Could not load the selected verse.'; }
+    finally {busy=false;updateControls();}
   }
   function renderSearchResults(items) {
     results.replaceChildren();
@@ -254,7 +208,7 @@
       const data=response.data || {};
       const found=Array.isArray(data.passages) && data.passages.length ? data.passages : (Array.isArray(data.verses)?data.verses:[]);
       renderSearchResults(found);
-      status.textContent=found.length ? 'Choose a result to compare it across your selected versions.' : (data.notice || 'No results found. Try a direct reference such as John 3:16.');
+      status.textContent=found.length ? 'Choose a result to load it in the selected Bible version.' : (data.notice || 'No results found. Try a direct reference such as John 3:16.');
     } catch(error) { results.textContent=error.message || 'Scripture search failed.'; status.textContent=error.message || 'Scripture search failed.'; }
     finally { busy=false; updateControls(); }
   }
@@ -367,24 +321,27 @@
     const heading=document.createElement('h4');heading.className='scripture-background-media-heading';heading.textContent='Built-in offline Scripture scenes';
     const grid=document.createElement('div');grid.className='scripture-background-media-grid';
     const scenes=[['creation','Creation'],['still-waters','Still Waters'],['cross','Cross & Resurrection'],['prayer','Prayer Garden']];
-    for (const [sceneId,label] of scenes) {
+    for(const [sceneId,label] of scenes){
       const card=document.createElement('article');card.className='scripture-background-result scripture-background-offline-result';
+      const media=document.createElement('img');media.className='scripture-background-result-media';media.alt=label+' background preview';media.loading='lazy';media.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#243b59"/><stop offset="1" stop-color="#b18a70"/></linearGradient></defs><rect width="16" height="9" fill="url(#g)"/></svg>');
       const content=document.createElement('div');content.className='scripture-background-result-content';
       const title=document.createElement('strong');title.className='scripture-background-result-title';title.textContent=label;
       const meta=document.createElement('span');meta.className='scripture-background-result-meta';meta.textContent='OFFLINE · CHURCHFLOW ORIGINAL ARTWORK';
       const button=document.createElement('button');button.type='button';button.className='btn btn-primary';button.textContent='Use offline scene';
       button.addEventListener('click',async()=>{
-        button.disabled=true;button.textContent='Preparing…';
-        try {
-          if (!window.churchflowDesktop?.generateScriptureMedia) throw new Error('This ChurchFlow build does not include built-in Scripture artwork.');
-          const asset=await window.churchflowDesktop.generateScriptureMedia({action:'builtin-save',sceneId});
+        if(button.disabled)return;
+        button.disabled=true;button.textContent='Applying…';
+        const timeout=new Promise((_,reject)=>setTimeout(()=>reject(new Error('ChurchFlow took too long to save this scene. Please try again.')),15000));
+        try{
+          if(!window.churchflowDesktop?.generateScriptureMedia)throw new Error('Built-in Scripture backgrounds are unavailable in this app build.');
+          const asset=await Promise.race([window.churchflowDesktop.generateScriptureMedia({action:'builtin-save',sceneId}),timeout]);
           await applyBackground(asset,button);
-        } catch(error) {
-          backgroundStatus.textContent=error.message||'Could not prepare this offline scene.';
-          button.disabled=false;button.textContent='Try again';
-        }
+        }catch(error){backgroundStatus.textContent=error.message||'Could not apply this offline scene.';button.disabled=false;button.textContent='Try again';}
       });
-      content.append(title,meta,button);card.append(content);grid.append(card);
+      content.append(title,meta,button);card.append(media,content);grid.append(card);
+      if(window.churchflowDesktop?.generateScriptureMedia){
+        window.churchflowDesktop.generateScriptureMedia({action:'builtin-preview',sceneId}).then(asset=>{if(asset?.previewDataUrl)media.src=asset.previewDataUrl;}).catch(()=>{});
+      }
     }
     section.append(heading,grid);backgroundResults.append(section);
   }
@@ -445,15 +402,11 @@
     if(!catalogue.length)await loadCatalogue();
     if(!catalogue.length)return;
     const ids=Array.isArray(item.versionIds)?item.versionIds:[];
-    if(ids.length){
-      primary.value=ids[0]||'';
-      count.value=String(Math.min(3,Math.max(1,ids.length)));
-      compare2.value=ids[1]||'';
-      compare3.value=ids[2]||'';
-    } else {
+    if(ids.length){ primary.value=ids[0]||''; }
+    else {
       const names=String(item.translation||'').split(/\s*\/\s*/);
       const matched=names.map(name=>catalogue.find(entry=>(entry.nameLocal||entry.name||'').toLowerCase()===name.toLowerCase()||(entry.abbreviation||'').toLowerCase()===name.toLowerCase())).filter(Boolean);
-      if(matched.length){primary.value=matched[0].id;count.value=String(Math.min(3,matched.length));compare2.value=matched[1]?.id||'';compare3.value=matched[2]?.id||'';}
+      if(matched.length) primary.value=matched[0].id;
     }
     if(item.reference){selectedReference=String(item.reference);query.value=selectedReference;updateControls();await loadReference(selectedReference);}
     else {status.textContent='This Scripture item has no saved reference. Enter a Bible reference to continue verse navigation.';updateControls();}
@@ -464,20 +417,20 @@
     const id='scripture-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);
     currentServiceItemId=id;
     const body=scriptureSlideBody(loadedPassages);
-    const versions=loadedPassages.map(item=>item.version);
+    const versions=[loadedPassages[0].version];
     window.dispatchEvent(new CustomEvent('churchflow:add-scripture-to-service',{detail:{
-      id,title:reference,reference,translation:versions.join(' / '),body,
-      source:'ChurchFlow online Bible versions',versions,versionIds:selectedVersions().map(item=>item.id)
+      id,title:reference,reference,translation:versions[0],body,
+      source:'ChurchFlow online Bible versions',versions,versionIds:[selectedVersions()[0]?.id].filter(Boolean)
     }}));
     status.textContent=reference+' added to the service order.';
     dialog.close();
   }
   function init() {
-    openButton?.addEventListener('click',()=>{dialog.showModal();if(!catalogue.length)loadCatalogue();if(!backgroundResults.childElementCount)searchBackgrounds();});
+    openButton?.addEventListener('click',()=>{dialog.showModal();if(!catalogue.length)loadCatalogue();if(!backgroundResults.childElementCount)renderBuiltInBackgroundOptions();});
     $('closeScriptureDisplay')?.addEventListener('click',()=>dialog.close());
     $('cancelScriptureDisplay')?.addEventListener('click',()=>dialog.close());
     retry?.addEventListener('click',loadCatalogue);
-    backgroundSearchButton?.addEventListener('click',searchBackgrounds);
+    renderBuiltInBackgroundOptions();
     window.addEventListener('churchflow:scripture-media-generated', event => {
       const asset = event.detail;
       if (!asset || !['image','video'].includes(asset.type) || typeof asset.url !== 'string') return;
@@ -491,17 +444,12 @@
       document.querySelectorAll('[data-scripture-background-query]').forEach(preset=>preset.classList.toggle('is-active',preset===button));
       searchBackgrounds();
     }));
-    backgroundQuery?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchBackgrounds();}});
+
     window.addEventListener('churchflow:operator-scripture-navigation',event=>{const direction=Number(event.detail?.direction);if(direction===-1||direction===1)moveVerse(direction);});
     window.addEventListener('churchflow:operator-scripture-context',event=>{if(event.detail)loadOperatorItem(event.detail,false);});
     window.addEventListener('churchflow:operator-scripture-load',event=>{if(event.detail)loadOperatorItem(event.detail,true);});
-    [primary,compare2,compare3,count].forEach(el=>el?.addEventListener('change',()=>{updateControls();if(selectedReference)loadReference(selectedReference);}));
-    versionSearches.forEach((input,index)=>input?.addEventListener('input',()=>{
-      const selects=[primary,compare2,compare3];
-      const placeholders=['Choose a Bible version','Choose another Bible version','Choose another Bible version'];
-      setCatalogueOptions(selects[index],placeholders[index],input.value);
-      updateControls();
-    }));
+    primary?.addEventListener('change',()=>{updateControls();if(selectedReference)loadReference(selectedReference);});
+    $('scriptureVersionSearch1')?.addEventListener('input',event=>{setCatalogueOptions(primary,'Choose a Bible version',event.target.value);updateControls();});
     query?.addEventListener('input',updateControls);
     query?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchScripture();}});
     search?.addEventListener('click',searchScripture);
