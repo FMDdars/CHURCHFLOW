@@ -285,6 +285,41 @@ document.getElementById("modalGrantProForm").addEventListener("submit", async (e
   } finally { button.disabled = false; }
 });
 
+function appendAdminAiMessage(role, content) {
+  const log = document.getElementById("adminAiMessages");
+  const item = document.createElement("article");
+  item.className = "admin-ai-message admin-ai-" + role;
+  const heading = node("strong", role === "user" ? "You" : "ChurchFlow Admin AI");
+  const paragraph = node("p", content);
+  item.append(heading, paragraph);
+  log.append(item);
+  log.scrollTop = log.scrollHeight;
+}
+document.getElementById("adminAiForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const input = document.getElementById("adminAiPrompt");
+  const button = document.getElementById("adminAiSubmit");
+  const status = document.getElementById("adminAiStatus");
+  const prompt = input.value.trim();
+  if (!prompt) return;
+  appendAdminAiMessage("user", prompt);
+  input.value = "";
+  button.disabled = true;
+  message(status, "Preparing a permission-aware answer…");
+  try {
+    const result = await invokeAdmin({ action: "admin-ai", prompt });
+    appendAdminAiMessage("assistant", result.answer);
+    message(status, result.auditRecorded === false ? "Answer provided. The audit log could not be confirmed; notify the platform owner." : "");
+  } catch (error) {
+    appendAdminAiMessage("assistant", "I could not complete that request: " + error.message);
+    message(status, error.message, true);
+  } finally {
+    button.disabled = false;
+    input.focus();
+  }
+});
+
 async function loadDashboard() {
   const { data: currentSession } = await supabase.auth.getUser();
   const data = await invokeAdmin({ action: "dashboard" });
