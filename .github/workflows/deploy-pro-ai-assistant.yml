@@ -1,0 +1,39 @@
+name: Deploy ChurchFlow AI Operator backend
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deployment:
+        description: "Type DEPLOY to publish the AI Operator action permissions"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: churchflow-pro-ai-assistant-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_deployment == 'DEPLOY' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: owbmfwnkkcrkeaxetktc
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Verify deployment credentials
+        shell: bash
+        run: |
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN repository secret."; exit 1; }
+      - name: Deploy ChurchFlow AI Operator Edge Function
+        shell: bash
+        run: npx --yes supabase@latest functions deploy pro-ai-assistant --project-ref "$PROJECT_REF" --yes
+      - name: Deployment summary
+        run: echo "The ChurchFlow AI Operator backend function was deployed. Provider secrets and Pro entitlement configuration remain separate."
