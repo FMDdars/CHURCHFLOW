@@ -17,7 +17,7 @@ assert.match(app, /availableActions: capabilities/);
 assert.match(app, /async execute\(actions\)/);
 assert.match(app, /action\.tool === 'check_for_updates'/);
 assert.match(app, /action\.tool === 'get_app_status'/);
-for (const tool of ['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide']) {
+for (const tool of ['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide', 'end_presentation', 'obs_start_stream', 'obs_stop_stream', 'obs_set_scene']) {
   assert.ok(app.includes("tool: '" + tool + "'"), tool + ' must be exposed in the app capability registry');
   assert.ok(server.includes('"' + tool + '"'), tool + ' must be allowlisted and validated by the server');
   assert.ok(localRuntime.includes("'" + tool + "'"), tool + ' must be included in the local schema');
@@ -25,6 +25,11 @@ for (const tool of ['go_live', 'blackout', 'clear_interface', 'next_slide', 'pre
 assert.match(app, /window\.confirm\('Put "/);
 assert.match(app, /window\.confirm\('Black out the live audience output now/);
 assert.match(app, /window\.confirm\('Clear the live audience output now/);
+assert.match(app, /window\.confirm\('End the current presentation/);
+assert.match(app, /window\.confirm\('Start the configured OBS stream now/);
+assert.match(app, /window\.confirm\('Stop the active OBS stream now/);
+assert.match(app, /window\.churchflowDesktop\?\.obsStreamStart/);
+assert.match(app, /window\.churchflowDesktop\?\.obsStreamStop/);
 assert.match(server, /hasLiveAction && plan\.actions\.length !== 1/);
 assert.match(app, /await searchOnline\(query\)/);
 assert.match(app, /lyricFragmentSearch/);
