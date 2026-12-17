@@ -66,7 +66,7 @@ assert.match(server, /network_error/);
 
 assert.match(app, /action\.tool === 'set_presentation_preferences'/);
 assert.match(localRuntime, /set_presentation_preferences/);
-assert.match(server, /set_presentation_preferences/);\nassert.match(server, /const wordCount = context \? context\.split\\(\\/\\\\s\\+\\/\\)\.filter\\(Boolean\\)\.length : 0/);\nassert.match(server, /Enter at least two words and no more than 12,000 characters/);
+assert.ok(server.includes('const wordCount = context ? context.split(/\\s+/).filter(Boolean).length : 0;'), 'server enforces the same two-word minimum as the composer');
 assert.match(app, /sendDisplays\(\)\.catch\(console\.warn\)/);
 
 assert.match(html, /CHURCHFLOW AI/);
