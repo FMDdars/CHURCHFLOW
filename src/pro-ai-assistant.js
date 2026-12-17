@@ -320,6 +320,7 @@
     if (voiceCallLabel && label) voiceCallLabel.textContent = label;
     if (voiceCallHint && hint) voiceCallHint.textContent = hint;
   }
+  setVoiceStage('idle', 'Your ChurchFlow AI voice space', 'Start a session, then speak when you are ready. The microphone remains off until you start a voice turn.');
   function updateVoiceControls() {
     if (!voiceStartButton || !voiceStopButton) return;
     const recording = voiceRequestPending || voiceRecorder?.state === 'recording';
@@ -338,11 +339,13 @@
     voiceCallActive = false;
     window.speechSynthesis?.cancel();
     if (stopSpeakingButton) stopSpeakingButton.disabled = true;
-    if (voiceRequestPending || voiceRecorder?.state === 'recording') {
+    if (voiceRecorder?.state === 'recording') {
       voiceCancelled = true;
-      if (voiceRecorder?.state === 'recording') voiceRecorder.stop();
-      else releaseVoiceStream();
-    } else releaseVoiceStream();
+      voiceRecorder.stop();
+    } else {
+      voiceCancelled = false;
+      releaseVoiceStream();
+    }
     if (voiceConsent) voiceConsent.checked = false;
     setVoiceStage('ended', 'Voice session ended', 'Your microphone is off. Start a new session whenever you are ready.');
     if (voiceStatus) voiceStatus.textContent = 'Voice session ended. No microphone is active.';
@@ -432,6 +435,10 @@
           const response = await desktop.proAiTranscribeAudio(bytes, mimeType);
           const transcript = String(response?.text || '').trim();
           if (!transcript) throw new Error('The transcription service returned no words.');
+          if (!voiceCallActive) {
+            if (voiceStatus) voiceStatus.textContent = 'The voice session ended before the transcript was added. No AI request was started.';
+            return;
+          }
           contextInput.value = (contextInput.value.trim() ? contextInput.value.trim() + '\n' : '') + transcript;
           contextInput.value = contextInput.value.slice(0, 12000);
           contextInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -535,7 +542,8 @@
       update();
       if (voiceChatAutoRun) {
         voiceChatAutoRun = false;
-        if (voiceResponseSucceeded && resultNode.textContent.trim()) speakResponse();
+        if (voiceCallActive && voiceResponseSucceeded && resultNode.textContent.trim()) speakResponse();
+        else if (!voiceCallActive) setVoiceStage('ended', 'Voice session ended', 'The microphone is off. No spoken reply will play after the session ends.');
         else setVoiceStage('error', 'ChurchFlow AI could not finish that turn', 'Review the response and status, then retry when ready.');
       }
     }
