@@ -18,5 +18,5 @@ assert.match(js, /voiceRecorder\.stop\(\)/);
 assert.match(js, /track\.stop\(\)/);
 assert.match(css, /prefers-reduced-motion/);
 assert.match(css, /cf-avatar-ring/);
-assert.match(html, /not yet continuous, full-duplex calling/);
+assert.match(html, /offline speech recognition/);
 console.log('ChurchFlow AI voice-call UI, state transitions, consent gates, cancellation and reduced-motion checks passed.');
