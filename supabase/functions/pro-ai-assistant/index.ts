@@ -289,7 +289,7 @@ Deno.serve(async (req) => {
     try { body = await req.json(); } catch { return reply({ error: "Invalid request." }, 400); }
     const deviceId = String(body.deviceId || "");
     if (!/^[a-f0-9-]{36}$/i.test(deviceId)) return reply({ error: "Invalid device identifier." }, 400);
-    const userId = await verifyProDevice(req, deviceId);
+    await verifyProDevice(req, deviceId);
 
     const action = String(body.action || "");
     if (action === "transcribe") {
@@ -301,26 +301,7 @@ Deno.serve(async (req) => {
       const binary = atob(encoded);
       const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
       if (!bytes.length || bytes.length > 4 * 1024 * 1024) return reply({ error: "Audio chunks must be between 1 byte and 4 MB." }, 413);
-    const requestKind = action === "transcribe" ? "transcription" : "text";
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
-    const projectUrl = Deno.env.get("SUPABASE_URL");
-    if (!serviceKey || !projectUrl) return reply({ error: "ChurchFlow AI usage controls are not configured." }, 503);
-    const admin = createClient(projectUrl, serviceKey, { auth: { persistSession: false } });
-    const { data: quota, error: quotaError } = await admin.rpc("consume_pro_ai_request", {
-      p_user_id: userId,
-      p_device_id: deviceId,
-      p_request_kind: requestKind,
-    });
-    if (quotaError) {
-      console.error("ChurchFlow AI usage quota could not be checked:", quotaError.message);
-      return reply({ error: "ChurchFlow AI is temporarily unavailable. Please try again later." }, 503);
-    }
-    const quotaResult = Array.isArray(quota) ? quota[0] : quota;
-    if (quotaResult?.allowed !== true) {
-      return reply({ error: requestKind === "transcription"
-        ? "This device has reached its daily live-caption transcription limit. Try again tomorrow."
-        : "This device has reached its daily AI assistant request limit. Try again tomorrow." }, 429);
-    }
+    // Pro entitlement and activated-device checks are enforced above. No daily ChurchFlow AI quota is applied.
       const keys = providerKeys();
       const attempts: Array<[string, string, (key: string, bytes: Uint8Array, mime: string) => Promise<string>]> = [
         ["OpenAI", keys.openai, transcribeWithOpenAI],
@@ -345,26 +326,7 @@ Deno.serve(async (req) => {
     if (action === "operator" && detectMaintenanceIntent(context)) {
       return reply(await runTextAssistant(action, context));
     }
-    const requestKind = action === "transcribe" ? "transcription" : "text";
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
-    const projectUrl = Deno.env.get("SUPABASE_URL");
-    if (!serviceKey || !projectUrl) return reply({ error: "ChurchFlow AI usage controls are not configured." }, 503);
-    const admin = createClient(projectUrl, serviceKey, { auth: { persistSession: false } });
-    const { data: quota, error: quotaError } = await admin.rpc("consume_pro_ai_request", {
-      p_user_id: userId,
-      p_device_id: deviceId,
-      p_request_kind: requestKind,
-    });
-    if (quotaError) {
-      console.error("ChurchFlow AI usage quota could not be checked:", quotaError.message);
-      return reply({ error: "ChurchFlow AI is temporarily unavailable. Please try again later." }, 503);
-    }
-    const quotaResult = Array.isArray(quota) ? quota[0] : quota;
-    if (quotaResult?.allowed !== true) {
-      return reply({ error: requestKind === "transcription"
-        ? "This device has reached its daily live-caption transcription limit. Try again tomorrow."
-        : "This device has reached its daily AI assistant request limit. Try again tomorrow." }, 429);
-    }
+    // No daily request counter: active Pro users may use configured AI providers without a ChurchFlow-imposed daily cap.
     return reply(await runTextAssistant(action, context));
   } catch (error) {
     const message = error instanceof Error ? error.message : "ChurchFlow AI request failed.";
