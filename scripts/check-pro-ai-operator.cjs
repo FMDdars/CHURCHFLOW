@@ -116,3 +116,14 @@ assert.match(ui, /dataConsent\?\.checked/, 'AI provider calls require inline per
 assert.match(app, /action\.tool === 'search_online_lyrics'/, 'AI song lookup must invoke the supported Online lyrics catalogue search');
 assert.match(server, /item\.tool === \"search_online_lyrics\"/, 'server must validate AI-triggered online lyrics search actions');
 assert.match(localRuntime, /search_online_lyrics/, 'local operator schema must describe the same search action');
+
+assert.match(server, /function detectMaintenanceIntent\(context: string\)/, 'app-version and update requests must be classified before calling an LLM');
+assert.match(server, /return "get_app_status"/, 'version requests must use the real local version diagnostic');
+assert.match(server, /if \(asksForUpdates\) return "check_for_updates"/, 'update requests must use the official update checker');
+assert.match(server, /ChurchFlow built-in app router/, 'maintenance actions must not depend on a provider guessing a tool call');
+assert.match(server, /same language as the operator/, 'the operator response must preserve the request language');
+
+assert.match(server, /"clear_interface" \| null/, 'explicit clear-interface requests must be routed locally');
+assert.match(server, /asksToClearInterface/, 'clear-interface routing must require an explicit imperative');
+assert.match(server, /if \(action === "operator" && detectMaintenanceIntent\(context\)\)/, 'explicit local controls must bypass the model request quota');
+assert.match(server, /normal confirmation prompt/, 'clear-interface routing must retain the desktop confirmation safeguard');
