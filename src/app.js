@@ -1700,7 +1700,7 @@ async function searchOnline(queryOverride = '') {
     const names = ['Gospel Hymns & Songs', 'LRCLIB', 'lrc.red', 'Lyrics.ovh'];
     const results = [];
     const sourceStatus = [];
-    const lyricFragmentSearch = query.split(/\\s+/).filter((word) => word.length > 2).length >= 4;
+    const lyricFragmentSearch = query.split(/\s+/).filter((word) => word.length > 2).length >= 4;
     settled.forEach((entry, index) => {
       if (entry.status === 'fulfilled') {
         const providerResults = Array.isArray(entry.value) ? entry.value : [];
