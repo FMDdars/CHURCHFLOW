@@ -3180,6 +3180,7 @@ themeToggle?.addEventListener('click', () => {
     { tool: 'clear_interface', category: 'live-output', description: 'Clear the live audience output without advancing the service.', confirmation: true },
     { tool: 'next_slide', category: 'live-output', description: 'Advance the live presentation by one slide.', confirmation: false },
     { tool: 'previous_slide', category: 'live-output', description: 'Return the live presentation by one slide.', confirmation: false },
+    { tool: 'media_playback', category: 'live-media', description: 'Play, pause, restart, mute, unmute, loop or adjust volume for the currently live video.', confirmation: false },
     { tool: 'end_presentation', category: 'live-output', description: 'End the current presentation and return the audience output to its ready state.', confirmation: true },
     { tool: 'obs_start_stream', category: 'broadcast', description: 'Start the configured OBS stream after confirming the destination is ready.', confirmation: true },
     { tool: 'obs_stop_stream', category: 'broadcast', description: 'Stop the active OBS stream.', confirmation: true },
@@ -3218,6 +3219,7 @@ themeToggle?.addEventListener('click', () => {
         serviceOrderCount: data.service.length,
         serviceOrderComplete: data.service.length <= 60 && data.service.slice(0, 60).every((id) => data.items.some((entry) => entry.id === id)),
         liveState: liveBlank ? 'black-screen' : liveCleared ? 'interface-cleared' : liveItem ? 'live' : 'not-live',
+        liveMedia: liveItem?.type === 'media' && liveItem.mediaType === 'video' ? { title: String(liveItem.title || '').slice(0, 100), paused: Boolean(programMediaVideo?.paused ?? liveItem.paused), muted: Boolean(programMediaVideo?.muted ?? liveItem.muted), volume: Number.isFinite(programMediaVideo?.volume) ? programMediaVideo.volume : Number(liveItem.volume ?? 1), loop: Boolean(programMediaVideo?.loop ?? liveItem.loop) } : null,
         scriptureDisplay: (() => {
           const dialog = document.getElementById('scriptureDisplayDialog');
           return {
@@ -3255,6 +3257,7 @@ themeToggle?.addEventListener('click', () => {
         if (entry?.tool === 'clear_interface') return 'Clear the live audience output without advancing (confirmation required).';
         if (entry?.tool === 'next_slide') return 'Advance the live presentation by one slide.';
         if (entry?.tool === 'previous_slide') return 'Return the live presentation by one slide.';
+        if (entry?.tool === 'media_playback') return 'Control the live video: ' + String(entry.operation || 'unspecified') + (entry.volume !== undefined ? ' · volume ' + entry.volume : '') + '.';
         if (entry?.tool === 'end_presentation') return 'End the current presentation and return the audience output to its ready state (confirmation required).';
         if (entry?.tool === 'obs_start_stream') return 'Start the configured OBS stream (confirmation required).';
         if (entry?.tool === 'obs_stop_stream') return 'Stop the active OBS stream (confirmation required).';
@@ -3419,6 +3422,20 @@ themeToggle?.addEventListener('click', () => {
             if (!liveItem || liveBlank || liveCleared) throw new Error('Go Live with a presentation item before navigating live slides.');
             await moveLiveSlide(action.tool === 'next_slide' ? 1 : -1);
             results.push(action.tool === 'next_slide' ? 'Advanced the live presentation by one slide.' : 'Moved the live presentation back by one slide.');
+          } else if (action.tool === 'media_playback') {
+            const operations = new Set(['play', 'pause', 'restart', 'mute', 'unmute', 'loop_on', 'loop_off', 'volume']);
+            if (!operations.has(action.operation)) throw new Error('Choose a supported live-video playback operation.');
+            if (!liveItem || liveItem.type !== 'media' || liveItem.mediaType !== 'video' || !programMediaVideo) throw new Error('There is no live video with playback controls available.');
+            if (action.operation === 'play') { await programMediaVideo.play(); liveItem.paused = false; }
+            else if (action.operation === 'pause') { programMediaVideo.pause(); liveItem.paused = true; }
+            else if (action.operation === 'restart') { programMediaVideo.currentTime = 0; await programMediaVideo.play(); liveItem.paused = false; }
+            else if (action.operation === 'mute') { programMediaVideo.muted = true; liveItem.muted = true; }
+            else if (action.operation === 'unmute') { programMediaVideo.muted = false; liveItem.muted = false; }
+            else if (action.operation === 'loop_on') { programMediaVideo.loop = true; liveItem.loop = true; }
+            else if (action.operation === 'loop_off') { programMediaVideo.loop = false; liveItem.loop = false; }
+            else if (action.operation === 'volume') { const volume = Number(action.volume); if (!Number.isFinite(volume) || volume < 0 || volume > 1) throw new Error('Video volume must be between 0 and 1.'); programMediaVideo.volume = volume; liveItem.volume = volume; }
+            render(); await sendDisplays();
+            results.push('Live video playback updated: ' + action.operation + (action.operation === 'volume' ? ' (' + Math.round(Number(action.volume) * 100) + '% volume)' : '') + '.');
           } else if (action.tool === 'end_presentation') {
             if (!liveItem && !liveBlank && !liveCleared) throw new Error('There is no active presentation to end.');
             if (!window.confirm('End the current presentation and return the audience output to the ready screen? The library and service order will remain unchanged.')) throw new Error('End presentation cancelled.');
