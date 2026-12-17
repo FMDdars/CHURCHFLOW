@@ -79,7 +79,7 @@ console.log('Unified ChurchFlow AI display checks passed.');
 
 
 assert.match(html, /id="proAiDataConsent"/, 'AI provider processing has clear inline opt-in');
-assert.match(ui, /length < 2/, 'AI requests require at least two words');
+assert.equal((ui.match(/split\(\/\\s\+\/\)\.filter\(Boolean\)\.length < 2/g) || []).length >= 2, true, 'AI button and enabled state both require at least two words');
 assert.doesNotMatch(ui, /window\.confirm\(localRuntime/, 'AI sending does not use a blocking confirmation dialog');
 assert.match(ui, /utterance\.pitch = 0\.82/, 'spoken AI replies use the tuned synthetic voice profile');
 assert.match(ui, /dataConsent\?\.checked/, 'AI provider calls require inline permission');
