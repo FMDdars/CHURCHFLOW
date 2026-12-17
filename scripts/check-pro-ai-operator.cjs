@@ -18,6 +18,8 @@ assert.match(app, /async execute\(actions\)/);
 assert.match(app, /action\.tool === 'check_for_updates'/);
 assert.match(app, /action\.tool === 'get_app_status'/);
 assert.match(app, /await searchOnline\(query\)/);
+assert.match(app, /lyricFragmentSearch/);
+assert.match(app, /lyric-fragment suggestions/);
 assert.match(server, /check_for_updates and get_app_status are approved read-only maintenance capabilities/);
 assert.match(localRuntime, /'check_for_updates', 'get_app_status'/);
 assert.match(localRuntime, /check_for_updates and get_app_status require no parameters/);
