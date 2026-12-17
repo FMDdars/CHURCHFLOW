@@ -92,3 +92,9 @@
 @keyframes adminAiSpeak{from{transform:scaleY(.94) scaleX(1)}to{transform:scaleY(1.06) scaleX(1.04)}}
 @media(prefers-reduced-motion:reduce){.admin-ai-avatar-orbit,.admin-ai-avatar-core,.admin-ai-avatar-spark{animation:none!important}}
 @media(max-width:600px){.admin-ai-stage{min-height:150px;padding:14px;gap:12px}.admin-ai-avatar{flex-basis:112px;width:112px;height:112px}.admin-ai-avatar-core{width:66px;height:66px;border-radius:22px}.admin-ai-avatar-mark{font-size:30px}.admin-ai-presence strong{font-size:16px}.admin-ai-controls{width:100%}.admin-ai-controls button{flex:1}.admin-ai-form-footer{align-items:stretch}}
+
+.admin-ai-action-proposal{margin:16px 0;padding:16px;border:1px solid rgba(235,185,95,.42);border-radius:10px;background:rgba(100,70,22,.16);color:#e9f1fb}
+.admin-ai-action-proposal[hidden]{display:none!important}
+.admin-ai-action-proposal>strong{display:block;color:#f5d79a;font-size:13px}
+.admin-ai-action-proposal>p{white-space:pre-wrap;color:#c8d6e7;font-size:12px;line-height:1.6}
+.admin-ai-proposal-actions{display:flex;gap:9px;flex-wrap:wrap}
