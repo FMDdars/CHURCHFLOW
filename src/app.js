@@ -3446,7 +3446,7 @@ themeToggle?.addEventListener('click', () => {
             const state = await window.churchflowDesktop.obsSetScene(scene);
             if (String(state?.currentProgramSceneName || '') !== scene) throw new Error('OBS did not confirm the requested scene.');
             results.push('OBS program scene changed to "' + scene + '".');
-          } else if (action.tool === 'open_scripture')
+          } else if (action.tool === 'open_scripture') {
             const reference = String(action.reference || '').trim();
             if (!reference || reference.length > 120 || /[<>\x00-\x1f]/.test(reference)) throw new Error('Enter a valid Bible reference (up to 120 characters).');
             const dialog = document.getElementById('scriptureDisplayDialog');
