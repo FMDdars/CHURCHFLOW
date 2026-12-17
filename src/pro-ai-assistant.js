@@ -486,7 +486,9 @@
       status(error.message || 'The AI request failed.', true);
     }
     finally {
-      busy = false; studio?.classList.remove('is-thinking'); update();
+      busy = false; studio?.classList.remove('is-thinking');
+      if (dataConsent) dataConsent.checked = false; // Consent is scoped to one AI request.
+      update();
       if (voiceChatAutoRun) {
         voiceChatAutoRun = false;
         if (resultNode.textContent.trim()) speakResponse();
