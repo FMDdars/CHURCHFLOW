@@ -68,3 +68,11 @@ assert.match(app, /action\.tool === 'set_presentation_preferences'/);
 assert.match(localRuntime, /set_presentation_preferences/);
 assert.match(server, /set_presentation_preferences/);
 assert.match(app, /sendDisplays\(\)\.catch\(console\.warn\)/);
+
+assert.match(html, /CHURCHFLOW AI/);
+assert.match(html, /What would you like ChurchFlow AI to do\\?/);
+assert.doesNotMatch(html, /CHURCHFLOW PRO · INTELLIGENCE STUDIO|data-ai-action=|CHOOSE YOUR ASSISTANT/);
+assert.match(html, /id="proAiAction"[^>]*hidden/);
+assert.match(ui, /actionSelect\.value = 'operator'/);
+assert.match(ui, /label\.textContent = 'Ask ChurchFlow AI'/);
+console.log('Unified ChurchFlow AI display checks passed.');
