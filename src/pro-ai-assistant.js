@@ -333,11 +333,35 @@
     voiceStartButton.disabled = !voiceCallActive || recording || !voiceConsent?.checked || !dataConsent?.checked || !allowed;
     voiceStopButton.disabled = !recording;
   }
-  voiceCallStart?.addEventListener('click', () => {
-    voiceCallActive = true;
-    setVoiceStage('ready', 'You are connected to ChurchFlow AI', 'Your microphone is still off. Give microphone and AI data permission, then start a speaking turn.');
-    if (voiceStatus) voiceStatus.textContent = 'Voice session ready. Microphone capture starts only when you select Start speaking.';
-    updateVoiceControls();
+  voiceCallStart?.addEventListener('click', async () => {
+    if (!voiceConsent?.checked) {
+      if (voiceStatus) voiceStatus.textContent = 'First allow microphone use and confirm that you agree to send short voice recordings for transcription.';
+      voiceConsent?.focus();
+      return;
+    }
+    if (!dataConsent?.checked) {
+      if (voiceStatus) voiceStatus.textContent = 'Enable AI data permission before starting a voice session.';
+      dataConsent?.focus();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      if (voiceStatus) voiceStatus.textContent = 'Microphone access is unavailable here. Use a supported desktop app or secure browser context.';
+      return;
+    }
+    try {
+      if (voiceStatus) voiceStatus.textContent = 'Requesting microphone permission…';
+      const permissionStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      permissionStream.getTracks().forEach((track) => track.stop());
+      voiceCallActive = true;
+      setVoiceStage('ready', 'You are connected to ChurchFlow AI', 'Microphone permission is ready. The microphone stays off until you select Start speaking.');
+      if (voiceStatus) voiceStatus.textContent = 'Microphone permission granted. Select Start speaking whenever you are ready.';
+      updateVoiceControls();
+    } catch (error) {
+      voiceCallActive = false;
+      if (voiceStatus) voiceStatus.textContent = error.name === 'NotAllowedError' ? 'Microphone permission was blocked. Allow microphone access for ChurchFlow in your browser or system settings, then try again.' : (error.message || 'Could not request microphone permission.');
+      setVoiceStage('error', 'Microphone permission needed', 'Allow microphone access, then start the voice session again.');
+      updateVoiceControls();
+    }
   });
   voiceCallEnd?.addEventListener('click', () => {
     voiceCallActive = false;
