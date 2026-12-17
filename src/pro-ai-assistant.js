@@ -466,11 +466,13 @@
         }
         setVoiceStage('transcribing', 'Listening complete', 'ChurchFlow is preparing your words for the assistant.');
         if (!blob.size) {
-          if (voiceStatus) voiceStatus.textContent = 'No speech audio was captured.';
+          if (voiceStatus) voiceStatus.textContent = 'No speech was captured. Listening will resume automatically.';
+          scheduleVoiceResume();
           return;
         }
         if (blob.size > 4 * 1024 * 1024) {
-          if (voiceStatus) voiceStatus.textContent = 'Recording exceeded the 4 MB limit. Try a shorter voice request.';
+          if (voiceStatus) voiceStatus.textContent = 'That recording was too long. Listening will resume automatically; try a shorter request.';
+          scheduleVoiceResume();
           return;
         }
         try {
@@ -492,14 +494,16 @@
           setVoiceStage('thinking', 'ChurchFlow AI is thinking', 'Your transcript is ready. The assistant is preparing a reply.');
           status('Voice request transcribed. ChurchFlow AI is processing it.');
           if (runButton.disabled) {
-            if (voiceStatus) voiceStatus.textContent = 'Your transcript is ready, but ChurchFlow AI is not ready to run. Check Pro access and install/select a local model, or choose the online compatibility runtime.';
+            if (voiceStatus) voiceStatus.textContent = 'ChurchFlow AI is temporarily unavailable for this turn. Listening will resume automatically.';
+            scheduleVoiceResume(1400);
             return;
           }
           voiceChatAutoRun = true;
           runButton.click();
         } catch (error) {
           if (voiceStatus) voiceStatus.textContent = error.message || 'Could not transcribe the voice request.';
-          setVoiceStage('error', 'Voice turn could not be completed', 'Check the message above, then try again when ready.');
+          setVoiceStage('error', 'Voice turn could not be completed', 'I will keep the session open and listen again automatically.');
+          scheduleVoiceResume(1400);
         }
       }, { once: true });
       if (runtimeSelect) runtimeSelect.disabled = true;
@@ -545,6 +549,12 @@
       setVoiceStage('error', 'Microphone unavailable', 'Check microphone permissions and try again.');
     }
   }
+  function scheduleVoiceResume(delay = 900) {
+    if (!voiceCallActive || !voiceSessionConsent) return;
+    setTimeout(() => {
+      if (voiceCallActive && voiceSessionConsent && !busy && !voiceRecorder && !voiceRequestPending) startVoiceRequest();
+    }, delay);
+  }
   function stopVoiceRequest() {
     if (voiceStopTimer) clearTimeout(voiceStopTimer);
     voiceStopTimer = null;
@@ -578,6 +588,7 @@
   voiceStopButton?.addEventListener('click', stopVoiceRequest);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && (voiceRequestPending || voiceRecorder?.state === 'recording')) stopVoiceRequest();
+    else if (!document.hidden && voiceCallActive && voiceSessionConsent && !busy) scheduleVoiceResume(500);
   });
   window.addEventListener('beforeunload', () => {
     if (voiceRecorder?.state === 'recording') voiceRecorder.stop();
@@ -680,16 +691,17 @@
       if (voiceCallActive && voiceSessionConsent) {
         setVoiceStage('ready', 'Your turn', 'I’m ready for your next request. Speak whenever you are ready.');
         status('Reply finished. Listening for your next request automatically.');
-        setTimeout(() => { if (voiceCallActive && voiceSessionConsent && !busy) startVoiceRequest(); }, 250);
+        scheduleVoiceResume(250);
       } else {
         if (voiceCallActive) setVoiceStage('ready', 'Your turn', 'ChurchFlow AI has finished speaking.');
         status('Spoken response finished.');
       }
     };
     utterance.onerror = () => {
-      setVoiceStage('error', 'Speech playback stopped', 'Check that a local Windows speech voice is installed, then try again.');
+      setVoiceStage('error', 'Speech playback stopped', 'I will keep the session open and listen again automatically.');
       if (stopSpeakingButton) stopSpeakingButton.disabled = true;
-      status('The local speech voice could not finish this response.', true);
+      status('The speech voice could not finish this response.', true);
+      scheduleVoiceResume(900);
     };
     window.speechSynthesis.speak(utterance);
   }
@@ -697,7 +709,7 @@
   stopSpeakingButton?.addEventListener('click', () => {
     window.speechSynthesis?.cancel();
     stopSpeakingButton.disabled = true;
-    if (voiceCallActive) setVoiceStage('ready', 'Your turn', 'Spoken response stopped. You can start another turn.');
+    if (voiceCallActive) { setVoiceStage('ready', 'Your turn', 'Speak whenever you are ready.'); scheduleVoiceResume(250); }
     status('Spoken response stopped.');
   });
   window.addEventListener('beforeunload', () => window.speechSynthesis?.cancel());
