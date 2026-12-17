@@ -187,6 +187,7 @@ function validatePlan(action, plan) {
       && (item.title === undefined || validText(item.title, 100));
     if (item.tool === 'delete_library_item') return validText(item.query, 100);
     if (item.tool === 'navigate_library') return ['songs', 'presentations', 'online'].includes(item.tab);
+    if (item.tool === 'search_online_lyrics') return validText(item.query, 100) && item.query.trim().length >= 2;
     if (['select_item', 'add_to_service', 'remove_from_service'].includes(item.tool)) return validText(item.query, 100);
     if (item.tool === 'reorder_service') return Array.isArray(item.titles) && item.titles.length >= 1
       && item.titles.length <= 100 && item.titles.every((title) => validText(title, 100));
