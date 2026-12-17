@@ -338,6 +338,66 @@ function stopAdminAiVoice() {
   document.getElementById("adminAiStopVoice").disabled = true;
   setAdminAiState("idle", "Ready when you are", "Voice conversation ended.");
 }
+let pendingAdminAiProposal = null;
+function renderAdminAiProposal(proposal) {
+  pendingAdminAiProposal = proposal;
+  const panel = document.getElementById("adminAiActionProposal");
+  panel.replaceChildren();
+  const heading = node("strong", "Action ready for your review");
+  const description = node("p", "Proposed action: " + proposal.action + "\nTarget: " + proposal.target + "\nReason: " + proposal.reason);
+  const confirmButton = node("button", "Review and confirm", "button button-primary");
+  confirmButton.type = "button";
+  confirmButton.addEventListener("click", executeAdminAiProposal);
+  const cancelButton = node("button", "Cancel", "button button-quiet");
+  cancelButton.type = "button";
+  cancelButton.addEventListener("click", () => { pendingAdminAiProposal = null; panel.hidden = true; panel.replaceChildren(); });
+  const actions = document.createElement("div"); actions.className = "admin-ai-proposal-actions"; actions.append(confirmButton, cancelButton);
+  panel.append(heading, description, actions);
+  panel.hidden = false;
+  panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+async function executeAdminAiProposal() {
+  const proposal = pendingAdminAiProposal;
+  const panel = document.getElementById("adminAiActionProposal");
+  if (!proposal || snapshot?.role !== "PRO_CONTROLLER") return;
+  const matches = (snapshot.accounts || []).filter((account) => {
+    const target = proposal.target.trim().toLowerCase();
+    return String(account.id || "").toLowerCase() === target ||
+      String(account.email || "").trim().toLowerCase() === target ||
+      String(account.name || "").trim().toLowerCase() === target;
+  });
+  if (matches.length !== 1) {
+    message(document.getElementById("adminAiStatus"), matches.length ? "That account name is not unique. Ask Admin AI to use the exact account email." : "I could not match that target to an account visible in your directory. Use its exact account email or UUID.", true);
+    return;
+  }
+  const account = matches[0];
+  if (proposal.action === "delete-account") {
+    const typed = window.prompt("Permanently delete " + (account.email || account.name || "this account") + "? Type DELETE to continue:");
+    if (typed !== "DELETE") return;
+  }
+  const confirmation = "Confirm " + proposal.action + " for " + (account.email || account.name || "this account") + "?\n\nReason: " + proposal.reason + "\n\nThe existing server-side permission and safety checks will run.";
+  if (!window.confirm(confirmation)) return;
+  const button = panel.querySelector("button");
+  if (button) button.disabled = true;
+  message(document.getElementById("adminAiStatus"), "Submitting the confirmed action to the secure administration service…");
+  try {
+    const body = { action: proposal.action, userId: account.id, reason: proposal.reason };
+    if (proposal.status) body.status = proposal.status;
+    if (proposal.kind) body.kind = proposal.kind;
+    if (proposal.durationHours) body.durationHours = proposal.durationHours;
+    if (Number.isInteger(proposal.durationDays)) body.durationDays = proposal.durationDays;
+    const result = await invokeAdmin(body);
+    pendingAdminAiProposal = null;
+    panel.hidden = true;
+    panel.replaceChildren();
+    appendAdminAiMessage("assistant", "The administration service completed the confirmed action: " + proposal.action + ". " + (result.warning || result.status || result.emailSent ? "The service returned a completion response." : ""));
+    message(document.getElementById("adminAiStatus"), result.warning || "The confirmed action was completed and processed by the administration service.");
+    await loadDashboard();
+  } catch (error) {
+    message(document.getElementById("adminAiStatus"), error.message, true);
+    appendAdminAiMessage("assistant", "The action was not confirmed as completed: " + error.message);
+  } finally { if (button) button.disabled = false; }
+}
 async function submitAdminAiPrompt(value, fromVoice = false) {
   const input = document.getElementById("adminAiPrompt");
   const button = document.getElementById("adminAiSubmit");
@@ -354,6 +414,7 @@ async function submitAdminAiPrompt(value, fromVoice = false) {
     const history = adminAiConversation.slice(-8).map((item) => (item.role === "user" ? "Administrator: " : "Admin AI: ") + item.content).join("\n");
     const result = await invokeAdmin({ action: "admin-ai", prompt: history.slice(-12000) });
     appendAdminAiMessage("assistant", result.answer);
+    if (result.proposal) renderAdminAiProposal(result.proposal);
     message(status, result.auditRecorded === false ? "Answer provided. The audit log could not be confirmed; notify the platform owner." : "");
     if (fromVoice) speakAdminAiReply(result.answer);
     else setAdminAiState("idle", "Ready when you are", "You can continue by typing or start a voice conversation.");
