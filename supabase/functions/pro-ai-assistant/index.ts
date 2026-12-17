@@ -163,7 +163,7 @@ async function runTextAssistant(action: string, context: string) {
           const cleaned = text.replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60$/, "");
           let plan: any;
           try { plan = JSON.parse(cleaned); } catch { throw new Error("The AI Operator returned an invalid action proposal. Please rephrase the request."); }
-          const allowed = action === "slides" ? new Set(["create_slides", "edit_slides"]) : new Set(["create_slides", "edit_slides", "create_song", "edit_song", "delete_library_item", "navigate_library", "search_online_lyrics", "check_for_updates", "get_app_status", "select_item", "add_to_service", "remove_from_service", "reorder_service", "open_scripture", "navigate_scripture", "set_presentation_preferences", "go_live", "blackout", "clear_interface", "next_slide", "previous_slide"]);
+          const allowed = action === "slides" ? new Set(["create_slides", "edit_slides"]) : new Set(["create_slides", "edit_slides", "create_song", "edit_song", "delete_library_item", "navigate_library", "search_online_lyrics", "check_for_updates", "get_app_status", "select_item", "add_to_service", "remove_from_service", "reorder_service", "open_scripture", "navigate_scripture", "set_presentation_preferences", "go_live", "blackout", "clear_interface", "next_slide", "previous_slide", "end_presentation", "obs_start_stream", "obs_stop_stream", "obs_set_scene"]);
           const validText = (value: unknown, max: number) => typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
           const validSlides = (slides: any) => Array.isArray(slides) && slides.length >= 1 && slides.length <= 12
             && slides.every((slide: any) => slide && validText(slide.title, 100) && validText(slide.body, 700));
@@ -186,7 +186,7 @@ async function runTextAssistant(action: string, context: string) {
             if (item.tool === "open_scripture") return validText(item.reference, 120) && !/[<>\x00-\x1f]/.test(item.reference);
             if (item.tool === "navigate_scripture") return ["previous", "next"].includes(item.direction);
             if (["go_live", "blackout", "clear_interface", "next_slide", "previous_slide", "end_presentation", "obs_start_stream", "obs_stop_stream"].includes(item.tool)) return Object.keys(item).every((key) => key === "tool");
-            if (item.tool === "obs_set_scene") return Object.keys(item).every((key) => ["tool", "scene"].includes(key)) && validText(item.scene, 160) && !/[<>\\x00-\\x1f]/.test(item.scene);
+            if (item.tool === "obs_set_scene") return Object.keys(item).every((key) => ["tool", "scene"].includes(key)) && validText(item.scene, 160) && !/[<>\x00-\x1f]/.test(item.scene);
             if (item.tool === "set_presentation_preferences") {
               const supplied = ["transition", "transitionDuration", "lyricsLinesPerSlide"].filter((key) => item[key] !== undefined);
               if (!supplied.length) return false;
