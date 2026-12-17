@@ -3160,6 +3160,8 @@ themeToggle?.addEventListener('click', () => {
     { tool: 'delete_library_item', category: 'library', description: 'Delete a song or announcement item from the local library and service.', confirmation: true },
     { tool: 'navigate_library', category: 'navigation', description: 'Open the Songs, PowerPoint or Online lyrics library tab.', confirmation: false },
     { tool: 'search_online_lyrics', category: 'music', description: 'Search supported online song and hymn catalogues by title, artist or lyric fragment.', confirmation: false },
+    { tool: 'check_for_updates', category: 'maintenance', description: 'Check the official ChurchFlow update channel and report whether an update is available.', confirmation: false },
+    { tool: 'get_app_status', category: 'diagnostics', description: 'Inspect ChurchFlow version and non-sensitive local application diagnostics.', confirmation: false },
     { tool: 'select_item', category: 'library', description: 'Select an existing library item by exact title.', confirmation: false },
     { tool: 'add_to_service', category: 'service', description: 'Add an existing library item to the service order.', confirmation: false },
     { tool: 'remove_from_service', category: 'service', description: 'Remove an item from the service order without deleting it from the library.', confirmation: false },
@@ -3234,7 +3236,7 @@ themeToggle?.addEventListener('click', () => {
         return 'Unsupported action';
       });
     },
-    execute(actions) {
+    async execute(actions) {
       const allowed = new Set(Object.keys(labels));
       if (!Array.isArray(actions) || !actions.length || actions.length > 8 || actions.some((entry) => !entry || typeof entry !== 'object' || !allowed.has(entry.tool))) throw new Error('The proposal contains unsupported actions.');
       const rollback = { data: JSON.parse(JSON.stringify(data)), selected, slideIndex };
@@ -3305,8 +3307,24 @@ themeToggle?.addEventListener('click', () => {
             tab = 'online'; searchOpen = true; clearTimeout(onlineSearchTimer); onlineSearchRequest += 1;
             document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === 'online'));
             $('#search').value = query; showMyLyricsLibrary = false; render();
-            searchOnline(query).catch((error) => { console.warn('AI online lyrics search failed:', error); });
-            results.push('Started an online song and hymn catalogue search for "' + query + '". Review the matching results in Online lyrics.');
+            await searchOnline(query);
+            const statusText = String($('#onlineStatus')?.textContent || '');
+            results.push('Online lyrics search finished for "' + query + '". ' + statusText.slice(0, 240));
+          } else if (action.tool === 'check_for_updates') {
+            if (typeof window.churchflowDesktop?.checkForUpdates !== 'function') throw new Error('The ChurchFlow update service is unavailable in this build.');
+            const update = await window.churchflowDesktop.checkForUpdates();
+            const state = String(update?.status || 'unknown');
+            if (state === 'available') results.push('An update is available: version ' + String(update.version || 'unknown') + '. Open ChurchFlow update controls to review and install it.');
+            else if (state === 'current') results.push('ChurchFlow is up to date' + (update.version ? ' (version ' + update.version + ')' : '') + '.');
+            else if (state === 'development') results.push('Update checks are available in the installed ChurchFlow application.');
+            else if (state === 'error') results.push('Update check failed: ' + String(update.message || 'Unknown update error').slice(0, 220));
+            else results.push('Update check status: ' + state + '.');
+          } else if (action.tool === 'get_app_status') {
+            const [version, diagnostics] = await Promise.all([
+              window.churchflowDesktop?.getVersion?.(),
+              window.churchflowDesktop?.runDiagnostics?.()
+            ]);
+            results.push('ChurchFlow app status: version ' + String(version || 'unknown') + '; ' + (diagnostics?.packaged ? 'installed desktop build' : 'development build') + '; platform ' + String(diagnostics?.platform || 'unknown') + '; architecture ' + String(diagnostics?.architecture || 'unknown') + '.');
           } else if (action.tool === 'select_item') {
             const item = findItem(action.query); selected = item.id; slideIndex = 0; results.push('Selected "' + item.title + '".');
           } else if (action.tool === 'add_to_service') {
