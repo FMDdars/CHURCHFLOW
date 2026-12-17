@@ -1264,3 +1264,11 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .pro-ai-attachment-chip button{border:0;background:transparent;color:var(--muted);font:inherit;cursor:pointer;text-decoration:underline}
 .pro-ai-file-note{margin:9px 0 0;font-size:9px;line-height:1.6}
 @media(max-width:600px){.pro-ai-file-heading{align-items:flex-start;flex-direction:column}.pro-ai-file-heading label{width:100%;text-align:center}}
+
+/* Single-engine ChurchFlow AI composer: keep the send action beside the prompt. */
+.pro-ai-data-consent{display:flex;align-items:flex-start;gap:9px;margin:8px 0 10px;padding:10px 12px;border:1px solid rgba(130,165,210,.24);border-radius:10px;font-size:11px;line-height:1.45}
+.pro-ai-data-consent input{flex:0 0 auto;margin-top:2px}
+.pro-ai-generate{position:sticky;bottom:0;z-index:3;margin:0 0 12px;min-height:44px;box-shadow:0 6px 22px rgba(0,0,0,.22)}
+#proAiRuntime,#proAiModel,#proAiRefreshModels,#proAiRuntimeStatus{display:none!important}
+.pro-ai-voice-advanced{margin-top:10px}
+.pro-ai-prompt-wrap textarea{min-height:86px}
