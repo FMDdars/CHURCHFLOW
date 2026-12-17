@@ -235,7 +235,7 @@ Deno.serve(async (req) => {
 
   if (action === "admin-ai") {
     const prompt = String(body.prompt || "").trim();
-    if (!prompt || prompt.length > 4000) return reply({ error: "Enter a question of no more than 4,000 characters." }, 400);
+    if (!prompt || prompt.length > 12000) return reply({ error: "Enter a conversation of no more than 12,000 characters." }, 400);
     const apiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
     if (!apiKey) return reply({ error: "Admin AI is not configured yet. The platform owner must add the server-side AI provider key before this assistant can answer." }, 503);
     const roleSummary = role === "PRO_CONTROLLER"
