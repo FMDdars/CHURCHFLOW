@@ -255,7 +255,7 @@ Deno.serve(async (req) => {
       "For permanent or destructive operations, emphasise the existing confirmation and reason requirements and that only the authorised role can proceed.",
       "If the question requires live account-specific information not supplied in the prompt, say you cannot inspect that information in this read-only conversation and point to the relevant dashboard view.",
       "Be concise, factual, and do not invent policies or capabilities."
-    ].join("\\n");
+    ].join("\n");
     try {
       const response = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
