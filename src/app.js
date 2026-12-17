@@ -3159,6 +3159,7 @@ themeToggle?.addEventListener('click', () => {
     { tool: 'edit_song', category: 'library', description: 'Edit an existing song item by exact title.', confirmation: false },
     { tool: 'delete_library_item', category: 'library', description: 'Delete a song or announcement item from the local library and service.', confirmation: true },
     { tool: 'navigate_library', category: 'navigation', description: 'Open the Songs, PowerPoint or Online lyrics library tab.', confirmation: false },
+    { tool: 'search_online_lyrics', category: 'music', description: 'Search supported online song and hymn catalogues by title, artist or lyric fragment.', confirmation: false },
     { tool: 'select_item', category: 'library', description: 'Select an existing library item by exact title.', confirmation: false },
     { tool: 'add_to_service', category: 'service', description: 'Add an existing library item to the service order.', confirmation: false },
     { tool: 'remove_from_service', category: 'service', description: 'Remove an item from the service order without deleting it from the library.', confirmation: false },
@@ -3222,6 +3223,7 @@ themeToggle?.addEventListener('click', () => {
         if (entry?.tool === 'edit_song') return 'Edit song "' + String(entry.query || 'unspecified song').slice(0, 80) + '".';
         if (entry?.tool === 'delete_library_item') return 'Delete library item "' + String(entry.query || 'unspecified item').slice(0, 80) + '" (confirmation required).';
         if (entry?.tool === 'navigate_library') return 'Open the ' + String(entry.tab || 'songs') + ' library tab.';
+        if (entry?.tool === 'search_online_lyrics') return 'Search online song and hymn catalogues for: "' + String(entry.query || '').slice(0, 100) + '".';
         if (entry?.tool === 'select_item' || entry?.tool === 'add_to_service' || entry?.tool === 'remove_from_service') {
           return labels[entry.tool] + ': "' + String(entry.query || 'unspecified item').slice(0, 100) + '"';
         }
@@ -3297,6 +3299,14 @@ themeToggle?.addEventListener('click', () => {
             document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
             renderLibrary();
             results.push('Opened the ' + (tab === 'songs' ? 'Songs' : tab === 'presentations' ? 'PowerPoint' : 'Online lyrics') + ' library tab.');
+          } else if (action.tool === 'search_online_lyrics') {
+            const query = String(action.query || '').trim();
+            if (query.length < 2 || query.length > 100) throw new Error('Enter a song title, artist or short lyric fragment between 2 and 100 characters.');
+            tab = 'online'; searchOpen = true; clearTimeout(onlineSearchTimer); onlineSearchRequest += 1;
+            document.querySelectorAll('.tab').forEach((button) => button.classList.toggle('active', button.dataset.tab === 'online'));
+            $('#search').value = query; showMyLyricsLibrary = false; render();
+            searchOnline(query).catch((error) => { console.warn('AI online lyrics search failed:', error); });
+            results.push('Started an online song and hymn catalogue search for "' + query + '". Review the matching results in Online lyrics.');
           } else if (action.tool === 'select_item') {
             const item = findItem(action.query); selected = item.id; slideIndex = 0; results.push('Selected "' + item.title + '".');
           } else if (action.tool === 'add_to_service') {
