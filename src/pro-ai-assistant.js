@@ -638,7 +638,7 @@
           if (undoButton) undoButton.hidden = false;
           status('Actions completed. You can undo this change set.');
         } else status('Guidance only. No app changes were made.');
-        speechResponseText = String(plan.message || response.text || '').trim();
+        speechResponseText = String(plan.message || response.text || 'ChurchFlow has completed the requested task.').trim();
         resultNode.textContent = String(plan.message || response.text || 'Review the response.') +
           (descriptions.length ? '\n\nAPP ACTIONS\n' + descriptions.map((label, i) => (i + 1) + '. ' + label).join('\n') : '\n\nNo app changes were proposed.') + completion;
       } else {
@@ -677,7 +677,7 @@
     catch (error) { status(error.message || 'Could not undo the AI changes.', true); }
   });
   function speakResponse(textOverride = '') {
-    const text = String(textOverride || speechResponseText || resultNode.textContent).trim();
+    const text = String(textOverride || speechResponseText).trim();
     if (!text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
       status('Spoken responses are unavailable on this computer.', true);
       return;
@@ -686,8 +686,8 @@
     const localVoice = availableVoices.find((voice) => voice.localService === true) || availableVoices[0] || null;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.voice = localVoice;
-    utterance.lang = localVoice.lang || 'en-US';
+    if (localVoice) utterance.voice = localVoice;
+    utterance.lang = localVoice?.lang || navigator.language || 'en-US';
     utterance.rate = 1.04;
     utterance.pitch = 0.82;
     utterance.onstart = () => {
