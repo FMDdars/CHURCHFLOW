@@ -237,7 +237,7 @@
   contextInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
-      if (contextInput.value.trim().split(/\\s+/).filter(Boolean).length >= 2 && dataConsent?.checked && !runButton.disabled) runButton.click();
+      if (contextInput.value.trim().split(/\s+/).filter(Boolean).length >= 2 && dataConsent?.checked && !runButton.disabled) runButton.click();
     }
   });
   dataConsent?.addEventListener('change', update);
