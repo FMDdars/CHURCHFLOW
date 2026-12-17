@@ -7,9 +7,9 @@
   <meta name="theme-color" content="#071426">
   <title>ChurchFlow Private Administration</title>
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="admin.css?v=admin-ai-20261217">
+  <link rel="stylesheet" href="admin.css?v=admin-ai-voice-20261217">
   <script src="config.js"></script>
-  <script type="module" src="admin.js?v=admin-ai-20261217"></script>
+  <script type="module" src="admin.js?v=admin-ai-voice-20261217"></script>
 </head>
 <body class="admin-page">
   <main class="admin-shell">
@@ -135,13 +135,22 @@
           </section>
           <section class="admin-view" data-admin-panel="admin-ai">
             <section class="admin-section admin-ai-section">
-              <div class="admin-section-head"><div><div class="eyebrow">ROLE-AWARE ADMIN ASSISTANT</div><h2>ChurchFlow Admin AI</h2><p class="admin-section-subtitle">Get help understanding the dashboard, permissions, support workflows and safe administrative procedures.</p></div></div>
-              <div class="admin-ai-boundary"><strong>Read-only assistant</strong><span>It cannot change accounts, licences, administrator roles or send emails. Existing dashboard permissions still apply.</span></div>
-              <div id="adminAiMessages" class="admin-ai-messages" role="log" aria-live="polite"><p class="admin-ai-welcome">Ask about the administration dashboard, role permissions, account and licence workflows, or how to investigate an issue safely.</p></div>
+              <div class="admin-section-head"><div><div class="eyebrow">CHURCHFLOW INTELLIGENCE</div><h2>ChurchFlow Admin AI</h2><p class="admin-section-subtitle">A conversational administration assistant with text and voice interaction.</p></div></div>
+              <div class="admin-ai-boundary"><strong>Secure, role-aware administration</strong><span>Admin AI can explain and help prepare permitted workflows. Every account, licence, support, email or administrator change remains subject to the signed-in role, server-side permission checks and explicit confirmation. It cannot bypass dashboard permissions.</span></div>
+              <div class="admin-ai-stage" id="adminAiStage">
+                <div class="admin-ai-avatar" id="adminAiAvatar" data-state="idle" role="img" aria-label="ChurchFlow AI animated assistant">
+                  <div class="admin-ai-avatar-orbit admin-ai-orbit-one"></div><div class="admin-ai-avatar-orbit admin-ai-orbit-two"></div>
+                  <div class="admin-ai-avatar-core"><span class="admin-ai-avatar-mark">C</span><span class="admin-ai-avatar-eye"></span></div>
+                  <span class="admin-ai-avatar-spark admin-ai-spark-one"></span><span class="admin-ai-avatar-spark admin-ai-spark-two"></span>
+                </div>
+                <div class="admin-ai-presence"><strong id="adminAiPresence">Ready when you are</strong><span id="adminAiVoiceHint">Type a message or start a voice conversation.</span></div>
+              </div>
+              <div id="adminAiMessages" class="admin-ai-messages" role="log" aria-live="polite"><p class="admin-ai-welcome">Hello. I’m ChurchFlow Admin AI. I can help you understand the administration workspace and guide you through role-authorised procedures. What would you like to work on?</p></div>
+              <div id="adminAiActionProposal" class="admin-ai-action-proposal" hidden></div>
               <form id="adminAiForm" class="admin-ai-form">
-                <label for="adminAiPrompt">Your question</label>
-                <textarea id="adminAiPrompt" rows="3" maxlength="4000" required placeholder="e.g. Explain what a CONTROLLER can do, or how to review an expiring Pro licence."></textarea>
-                <div class="admin-ai-form-footer"><span class="admin-footnote">Do not enter passwords, access tokens or private customer information.</span><button id="adminAiSubmit" class="button button-primary" type="submit">Ask Admin AI</button></div>
+                <label for="adminAiPrompt">Message ChurchFlow Admin AI</label>
+                <textarea id="adminAiPrompt" rows="3" maxlength="4000" required placeholder="Ask about accounts, Pro subscriptions, support, administrator permissions or an issue…"></textarea>
+                <div class="admin-ai-form-footer"><span class="admin-footnote">Never enter passwords, access tokens or private customer information.</span><div class="admin-ai-controls"><button id="adminAiVoice" class="button button-quiet" type="button" aria-pressed="false">Start voice chat</button><button id="adminAiStopVoice" class="button button-quiet" type="button" disabled>End voice</button><button id="adminAiSubmit" class="button button-primary" type="submit">Send message</button></div></div>
               </form>
               <p id="adminAiStatus" class="admin-message" role="status" aria-live="polite"></p>
             </section>

@@ -235,7 +235,7 @@ Deno.serve(async (req) => {
 
   if (action === "admin-ai") {
     const prompt = String(body.prompt || "").trim();
-    if (!prompt || prompt.length > 4000) return reply({ error: "Enter a question of no more than 4,000 characters." }, 400);
+    if (!prompt || prompt.length > 12000) return reply({ error: "Enter a conversation of no more than 12,000 characters." }, 400);
     const apiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
     if (!apiKey) return reply({ error: "Admin AI is not configured yet. The platform owner must add the server-side AI provider key before this assistant can answer." }, 503);
     const roleSummary = role === "PRO_CONTROLLER"
@@ -244,16 +244,16 @@ Deno.serve(async (req) => {
         ? "CONTROLLER: account and licence oversight plus support/contact workflows allowed by the current permission flags; cannot manage administrator roles or perform PRO_CONTROLLER-only actions."
         : "OPERATOR: account-directory read access only; no contact details, device details, role management, account enforcement, customer email or licence-changing permissions.";
     const systemPrompt = [
-      "You are ChurchFlow Admin AI, a read-only assistant embedded in the private administration dashboard.",
-      "Explain dashboard features, role boundaries, safe troubleshooting and administrative procedures clearly.",
-      "The authenticated administrator role is " + role + ".",
-      "Effective permissions: " + JSON.stringify(permissions) + ".",
-      "Role description: " + roleSummary,
-      "Never claim to have performed an action. You have no tools and cannot change accounts, send emails, grant/revoke/suspend licences, edit administrator roles, delete data, run SQL, access files or execute code.",
-      "Never ask for passwords, API keys, tokens, or other credentials. Do not expose customer personal data.",
-      "If asked to perform a change, explain that this assistant is read-only and direct the administrator to the appropriate existing dashboard workflow, which remains server permission-checked.",
-      "For permanent or destructive operations, emphasise the existing confirmation and reason requirements and that only the authorised role can proceed.",
-      "If the question requires live account-specific information not supplied in the prompt, say you cannot inspect that information in this read-only conversation and point to the relevant dashboard view.",
+      "You are ChurchFlow Admin AI, the conversational assistant embedded in the private administration dashboard. You may explain the dashboard and prepare narrowly allowlisted action proposals, but you never execute actions yourself.",
+      "The authenticated administrator role is " + role + ". Effective permissions: " + JSON.stringify(permissions) + ". Role description: " + roleSummary,
+      "Return a JSON object with exactly: answer (string) and proposal (object or null).",
+      "Only PRO_CONTROLLER may receive action proposals. CONTROLLER and OPERATOR must always receive proposal:null. Never suggest or prepare an action beyond the authenticated role's existing permissions.",
+      "Supported proposal actions for PRO_CONTROLLER only: set-pro-access, ban-account, suspend-account, restore-account, grant-pro-access, delete-account. No other action names are permitted.",
+      "For an action proposal, include action, target (the exact account email, exact account display name, or user UUID explicitly supplied by the administrator), reason (explicitly supplied by the administrator), and only the action-specific fields: status=active|suspended for set-pro-access; kind=temporary|permanent and durationHours=1..8760 for temporary ban; durationDays=0..3650 for grant-pro-access.",
+      "Never invent a target, reason, duration, status, email, user ID or fact. If a required detail is missing or ambiguous, set proposal:null and ask one concise follow-up question in answer.",
+      "For delete-account, make clear that the administrator must type DELETE and confirm before the existing server-side safeguards can run. For all proposals, state that the dashboard will show a confirmation before execution.",
+      "Never claim to have performed an action. The browser will show the proposal for explicit confirmation and then call the existing server action, which independently rechecks role, permissions, reason, target and business safeguards.",
+      "Never ask for passwords, API keys, tokens, or credentials. Do not expose customer personal data. Do not run SQL, execute code, access files, or bypass role checks.",
       "Be concise, factual, and do not invent policies or capabilities."
     ].join("\n");
     try {
@@ -262,7 +262,8 @@ Deno.serve(async (req) => {
         headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
         body: JSON.stringify({
           model: Deno.env.get("CHURCHFLOW_ADMIN_AI_MODEL") || "gpt-4o-mini",
-          temperature: 0.2,
+          temperature: 0.15,
+          response_format: { type: "json_object" },
           messages: [{ role: "system", content: systemPrompt }, { role: "user", content: prompt }],
         }),
       });
@@ -271,21 +272,52 @@ Deno.serve(async (req) => {
         console.error("ChurchFlow Admin AI provider request failed:", response.status);
         return reply({ error: "Admin AI could not reach its configured provider. Please try again later." }, 502);
       }
-      const answer = String(payload?.choices?.[0]?.message?.content || "").trim().slice(0, 12000);
+      let generated: any;
+      try { generated = JSON.parse(String(payload?.choices?.[0]?.message?.content || "{}")); }
+      catch { return reply({ error: "Admin AI returned an invalid response. Please try again." }, 502); }
+      const answer = String(generated?.answer || "").trim().slice(0, 12000);
       if (!answer) return reply({ error: "Admin AI returned an empty response. Please try again." }, 502);
+      let proposal: Record<string, unknown> | null = null;
+      const candidate = generated?.proposal;
+      const allowedActions = new Set(["set-pro-access", "ban-account", "suspend-account", "restore-account", "grant-pro-access", "delete-account"]);
+      if (role === "PRO_CONTROLLER" && candidate && typeof candidate === "object" && !Array.isArray(candidate) && allowedActions.has(String(candidate.action || ""))) {
+        const actionName = String(candidate.action);
+        const target = String(candidate.target || "").trim().slice(0, 254);
+        const reason = String(candidate.reason || "").trim().slice(0, 2000);
+        const validTarget = target.length >= 3 && (target.includes("@") || /^[0-9a-f-]{36}$/i.test(target) || target.length <= 120);
+        const validReason = reason.length >= 3;
+        const details: Record<string, unknown> = {};
+        let valid = validTarget && validReason;
+        if (actionName === "set-pro-access") {
+          const status = String(candidate.status || "");
+          valid = valid && (status === "active" || status === "suspended");
+          details.status = status;
+        } else if (actionName === "ban-account") {
+          const kind = String(candidate.kind || "");
+          const durationHours = Number(candidate.durationHours);
+          valid = valid && (kind === "temporary" || kind === "permanent") &&
+            (kind === "permanent" || (Number.isInteger(durationHours) && durationHours >= 1 && durationHours <= 8760));
+          details.kind = kind;
+          if (kind === "temporary") details.durationHours = durationHours;
+        } else if (actionName === "grant-pro-access") {
+          const durationDays = Number(candidate.durationDays);
+          valid = valid && Number.isInteger(durationDays) && durationDays >= 0 && durationDays <= 3650;
+          details.durationDays = durationDays;
+        }
+        if (valid) proposal = { action: actionName, target, reason, ...details, requiresConfirmation: true };
+      }
       const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({
         actor_user_id: authData.user.id,
-        action: "admin-ai-readonly-query",
-        reason: "Read-only Admin AI request",
-        new_status: "answered",
+        action: proposal ? "admin-ai-action-proposal" : "admin-ai-conversation",
+        reason: "Admin AI response; no action executed",
+        new_status: proposal ? "proposal-created" : "answered",
       });
-      return reply({ answer, auditRecorded: !auditError });
+      return reply({ answer, proposal, auditRecorded: !auditError });
     } catch (error) {
       console.error("ChurchFlow Admin AI request failed:", error instanceof Error ? error.name : "unknown error");
       return reply({ error: "Admin AI is temporarily unavailable. Please try again later." }, 502);
     }
   }
-
 
 
   if (action === "invite-admin" || action === "grant-admin-access" || action === "set-admin-access" || action === "set-role") {
