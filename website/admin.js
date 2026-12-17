@@ -285,8 +285,22 @@ document.getElementById("modalGrantProForm").addEventListener("submit", async (e
   } finally { button.disabled = false; }
 });
 
+const adminAiConversation = [];
+let adminAiRecognition = null;
+let adminAiVoiceActive = false;
+let adminAiVoiceBusy = false;
+function setAdminAiState(state, label, hint) {
+  const avatar = document.getElementById("adminAiAvatar");
+  if (avatar) avatar.dataset.state = state;
+  const presence = document.getElementById("adminAiPresence");
+  const voiceHint = document.getElementById("adminAiVoiceHint");
+  if (presence) presence.textContent = label;
+  if (voiceHint) voiceHint.textContent = hint || "";
+}
 function appendAdminAiMessage(role, content) {
   const log = document.getElementById("adminAiMessages");
+  const welcome = log.querySelector(".admin-ai-welcome");
+  if (welcome) welcome.remove();
   const item = document.createElement("article");
   item.className = "admin-ai-message admin-ai-" + role;
   const heading = node("strong", role === "user" ? "You" : "ChurchFlow Admin AI");
@@ -294,31 +308,118 @@ function appendAdminAiMessage(role, content) {
   item.append(heading, paragraph);
   log.append(item);
   log.scrollTop = log.scrollHeight;
+  adminAiConversation.push({ role: role === "user" ? "user" : "assistant", content: String(content).slice(0, 4000) });
+  if (adminAiConversation.length > 12) adminAiConversation.splice(0, adminAiConversation.length - 12);
 }
-document.getElementById("adminAiForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
+function speakAdminAiReply(text) {
+  if (!adminAiVoiceActive || !("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.rate = 1;
+  utterance.pitch = 1;
+  utterance.onstart = () => setAdminAiState("speaking", "ChurchFlow is speaking", "You can listen, then continue the conversation.");
+  utterance.onend = () => {
+    if (adminAiVoiceActive) startAdminAiListening();
+    else setAdminAiState("idle", "Ready when you are", "Voice conversation ended.");
+  };
+  utterance.onerror = () => setAdminAiState("idle", "Ready when you are", "Speech playback is unavailable. You can continue by typing.");
+  window.speechSynthesis.speak(utterance);
+}
+function startAdminAiListening() {
+  if (!adminAiVoiceActive || adminAiVoiceBusy || !adminAiRecognition) return;
+  try { adminAiRecognition.start(); } catch { /* Recognition may still be transitioning. */ }
+}
+function stopAdminAiVoice() {
+  adminAiVoiceActive = false;
+  if (adminAiRecognition) { try { adminAiRecognition.stop(); } catch {} }
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  document.getElementById("adminAiVoice").setAttribute("aria-pressed", "false");
+  document.getElementById("adminAiVoice").textContent = "Start voice chat";
+  document.getElementById("adminAiStopVoice").disabled = true;
+  setAdminAiState("idle", "Ready when you are", "Voice conversation ended.");
+}
+async function submitAdminAiPrompt(value, fromVoice = false) {
   const input = document.getElementById("adminAiPrompt");
   const button = document.getElementById("adminAiSubmit");
   const status = document.getElementById("adminAiStatus");
-  const prompt = input.value.trim();
-  if (!prompt) return;
+  const prompt = String(value || "").trim();
+  if (!prompt || button.disabled) return;
   appendAdminAiMessage("user", prompt);
   input.value = "";
   button.disabled = true;
-  message(status, "Preparing a permission-aware answer…");
+  adminAiVoiceBusy = true;
+  setAdminAiState("thinking", "ChurchFlow is thinking", "Preparing a permission-aware response.");
+  message(status, "Preparing a permission-aware response…");
   try {
-    const result = await invokeAdmin({ action: "admin-ai", prompt });
+    const history = adminAiConversation.slice(-8).map((item) => (item.role === "user" ? "Administrator: " : "Admin AI: ") + item.content).join("\n");
+    const result = await invokeAdmin({ action: "admin-ai", prompt: history.slice(-12000) });
     appendAdminAiMessage("assistant", result.answer);
     message(status, result.auditRecorded === false ? "Answer provided. The audit log could not be confirmed; notify the platform owner." : "");
+    if (fromVoice) speakAdminAiReply(result.answer);
+    else setAdminAiState("idle", "Ready when you are", "You can continue by typing or start a voice conversation.");
   } catch (error) {
     appendAdminAiMessage("assistant", "I could not complete that request: " + error.message);
     message(status, error.message, true);
+    setAdminAiState("idle", "Ready when you are", "Please try again or continue by typing.");
   } finally {
     button.disabled = false;
-    input.focus();
+    adminAiVoiceBusy = false;
+    if (!fromVoice) input.focus();
   }
+}
+document.getElementById("adminAiForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  await submitAdminAiPrompt(document.getElementById("adminAiPrompt").value, false);
 });
+const AdminSpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (AdminSpeechRecognition) {
+  adminAiRecognition = new AdminSpeechRecognition();
+  adminAiRecognition.lang = document.documentElement.lang || navigator.language || "en";
+  adminAiRecognition.continuous = false;
+  adminAiRecognition.interimResults = true;
+  adminAiRecognition.onstart = () => setAdminAiState("listening", "Listening", "Speak naturally. Your speech is transcribed for Admin AI.");
+  adminAiRecognition.onresult = (event) => {
+    let interim = "", finalText = "";
+    for (let index = event.resultIndex; index < event.results.length; index += 1) {
+      const transcript = event.results[index][0]?.transcript || "";
+      if (event.results[index].isFinal) finalText += transcript;
+      else interim += transcript;
+    }
+    const input = document.getElementById("adminAiPrompt");
+    if (interim) input.value = interim;
+    if (finalText.trim()) {
+      input.value = finalText.trim();
+      adminAiRecognition.stop();
+      submitAdminAiPrompt(finalText.trim(), true);
+    }
+  };
+  adminAiRecognition.onerror = (event) => {
+    if (event.error !== "no-speech" && event.error !== "aborted") message(document.getElementById("adminAiStatus"), "Voice input error: " + event.error + ". You can continue by typing.", true);
+    if (adminAiVoiceActive) setAdminAiState("idle", "Voice input paused", "Tap Start voice chat to try again, or type your message.");
+  };
+  adminAiRecognition.onend = () => {
+    if (adminAiVoiceActive && !adminAiVoiceBusy && document.getElementById("adminAiAvatar").dataset.state === "listening") {
+      setAdminAiState("idle", "Ready to listen", "Tap Start voice chat to continue.");
+    }
+  };
+} else {
+  document.getElementById("adminAiVoice").disabled = true;
+  document.getElementById("adminAiVoiceHint").textContent = "Voice input is not supported by this browser. Text chat is available.";
+}
+document.getElementById("adminAiVoice").addEventListener("click", async () => {
+  if (!adminAiRecognition) return;
+  if (!window.isSecureContext) {
+    message(document.getElementById("adminAiStatus"), "Voice chat requires a secure HTTPS connection.", true);
+    return;
+  }
+  adminAiVoiceActive = true;
+  document.getElementById("adminAiVoice").setAttribute("aria-pressed", "true");
+  document.getElementById("adminAiVoice").textContent = "Voice chat active";
+  document.getElementById("adminAiStopVoice").disabled = false;
+  setAdminAiState("listening", "Requesting microphone", "Allow microphone access in your browser when prompted.");
+  startAdminAiListening();
+});
+document.getElementById("adminAiStopVoice").addEventListener("click", stopAdminAiVoice);
 
 async function loadDashboard() {
   const { data: currentSession } = await supabase.auth.getUser();
