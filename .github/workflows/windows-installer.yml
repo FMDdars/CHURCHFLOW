@@ -68,7 +68,16 @@ jobs:
           tag="v0.9.${{ github.run_number }}"
           # A failed run may already have created its tag. Reuse it only when
           # it points to this exact workflow commit; never move an existing tag.
-          existing_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq '.object.sha' 2>/dev/null || true)"
+          # Query matching refs rather than the exact-ref endpoint: GitHub
+          # returns HTTP 404 for a missing exact ref, and gh prints that JSON
+          # error body to stdout. Filter for an exact ref so a missing tag is
+          # treated as absent, not as a bogus SHA.
+          if existing_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/${tag}" \
+            --jq ".[] | select(.ref == \"refs/tags/${tag}\") | .object.sha" 2>/dev/null)"; then
+            :
+          else
+            existing_sha=""
+          fi
           if [[ -n "$existing_sha" ]]; then
             if [[ "$existing_sha" != "$GITHUB_SHA" ]]; then
               echo "::error::Tag $tag already exists at $existing_sha, not $GITHUB_SHA. Refusing to overwrite it."
