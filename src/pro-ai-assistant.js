@@ -5,7 +5,7 @@
   const resultNode = $('proAiResult'), statusNode = $('proAiStatus'), studio = $('proAiTools'), undoButton = $('proAiUndo');
   const speakButton = $('proAiSpeak'), stopSpeakingButton = $('proAiStopSpeaking');
   const dataConsent = $('proAiDataConsent'), voiceConsent = $('proAiVoiceConsent'), voiceStartButton = $('proAiVoiceStart'), voiceStopButton = $('proAiVoiceStop'), voiceStatus = $('proAiVoiceStatus');
-  const voiceCallStart = $('proAiVoiceCallStart'), voiceCallEnd = $('proAiVoiceCallEnd'), voiceCallStage = $('proAiCallStage'), voiceCallLabel = $('proAiCallLabel'), voiceCallHint = $('proAiCallHint');
+  const voiceCallStart = $('proAiVoiceCallStart'), voiceCallEnd = $('proAiVoiceCallEnd'), voiceCallStage = $('proAiCallStage'), voiceCallLabel = $('proAiCallLabel'), voiceCallHint = $('proAiCallHint'), voiceCallMode = $('proAiCallMode');
   let voiceRecorder = null, voiceStream = null, voiceChunks = [], voiceStopTimer = null, voiceRequestPending = false, voiceCallActive = false, voiceCancelled = false, voiceResponseSucceeded = false;
   const runtimeSelect = $('proAiRuntime'), modelSelect = $('proAiModel'), refreshModelsButton = $('proAiRefreshModels'), runtimeStatus = $('proAiRuntimeStatus');
   const cards = [...document.querySelectorAll('[data-ai-action]')];
@@ -319,6 +319,10 @@
     if (voiceCallStage) voiceCallStage.dataset.state = state;
     if (voiceCallLabel && label) voiceCallLabel.textContent = label;
     if (voiceCallHint && hint) voiceCallHint.textContent = hint;
+    if (voiceCallMode) {
+      const modes = { idle: 'MICROPHONE OFF · READY WHEN YOU ARE', ready: 'CONNECTED · MICROPHONE OFF', listening: 'MICROPHONE ACTIVE · LISTENING', transcribing: 'MICROPHONE OFF · TRANSCRIBING', thinking: 'MICROPHONE OFF · THINKING', speaking: 'MICROPHONE OFF · AI SPEAKING', ended: 'SESSION ENDED · MICROPHONE OFF', error: 'MICROPHONE OFF · CHECK STATUS' };
+      voiceCallMode.textContent = modes[state] || 'MICROPHONE OFF';
+    }
   }
   setVoiceStage('idle', 'Your ChurchFlow AI voice space', 'Start a session, then speak when you are ready. The microphone remains off until you start a voice turn.');
   function updateVoiceControls() {
@@ -467,6 +471,7 @@
     } catch (error) {
       releaseVoiceStream();
       if (voiceStatus) voiceStatus.textContent = error.message || 'Microphone permission was not granted.';
+      setVoiceStage('error', 'Microphone unavailable', 'Check microphone permissions and try again.');
     }
   }
   function stopVoiceRequest() {
@@ -481,7 +486,23 @@
       if (voiceStatus) voiceStatus.textContent = 'Microphone request cancelled. No recording was submitted.';
     }
   }
-  voiceConsent?.addEventListener('change', updateVoiceControls);
+  const cancelVoiceCapture = () => {
+    if (voiceRecorder?.state === 'recording') {
+      voiceCancelled = true;
+      voiceRecorder.stop();
+    } else if (voiceRequestPending) {
+      voiceCancelled = false;
+      releaseVoiceStream();
+    }
+  };
+  voiceConsent?.addEventListener('change', () => {
+    if (!voiceConsent.checked) cancelVoiceCapture();
+    updateVoiceControls();
+  });
+  dataConsent?.addEventListener('change', () => {
+    if (!dataConsent.checked) cancelVoiceCapture();
+    updateVoiceControls();
+  });
   voiceStartButton?.addEventListener('click', startVoiceRequest);
   voiceStopButton?.addEventListener('click', stopVoiceRequest);
   document.addEventListener('visibilitychange', () => {
