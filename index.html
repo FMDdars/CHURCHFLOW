@@ -170,14 +170,14 @@
             <div class="pro-ai-section-heading pro-ai-prompt-heading"><div><span class="pro-ai-step">1 · YOUR REQUEST</span><h5>What would you like ChurchFlow AI to do?</h5></div><span class="pro-ai-char-hint">Be as specific as you like</span></div>
             <label class="pro-ai-prompt-wrap"><span class="pro-ai-prompt-icon">✎</span><textarea id="proAiContext" rows="4" maxlength="12000" placeholder="Ask a question or describe what you need. ChurchFlow AI can help with services, slides, Scripture, songs and supported app tasks…"></textarea><span class="pro-ai-prompt-footer"><span>✦ Your ideas stay in your control</span><span>At least 2 words · Up to 12,000 characters</span></span></label>
             <div class="pro-ai-composer-actions">
-              <label class="caption-consent pro-ai-data-consent"><input id="proAiDataConsent" type="checkbox"> I agree that my request, attached document text and relevant ChurchFlow app context may be sent to the configured ChurchFlow AI service. I can turn this off at any time.</label>
+              <div class="pro-ai-data-consent"><span class="pro-ai-consent-copy">Your request and any attached text are sent to ChurchFlow AI only when you allow it.</span><label class="pro-ai-consent-toggle"><input id="proAiDataConsent" type="checkbox" aria-label="Allow this request to be sent to ChurchFlow AI"><span class="pro-ai-consent-track" aria-hidden="true"></span><span class="pro-ai-consent-label">Allow request sharing</span></label></div>
               <button id="proAiRun" class="btn btn-primary pro-ai-generate" type="button" disabled><span class="pro-ai-generate-icon">✦</span><span>Send to ChurchFlow AI</span><span class="pro-ai-generate-arrow">→</span></button>
             </div>
           </section>
           <details class="pro-ai-advanced pro-ai-attachments-details">
             <summary>Attach files <span class="pro-ai-summary-hint">PDF, TXT, Markdown, CSV or JSON · up to 5 files</span></summary>
           <section class="pro-ai-file-input" aria-label="Attach documents for ChurchFlow AI">
-            <div class="pro-ai-file-heading"><div><strong>Attach files for AI to read</strong><small>PDF, TXT, Markdown, CSV and JSON · up to 5 files · 10 MB each</small></div><label class="btn btn-subtle" for="proAiFiles">＋ Upload files</label></div>
+            <div class="pro-ai-file-heading"><div><small>PDF, TXT, Markdown, CSV and JSON · up to 5 files · 10 MB each</small></div><label class="btn btn-subtle" for="proAiFiles">＋ Upload files</label></div>
             <input id="proAiFiles" type="file" accept=".pdf,.txt,.md,.markdown,.csv,.json,text/plain,text/markdown,text/csv,application/json,application/pdf" multiple hidden>
             <div id="proAiAttachments" class="pro-ai-attachments" aria-live="polite"><span class="muted">No files attached.</span></div>
             <p class="muted pro-ai-file-note">ChurchFlow reads supported document text on this computer. Attached text is sent with your request only when AI data permission is enabled in the request composer. Scanned-image PDFs need OCR and are not supported yet.</p>
