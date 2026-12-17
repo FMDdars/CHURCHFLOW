@@ -76,3 +76,8 @@ assert.match(html, /id="proAiAction"[^>]*hidden/);
 assert.match(ui, /actionSelect\.value = 'operator'/);
 assert.match(ui, /label\.textContent = 'Ask ChurchFlow AI'/);
 console.log('Unified ChurchFlow AI display checks passed.');
+
+assert.match(ui, /id="proAiDataConsent"/, 'AI provider processing must have clear inline opt-in');
+assert.match(ui, /split\\(\\/\\\\s\\+\\/\\)\\.filter\\(Boolean\\)\\.length < 2/, 'AI requests require at least two words');
+assert.doesNotMatch(ui, /window\\.confirm\\(localRuntime/, 'AI sending must not use a blocking confirmation dialog');
+assert.match(ui, /utterance\\.pitch = 0\\.82/, 'spoken AI replies use the tuned synthetic voice profile');
