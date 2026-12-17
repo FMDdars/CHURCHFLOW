@@ -538,12 +538,11 @@
   <dialog id="scriptureDisplayDialog" class="scripture-display-dialog" aria-labelledby="scriptureDisplayTitle">
   <div class="dialog-head"><div><h2 id="scriptureDisplayTitle">Scripture Display</h2><p class="muted">Choose one Bible version, move verse by verse, and add passages to your service. No Bible files or API keys required.</p></div><button id="closeScriptureDisplay" class="icon-btn" type="button" aria-label="Close Scripture Display">×</button></div>
   <section class="scripture-online-library">
-    <label class="compact-label">Primary Bible version<input id="scriptureVersionSearch1" class="scripture-version-search" type="search" placeholder="Search versions, abbreviations or languages…" autocomplete="off" aria-label="Search primary Bible versions"><select id="scriptureOnlineTranslation"><option value="">Loading Bible versions…</option></select></label>
+    <label class="compact-label">Bible version<input id="scriptureVersionSearch1" class="scripture-version-search" type="search" placeholder="Search Bible versions…" autocomplete="off" aria-label="Search Bible versions"><select id="scriptureOnlineTranslation"><option value="">Loading Bible versions…</option></select></label>
     <div class="scripture-reference-search">
       <label class="compact-label" for="scriptureOnlineQuery">Bible reference or keyword<input id="scriptureOnlineQuery" type="text" placeholder="e.g. John 3:16" autocomplete="off"></label>
       <button id="scriptureOnlineSearch" class="btn btn-primary" type="button" disabled>Load Scripture</button>
     </div>
-    <p class="muted scripture-single-version-note">One Bible version is shown at a time. Choose the translation above to switch editions.</p>
     <div class="scripture-verse-controls">
       <button id="scripturePreviousVerse" class="btn btn-subtle" type="button" disabled>← Previous verse</button>
       <strong id="scriptureCurrentReference" aria-live="polite">No verse selected</strong>
