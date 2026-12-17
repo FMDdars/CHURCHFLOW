@@ -379,6 +379,7 @@
       releaseVoiceStream();
     }
     if (voiceConsent) voiceConsent.checked = false;
+    if (dataConsent) dataConsent.checked = false;
     setVoiceStage('ended', 'Voice session ended', 'Your microphone is off. Start a new session whenever you are ready.');
     if (voiceStatus) voiceStatus.textContent = 'Voice session ended. No microphone is active.';
     updateVoiceControls();
