@@ -1700,11 +1700,17 @@ async function searchOnline(queryOverride = '') {
     const names = ['Gospel Hymns & Songs', 'LRCLIB', 'lrc.red', 'Lyrics.ovh'];
     const results = [];
     const sourceStatus = [];
+    const lyricFragmentSearch = query.split(/\\s+/).filter((word) => word.length > 2).length >= 4;
     settled.forEach((entry, index) => {
       if (entry.status === 'fulfilled') {
-        const titleArtistMatches = (Array.isArray(entry.value) ? entry.value : []).filter((item) => onlineMetadataMatchesQuery(item, query));
-        results.push(...titleArtistMatches);
-        sourceStatus.push(`${names[index]}: ${titleArtistMatches.length}`);
+        const providerResults = Array.isArray(entry.value) ? entry.value : [];
+        const titleArtistMatches = providerResults.filter((item) => onlineMetadataMatchesQuery(item, query));
+        // Lyrics catalogue search APIs often return title/artist suggestions even
+        // when the query is a remembered lyric line rather than metadata.
+        // Keep a small provider-ranked suggestion set for longer lyric fragments.
+        const matches = titleArtistMatches.length ? titleArtistMatches : (lyricFragmentSearch ? providerResults.slice(0, 8) : []);
+        results.push(...matches);
+        sourceStatus.push(`${names[index]}: ${matches.length}${!titleArtistMatches.length && matches.length ? ' lyric-fragment suggestions' : ''}`);
       } else sourceStatus.push(`${names[index]}: ${String(entry.reason?.message || 'connection failed').slice(0, 100)}`);
     });
     const onlineMatchCount = results.length;
