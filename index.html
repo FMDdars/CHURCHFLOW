@@ -166,17 +166,24 @@
           </div>
           <p id="proAiRuntimeStatus" class="pro-account-notice" aria-live="polite">Checking local AI runtime…</p>
           </details>
-          <div class="pro-ai-section-heading pro-ai-prompt-heading"><div><span class="pro-ai-step">YOUR REQUEST</span><h5>What would you like ChurchFlow AI to do?</h5></div><span class="pro-ai-char-hint">Be as specific as you like</span></div>
-          <label class="pro-ai-prompt-wrap"><span class="pro-ai-prompt-icon">✎</span><textarea id="proAiContext" rows="3" maxlength="12000" placeholder="Describe what you need. ChurchFlow AI can help with slides, Scripture, songs and supported app tasks…"></textarea><span class="pro-ai-prompt-footer"><span>✦ Your ideas stay in your control</span><span>Up to 12,000 characters</span></span></label>
-          <label class="caption-consent pro-ai-data-consent"><input id="proAiDataConsent" type="checkbox"> I agree that my request, attached document text and relevant ChurchFlow app context may be sent to the configured ChurchFlow AI service to generate a response. I can turn this off at any time.</label>
-          <button id="proAiRun" class="btn btn-primary full pro-ai-generate" type="button" disabled><span class="pro-ai-generate-icon">✦</span><span>Send to ChurchFlow AI</span><span class="pro-ai-generate-arrow">→</span></button>
+          <section class="pro-ai-composer" aria-label="Write a request for ChurchFlow AI">
+            <div class="pro-ai-section-heading pro-ai-prompt-heading"><div><span class="pro-ai-step">1 · YOUR REQUEST</span><h5>What would you like ChurchFlow AI to do?</h5></div><span class="pro-ai-char-hint">Be as specific as you like</span></div>
+            <label class="pro-ai-prompt-wrap"><span class="pro-ai-prompt-icon">✎</span><textarea id="proAiContext" rows="4" maxlength="12000" placeholder="Ask a question or describe what you need. ChurchFlow AI can help with services, slides, Scripture, songs and supported app tasks…"></textarea><span class="pro-ai-prompt-footer"><span>✦ Your ideas stay in your control</span><span>At least 2 words · Up to 12,000 characters</span></span></label>
+            <div class="pro-ai-composer-actions">
+              <label class="caption-consent pro-ai-data-consent"><input id="proAiDataConsent" type="checkbox"> I agree that my request, attached document text and relevant ChurchFlow app context may be sent to the configured ChurchFlow AI service. I can turn this off at any time.</label>
+              <button id="proAiRun" class="btn btn-primary pro-ai-generate" type="button" disabled><span class="pro-ai-generate-icon">✦</span><span>Send to ChurchFlow AI</span><span class="pro-ai-generate-arrow">→</span></button>
+            </div>
+          </section>
+          <details class="pro-ai-advanced pro-ai-attachments-details">
+            <summary>Attach files <span class="pro-ai-summary-hint">PDF, TXT, Markdown, CSV or JSON · up to 5 files</span></summary>
           <section class="pro-ai-file-input" aria-label="Attach documents for ChurchFlow AI">
             <div class="pro-ai-file-heading"><div><strong>Attach files for AI to read</strong><small>PDF, TXT, Markdown, CSV and JSON · up to 5 files · 10 MB each</small></div><label class="btn btn-subtle" for="proAiFiles">＋ Upload files</label></div>
             <input id="proAiFiles" type="file" accept=".pdf,.txt,.md,.markdown,.csv,.json,text/plain,text/markdown,text/csv,application/json,application/pdf" multiple hidden>
             <div id="proAiAttachments" class="pro-ai-attachments" aria-live="polite"><span class="muted">No files attached.</span></div>
-            <p class="muted pro-ai-file-note">ChurchFlow reads supported document text on this computer. Attached text is included with your request only after you enable AI data permission below. Scanned-image PDFs need OCR and are not supported yet.</p>
+            <p class="muted pro-ai-file-note">ChurchFlow reads supported document text on this computer. Attached text is sent with your request only when AI data permission is enabled in the request composer. Scanned-image PDFs need OCR and are not supported yet.</p>
           </section>
-          <details class="pro-ai-advanced pro-ai-voice-advanced" open><summary>Voice conversation</summary>
+          </details>
+          <details class="pro-ai-advanced pro-ai-voice-advanced"><summary>Voice conversation <span class="pro-ai-summary-hint">Optional · speak a request</span></summary>
           <section class="pro-ai-voice-input" aria-label="Voice request input">
             <strong>Speak a request</strong>
             <p class="muted">Speak your request, stop recording to send it, and ChurchFlow AI will answer aloud automatically. Microphone audio is sent to the configured transcription service only while voice permission is enabled. Continuous live streaming and fully offline speech recognition are not available yet.</p>
