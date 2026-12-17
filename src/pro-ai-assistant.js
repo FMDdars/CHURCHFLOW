@@ -449,7 +449,7 @@
   refreshModelsButton?.addEventListener('click', refreshLocalModels);
   runButton.addEventListener('click', async () => {
     const prompt = contextInput.value.trim(), operator = true, slideDesigner = false, actionMode = true;
-    if (!allowed || prompt.length < 8 || busy) return;
+    if (!allowed || prompt.split(/\s+/).filter(Boolean).length < 2 || busy) return;
     if (actionMode && !window.churchflowAiOperator?.getContext) { status('The app action bridge is unavailable. Update ChurchFlow and try again.', true); return; }
     const localRuntime = false; // Single ChurchFlow-managed AI engine; provider/model routing stays server-side.
     if (!dataConsent?.checked) { voiceChatAutoRun = false; status('Enable AI data permission before sending a request.', true); return; }
