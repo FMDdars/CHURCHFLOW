@@ -18,12 +18,12 @@ assert.match(html, /Hands-free voice conversation: one consent and one session s
 assert.match(html, /pro-ai-call-turn-actions" hidden/);
 assert.match(js, /dataConsent\?\.checked/);
 assert.match(js, /(!dataConsent\?\.checked && !voiceSessionConsent)/);
-assert.match(js, /setTimeout\(\(\) => \{ if \(voiceCallActive && voiceSessionConsent/);
+assert.match(js, /function scheduleVoiceResume\(delay = 900\)[\s\S]*?if \(voiceCallActive && voiceSessionConsent && !busy/);
 assert.match(js, /startVoiceRequest\(\);/, 'Voice session should start listening automatically');
 assert.match(js, /rms > 0\.022/, 'Voice activity detection should detect speech locally');
 assert.match(js, /now - lastVoiceAt > 1150/, 'Voice activity detection should stop after natural silence');
 assert.match(js, /Listening automatically/, 'Voice UI should explain automatic turn detection');
-assert.match(js, /setTimeout\(\(\) => \{ if \(voiceCallActive/, 'Voice should automatically listen again after speaking');
+assert.match(js, /utterance\.onend = \(\) => \{[\s\S]*?scheduleVoiceResume\(250\)/, 'Voice should automatically listen again after speaking');
 assert.match(js, /availableVoices\[0\]/, 'Speech should fall back to the platform voice list');
 assert.match(css, /cf-avatar-speaking-glow/, 'Avatar should animate while speaking');
 assert.match(js, /voiceRecorder\.stop\(\)/);
