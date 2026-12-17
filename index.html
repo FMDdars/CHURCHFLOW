@@ -183,13 +183,25 @@
             <p class="muted pro-ai-file-note">ChurchFlow reads supported document text on this computer. Attached text is sent with your request only when AI data permission is enabled in the request composer. Scanned-image PDFs need OCR and are not supported yet.</p>
           </section>
           </details>
-          <details class="pro-ai-advanced pro-ai-voice-advanced"><summary>Voice conversation <span class="pro-ai-summary-hint">Optional · speak a request</span></summary>
-          <section class="pro-ai-voice-input" aria-label="Voice request input">
-            <strong>Speak a request</strong>
-            <p class="muted">Speak your request, stop recording to send it, and ChurchFlow AI will answer aloud automatically. Microphone audio is sent to the configured transcription service only while voice permission is enabled. Continuous live streaming and fully offline speech recognition are not available yet.</p>
-            <label class="caption-consent"><input id="proAiVoiceConsent" type="checkbox"> I agree to send this short microphone recording to the external transcription provider. I have permission to use this microphone.</label>
-            <div class="pro-account-actions"><button id="proAiVoiceStart" class="btn btn-subtle" type="button">Start voice chat</button><button id="proAiVoiceStop" class="btn btn-subtle" type="button" disabled>Stop, send &amp; hear reply</button></div>
-            <p id="proAiVoiceStatus" class="pro-account-notice" role="status" aria-live="polite">Microphone is off.</p>
+          <details class="pro-ai-advanced pro-ai-voice-advanced"><summary>Voice call <span class="pro-ai-summary-hint">Talk with ChurchFlow AI</span></summary>
+          <section class="pro-ai-voice-input pro-ai-call" aria-label="ChurchFlow AI voice call">
+            <div id="proAiCallStage" class="pro-ai-call-stage" data-state="idle">
+              <div class="pro-ai-call-avatar" aria-hidden="true"><span class="pro-ai-avatar-core">✦</span><i></i><i></i><i></i></div>
+              <strong id="proAiCallLabel">Your ChurchFlow AI voice space</strong>
+              <p id="proAiCallHint">Start a session, then speak when you are ready. The microphone stays off until you start a voice turn.</p>
+              <span id="proAiCallMode" class="pro-ai-call-mode">MICROPHONE OFF · READY WHEN YOU ARE</span>
+            </div>
+            <p class="muted">Each turn records up to 15 seconds, sends it for transcription after you stop, then speaks the AI reply using a voice installed on this computer. Start another turn to continue. This is not yet continuous, full-duplex calling or offline speech recognition.</p>
+            <label class="caption-consent"><input id="proAiVoiceConsent" type="checkbox"> I agree to send each short microphone recording to the configured transcription service. I have permission to use this microphone.</label>
+            <div class="pro-account-actions pro-ai-call-session-actions">
+              <button id="proAiVoiceCallStart" class="btn btn-primary" type="button">Start voice session</button>
+              <button id="proAiVoiceCallEnd" class="btn btn-subtle" type="button" hidden>End session</button>
+            </div>
+            <div class="pro-account-actions pro-ai-call-turn-actions">
+              <button id="proAiVoiceStart" class="btn btn-subtle" type="button" disabled>Start speaking</button>
+              <button id="proAiVoiceStop" class="btn btn-subtle" type="button" disabled>Send turn &amp; hear reply</button>
+            </div>
+            <p id="proAiVoiceStatus" class="pro-account-notice" role="status" aria-live="polite">Microphone is off. AI data permission is also required before a voice request can be processed.</p>
           </section>
           </details>
 
