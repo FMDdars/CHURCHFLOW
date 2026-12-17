@@ -122,3 +122,8 @@ assert.match(server, /return "get_app_status"/, 'version requests must use the r
 assert.match(server, /return asksForUpdates \? "check_for_updates" : null/, 'update requests must use the official update checker');
 assert.match(server, /ChurchFlow built-in app router/, 'maintenance actions must not depend on a provider guessing a tool call');
 assert.match(server, /same language as the operator/, 'the operator response must preserve the request language');
+
+assert.match(server, /"clear_interface" \| null/, 'explicit clear-interface requests must be routed locally');
+assert.match(server, /asksToClearInterface/, 'clear-interface routing must require an explicit imperative');
+assert.match(server, /if \(action === "operator" && detectMaintenanceIntent\(context\)\)/, 'explicit local controls must bypass the model request quota');
+assert.match(server, /normal confirmation prompt/, 'clear-interface routing must retain the desktop confirmation safeguard');
