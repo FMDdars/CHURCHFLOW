@@ -11,7 +11,7 @@ const localRuntime = read('src/ai/local-runtime.js');
 assert.match(main, /operator:\s*'command-centre'/);
 assert.match(server, /operator:\s*"command-centre"/);
 assert.match(server, /action === "slides" \? new Set\(\["create_slides", "edit_slides"\]\)/);
-assert.match(server, /new Set\(\["create_slides", "edit_slides", "create_song", "edit_song", "delete_library_item", "navigate_library", "search_online_lyrics", "check_for_updates", "get_app_status", "select_item", "add_to_service", "remove_from_service", "reorder_service", "open_scripture", "navigate_scripture", "set_presentation_preferences", "go_live", "blackout", "clear_interface", "next_slide", "previous_slide"\]\)/);
+assert.match(server, /new Set\(\["create_slides", "edit_slides", "create_song", "edit_song", "delete_library_item", "navigate_library", "search_online_lyrics", "check_for_updates", "get_app_status", "select_item", "add_to_service", "remove_from_service", "reorder_service", "open_scripture", "navigate_scripture", "set_presentation_preferences", "go_live", "blackout", "clear_interface", "next_slide", "previous_slide", "end_presentation", "obs_start_stream", "obs_stop_stream", "obs_set_scene"\]\)/);
 assert.match(app, /window\.churchflowAiOperator\s*=\s*Object\.freeze/);
 assert.match(app, /availableActions: capabilities/);
 assert.match(app, /async execute\(actions\)/);
