@@ -78,7 +78,7 @@
     if (languageFilter || !primary?.closest('label')) return;
     const label = document.createElement('label');
     label.className = 'compact-label scripture-language-filter';
-    label.textContent = 'Filter Bible versions by language';
+    label.textContent = 'Filter versions by language';
     languageFilter = document.createElement('select');
     languageFilter.id = 'scriptureLanguageFilter';
     languageFilter.setAttribute('aria-label', 'Filter Bible versions by language');
@@ -113,7 +113,6 @@
     const term = String(searchTerm || '').trim().toLocaleLowerCase();
     const matches = catalogue.filter(item => {
       const haystack = [item.name, item.nameLocal, item.abbreviation, item.abbreviationLocal, item.language?.name, item.language?.nameLocal, item.id].join(' ').toLocaleLowerCase();
-      const language = String(item.language?.nameLocal || item.language?.name || 'Unknown language');
       const languageMatches = !selectedLanguage || language === selectedLanguage;
       const searchMatches = !term || haystack.includes(term) || item.id.toLocaleLowerCase().includes(term);
       return languageMatches && searchMatches;
@@ -139,7 +138,7 @@
       populateLanguageFilter();
       setCatalogueOptions(primary,'Choose a Bible version',$('scriptureVersionSearch1')?.value || '');
       const languageCount = new Set(catalogue.map(item => item.language?.nameLocal || item.language?.name || 'Unknown language')).size;
-      if (catalogue.length) status.textContent = catalogue.length + ' commercially redistributable/open-licence Bible versions are available across ' + languageCount + ' languages. Search by name or filter by language; one edition is displayed at a time.';
+      if (catalogue.length) status.textContent = catalogue.length + ' commercially redistributable/open-licence Bible versions are available across ' + languageCount + ' languages. Search by Bible name or abbreviation. One translation is displayed at a time.';
       else status.textContent = 'No eligible Bible versions were returned by the provider.';
       retry.hidden = true;
     } catch (error) {
