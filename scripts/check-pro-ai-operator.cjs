@@ -73,6 +73,8 @@ assert.match(html, /CHURCHFLOW AI/);
 assert.match(html, /What would you like ChurchFlow AI to do\\?/);
 assert.doesNotMatch(html, /CHURCHFLOW PRO · INTELLIGENCE STUDIO|data-ai-action=|CHOOSE YOUR ASSISTANT/);
 assert.match(html, /id="proAiAction"[^>]*hidden/);
+assert.doesNotMatch(html, /Choose an assistant|Your next great idea starts here/, 'single-assistant empty state must not reference the removed assistant chooser');
+assert.match(html, /Your ChurchFlow AI assistant is ready/, 'single-assistant empty state must guide the operator to enter a request');
 assert.match(ui, /actionSelect\.value = 'operator'/);
 assert.match(ui, /label\.textContent = 'Send to ChurchFlow AI'/);
 console.log('Unified ChurchFlow AI display checks passed.');
