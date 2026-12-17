@@ -198,7 +198,7 @@ function validatePlan(action, plan) {
     if (item.tool === 'open_scripture') return validText(item.reference, 120) && !/[<>\x00-\x1f]/.test(item.reference);
     if (item.tool === 'navigate_scripture') return ['previous', 'next'].includes(item.direction);
     if (['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide', 'end_presentation', 'obs_start_stream', 'obs_stop_stream'].includes(item.tool)) return Object.keys(item).every((key) => key === 'tool');
-    if (item.tool === 'obs_set_scene') return Object.keys(item).every((key) => ['tool', 'scene'].includes(key)) && validText(item.scene, 160) && !/[<>\\x00-\\x1f]/.test(item.scene);
+    if (item.tool === 'obs_set_scene') return Object.keys(item).every((key) => ['tool', 'scene'].includes(key)) && validText(item.scene, 160) && !/[<>\x00-\x1f]/.test(item.scene);
     if (item.tool === 'set_presentation_preferences') {
       const keys = ['transition', 'transitionDuration', 'lyricsLinesPerSlide'];
       const supplied = keys.filter((key) => item[key] !== undefined);
