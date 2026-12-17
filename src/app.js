@@ -3179,7 +3179,11 @@ themeToggle?.addEventListener('click', () => {
     { tool: 'blackout', category: 'live-output', description: 'Temporarily black out the live audience output.', confirmation: true },
     { tool: 'clear_interface', category: 'live-output', description: 'Clear the live audience output without advancing the service.', confirmation: true },
     { tool: 'next_slide', category: 'live-output', description: 'Advance the live presentation by one slide.', confirmation: false },
-    { tool: 'previous_slide', category: 'live-output', description: 'Return the live presentation by one slide.', confirmation: false }
+    { tool: 'previous_slide', category: 'live-output', description: 'Return the live presentation by one slide.', confirmation: false },
+    { tool: 'end_presentation', category: 'live-output', description: 'End the current presentation and return the audience output to its ready state.', confirmation: true },
+    { tool: 'obs_start_stream', category: 'broadcast', description: 'Start the configured OBS stream after confirming the destination is ready.', confirmation: true },
+    { tool: 'obs_stop_stream', category: 'broadcast', description: 'Stop the active OBS stream.', confirmation: true },
+    { tool: 'obs_set_scene', category: 'broadcast', description: 'Switch OBS to an exact existing scene name.', confirmation: true }
   ]);
   const labels = Object.freeze(Object.fromEntries(capabilities.map((entry) => [entry.tool, entry.description])));
   const findItem = (query) => {
@@ -3251,13 +3255,17 @@ themeToggle?.addEventListener('click', () => {
         if (entry?.tool === 'clear_interface') return 'Clear the live audience output without advancing (confirmation required).';
         if (entry?.tool === 'next_slide') return 'Advance the live presentation by one slide.';
         if (entry?.tool === 'previous_slide') return 'Return the live presentation by one slide.';
+        if (entry?.tool === 'end_presentation') return 'End the current presentation and return the audience output to its ready state (confirmation required).';
+        if (entry?.tool === 'obs_start_stream') return 'Start the configured OBS stream (confirmation required).';
+        if (entry?.tool === 'obs_stop_stream') return 'Stop the active OBS stream (confirmation required).';
+        if (entry?.tool === 'obs_set_scene') return 'Switch OBS to scene "' + String(entry.scene || '').slice(0, 120) + '" (confirmation required).';
         return 'Unsupported action';
       });
     },
     async execute(actions) {
       const allowed = new Set(Object.keys(labels));
       if (!Array.isArray(actions) || !actions.length || actions.length > 8 || actions.some((entry) => !entry || typeof entry !== 'object' || !allowed.has(entry.tool))) throw new Error('The proposal contains unsupported actions.');
-      const liveTools = new Set(['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide']);
+      const liveTools = new Set(['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide', 'end_presentation', 'obs_start_stream', 'obs_stop_stream', 'obs_set_scene']);
       if (actions.some((entry) => liveTools.has(entry.tool)) && actions.length !== 1) throw new Error('Live-output controls must be requested as a single action so they cannot be combined with unrelated changes.');
       const rollback = { data: JSON.parse(JSON.stringify(data)), selected, slideIndex, liveItem: liveItem ? JSON.parse(JSON.stringify(liveItem)) : null, liveIndex, liveBlank, liveCleared };
       const hasLiveAction = actions.some((entry) => liveTools.has(entry.tool));
@@ -3411,7 +3419,34 @@ themeToggle?.addEventListener('click', () => {
             if (!liveItem || liveBlank || liveCleared) throw new Error('Go Live with a presentation item before navigating live slides.');
             await moveLiveSlide(action.tool === 'next_slide' ? 1 : -1);
             results.push(action.tool === 'next_slide' ? 'Advanced the live presentation by one slide.' : 'Moved the live presentation back by one slide.');
-          } else if (action.tool === 'open_scripture') {
+          } else if (action.tool === 'end_presentation') {
+            if (!liveItem && !liveBlank && !liveCleared) throw new Error('There is no active presentation to end.');
+            if (!window.confirm('End the current presentation and return the audience output to the ready screen? The library and service order will remain unchanged.')) throw new Error('End presentation cancelled.');
+            liveItem = null; liveIndex = 0; liveBlank = false; liveCleared = false;
+            if (programMediaVideo) programMediaVideo.pause();
+            render(); await sendDisplays(); publishWebControllerState();
+            results.push('The presentation has ended. The audience output is back at the ready screen; library and service order are unchanged.');
+          } else if (action.tool === 'obs_start_stream') {
+            if (typeof window.churchflowDesktop?.obsStreamStart !== 'function') throw new Error('OBS streaming controls are unavailable in this build.');
+            if (!window.confirm('Start the configured OBS stream now? Confirm that the destination, programme feed and audio are ready.')) throw new Error('OBS stream start cancelled.');
+            const state = await window.churchflowDesktop.obsStreamStart();
+            if (state?.streamActive !== true) throw new Error('OBS accepted the request but has not confirmed that streaming is active. Check OBS status before reporting success.');
+            results.push('OBS confirms that streaming is active.');
+          } else if (action.tool === 'obs_stop_stream') {
+            if (typeof window.churchflowDesktop?.obsStreamStop !== 'function') throw new Error('OBS streaming controls are unavailable in this build.');
+            if (!window.confirm('Stop the active OBS stream now? The audience presentation will remain loaded.')) throw new Error('OBS stream stop cancelled.');
+            const state = await window.churchflowDesktop.obsStreamStop();
+            if (state?.streamActive === true) throw new Error('OBS still reports an active stream. Check OBS status before reporting success.');
+            results.push('OBS confirms that the stream is stopped.');
+          } else if (action.tool === 'obs_set_scene') {
+            const scene = String(action.scene || '').trim();
+            if (!scene || scene.length > 160 || /[<>\\x00-\\x1f]/.test(scene)) throw new Error('Provide the exact OBS scene name.');
+            if (typeof window.churchflowDesktop?.obsSetScene !== 'function') throw new Error('OBS scene controls are unavailable in this build.');
+            if (!window.confirm('Switch OBS to the scene "' + scene + '" now?')) throw new Error('OBS scene change cancelled.');
+            const state = await window.churchflowDesktop.obsSetScene(scene);
+            if (String(state?.currentProgramSceneName || '') !== scene) throw new Error('OBS did not confirm the requested scene.');
+            results.push('OBS program scene changed to "' + scene + '".');
+          } else if (action.tool === 'open_scripture')
             const reference = String(action.reference || '').trim();
             if (!reference || reference.length > 120 || /[<>\x00-\x1f]/.test(reference)) throw new Error('Enter a valid Bible reference (up to 120 characters).');
             const dialog = document.getElementById('scriptureDisplayDialog');
