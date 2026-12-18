@@ -261,9 +261,9 @@
     }
   });
   dataConsent?.addEventListener('change', update);
-  if (runtimeSelect) { runtimeSelect.value = 'cloud'; runtimeSelect.disabled = true; }
-  if (modelSelect) modelSelect.closest('label')?.setAttribute('hidden', '');
-  if (refreshModelsButton) refreshModelsButton.hidden = true;
+  if (runtimeSelect) { runtimeSelect.value = 'local'; runtimeSelect.disabled = true; }
+  if (modelSelect) modelSelect.closest('label')?.removeAttribute('hidden');
+  if (refreshModelsButton) refreshModelsButton.hidden = false;
 
   function renderAttachments() {
     if (!attachmentList) return;
@@ -627,7 +627,7 @@
     const prompt = contextInput.value.trim(), operator = true, slideDesigner = false, actionMode = true;
     if (!allowed || prompt.split(/\s+/).filter(Boolean).length < 2 || busy) return;
     if (actionMode && !window.churchflowAiOperator?.getContext) { status('The app action bridge is unavailable. Update ChurchFlow and try again.', true); return; }
-    const localRuntime = false; // Single ChurchFlow-managed AI engine; provider/model routing stays server-side.
+    const localRuntime = true; // ChurchFlow-owned local inference; never route app prompts to external model providers.
     if (!dataConsent?.checked && !voiceSessionConsent) { voiceChatAutoRun = false; status('Allow AI data processing before sending a request.', true); return; }
     pendingPrompt = prompt;
     contextInput.value = '';
