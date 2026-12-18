@@ -1,3 +1,4 @@
+import { generateChurchFlowAIText, churchFlowAIProviderStatus } from "../_shared/churchflow-ai.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendChurchFlowTransactionalEmail } from "../_shared/email-delivery.ts";
 
@@ -236,8 +237,6 @@ Deno.serve(async (req) => {
   if (action === "admin-ai") {
     const prompt = String(body.prompt || "").trim();
     if (!prompt || prompt.length > 4000) return reply({ error: "Enter a question of no more than 4,000 characters." }, 400);
-    const apiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
-    if (!apiKey) return reply({ error: "Admin AI is not configured yet. The platform owner must add the server-side AI provider key before this assistant can answer." }, 503);
     const roleSummary = role === "PRO_CONTROLLER"
       ? "PRO_CONTROLLER: full platform administration, including administrator access, account controls, licence controls, support and authorised account deletion."
       : role === "CONTROLLER"
@@ -251,37 +250,26 @@ Deno.serve(async (req) => {
       "Role description: " + roleSummary,
       "Never claim to have performed an action. You have no tools and cannot change accounts, send emails, grant/revoke/suspend licences, edit administrator roles, delete data, run SQL, access files or execute code.",
       "Never ask for passwords, API keys, tokens, or other credentials. Do not expose customer personal data.",
-      "If asked to perform a change, explain that this assistant is read-only and direct the administrator to the appropriate existing dashboard workflow, which remains server permission-checked.",
+      "If asked to perform a change, explain that this assistant is currently read-only and direct the administrator to the appropriate existing dashboard workflow, which remains server permission-checked.",
       "For permanent or destructive operations, emphasise the existing confirmation and reason requirements and that only the authorised role can proceed.",
       "If the question requires live account-specific information not supplied in the prompt, say you cannot inspect that information in this read-only conversation and point to the relevant dashboard view.",
       "Be concise, factual, and do not invent policies or capabilities."
-    ].join("\n");
+    ].join("\\n");
     try {
-      const response = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: Deno.env.get("CHURCHFLOW_ADMIN_AI_MODEL") || "gpt-4o-mini",
-          temperature: 0.2,
-          messages: [{ role: "system", content: systemPrompt }, { role: "user", content: prompt }],
-        }),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        console.error("ChurchFlow Admin AI provider request failed:", response.status);
-        return reply({ error: "Admin AI could not reach its configured provider. Please try again later." }, 502);
-      }
-      const answer = String(payload?.choices?.[0]?.message?.content || "").trim().slice(0, 12000);
+      const providerStatus = churchFlowAIProviderStatus();
+      if (!providerStatus.configured) return reply({ error: "ChurchFlow AI providers are not configured. An authorised administrator must configure the shared CHURCHFLOW_ASSISTANTS provider secrets." }, 503);
+      const generated = await generateChurchFlowAIText(systemPrompt, prompt);
+      const answer = String(generated.text || "").trim().slice(0, 12000);
       if (!answer) return reply({ error: "Admin AI returned an empty response. Please try again." }, 502);
       const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({
         actor_user_id: authData.user.id,
-        action: "admin-ai-readonly-query",
+        action: "admin-ai-shared-provider-query",
         reason: "Read-only Admin AI request",
         new_status: "answered",
       });
-      return reply({ answer, auditRecorded: !auditError });
+      return reply({ answer, provider: generated.provider, model: generated.model, providerStatus, auditRecorded: !auditError });
     } catch (error) {
-      console.error("ChurchFlow Admin AI request failed:", error instanceof Error ? error.name : "unknown error");
+      console.error("ChurchFlow Admin AI shared provider request failed:", error instanceof Error ? error.name : "unknown error");
       return reply({ error: "Admin AI is temporarily unavailable. Please try again later." }, 502);
     }
   }
