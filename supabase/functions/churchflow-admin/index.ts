@@ -286,7 +286,7 @@ Deno.serve(async (req) => {
       const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({
         actor_user_id: authData.user.id,
         action: "admin-ai-shared-provider-query",
-        reason: "Read-only Admin AI request",
+        reason: "Admin AI response and safe dashboard action proposal",
         new_status: "answered",
       });
       return reply({ answer, actions, provider: generated.provider, model: generated.model, providerStatus, auditRecorded: !auditError });
