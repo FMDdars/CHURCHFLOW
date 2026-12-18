@@ -242,32 +242,54 @@ Deno.serve(async (req) => {
       : role === "CONTROLLER"
         ? "CONTROLLER: account and licence oversight plus support/contact workflows allowed by the current permission flags; cannot manage administrator roles or perform PRO_CONTROLLER-only actions."
         : "OPERATOR: account-directory read access only; no contact details, device details, role management, account enforcement, customer email or licence-changing permissions.";
+    const allowedViews = ["overview", "accounts", "admin-ai"];
+    if (role === "PRO_CONTROLLER" || role === "CONTROLLER") allowedViews.push("subscriptions");
+    if (role === "PRO_CONTROLLER") allowedViews.push("account-tools", "admins");
+    if (permissions.viewDeviceDetails) allowedViews.push("devices");
+    if (permissions.viewContactDetails && role !== "OPERATOR") allowedViews.push("support", "email");
     const systemPrompt = [
-      "You are ChurchFlow Admin AI, a read-only assistant embedded in the private administration dashboard.",
+      "You are ChurchFlow Admin AI, the role-aware assistant embedded in the private administration dashboard.",
+      "Return ONLY valid JSON with exactly these keys: answer (string) and actions (array).",
       "Explain dashboard features, role boundaries, safe troubleshooting and administrative procedures clearly.",
       "The authenticated administrator role is " + role + ".",
       "Effective permissions: " + JSON.stringify(permissions) + ".",
       "Role description: " + roleSummary,
-      "Never claim to have performed an action. You have no tools and cannot change accounts, send emails, grant/revoke/suspend licences, edit administrator roles, delete data, run SQL, access files or execute code.",
+      "The only executable actions you may propose are: {type:\"refresh_dashboard\"} or {type:\"navigate_view\",view:<one allowed view>}.",
+      "Allowed dashboard views for this session: " + allowedViews.join(", ") + ".",
+      "Only propose an action when the administrator explicitly asks to refresh/reload the dashboard or open/navigate to a specific allowed dashboard view. Otherwise actions must be an empty array.",
+      "Never propose account, licence, administrator-role, support-ticket, email, deletion, restriction, restoration, or other data-changing actions. Those workflows are not available to Admin AI.",
+      "Never claim to have performed an action. Actions are proposals only and require an explicit confirmation in the dashboard.",
       "Never ask for passwords, API keys, tokens, or other credentials. Do not expose customer personal data.",
-      "If asked to perform a change, explain that this assistant is currently read-only and direct the administrator to the appropriate existing dashboard workflow, which remains server permission-checked.",
-      "For permanent or destructive operations, emphasise the existing confirmation and reason requirements and that only the authorised role can proceed.",
-      "If the question requires live account-specific information not supplied in the prompt, say you cannot inspect that information in this read-only conversation and point to the relevant dashboard view.",
+      "For permanent or destructive operations, explain that the existing dashboard workflow requires its own confirmation and reason requirements and only the authorised role can proceed.",
+      "If the question requires live account-specific information, explain that you cannot inspect private customer records through this assistant and point to the relevant permitted dashboard view.",
       "Be concise, factual, and do not invent policies or capabilities."
     ].join("\\n");
     try {
       const providerStatus = churchFlowAIProviderStatus();
       if (!providerStatus.configured) return reply({ error: "ChurchFlow AI providers are not configured. An authorised administrator must configure the shared CHURCHFLOW_ASSISTANTS provider secrets." }, 503);
       const generated = await generateChurchFlowAIText(systemPrompt, prompt);
-      const answer = String(generated.text || "").trim().slice(0, 12000);
+      let proposal: any;
+      try {
+        const cleaned = generated.text.trim().replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60$/, "");
+        proposal = JSON.parse(cleaned);
+      } catch {
+        proposal = { answer: generated.text, actions: [] };
+      }
+      const answer = String(proposal?.answer || generated.text || "").trim().slice(0, 12000);
+      const actions = Array.isArray(proposal?.actions) ? proposal.actions.slice(0, 2).filter((item: any) => {
+        if (!item || typeof item !== "object") return false;
+        if (item.type === "refresh_dashboard") return Object.keys(item).every((key) => key === "type");
+        return item.type === "navigate_view" && Object.keys(item).every((key) => key === "type" || key === "view")
+          && typeof item.view === "string" && allowedViews.includes(item.view);
+      }) : [];
       if (!answer) return reply({ error: "Admin AI returned an empty response. Please try again." }, 502);
       const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({
         actor_user_id: authData.user.id,
         action: "admin-ai-shared-provider-query",
-        reason: "Read-only Admin AI request",
+        reason: "Admin AI response and safe dashboard action proposal",
         new_status: "answered",
       });
-      return reply({ answer, provider: generated.provider, model: generated.model, providerStatus, auditRecorded: !auditError });
+      return reply({ answer, actions, provider: generated.provider, model: generated.model, providerStatus, auditRecorded: !auditError });
     } catch (error) {
       console.error("ChurchFlow Admin AI shared provider request failed:", error instanceof Error ? error.name : "unknown error");
       return reply({ error: "Admin AI is temporarily unavailable. Please try again later." }, 502);
@@ -275,6 +297,32 @@ Deno.serve(async (req) => {
   }
 
 
+
+  if (action === "admin-ai-confirm") {
+    const proposal = body.proposal && typeof body.proposal === "object" ? body.proposal as Record<string, unknown> : {};
+    const type = String(proposal.type || "");
+    const view = String(proposal.view || "");
+    const allowedViews = ["overview", "accounts", "admin-ai"];
+    if (role === "PRO_CONTROLLER" || role === "CONTROLLER") allowedViews.push("subscriptions");
+    if (role === "PRO_CONTROLLER") allowedViews.push("account-tools", "admins");
+    if (permissions.viewDeviceDetails) allowedViews.push("devices");
+    if (permissions.viewContactDetails && role !== "OPERATOR") allowedViews.push("support", "email");
+    if (type === "refresh_dashboard") {
+      if (Object.keys(proposal).some((key) => key !== "type")) return reply({ error: "Invalid dashboard refresh proposal." }, 400);
+    } else if (type === "navigate_view") {
+      if (Object.keys(proposal).some((key) => key !== "type" && key !== "view") || !allowedViews.includes(view)) {
+        return reply({ error: "This dashboard view is not available to your current administrator permissions." }, 403);
+      }
+    } else return reply({ error: "This Admin AI action is not supported." }, 400);
+    const { error: auditError } = await admin.from("churchflow_admin_audit_log").insert({
+      actor_user_id: authData.user.id,
+      action: "admin-ai-action-confirmed",
+      reason: "Administrator explicitly confirmed a safe dashboard navigation or refresh action.",
+      new_status: type === "navigate_view" ? "navigate:" + view : "refresh-dashboard",
+    });
+    if (auditError) return reply({ error: "The action could not be recorded, so it was not approved." }, 503);
+    return reply({ approved: true, type, view: type === "navigate_view" ? view : null });
+  }
 
   if (action === "invite-admin" || action === "grant-admin-access" || action === "set-admin-access" || action === "set-role") {
     if (role !== "PRO_CONTROLLER") return reply({ error: "Only a PRO CONTROLLER can manage administrator access." }, 403);
