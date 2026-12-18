@@ -294,10 +294,49 @@ function appendAdminAiMessage(role, content) {
   item.append(heading, paragraph);
   log.append(item);
   log.scrollTop = log.scrollHeight;
+  return item;
+}
+function appendAdminAiActionPreview(proposal) {
+  const item = document.createElement("article");
+  item.className = "admin-ai-action-preview";
+  const heading = node("strong", "Proposed dashboard action");
+  const description = proposal.type === "refresh_dashboard"
+    ? "Refresh the current dashboard using your latest authorised account and licence data."
+    : "Open the " + String(proposal.view || "").replace(/-/g, " ") + " dashboard view.";
+  const detail = node("p", description);
+  const controls = document.createElement("div");
+  controls.className = "admin-ai-action-controls";
+  const confirm = node("button", "Confirm action", "button button-primary");
+  confirm.type = "button";
+  const cancel = node("button", "Cancel", "button button-secondary");
+  cancel.type = "button";
+  cancel.addEventListener("click", () => item.remove());
+  confirm.addEventListener("click", async () => {
+    confirm.disabled = true;
+    cancel.disabled = true;
+    confirm.textContent = "Verifying permissions…";
+    try {
+      const approved = await invokeAdmin({ action: "admin-ai-confirm", proposal });
+      if (approved.approved !== true) throw new Error("The dashboard did not approve this action.");
+      if (approved.type === "refresh_dashboard") await loadDashboard();
+      else if (approved.type === "navigate_view") activateAdminView(approved.view);
+      item.remove();
+      message(document.getElementById("adminAiStatus"), "Confirmed action completed.");
+    } catch (error) {
+      confirm.disabled = false;
+      cancel.disabled = false;
+      confirm.textContent = "Confirm action";
+      message(document.getElementById("adminAiStatus"), error.message || "The action was not completed.", true);
+    }
+  });
+  controls.append(confirm, cancel);
+  item.append(heading, detail, controls);
+  const log = document.getElementById("adminAiMessages");
+  log.append(item);
+  log.scrollTop = log.scrollHeight;
 }
 document.getElementById("adminAiForm").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const form = event.currentTarget;
   const input = document.getElementById("adminAiPrompt");
   const button = document.getElementById("adminAiSubmit");
   const status = document.getElementById("adminAiStatus");
@@ -310,6 +349,11 @@ document.getElementById("adminAiForm").addEventListener("submit", async (event) 
   try {
     const result = await invokeAdmin({ action: "admin-ai", prompt });
     appendAdminAiMessage("assistant", result.answer + (result.provider ? "\\n\\nChurchFlow AI provider: " + result.provider : ""));
+    for (const proposal of Array.isArray(result.actions) ? result.actions : []) {
+      if (proposal?.type === "refresh_dashboard" || (proposal?.type === "navigate_view" && typeof proposal.view === "string")) {
+        appendAdminAiActionPreview(proposal);
+      }
+    }
     message(status, result.auditRecorded === false ? "Answer provided. The audit log could not be confirmed; notify the platform owner." : "");
   } catch (error) {
     appendAdminAiMessage("assistant", "I could not complete that request: " + error.message);
