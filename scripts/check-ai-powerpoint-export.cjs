@@ -2,6 +2,12 @@
 const assert = require('node:assert/strict');
 const AdmZip = require('adm-zip');
 const { createPowerPointBuffer } = require('../src/powerpoint-export.js');
+const read = (file) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', file), 'utf8');
+const main = read('main.js');
+const preload = read('preload.js');
+const app = read('src/app.js');
+const localRuntime = read('src/ai/local-runtime.js');
+const server = read('supabase/functions/pro-ai-assistant/index.ts');
 
 const buffer = createPowerPointBuffer({
   title: 'Sunday Worship & Thanksgiving',
@@ -28,4 +34,13 @@ assert.ok(cover.includes('Sunday Worship &amp; Thanksgiving'), 'XML text must be
 assert.throws(() => createPowerPointBuffer({ title: '', slides: [{ title: 'A', body: 'B' }] }), /title/);
 assert.throws(() => createPowerPointBuffer({ title: 'Too many', slides: Array.from({ length: 13 }, (_, i) => ({ title: 'Slide ' + i, body: 'Text' })) }), /1–12/);
 assert.throws(() => createPowerPointBuffer({ title: 'Missing body', slides: [{ title: 'A', body: '' }] }), /Each PowerPoint slide/);
-console.log('ChurchFlow AI PowerPoint export tests passed.');
+assert.match(main, /requireProAiAccess\('command-centre'\)[\\s\\S]*?createPowerPointBuffer/);
+assert.match(main, /churchflow:ai-export-powerpoint/);
+assert.match(preload, /exportPowerPoint: \\(request\\) => ipcRenderer\\.invoke\\('churchflow:ai-export-powerpoint', request\\)/);
+assert.match(app, /tool: 'export_powerpoint', category: 'presentation'/);
+assert.match(app, /window\\.churchflowDesktop\\.exportPowerPoint\\(\\{ title, slides \\}\\)/);
+assert.match(app, /PowerPoint file export must be the only action/);
+assert.match(localRuntime, /item\\.tool === 'export_powerpoint'/);
+assert.match(server, /item\\.tool === \\"export_powerpoint\\"/);
+assert.match(server, /hasPowerPointExport && plan\\.actions\\.length !== 1/);
+console.log('ChurchFlow AI PowerPoint export and integration tests passed.');
