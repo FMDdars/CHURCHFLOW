@@ -110,7 +110,13 @@ console.log('Unified ChurchFlow AI display checks passed.');
 assert.match(html, /id="proAiDataConsent"/, 'AI provider processing has clear inline opt-in');
 assert.equal((ui.match(/split\(\/\\s\+\/\)\.filter\(Boolean\)\.length < 2/g) || []).length >= 2, true, 'AI button and enabled state both require at least two words');
 assert.doesNotMatch(ui, /window\.confirm\(localRuntime/, 'AI sending does not use a blocking confirmation dialog');
-assert.match(ui, /utterance\.pitch = 0\.82/, 'spoken AI replies use the tuned synthetic voice profile');
+assert.match(ui, /utterance\.pitch = 1\.12/, 'Grace signature voice uses its tuned feminine presentation');
+assert.match(ui, /utterance\.rate = 0\.96/, 'Grace signature voice uses a measured speaking pace');
+assert.match(ui, /ChurchFlow Voice · Grace/, 'voice call exposes the branded signature voice');
+assert.match(ui, /chooseGraceVoice/, 'voice playback selects a suitable installed English voice');
+assert.match(ui, /churchflow-ai-signature-voice-v1/, 'voice preference is persisted locally');
+assert.match(html, /id="proAiSignatureVoice"/, 'voice selector is available in the voice call settings');
+assert.match(html, /id="proAiVoicePreview"/, 'voice preview control is available');
 assert.match(ui, /dataConsent\?\.checked/, 'AI provider calls require inline permission');
 
 assert.match(app, /action\.tool === 'search_online_lyrics'/, 'AI song lookup must invoke the supported Online lyrics catalogue search');

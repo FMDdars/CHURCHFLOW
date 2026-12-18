@@ -24,7 +24,7 @@ assert.match(js, /rms > 0\.022/, 'Voice activity detection should detect speech 
 assert.match(js, /now - lastVoiceAt > 1150/, 'Voice activity detection should stop after natural silence');
 assert.match(js, /Listening automatically/, 'Voice UI should explain automatic turn detection');
 assert.match(js, /utterance\.onend = \(\) => \{[\s\S]*?scheduleVoiceResume\(250\)/, 'Voice should automatically listen again after speaking');
-assert.match(js, /availableVoices\[0\]/, 'Speech should fall back to the platform voice list');
+assert.match(js, /chooseGraceVoice\(availableVoices\)/, 'Speech should choose Grace profile from installed platform voices');
 assert.match(css, /cf-avatar-speaking-glow/, 'Avatar should animate while speaking');
 assert.match(js, /voiceRecorder\.stop\(\)/);
 assert.match(js, /track\.stop\(\)/);
@@ -35,6 +35,6 @@ assert.match(js, /speechResponseText/);
 assert.match(js, /function speakResponse\(textOverride = ''\)/);
 assert.match(js, /String\(textOverride \|\| speechResponseText\)/);
 assert.doesNotMatch(js, /textOverride \|\| speechResponseText \|\| resultNode\.textContent/);
-assert.match(js, /localVoice\?\.lang/);
+assert.match(js, /selectedVoice\?\.lang/);
 assert.match(js, /contextInput\.value = ''/);
 console.log('ChurchFlow AI voice-call UI, hands-free consent, speech filtering, prompt isolation and reduced-motion checks passed.');

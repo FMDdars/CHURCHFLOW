@@ -692,6 +692,57 @@
     try { const result = window.churchflowAiOperator?.undo(); if (result?.undone) { resultNode.textContent += '\n\nThe last AI change set was undone.'; undoButton.hidden = true; status('The last AI changes were undone.'); } else status('No AI change set is available to undo.', true); }
     catch (error) { status(error.message || 'Could not undo the AI changes.', true); }
   });
+  const voiceSelect = $('proAiSignatureVoice');
+  const voicePreviewButton = $('proAiVoicePreview');
+  const voicePreferenceKey = 'churchflow-ai-signature-voice-v1';
+  function chooseGraceVoice(voices) {
+    const english = voices.filter((voice) => /^en(?:-|_)/i.test(voice.lang || ''));
+    const candidates = english.length ? english : voices;
+    const feminineHints = /aria|jenny|ava|samantha|zira|susan|hazel|sonia|libby|natasha|female|woman|serena|karen|moira|tessa|victoria|salli|joanna|amy|emma|olivia|libby/i;
+    return candidates.find((voice) => feminineHints.test(voice.name || ''))
+      || candidates.find((voice) => voice.localService === true)
+      || candidates[0]
+      || null;
+  }
+  function populateSignatureVoices() {
+    if (!voiceSelect || !window.speechSynthesis) return;
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return;
+    const previous = voiceSelect.value;
+    const saved = (() => { try { return localStorage.getItem(voicePreferenceKey) || ''; } catch { return ''; } })();
+    const chosen = voices.find((voice) => voice.voiceURI === previous)
+      || voices.find((voice) => voice.voiceURI === saved)
+      || chooseGraceVoice(voices);
+    voiceSelect.replaceChildren();
+    voices.forEach((voice) => {
+      const option = new Option(voice.name + ' · ' + (voice.lang || 'unknown language') + (voice.localService ? ' · on this device' : ''), voice.voiceURI);
+      voiceSelect.add(option);
+    });
+    if (chosen) voiceSelect.value = chosen.voiceURI;
+    if (voicePreviewButton) voicePreviewButton.disabled = !chosen;
+  }
+  voiceSelect?.addEventListener('change', () => {
+    try { localStorage.setItem(voicePreferenceKey, voiceSelect.value); } catch { /* Preference remains available for this session. */ }
+    status('ChurchFlow Voice · Grace voice preference saved on this computer.');
+  });
+  voicePreviewButton?.addEventListener('click', () => {
+    const voices = window.speechSynthesis?.getVoices() || [];
+    const selected = voices.find((voice) => voice.voiceURI === voiceSelect?.value) || chooseGraceVoice(voices);
+    if (!selected) { status('No installed speech voice is available on this computer.', true); return; }
+    window.speechSynthesis.cancel();
+    const preview = new SpeechSynthesisUtterance('Hello. I’m Grace, the voice of ChurchFlow. I’m here to help you prepare and lead with clarity.');
+    preview.voice = selected;
+    preview.lang = selected.lang || 'en-US';
+    preview.rate = 0.96;
+    preview.pitch = 1.12;
+    preview.volume = 1;
+    preview.onstart = () => status('Previewing ChurchFlow Voice · Grace.');
+    preview.onerror = () => status('This installed voice could not play its preview.', true);
+    window.speechSynthesis.speak(preview);
+  });
+  window.speechSynthesis?.addEventListener?.('voiceschanged', populateSignatureVoices);
+  populateSignatureVoices();
+
   function speakResponse(textOverride = '') {
     const text = String(textOverride || speechResponseText).trim();
     if (!text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
@@ -700,13 +751,16 @@
       return;
     }
     const availableVoices = window.speechSynthesis.getVoices();
-    const localVoice = availableVoices.find((voice) => voice.localService === true) || availableVoices[0] || null;
+    const selectedVoice = availableVoices.find((voice) => voice.voiceURI === voiceSelect?.value)
+      || chooseGraceVoice(availableVoices);
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    if (localVoice) utterance.voice = localVoice;
-    utterance.lang = localVoice?.lang || navigator.language || 'en-US';
-    utterance.rate = 1.04;
-    utterance.pitch = 0.82;
+    if (selectedVoice) utterance.voice = selectedVoice;
+    utterance.lang = selectedVoice?.lang || 'en-US';
+    // Grace signature: measured pace, gentle brightness and full-volume clarity.
+    utterance.rate = 0.96;
+    utterance.pitch = 1.12;
+    utterance.volume = 1;
     utterance.onstart = () => {
       setVoiceStage('speaking', 'ChurchFlow AI is speaking', 'Your avatar is active while I speak. You can interrupt or end the call at any time.');
       if (stopSpeakingButton) stopSpeakingButton.disabled = false;
