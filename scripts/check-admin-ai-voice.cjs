@@ -13,7 +13,7 @@ assert.ok(html.includes('browser') && html.includes('speech service'), 'Voice pr
 for (const selector of ['.admin-ai-stage', '.admin-ai-avatar', '.admin-ai-presence', '.admin-ai-controls']) {
   assert.ok(css.includes(selector), 'Admin AI voice styling is missing ' + selector);
 }
-for (const feature of ['window.SpeechRecognition', 'window.webkitSpeechRecognition', 'window.isSecureContext', 'adminAiRecognition.start()', 'adminAiRecognition.stop()', 'window.speechSynthesis.cancel()', 'new SpeechSynthesisUtterance', 'window.addEventListener("pagehide", stopAdminAiVoice)', 'adminAiConversation.length > 12', 'history.slice(-12000)', 'action: "admin-ai"']) {
+for (const feature of ['window.SpeechRecognition', 'window.webkitSpeechRecognition', 'window.isSecureContext', 'adminAiRecognition.start()', 'adminAiRecognition.stop()', 'window.speechSynthesis.cancel()', 'new SpeechSynthesisUtterance', 'window.addEventListener("pagehide", stopAdminAiVoice)', 'adminAiConversation.length > 12', 'history.slice(-4000)', 'action: "admin-ai"']) {
   assert.ok(js.includes(feature), 'Admin AI voice workflow is missing ' + feature);
 }
 assert.ok(js.includes('document.getElementById("adminAiVoice").addEventListener("click"'), 'Microphone must require explicit user activation.');
