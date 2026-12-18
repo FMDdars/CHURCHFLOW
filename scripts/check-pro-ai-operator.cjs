@@ -38,7 +38,7 @@ assert.match(app, /control\.click\(\)/);
 assert.match(app, /field\.dispatchEvent\(new Event\('input'/);
 assert.match(app, /availableControls:/);
 assert.match(app, /availableFields:/);
-assert.match(app, /function isSensitiveOperatorField/);
+assert.match(app, /const isSensitiveOperatorField =/);
 assert.match(app, /!isSensitiveOperatorField\(element\)/);
 assert.match(app, /isSensitiveOperatorField\(field\)/);
 assert.match(app, /bank\|card\|cvv\|security\.?code\|recovery\|private\.?key\|authorization\|auth\.?code\|otp/);
