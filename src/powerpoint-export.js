@@ -9,6 +9,16 @@ function textShape({ id, name, x, y, width, height, text, size, fill = 'FFFFFF',
 }
 
 function slideXml(title, body, index, cover = false) {
+  // Keep transitions native to PowerPoint so they remain editable in Slide Show.
+  const transitions = ['fade', 'push', 'wipe', 'cover'];
+  const transition = transitions[index % transitions.length];
+  const transitionXml = transition === 'fade'
+    ? '<p:transition spd="med" advClick="1"><p:fade/></p:transition>'
+    : transition === 'push'
+      ? '<p:transition spd="med" advClick="1"><p:push dir="l"/></p:transition>'
+      : transition === 'wipe'
+        ? '<p:transition spd="med" advClick="1"><p:wipe dir="r"/></p:transition>'
+        : '<p:transition spd="med" advClick="1"><p:cover dir="u"/></p:transition>';
   const shapes = cover
     ? textShape({ id: 2, name: 'Presentation title', x: 914400, y: 1450000, width: 10363200, height: 1900000, text: title, size: 3600, fill: 'FFFFFF', bold: true, align: 'ctr' })
       + textShape({ id: 3, name: 'Created with ChurchFlow', x: 1800000, y: 3650000, width: 8500000, height: 600000, text: 'WORSHIP PRESENTATION  ·  CHURCHFLOW', size: 1400, fill: '48D6C5', bold: true, align: 'ctr' })
@@ -17,7 +27,7 @@ function slideXml(title, body, index, cover = false) {
       + textShape({ id: 4, name: 'Slide content', x: 800000, y: 1850000, width: 10400000, height: 4300000, text: body, size: 2100, fill: 'E8EEF8' })
       + textShape({ id: 5, name: 'Slide number', x: 10500000, y: 6250000, width: 600000, height: 300000, text: String(index), size: 1000, fill: '91A4C4', align: 'r' });
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="101B35"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="101B35"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${transitionXml}</p:sld>`;
 }
 
 function createPowerPointBuffer(request) {

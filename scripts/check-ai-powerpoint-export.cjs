@@ -31,6 +31,13 @@ assert.ok(firstContent.includes('Welcome'));
 assert.ok(firstContent.includes('Welcome to worship.'));
 const cover = zip.readAsText('ppt/slides/slide1.xml');
 assert.ok(cover.includes('Sunday Worship &amp; Thanksgiving'), 'XML text must be safely escaped');
+assert.match(cover, /<p:transition spd="med" advClick="1"><p:fade\/>/);
+for (const slideNumber of [2, 3]) {
+  const xml = zip.readAsText(`ppt/slides/slide${slideNumber}.xml`);
+  assert.match(xml, /<p:transition spd="med" advClick="1"><p:(fade|push|wipe|cover)/, 'Every slide must include a native PowerPoint transition');
+}
+assert.ok(zip.readAsText('ppt/slides/slide2.xml').includes('<p:push dir="l"/>'));
+assert.ok(zip.readAsText('ppt/slides/slide3.xml').includes('<p:wipe dir="r"/>'));
 assert.throws(() => createPowerPointBuffer({ title: '', slides: [{ title: 'A', body: 'B' }] }), /title/);
 assert.throws(() => createPowerPointBuffer({ title: 'Too many', slides: Array.from({ length: 13 }, (_, i) => ({ title: 'Slide ' + i, body: 'Text' })) }), /1–12/);
 assert.throws(() => createPowerPointBuffer({ title: 'Missing body', slides: [{ title: 'A', body: '' }] }), /Each PowerPoint slide/);
