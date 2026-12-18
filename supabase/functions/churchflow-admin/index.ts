@@ -1,3 +1,4 @@
+import { generateChurchFlowAIText, churchFlowAIProviderStatus } from "../_shared/churchflow-ai.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendChurchFlowTransactionalEmail } from "../_shared/email-delivery.ts";
 
@@ -236,8 +237,8 @@ Deno.serve(async (req) => {
   if (action === "admin-ai") {
     const prompt = String(body.prompt || "").trim();
     if (!prompt || prompt.length > 12000) return reply({ error: "Enter a conversation of no more than 12,000 characters." }, 400);
-    const apiKey = Deno.env.get("CHURCHFLOW_OPENAI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
-    if (!apiKey) return reply({ error: "Admin AI is not configured yet. The platform owner must add the server-side AI provider key before this assistant can answer." }, 503);
+    const providerStatus = churchFlowAIProviderStatus();
+    if (!providerStatus.configured) return reply({ error: "ChurchFlow AI providers are not configured. Admin AI uses the shared server-side Pro Assistant provider configuration." }, 503);
     const roleSummary = role === "PRO_CONTROLLER"
       ? "PRO_CONTROLLER: full platform administration, including administrator access, account controls, licence controls, support and authorised account deletion."
       : role === "CONTROLLER"
@@ -257,24 +258,13 @@ Deno.serve(async (req) => {
       "Be concise, factual, and do not invent policies or capabilities."
     ].join("\n");
     try {
-      const response = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: Deno.env.get("CHURCHFLOW_ADMIN_AI_MODEL") || "gpt-4o-mini",
-          temperature: 0.15,
-          response_format: { type: "json_object" },
-          messages: [{ role: "system", content: systemPrompt }, { role: "user", content: prompt }],
-        }),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        console.error("ChurchFlow Admin AI provider request failed:", response.status);
-        return reply({ error: "Admin AI could not reach its configured provider. Please try again later." }, 502);
-      }
+      const providerResult = await generateChurchFlowAIText(systemPrompt, prompt);
       let generated: any;
-      try { generated = JSON.parse(String(payload?.choices?.[0]?.message?.content || "{}")); }
-      catch { return reply({ error: "Admin AI returned an invalid response. Please try again." }, 502); }
+      try { generated = JSON.parse(providerResult.text); }
+      catch {
+        console.warn("ChurchFlow Admin AI shared provider returned a non-JSON response:", providerResult.provider);
+        return reply({ error: "Admin AI returned an invalid structured response. Please try again." }, 502);
+      }
       const answer = String(generated?.answer || "").trim().slice(0, 12000);
       if (!answer) return reply({ error: "Admin AI returned an empty response. Please try again." }, 502);
       let proposal: Record<string, unknown> | null = null;
