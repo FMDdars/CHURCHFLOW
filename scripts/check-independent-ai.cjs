@@ -83,7 +83,8 @@ assert.throws(() => runtime.validatePlan('operator', {
 
 assert.match(main, /churchflow:local-ai-status/);
 assert.match(main, /runtime !== 'local'/);
-assert.match(main, /runtime === 'local'/);
+assert.match(main, /return localAiRuntime\.runLocalAssistant\(/);
+assert.doesNotMatch(main, /return proFunction\('pro-ai-assistant', \{ action, deviceId: getProDeviceId\(\), context \}/);
 assert.match(main, /runLocalAssistant\(/);
 assert.match(preload, /localAiStatus: \(\) => ipcRenderer\.invoke\('churchflow:local-ai-status'\)/);
 assert.match(preload, /onLocalAiProgress/);
