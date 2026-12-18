@@ -235,7 +235,7 @@ async function runTextAssistant(action: string, context: string) {
             }
             return false;
           };
-          const liveTools = new Set(["go_live", "blackout", "clear_interface", "next_slide", "previous_slide", "end_presentation", "obs_start_stream", "obs_stop_stream", "obs_set_scene"]);
+          const liveTools = new Set(["go_live", "blackout", "clear_interface", "next_slide", "previous_slide", "media_playback", "end_presentation", "obs_start_stream", "obs_stop_stream", "obs_set_scene"]);
           const hasLiveAction = Array.isArray(plan?.actions) && plan.actions.some((item: any) => liveTools.has(item?.tool));
           if (!plan || typeof plan !== "object" || !Array.isArray(plan.actions) || plan.actions.length > 8 || !plan.actions.every(validAction) || (hasLiveAction && plan.actions.length !== 1)) {
             throw new Error("The AI Operator returned a malformed action proposal. No app changes were made.");
