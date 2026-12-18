@@ -3318,6 +3318,7 @@ themeToggle?.addEventListener('click', () => {
             }
             slideIndex = 0;
           } else if (action.tool === 'export_powerpoint') {
+            if (!Object.keys(action).every((key) => ['tool', 'title', 'slides'].includes(key))) throw new Error('The PowerPoint export proposal contains unsupported fields.');
             const title = String(action.title || '').trim().slice(0, 100);
             const slides = action.slides;
             if (!title || !Array.isArray(slides) || slides.length < 1 || slides.length > 12) throw new Error('A PowerPoint presentation needs a title and 1–12 content slides.');
