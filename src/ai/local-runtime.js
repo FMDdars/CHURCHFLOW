@@ -176,7 +176,7 @@ function validatePlan(action, plan) {
   const validText = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.trim().length <= max;
   const validSlides = (slides) => Array.isArray(slides) && slides.length >= 1 && slides.length <= 12
     && slides.every((slide) => slide && validText(slide.title, 100) && validText(slide.body, 700));
-  const liveTools = new Set(['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide']);
+  const liveTools = new Set(['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide', 'media_playback', 'end_presentation', 'obs_start_stream', 'obs_stop_stream', 'obs_set_scene']);
   const hasLiveAction = plan.actions.some((item) => liveTools.has(item?.tool));
   if (hasLiveAction && plan.actions.length !== 1) throw new Error('Live-output controls must be the only action in a proposal.');
   const valid = plan.actions.every((item) => {
