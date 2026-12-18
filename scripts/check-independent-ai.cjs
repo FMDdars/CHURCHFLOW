@@ -140,7 +140,7 @@ assert.match(assistantUi, /voice\.localService === true/);
 assert.match(proWebsite, /ChurchFlow AI Operator selected as the default assistant/);
 assert.match(proWebsite, /selectable-text PDF, TXT, Markdown, CSV and JSON attachments/);
 assert.match(proWebsite, /Voice chat: speak a request, receive an AI response and hear it spoken locally/);
-assert.match(proWebsite, /Online mode sends extracted text only after explicit permission/);
+assert.match(proWebsite, /remains on the computer during app-assistance requests/);
 assert.match(proWebsite, /Fully offline speech recognition is not yet available/);
 assert.match(assistantUi, /SpeechSynthesisUtterance/);
 assert.match(assistantUi, /window\.speechSynthesis\?\.cancel\(\)/);
