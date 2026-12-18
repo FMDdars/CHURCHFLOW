@@ -270,7 +270,7 @@ Deno.serve(async (req) => {
       const generated = await generateChurchFlowAIText(systemPrompt, prompt);
       let proposal: any;
       try {
-        const cleaned = generated.text.trim().replace(/^\x60\x60\x60(?:json)?\\s*/i, "").replace(/\\s*\x60\x60\x60$/, "");
+        const cleaned = generated.text.trim().replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60$/, "");
         proposal = JSON.parse(cleaned);
       } catch {
         proposal = { answer: generated.text, actions: [] };
