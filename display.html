@@ -129,7 +129,10 @@
           document.body.append(canvas);
         }
         const image = new Image();
+        const overlayToken = (canvas.__churchflowOverlayToken || 0) + 1;
+        canvas.__churchflowOverlayToken = overlayToken;
         image.onload = () => {
+          if (canvas.__churchflowOverlayToken !== overlayToken) return;
           const context = canvas.getContext('2d', { alpha: true, desynchronized: true });
           context.clearRect(0, 0, canvas.width, canvas.height);
           context.drawImage(image, 0, 0, canvas.width, canvas.height);
@@ -148,6 +151,7 @@
           canvas.height = 1080;
           document.body.append(canvas);
         }
+        canvas.__churchflowOverlayToken = (canvas.__churchflowOverlayToken || 0) + 1;
         const context = canvas.getContext('2d', { alpha: true, desynchronized: true });
         context.clearRect(0, 0, canvas.width, canvas.height);
         context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
