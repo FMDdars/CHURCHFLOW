@@ -3498,10 +3498,22 @@ themeToggle?.addEventListener('click', () => {
             const field = document.getElementById(fieldId);
             const type = String(field?.type || '').toLowerCase();
             if (!field || !field.matches('input, select, textarea') || field.disabled || field.readOnly || field.getClientRects().length === 0 || ['password', 'file', 'hidden', 'email'].includes(type) || isSensitiveOperatorField(field)) throw new Error('That field is unavailable or sensitive and cannot be filled by AI.');
-            if (type === 'checkbox' || type === 'radio') { if (typeof action.value !== 'boolean') throw new Error('Checkbox and radio values must be true or false.'); field.checked = action.value; }
-            else { if (typeof action.value !== 'string' && typeof action.value !== 'number') throw new Error('Field values must be text or a number.'); const value = String(action.value); if (field.maxLength > 0 && value.length > field.maxLength) throw new Error('That value exceeds the field length limit.'); if (field.tagName === 'SELECT' && !Array.from(field.options).some((option) => option.value === value)) throw new Error('Choose one of the available options for this field.'); field.value = value; }
+            let proposedValue;
+            if (type === 'checkbox' || type === 'radio') {
+              if (typeof action.value !== 'boolean') throw new Error('Checkbox and radio values must be true or false.');
+              proposedValue = action.value;
+            } else {
+              if (typeof action.value !== 'string' && typeof action.value !== 'number') throw new Error('Field values must be text or a number.');
+              proposedValue = String(action.value);
+              if (field.maxLength > 0 && proposedValue.length > field.maxLength) throw new Error('That value exceeds the field length limit.');
+              if (field.tagName === 'SELECT' && !Array.from(field.options).some((option) => option.value === proposedValue)) throw new Error('Choose one of the available options for this field.');
+            }
+            const fieldLabel = String(field.labels?.[0]?.textContent || field.getAttribute('aria-label') || field.placeholder || fieldId).trim().replace(/\\s+/g, ' ').slice(0, 80);
+            if (!window.confirm('Set the ChurchFlow field "' + fieldLabel + '" to "' + String(proposedValue) + '"? This changes the visible field only; it will not submit the form.')) throw new Error('Field change cancelled.');
+            if (type === 'checkbox' || type === 'radio') field.checked = proposedValue;
+            else field.value = proposedValue;
             field.dispatchEvent(new Event('input', { bubbles: true })); field.dispatchEvent(new Event('change', { bubbles: true }));
-            results.push('Filled the visible ChurchFlow field "' + fieldId + '". No form was submitted.');
+            results.push('Updated the confirmed visible ChurchFlow field "' + fieldLabel + '". No form was submitted.');
           } else if (action.tool === 'media_playback') {
             const operations = new Set(['play', 'pause', 'restart', 'mute', 'unmute', 'loop_on', 'loop_off', 'volume']);
             if (!window.confirm('Apply live video playback control "' + String(action.operation || 'unknown') + '" now? This changes the live audience output.')) throw new Error('Live video playback change cancelled.');
