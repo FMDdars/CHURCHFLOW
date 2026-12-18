@@ -390,7 +390,7 @@ async function submitAdminAiPrompt(value, fromVoice = false) {
   message(status, "Preparing a permission-aware answer…");
   try {
     const history = adminAiConversation.slice(-8).map((item) => (item.role === "user" ? "Administrator: " : "Admin AI: ") + item.content).join("\\n");
-    const result = await invokeAdmin({ action: "admin-ai", prompt: history.slice(-12000) });
+    const result = await invokeAdmin({ action: "admin-ai", prompt: history.slice(-4000) });
     const answer = String(result.answer || "I could not prepare an answer.");
     appendAdminAiMessage("assistant", answer + (result.provider ? "\\n\\nChurchFlow AI provider: " + result.provider : ""));
     adminAiConversation.push({ role: "assistant", content: answer.slice(0, 4000) });
