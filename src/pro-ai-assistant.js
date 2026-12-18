@@ -730,13 +730,14 @@
     const selected = voices.find((voice) => voice.voiceURI === voiceSelect?.value) || chooseGraceVoice(voices);
     if (!selected) { status('No installed speech voice is available on this computer.', true); return; }
     window.speechSynthesis.cancel();
-    const preview = new SpeechSynthesisUtterance('Hello. I’m Grace, the voice of ChurchFlow. I’m here to help you prepare and lead with clarity.');
+    const selectedVoiceName = String(selected.name || '').replace(/^Microsoft\\s+/i, '').split(' - ')[0].trim() || 'your selected voice';
+    const preview = new SpeechSynthesisUtterance(`Hello. I’m ${selectedVoiceName}, your selected voice for ChurchFlow. I’m here to help you prepare and lead with clarity.`);
     preview.voice = selected;
     preview.lang = selected.lang || 'en-US';
     preview.rate = 0.96;
     preview.pitch = 1.12;
     preview.volume = 1;
-    preview.onstart = () => status('Previewing ChurchFlow Voice · Grace.');
+    preview.onstart = () => status(`Previewing ${selectedVoiceName} for ChurchFlow.`);
     preview.onerror = () => status('This installed voice could not play its preview.', true);
     window.speechSynthesis.speak(preview);
   });
