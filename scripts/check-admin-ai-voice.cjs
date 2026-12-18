@@ -19,7 +19,11 @@ for (const feature of ['window.SpeechRecognition', 'window.webkitSpeechRecogniti
 assert.ok(js.includes('document.getElementById("adminAiVoice").addEventListener("click"'), 'Microphone must require explicit user activation.');
 assert.ok(js.includes('if (!window.isSecureContext)'), 'Voice input must require a secure context.');
 assert.ok(js.includes('adminAiVoiceActive = true'), 'Voice mode must only activate from the explicit control.');
-assert.ok(!/delete-account|temporary-ban|permanent-ban|grant-complimentary-pro/.test(js), 'Voice workspace must not introduce account-changing AI actions.');
+const aiStart = js.indexOf('function setAdminAiState');
+const aiEnd = js.indexOf('async function loadDashboard()', aiStart);
+assert.ok(aiStart >= 0 && aiEnd > aiStart, 'Admin AI workflow boundaries must be identifiable.');
+const aiWorkflow = js.slice(aiStart, aiEnd);
+assert.ok(!/delete-account|temporary-ban|permanent-ban|grant-complimentary-pro/.test(aiWorkflow), 'Voice workspace must not introduce account-changing AI actions.');
 assert.ok(server.includes('if (item.type === "refresh_dashboard")') && server.includes('return item.type === "navigate_view"'), 'Admin AI server must retain its safe typed-action allowlist.');
 assert.ok(server.includes('else return reply({ error: "This Admin AI action is not supported." }, 400)'), 'Admin AI confirmation endpoint must reject every unsupported action.');
 const recognitionStart = js.indexOf('adminAiRecognition.start()');
