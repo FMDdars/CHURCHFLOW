@@ -1,12 +1,12 @@
 name: Deploy ChurchFlow Pro download updater
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "supabase/functions/request-download/**"
-      - ".github/workflows/deploy-pro-download-updater.yml"
   workflow_dispatch:
+    inputs:
+      confirm_deployment:
+        description: "Type DEPLOY_PRO_UPDATER to deploy the Pro download endpoint to production"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_deployment == 'DEPLOY_PRO_UPDATER' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -25,7 +25,7 @@ jobs:
       PROJECT_REF: owbmfwnkkcrkeaxetktc
     steps:
       - name: Check out main
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
         with:
           ref: main
       - name: Verify deployment credentials are configured
@@ -33,11 +33,11 @@ jobs:
         run: |
           test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN repository secret."; exit 1; }
       - name: Set up Node.js 24 LTS
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Deploy the authenticated Pro download and update endpoint
         shell: bash
         run: npx --yes supabase@latest functions deploy request-download --project-ref "$PROJECT_REF" --yes
       - name: Deployment summary
-        run: echo "The request-download Edge Function was deployed to the production ChurchFlow Supabase project. The private Pro download bucket remains private."
+        run: echo "The request-download Edge Function was deployed to production after explicit DEPLOY_PRO_UPDATER confirmation. The private Pro download bucket remains private."
