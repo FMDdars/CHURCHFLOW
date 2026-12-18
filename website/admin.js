@@ -309,7 +309,7 @@ document.getElementById("adminAiForm").addEventListener("submit", async (event) 
   message(status, "Preparing a permission-aware answer…");
   try {
     const result = await invokeAdmin({ action: "admin-ai", prompt });
-    appendAdminAiMessage("assistant", result.answer);
+    appendAdminAiMessage("assistant", result.answer + (result.provider ? "\\n\\nChurchFlow AI provider: " + result.provider : ""));
     message(status, result.auditRecorded === false ? "Answer provided. The audit log could not be confirmed; notify the platform owner." : "");
   } catch (error) {
     appendAdminAiMessage("assistant", "I could not complete that request: " + error.message);
