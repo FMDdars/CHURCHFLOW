@@ -238,7 +238,7 @@ Deno.serve(async (req) => {
     const prompt = String(body.prompt || "").trim();
     if (!prompt || prompt.length > 12000) return reply({ error: "Enter a conversation of no more than 12,000 characters." }, 400);
     const providerStatus = churchFlowAIProviderStatus();
-    if (!providerStatus.configured) return reply({ error: "ChurchFlow AI providers are not configured. Admin AI uses the shared server-side Pro Assistant provider configuration." }, 503);
+    if (!providerStatus.configured) return reply({ error: "ChurchFlow AI is not configured. Add one or more CHURCHFLOW_ASSISTANTS provider secrets; Admin AI uses the shared server-side Pro Assistant provider configuration." }, 503);
     const roleSummary = role === "PRO_CONTROLLER"
       ? "PRO_CONTROLLER: full platform administration, including administrator access, account controls, licence controls, support and authorised account deletion."
       : role === "CONTROLLER"
