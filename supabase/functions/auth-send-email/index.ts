@@ -87,8 +87,9 @@ function emailContent(actionType: string, link?: string, otp?: string, extra?: s
 }
 
 async function deliver(to: string, subject: string, html: string) {
-  const text = html.replace(/<\\s*br\\s*\\/?\\s*>/gi, "\\n")
-    .replace(/<\\/p\\s*>/gi, "\\n")
+  const text = html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p\s*>/gi, "\n")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
@@ -96,9 +97,9 @@ async function deliver(to: string, subject: string, html: string) {
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
     .replace(/&#0*39;/gi, "'")
-    .replace(/[ \\t]+/g, " ")
-    .replace(/ *\\n */g, "\\n")
-    .replace(/\\n{3,}/g, "\\n\\n")
+    .replace(/[ \t]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
   const result = await sendChurchFlowTransactionalEmail({
     to,
