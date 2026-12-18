@@ -34,7 +34,7 @@ assert.ok(cover.includes('Sunday Worship &amp; Thanksgiving'), 'XML text must be
 assert.throws(() => createPowerPointBuffer({ title: '', slides: [{ title: 'A', body: 'B' }] }), /title/);
 assert.throws(() => createPowerPointBuffer({ title: 'Too many', slides: Array.from({ length: 13 }, (_, i) => ({ title: 'Slide ' + i, body: 'Text' })) }), /1–12/);
 assert.throws(() => createPowerPointBuffer({ title: 'Missing body', slides: [{ title: 'A', body: '' }] }), /Each PowerPoint slide/);
-assert.ok(main.includes("await requireProAiAccess('command-centre');") && main.includes("createPowerPointBuffer({ title, slides })"), 'PowerPoint generation must be protected by the Pro entitlement and use the native generator');
+assert.ok(main.includes("checkProFeatureAccess('command-centre')") && main.includes("requireProAiAccess('ai-slide-designer')") && main.includes("createPowerPointBuffer({ title, slides })"), 'PowerPoint generation must be protected by either supported Pro AI entitlement and use the native generator');
 assert.ok(main.includes("churchflow:ai-export-powerpoint"));
 assert.ok(preload.includes("exportPowerPoint: (request) => ipcRenderer.invoke('churchflow:ai-export-powerpoint', request)"));
 assert.ok(app.includes("tool: 'export_powerpoint', category: 'presentation'"));
