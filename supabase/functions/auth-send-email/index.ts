@@ -121,9 +121,8 @@ Deno.serve(async (req) => {
   let diagnosticAction = "unknown";
   try {
     const hookSecret = (Deno.env.get("SEND_EMAIL_HOOK_SECRET") || "").replace(/^v1,whsec_/, "");
-    const internalKey = Deno.env.get("GMAIL_INTERNAL_API_KEY") || "";
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-    if (!hookSecret || !internalKey || !supabaseUrl) {
+    if (!hookSecret || !supabaseUrl) {
       return json({ error: { http_code: 503, message: "ChurchFlow Auth email service is not configured." } }, 503);
     }
 
@@ -180,7 +179,7 @@ Deno.serve(async (req) => {
       action,
       message_count: jobs.length,
     }));
-    diagnosticStage = "gmail_handoff";
+    diagnosticStage = "provider_handoff";
     for (const job of jobs) await deliver(job.to, job.subject, job.html);
     console.info("ChurchFlow Auth email hook completed:", JSON.stringify({
       event: "auth_email_hook_completed",
