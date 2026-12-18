@@ -92,6 +92,14 @@ assert.match(server, /spend_limit/);
 assert.match(server, /network_error/);
 
 assert.match(app, /action\.tool === 'set_presentation_preferences'/);
+assert.match(app, /else if \(action\.tool === 'media_playback'\)/, 'live media playback must have its own executable action branch');
+assert.match(app, /Apply live video playback control/, 'live media playback must require explicit confirmation');
+assert.match(app, /const liveTools = new Set\(\[[^\]]*media_playback/, 'renderer must isolate live media playback as a single-action proposal');
+assert.match(server, /const liveTools = new Set\(\[[^\]]*media_playback/, 'server must isolate live media playback as a single-action proposal');
+assert.match(localRuntime, /const liveTools = new Set\(\[[^\]]*media_playback/, 'local runtime must enforce the same live-action boundary');
+assert.match(server, /media_playback, must be the only action in a proposal/, 'hosted AI instructions must keep playback isolated');
+assert.match(localRuntime, /media_playback, must be the only action in a proposal/, 'local AI instructions must keep playback isolated');
+assert.match(app, /\{ tool: 'media_playback', category: 'live-media',[^}]*confirmation: true \}/, 'live media capability must be marked confirmation-required');
 assert.match(localRuntime, /set_presentation_preferences/);
 assert.ok(server.includes('const wordCount = context ? context.split(/\\s+/).filter(Boolean).length : 0;'), 'server enforces the same two-word minimum as the composer');
 assert.match(app, /sendDisplays\(\)\.catch\(console\.warn\)/);
