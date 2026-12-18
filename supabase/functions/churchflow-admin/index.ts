@@ -242,6 +242,84 @@ Deno.serve(async (req) => {
       : role === "CONTROLLER"
         ? "CONTROLLER: account and licence oversight plus support/contact workflows allowed by the current permission flags; cannot manage administrator roles or perform PRO_CONTROLLER-only actions."
         : "OPERATOR: account-directory read access only; no contact details, device details, role management, account enforcement, customer email or licence-changing permissions.";
+
+    // Build a live, aggregate-only dashboard snapshot on the server. No names,
+    // email addresses, user IDs, device identifiers, ticket contents or secrets
+    // are sent to the model. Each optional metric follows the actor's permissions.
+    const [entitlementResult, deviceResult, presenceResult, supportResult, adminRoleResult] = await Promise.all([
+      admin.from("pro_entitlements").select("status,expires_at"),
+      permissions.viewDeviceDetails
+        ? admin.from("pro_device_activations").select("id", { count: "exact", head: true }).eq("status", "active")
+        : Promise.resolve({ count: null, error: null }),
+      admin.from("churchflow_account_presence").select("user_id,activity_state,last_seen_at").limit(5000),
+      permissions.viewContactDetails && role !== "OPERATOR"
+        ? admin.from("churchflow_support_tickets").select("id", { count: "exact", head: true }).in("status", ["new", "in_progress"])
+        : Promise.resolve({ count: null, error: null }),
+      role === "PRO_CONTROLLER"
+        ? admin.from("churchflow_admin_roles").select("user_id", { count: "exact", head: true })
+        : Promise.resolve({ count: null, error: null }),
+    ]);
+    let accountTotal: number | null = null;
+    let verifiedTotal: number | null = null;
+    let newAccounts30Days: number | null = null;
+    try {
+      let total = 0, verified = 0, recent = 0;
+      const cutoff = Date.now() - 30 * 86400000;
+      for (let page = 1; page <= 20; page += 1) {
+        const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+        if (error) throw error;
+        const users = data?.users || [];
+        total += users.length;
+        for (const user of users) {
+          if (user.email_confirmed_at) verified += 1;
+          if (new Date(user.created_at).getTime() >= cutoff) recent += 1;
+        }
+        if (users.length < 1000) break;
+      }
+      accountTotal = total;
+      verifiedTotal = verified;
+      newAccounts30Days = recent;
+    } catch (error) {
+      console.warn("Admin AI aggregate account count unavailable:", error instanceof Error ? error.name : "lookup error");
+    }
+    const now = Date.now();
+    const entitlements = entitlementResult.data || [];
+    const activePro = entitlements.filter((item) => item.status === "active" && (!item.expires_at || new Date(item.expires_at).getTime() > now)).length;
+    const expiringSoon = entitlements.filter((item) => item.status === "active" && item.expires_at
+      && new Date(item.expires_at).getTime() > now && new Date(item.expires_at).getTime() <= now + 30 * 86400000).length;
+    const suspendedPro = entitlements.filter((item) => item.status === "suspended").length;
+    const presenceRows = presenceResult.data || [];
+    const onlineUsers = new Set(presenceRows.filter((item) => {
+      const seen = new Date(item.last_seen_at).getTime();
+      return Number.isFinite(seen) && now - seen <= 90000;
+    }).map((item) => item.user_id));
+    const inUseUsers = new Set(presenceRows.filter((item) => {
+      const seen = new Date(item.last_seen_at).getTime();
+      return item.activity_state === "in-use" && Number.isFinite(seen) && now - seen <= 90000;
+    }).map((item) => item.user_id));
+    const dashboardContext = {
+      generatedAt: new Date(now).toISOString(),
+      totalAccounts: accountTotal,
+      verifiedAccounts: verifiedTotal,
+      newAccounts30Days,
+      activeProAccounts: entitlementResult.error ? null : activePro,
+      standardOrNonActiveAccounts: accountTotal === null || entitlementResult.error ? null : Math.max(0, accountTotal - activePro),
+      expiringSoonProAccounts: entitlementResult.error ? null : expiringSoon,
+      suspendedProAccounts: entitlementResult.error ? null : suspendedPro,
+      activeDevices: permissions.viewDeviceDetails && !deviceResult.error ? deviceResult.count : null,
+      onlineAccounts: presenceResult.error ? null : onlineUsers.size,
+      inUseAccounts: presenceResult.error ? null : inUseUsers.size,
+      openSupportTickets: permissions.viewContactDetails && role !== "OPERATOR" && !supportResult.error ? supportResult.count : null,
+      administratorCount: role === "PRO_CONTROLLER" && !adminRoleResult.error ? adminRoleResult.count : null,
+      unavailableMetrics: [
+        ...(entitlementResult.error ? ["licence metrics"] : []),
+        ...(permissions.viewDeviceDetails && deviceResult.error ? ["device metrics"] : []),
+        ...(presenceResult.error ? ["presence metrics"] : []),
+        ...(permissions.viewContactDetails && supportResult.error ? ["support metrics"] : []),
+        ...(role === "PRO_CONTROLLER" && adminRoleResult.error ? ["administrator metrics"] : []),
+        ...(accountTotal === null ? ["account totals"] : []),
+      ],
+    };
     const allowedViews = ["overview", "accounts", "admin-ai"];
     if (role === "PRO_CONTROLLER" || role === "CONTROLLER") allowedViews.push("subscriptions");
     if (role === "PRO_CONTROLLER") allowedViews.push("account-tools", "admins");
@@ -254,6 +332,8 @@ Deno.serve(async (req) => {
       "The authenticated administrator role is " + role + ".",
       "Effective permissions: " + JSON.stringify(permissions) + ".",
       "Role description: " + roleSummary,
+      "Live aggregate dashboard snapshot (server-generated at " + dashboardContext.generatedAt + "): " + JSON.stringify(dashboardContext) + ".",
+      "Use this snapshot to answer current high-level account, licence, presence, device and support-count questions only where the corresponding metric is not null. If a metric is null or listed as unavailable, say it is unavailable; do not estimate or invent it. The snapshot contains aggregate counts only, not customer identities or private record details.",
       "The only executable actions you may propose are: {type:\"refresh_dashboard\"} or {type:\"navigate_view\",view:<one allowed view>}.",
       "Allowed dashboard views for this session: " + allowedViews.join(", ") + ".",
       "Only propose an action when the administrator explicitly asks to refresh/reload the dashboard or open/navigate to a specific allowed dashboard view. Otherwise actions must be an empty array.",
