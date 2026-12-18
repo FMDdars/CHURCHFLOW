@@ -36,8 +36,20 @@ assert.match(app, /window\.churchflowDesktop\?\.obsStreamStart/);
 assert.match(app, /window\.churchflowDesktop\?\.obsStreamStop/);
 assert.match(app, /control\.click\(\)/);
 assert.match(app, /field\.dispatchEvent\(new Event\('input'/);
+assert.match(app, /Set the ChurchFlow field/);
+assert.match(app, /Field change cancelled/);
+assert.match(app, /No form was submitted/);
+const setValueActionIndex = app.indexOf("action.tool === 'set_control_value'");
+const setValueConfirmationIndex = app.indexOf("if (!window.confirm('Set the ChurchFlow field", setValueActionIndex);
+const setValueMutationIndex = app.indexOf("field.value = proposedValue", setValueActionIndex);
+assert.ok(setValueActionIndex >= 0 && setValueConfirmationIndex > setValueActionIndex && setValueMutationIndex > setValueConfirmationIndex, 'AI Operator must confirm field changes before mutating app state');
 assert.match(app, /availableControls:/);
 assert.match(app, /availableFields:/);
+assert.match(app, /const isSensitiveOperatorField =/);
+assert.match(app, /!isSensitiveOperatorField\(element\)/);
+assert.match(app, /isSensitiveOperatorField\(field\)/);
+assert.ok(app.includes('bank|card|cvv|security.?code|recovery|private.?key|authorization|auth.?code|otp'));
+assert.ok(app.includes('Array.from(element?.labels || [])'), 'sensitive-field filter must inspect associated labels');
 assert.match(server, /hasLiveAction && plan\.actions\.length !== 1/);
 assert.match(app, /await searchOnline\(query\)/);
 assert.match(app, /lyricFragmentSearch/);
@@ -82,6 +94,10 @@ assert.match(server, /configuredModel === "gemini-3\.5-flash-lite"/);
 assert.match(server, /not configured/);
 assert.match(server, /error\?\.type/);
 
+assert.match(app, /Known feature areas without dedicated typed AI actions/);
+for (const pending of ['independent output routing', 'camera capture configuration', 'NDI sender/receiver configuration', 'RTMP Studio encoder configuration', 'remote-controller pairing', 'service scheduling', 'team membership', 'payment and licence administration']) {
+  assert.ok(app.includes(pending), 'Capability report must disclose pending area: ' + pending);
+}
 console.log('ChurchFlow AI Operator static checks passed.');
 
 assert.match(server, /validSlides\s*=\s*\(slides: any\)/);

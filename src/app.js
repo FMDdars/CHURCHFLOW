@@ -3192,6 +3192,10 @@ themeToggle?.addEventListener('click', () => {
     { tool: 'obs_set_scene', category: 'broadcast', description: 'Switch OBS to an exact existing scene name.', confirmation: true }
   ]);
   const labels = Object.freeze(Object.fromEntries(capabilities.map((entry) => [entry.tool, entry.description])));
+  const isSensitiveOperatorField = (element) => {
+    const metadata = [element?.id, element?.name, element?.getAttribute?.('aria-label'), element?.placeholder, element?.getAttribute?.('autocomplete'), Array.from(element?.labels || []).map((label) => label.textContent || '').join(' ')].join(' ');
+    return /(password|passcode|secret|token|credential|api.?key|stream.?key|email|account|payment|billing|bank|card|cvv|security.?code|recovery|private.?key|authorization|auth.?code|otp)/i.test(metadata);
+  };
   const findItem = (query) => {
     const title = String(query || '').trim().toLocaleLowerCase();
     if (!title || title.length > 120) throw new Error('A valid exact library title is required.');
@@ -3221,7 +3225,10 @@ themeToggle?.addEventListener('click', () => {
         library: data.items.slice(0, 20).map((entry) => ({ title: String(entry.title || '').slice(0, 100), type: String(entry.type || 'item') })),
         availableActions: capabilities,
         availableControls: Array.from(document.querySelectorAll('button[id], input[type="button"][id], input[type="submit"][id]')).filter((element) => !element.disabled && element.getClientRects().length > 0).slice(0, 18).map((element) => ({ id: element.id, label: String(element.getAttribute('aria-label') || element.innerText || element.textContent || element.value || element.id).trim().replace(/\s+/g, ' ').slice(0, 70) })),
-        availableFields: Array.from(document.querySelectorAll('input[id], select[id], textarea[id]')).filter((element) => { const type = String(element.type || '').toLowerCase(); return !element.disabled && !element.readOnly && element.getClientRects().length > 0 && !['password', 'file', 'hidden', 'email'].includes(type) && !/(password|secret|token|credential|api.?key|stream.?key|email|account|payment|billing)/i.test(element.id); }).slice(0, 12).map((element) => ({ id: element.id, type: element.type || element.tagName.toLowerCase(), label: String(element.labels?.[0]?.textContent || element.getAttribute('aria-label') || element.placeholder || element.id).trim().replace(/\s+/g, ' ').slice(0, 60), value: element.type === 'checkbox' || element.type === 'radio' ? Boolean(element.checked) : String(element.value || '').slice(0, 80), ...(element.tagName === 'SELECT' ? { options: Array.from(element.options).slice(0, 10).map((option) => ({ value: option.value, label: option.textContent.slice(0, 60) })) } : {}) })),
+        availableFields: Array.from(document.querySelectorAll('input[id], select[id], textarea[id]')).filter((element) => {
+          const type = String(element.type || '').toLowerCase();
+          return !element.disabled && !element.readOnly && element.getClientRects().length > 0 && !['password', 'file', 'hidden', 'email'].includes(type) && !isSensitiveOperatorField(element);
+        }).slice(0, 12).map((element) => ({ id: element.id, type: element.type || element.tagName.toLowerCase(), label: String(element.labels?.[0]?.textContent || element.getAttribute('aria-label') || element.placeholder || element.id).trim().replace(/\s+/g, ' ').slice(0, 60), value: element.type === 'checkbox' || element.type === 'radio' ? Boolean(element.checked) : String(element.value || '').slice(0, 80), ...(element.tagName === 'SELECT' ? { options: Array.from(element.options).slice(0, 10).map((option) => ({ value: option.value, label: option.textContent.slice(0, 60) })) } : {}) })),
         serviceOrder: data.service.slice(0, 60).map((id) => data.items.find((entry) => entry.id === id)).filter(Boolean).map((entry) => String(entry.title || '').slice(0, 80)),
         serviceOrderCount: data.service.length,
         serviceOrderComplete: data.service.length <= 60 && data.service.slice(0, 60).every((id) => data.items.some((entry) => entry.id === id)),
@@ -3392,7 +3399,18 @@ themeToggle?.addEventListener('click', () => {
               return groups;
             }, {});
             const report = Object.entries(grouped).map(([category, tools]) => category + ': ' + tools.join(', ')).join(' | ');
-            results.push('AI Operator capability report for this build (not a guarantee of account entitlement or connected-device availability): ' + report + '. Features not listed here are not exposed as typed AI actions; visible controls may still require manual steps, and all normal app permissions and confirmations remain in force.');
+            const notIntegrated = [
+              'media-library-management beyond the current live-video playback action',
+              'independent output routing and per-display layout management',
+              'camera capture configuration and camera-overlay controls',
+              'NDI sender/receiver configuration and receiver monitoring controls',
+              'RTMP Studio encoder configuration and stream-destination management',
+              'remote-controller pairing, operator-session and permission administration',
+              'service scheduling and automation configuration',
+              'team membership, shared-service and cloud-backup administration',
+              'account, subscription, payment and licence administration'
+            ];
+            results.push('AI Operator capability report for this build (not a guarantee of account entitlement or connected-device availability): ' + report + '. Known feature areas without dedicated typed AI actions: ' + notIntegrated.join('; ') + '. These are not authorised AI actions. Visible controls may still require manual operation; all normal app permissions and confirmations remain in force.');
 
             const item = findItem(action.query); selected = item.id; slideIndex = 0; results.push('Selected "' + item.title + '".');
           } else if (action.tool === 'add_to_service') {
@@ -3462,7 +3480,7 @@ themeToggle?.addEventListener('click', () => {
             const query = String(action.query || '').trim().toLocaleLowerCase();
             if (query.length < 2 || query.length > 100) throw new Error('Enter at least two characters to search visible ChurchFlow controls.');
             const controls = Array.from(document.querySelectorAll('button[id], input[type="button"][id], input[type="submit"][id]')).filter((element) => !element.disabled && element.getClientRects().length > 0).map((element) => ({ id: element.id, kind: 'button', label: String(element.getAttribute('aria-label') || element.innerText || element.textContent || element.value || element.id).trim().replace(/\s+/g, ' ').slice(0, 100) }));
-            const fields = Array.from(document.querySelectorAll('input[id], select[id], textarea[id]')).filter((element) => { const type = String(element.type || '').toLowerCase(); return !element.disabled && !element.readOnly && element.getClientRects().length > 0 && !['password', 'file', 'hidden', 'email'].includes(type) && !/(password|secret|token|credential|api.?key|stream.?key|email|account|payment|billing)/i.test(element.id); }).map((element) => ({ id: element.id, kind: 'field', label: String(element.labels?.[0]?.textContent || element.getAttribute('aria-label') || element.placeholder || element.id).trim().replace(/\s+/g, ' ').slice(0, 80), value: element.type === 'checkbox' || element.type === 'radio' ? Boolean(element.checked) : String(element.value || '').slice(0, 100) }));
+            const fields = Array.from(document.querySelectorAll('input[id], select[id], textarea[id]')).filter((element) => { const type = String(element.type || '').toLowerCase(); return !element.disabled && !element.readOnly && element.getClientRects().length > 0 && !['password', 'file', 'hidden', 'email'].includes(type) && !isSensitiveOperatorField(element); }).map((element) => ({ id: element.id, kind: 'field', label: String(element.labels?.[0]?.textContent || element.getAttribute('aria-label') || element.placeholder || element.id).trim().replace(/\s+/g, ' ').slice(0, 80), value: element.type === 'checkbox' || element.type === 'radio' ? Boolean(element.checked) : String(element.value || '').slice(0, 100) }));
             const matches = [...controls, ...fields].filter((entry) => (entry.id + ' ' + entry.label).toLocaleLowerCase().includes(query)).slice(0, 20);
             results.push(matches.length ? 'Matching visible ChurchFlow controls: ' + matches.map((entry) => entry.kind + ' ID=' + entry.id + ' label=' + entry.label + (entry.kind === 'field' ? ' value=' + entry.value : '')).join('; ') : 'No visible ChurchFlow controls matched "' + query + '". Open the relevant app panel or dialog and search again.');
           } else if (action.tool === 'activate_control') {
@@ -3479,11 +3497,23 @@ themeToggle?.addEventListener('click', () => {
             if (!fieldId || fieldId.length > 100) throw new Error('Choose an exact visible field ID from the available fields.');
             const field = document.getElementById(fieldId);
             const type = String(field?.type || '').toLowerCase();
-            if (!field || !field.matches('input, select, textarea') || field.disabled || field.readOnly || field.getClientRects().length === 0 || ['password', 'file', 'hidden', 'email'].includes(type) || /(password|secret|token|credential|api.?key|stream.?key|email|account|payment|billing)/i.test(fieldId)) throw new Error('That field is unavailable or sensitive and cannot be filled by AI.');
-            if (type === 'checkbox' || type === 'radio') { if (typeof action.value !== 'boolean') throw new Error('Checkbox and radio values must be true or false.'); field.checked = action.value; }
-            else { if (typeof action.value !== 'string' && typeof action.value !== 'number') throw new Error('Field values must be text or a number.'); const value = String(action.value); if (field.maxLength > 0 && value.length > field.maxLength) throw new Error('That value exceeds the field length limit.'); if (field.tagName === 'SELECT' && !Array.from(field.options).some((option) => option.value === value)) throw new Error('Choose one of the available options for this field.'); field.value = value; }
+            if (!field || !field.matches('input, select, textarea') || field.disabled || field.readOnly || field.getClientRects().length === 0 || ['password', 'file', 'hidden', 'email'].includes(type) || isSensitiveOperatorField(field)) throw new Error('That field is unavailable or sensitive and cannot be filled by AI.');
+            let proposedValue;
+            if (type === 'checkbox' || type === 'radio') {
+              if (typeof action.value !== 'boolean') throw new Error('Checkbox and radio values must be true or false.');
+              proposedValue = action.value;
+            } else {
+              if (typeof action.value !== 'string' && typeof action.value !== 'number') throw new Error('Field values must be text or a number.');
+              proposedValue = String(action.value);
+              if (field.maxLength > 0 && proposedValue.length > field.maxLength) throw new Error('That value exceeds the field length limit.');
+              if (field.tagName === 'SELECT' && !Array.from(field.options).some((option) => option.value === proposedValue)) throw new Error('Choose one of the available options for this field.');
+            }
+            const fieldLabel = String(field.labels?.[0]?.textContent || field.getAttribute('aria-label') || field.placeholder || fieldId).trim().replace(/\\s+/g, ' ').slice(0, 80);
+            if (!window.confirm('Set the ChurchFlow field "' + fieldLabel + '" to "' + String(proposedValue) + '"? This changes the visible field only; it will not submit the form.')) throw new Error('Field change cancelled.');
+            if (type === 'checkbox' || type === 'radio') field.checked = proposedValue;
+            else field.value = proposedValue;
             field.dispatchEvent(new Event('input', { bubbles: true })); field.dispatchEvent(new Event('change', { bubbles: true }));
-            results.push('Filled the visible ChurchFlow field "' + fieldId + '". No form was submitted.');
+            results.push('Updated the confirmed visible ChurchFlow field "' + fieldLabel + '". No form was submitted.');
           } else if (action.tool === 'media_playback') {
             const operations = new Set(['play', 'pause', 'restart', 'mute', 'unmute', 'loop_on', 'loop_off', 'volume']);
             if (!window.confirm('Apply live video playback control "' + String(action.operation || 'unknown') + '" now? This changes the live audience output.')) throw new Error('Live video playback change cancelled.');
