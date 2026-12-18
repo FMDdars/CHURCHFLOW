@@ -16,6 +16,7 @@ if(!timerBlock.includes('scheduleNextFrame();') || timerBlock.indexOf('scheduleN
 
 if(!app.includes('function getOutputVideoSource(item)')||!app.includes("type: 'renderVideoSource'")||!app.includes("type: 'renderVideoOverlay'")||!display.includes('video.churchflow-live-video')||!display.includes('video.play().catch')) problems.push('Audience displays must decode video sources directly and composite only the transparent overlay, avoiding per-frame video re-encoding.');
 if (!app.includes("type:'renderVideoOverlayFrame',bitmap") || !display.includes("data.type === 'renderVideoOverlayFrame'") || !display.includes("canvas.churchflow-video-overlay")) problems.push('Live camera overlays must be transferred as independent frames over persistent audience video sources.');
+if (!display.includes('canvas.__churchflowOverlayToken !== overlayToken') || !display.includes('canvas.__churchflowOverlayToken = (canvas.__churchflowOverlayToken || 0) + 1')) problems.push('Late overlay image decodes must not overwrite newer live camera frames.');
 if (!app.includes('if((videoUrl||directVideoPlaying)&&cameraOverlay&&targets.length)')) problems.push('The audience frame pump must refresh camera overlays while a video source is decoded independently.');
 const mainProcess=fs.readFileSync('main.js','utf8');
 if((mainProcess.match(/backgroundThrottling:\s*false/g)||[]).length<2) problems.push('Operator and audience BrowserWindows must disable background throttling so media and frame callbacks continue while another app is focused.');
