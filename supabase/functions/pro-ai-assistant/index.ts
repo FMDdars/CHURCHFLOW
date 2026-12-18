@@ -1,3 +1,4 @@
+import { generateChurchFlowAIText } from "../_shared/churchflow-ai.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const siteOrigin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || "https://fmddars.github.io";
@@ -179,12 +180,8 @@ async function runTextAssistant(action: string, context: string) {
       };
     }
   }
-  const keys = providerKeys();
   const providers = [
-    ["OpenAI", keys.openai, openAiText],
-    ["Gemini", keys.gemini, geminiText],
-    ["Groq", keys.groq, groqText],
-    ["Claude", keys.claude, claudeText],
+    ["ChurchFlow shared AI", "shared", async (_key: string, system: string, userContext: string) => generateChurchFlowAIText(system, userContext)],
   ] as const;
   const failures: string[] = [];
   for (const [name, key, call] of providers) {
