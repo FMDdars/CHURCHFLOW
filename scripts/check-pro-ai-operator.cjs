@@ -10,7 +10,7 @@ const server = read('supabase/functions/pro-ai-assistant/index.ts');
 const localRuntime = read('src/ai/local-runtime.js');
 assert.match(main, /operator:\s*'command-centre'/);
 assert.match(server, /operator:\s*"command-centre"/);
-assert.match(server, /action === "slides" \\? new Set\\(\\["create_slides", "edit_slides", "export_powerpoint"\\]\\)/);
+assert.ok(server.includes('action === "slides" ? new Set(["create_slides", "edit_slides", "export_powerpoint"])'));
 assert.match(server, /new Set\(\["create_slides", "edit_slides", "export_powerpoint", "create_song", "edit_song", "delete_library_item", "navigate_library", "search_online_lyrics", "check_for_updates", "get_app_status", "get_capability_report", "select_item", "add_to_service", "remove_from_service", "reorder_service", "open_scripture", "navigate_scripture", "set_presentation_preferences", "go_live", "blackout", "clear_interface", "next_slide", "previous_slide", "media_playback", "inspect_controls", "activate_control", "set_control_value", "end_presentation", "obs_start_stream", "obs_stop_stream", "obs_set_scene"\]\)/);
 assert.match(app, /window\.churchflowAiOperator\s*=\s*Object\.freeze/);
 assert.match(app, /availableActions: capabilities/);
