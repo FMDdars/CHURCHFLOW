@@ -2,12 +2,9 @@
 
 ## Product decision
 
-ChurchFlow AI is being developed as a ChurchFlow-owned intelligence platform with two execution environments:
+ChurchFlow AI app assistance currently uses the ChurchFlow-owned desktop local inference runtime. Supported app-assistance prompts are processed on the user's computer and are not routed to external model providers. ChurchFlow-managed cloud inference is a separate future capability and is not an available fallback for local requests.
 
-- Desktop local inference: supported tasks run on the user's own computer without sending prompts to an external AI provider.
-- ChurchFlow-managed cloud inference: the same task contracts run on infrastructure controlled and operated for ChurchFlow.
-
-External model APIs are not a required dependency of the final independent edition. They must not be silently used as a fallback for local-only requests.
+Voice microphone transcription and live sermon captions remain separate consent-based online transcription workflows; they are not evidence of cloud model routing for app-assistance prompts and are not fully offline.
 
 ## Existing foundations
 
