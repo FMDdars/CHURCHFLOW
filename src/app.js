@@ -3168,6 +3168,7 @@ themeToggle?.addEventListener('click', () => {
     { tool: 'search_online_lyrics', category: 'music', description: 'Search supported online song and hymn catalogues by title, artist or lyric fragment.', confirmation: false },
     { tool: 'check_for_updates', category: 'maintenance', description: 'Check the official ChurchFlow update channel and report whether an update is available.', confirmation: false },
     { tool: 'get_app_status', category: 'diagnostics', description: 'Inspect ChurchFlow version and non-sensitive local application diagnostics.', confirmation: false },
+    { tool: 'get_capability_report', category: 'diagnostics', description: 'Report which AI Operator actions are currently wired into this build, grouped by feature area.', confirmation: false },
     { tool: 'select_item', category: 'library', description: 'Select an existing library item by exact title.', confirmation: false },
     { tool: 'add_to_service', category: 'service', description: 'Add an existing library item to the service order.', confirmation: false },
     { tool: 'remove_from_service', category: 'service', description: 'Remove an item from the service order without deleting it from the library.', confirmation: false },
@@ -3250,6 +3251,7 @@ themeToggle?.addEventListener('click', () => {
         if (entry?.tool === 'search_online_lyrics') return 'Search online song and hymn catalogues for: "' + String(entry.query || '').slice(0, 100) + '".';
         if (entry?.tool === 'check_for_updates') return 'Check the official ChurchFlow update service.';
         if (entry?.tool === 'get_app_status') return 'Inspect non-sensitive ChurchFlow version and runtime status.';
+        if (entry?.tool === 'get_capability_report') return 'Report the AI Operator capabilities currently wired into this ChurchFlow build.';
         if (entry?.tool === 'select_item' || entry?.tool === 'add_to_service' || entry?.tool === 'remove_from_service') {
           return labels[entry.tool] + ': "' + String(entry.query || 'unspecified item').slice(0, 100) + '"';
         }
@@ -3369,7 +3371,15 @@ themeToggle?.addEventListener('click', () => {
               window.churchflowDesktop?.runDiagnostics?.()
             ]);
             results.push('ChurchFlow app status: version ' + String(version || 'unknown') + '; ' + (diagnostics?.packaged ? 'installed desktop build' : 'development build') + '; platform ' + String(diagnostics?.platform || 'unknown') + '; architecture ' + String(diagnostics?.architecture || 'unknown') + '.');
-          } else if (action.tool === 'select_item') {
+          } else if (action.tool === 'get_capability_report') {
+            const grouped = capabilities.reduce((groups, capability) => {
+              const category = String(capability.category || 'other');
+              (groups[category] ||= []).push(capability.tool);
+              return groups;
+            }, {});
+            const report = Object.entries(grouped).map(([category, tools]) => category + ': ' + tools.join(', ')).join(' | ');
+            results.push('AI Operator capability report for this build (not a guarantee of account entitlement or connected-device availability): ' + report + '. Features not listed here are not exposed as typed AI actions; visible controls may still require manual steps, and all normal app permissions and confirmations remain in force.');
+
             const item = findItem(action.query); selected = item.id; slideIndex = 0; results.push('Selected "' + item.title + '".');
           } else if (action.tool === 'add_to_service') {
             const item = findItem(action.query); if (!data.service.includes(item.id)) data.service.push(item.id); results.push('Added "' + item.title + '" to the service.');
