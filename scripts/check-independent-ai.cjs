@@ -82,7 +82,7 @@ assert.throws(() => runtime.validatePlan('operator', {
 }), /unsupported or malformed/);
 
 assert.match(main, /churchflow:local-ai-status/);
-assert.match(main, /\['local', 'cloud'\]\.includes\(runtime\)/);
+assert.match(main, /runtime !== 'local'/);
 assert.match(main, /runtime === 'local'/);
 assert.match(main, /runLocalAssistant\(/);
 assert.match(preload, /localAiStatus: \(\) => ipcRenderer\.invoke\('churchflow:local-ai-status'\)/);
@@ -95,8 +95,11 @@ assert.match(assistantUi, /Install selected model/);
 assert.match(assistantUi, /Get Ollama for Windows/);
 assert.match(assistantUi, /Download .* uses approximately/);
 assert.match(html, /id="proAiRuntime"/);
-assert.match(html, /value="cloud" selected/);
-assert.doesNotMatch(html, /value="local" selected/);
+assert.match(html, /value="local" selected/);
+assert.doesNotMatch(html, /value="cloud"/);
+assert.match(ui, /runtimeSelect\.value = 'local'/);
+assert.match(ui, /const localRuntime = true/);
+assert.doesNotMatch(ui, /const localRuntime = false/);
 assert.match(html, /value="operator" selected/);
 assert.match(html, /id="proAiFiles"/);
 assert.match(html, /id="proAiAttachments"/);
