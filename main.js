@@ -933,7 +933,8 @@ async function requireProAiAccess(feature) {
   return access;
 }
 ipcMain.handle('churchflow:ai-export-powerpoint', async (_event, request) => {
-  await requireProAiAccess('command-centre');
+  const operatorAccess = await checkProFeatureAccess('command-centre');
+  if (!operatorAccess.allowed) await requireProAiAccess('ai-slide-designer');
   const title = String(request?.title || '').trim();
   const slides = request?.slides;
   const buffer = createPowerPointBuffer({ title, slides });
