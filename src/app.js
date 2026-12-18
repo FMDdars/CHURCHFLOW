@@ -1316,9 +1316,21 @@ function startBackgroundRefreshLoop(){
    const frame=await createOutputCanvas(liveItem,liveIndex,false,data.outputMode,backgroundOutputCanvas);
    const preview=$('#livePreview');
    if(preview){let previewCanvas=preview.querySelector('canvas');if(!previewCanvas){preview.replaceChildren();previewCanvas=document.createElement('canvas');previewCanvas.className='preview-output-canvas';preview.append(previewCanvas);}if(previewCanvas.width!==frame.width||previewCanvas.height!==frame.height){previewCanvas.width=frame.width;previewCanvas.height=frame.height;}previewCanvas.getContext('2d',{alpha:true}).drawImage(frame,0,0);}
-   // Transfer decoded frames directly; JPEG encode/decode and object URLs added latency.
-   const targets=videoUrl||directVideoPlaying?[]:displayWindows.filter(display=>!display.closed&&display.__churchflowOutputRole!=='confidence');
-   if(targets.length){
+   // Video sources decode in each audience window. When a camera overlay is
+   // active, transfer only the transparent slide/camera layer so the camera
+   // remains live without re-encoding or replacing the audience video element.
+   const targets=displayWindows.filter(display=>!display.closed&&display.__churchflowOutputRole!=='confidence');
+   if((videoUrl||directVideoPlaying)&&cameraOverlay&&targets.length){
+    try{
+     const overlay=await createOutputCanvas(liveItem,liveIndex,false,data.outputMode,null,true);
+     const bitmap=await createImageBitmap(overlay);
+     for(const display of targets){
+      try{display.postMessage({type:'renderVideoOverlayFrame',bitmap},'*');}
+      catch(error){console.warn('Audience camera overlay transfer failed:',error);}
+     }
+     bitmap.close?.();
+    }catch(error){console.warn('Audience camera overlay preparation failed:',error);}
+   }else if(!videoUrl&&!directVideoPlaying&&targets.length){
     try{
      const bitmap=await createImageBitmap(frame);
      for(const display of targets){
