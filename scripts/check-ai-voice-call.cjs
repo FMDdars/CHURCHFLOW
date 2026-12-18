@@ -42,3 +42,7 @@ assert.doesNotMatch(js, /textOverride \|\| speechResponseText \|\| resultNode\.t
 assert.match(js, /selectedVoice\?\.lang/);
 assert.match(js, /contextInput\.value = ''/);
 console.log('ChurchFlow AI voice-call UI, hands-free consent, speech filtering, prompt isolation and reduced-motion checks passed.');
+
+assert.match(js, /selectedVoiceName/ , 'Voice preview greeting identifies the selected installed voice');
+assert.match(js, /Previewing \$\{selectedVoiceName\} for ChurchFlow/, 'Preview status identifies the selected installed voice');
+assert.doesNotMatch(js, /Hello\. I’m Grace, the voice of ChurchFlow/, 'Voice preview must not call every installed voice Grace');
