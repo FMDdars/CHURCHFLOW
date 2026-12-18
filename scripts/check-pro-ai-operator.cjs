@@ -99,7 +99,7 @@ assert.match(server, /const liveTools = new Set\(\[[^\]]*media_playback/, 'serve
 assert.match(localRuntime, /const liveTools = new Set\(\[[^\]]*media_playback/, 'local runtime must enforce the same live-action boundary');
 assert.match(server, /media_playback, must be the only action in a proposal/, 'hosted AI instructions must keep playback isolated');
 assert.match(localRuntime, /media_playback, must be the only action in a proposal/, 'local AI instructions must keep playback isolated');
-assert.match(app, /confirmation: true \}/, 'live media capability must be marked confirmation-required');
+assert.match(app, /\{ tool: 'media_playback', category: 'live-media',[^}]*confirmation: true \}/, 'live media capability must be marked confirmation-required');
 assert.match(localRuntime, /set_presentation_preferences/);
 assert.ok(server.includes('const wordCount = context ? context.split(/\\s+/).filter(Boolean).length : 0;'), 'server enforces the same two-word minimum as the composer');
 assert.match(app, /sendDisplays\(\)\.catch\(console\.warn\)/);
