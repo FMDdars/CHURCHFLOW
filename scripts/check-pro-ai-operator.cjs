@@ -82,6 +82,10 @@ assert.match(server, /configuredModel === "gemini-3\.5-flash-lite"/);
 assert.match(server, /not configured/);
 assert.match(server, /error\?\.type/);
 
+assert.match(app, /Known feature areas without dedicated typed AI actions/);
+for (const pending of ['independent output routing', 'camera capture configuration', 'NDI sender/receiver configuration', 'RTMP Studio encoder configuration', 'remote-controller pairing', 'service scheduling', 'team membership', 'payment and licence administration']) {
+  assert.ok(app.includes(pending), 'Capability report must disclose pending area: ' + pending);
+}
 console.log('ChurchFlow AI Operator static checks passed.');
 
 assert.match(server, /validSlides\s*=\s*\(slides: any\)/);
