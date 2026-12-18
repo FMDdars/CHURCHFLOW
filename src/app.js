@@ -3282,6 +3282,8 @@ themeToggle?.addEventListener('click', () => {
       const liveTools = new Set(['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide', 'media_playback', 'end_presentation', 'obs_start_stream', 'obs_stop_stream', 'obs_set_scene']);
       const uiTools = new Set(['activate_control', 'set_control_value']);
       const hasLiveAction = actions.some((entry) => liveTools.has(entry.tool));
+      const hasPowerPointExport = actions.some((entry) => entry.tool === 'export_powerpoint');
+      if (hasPowerPointExport && actions.length !== 1) throw new Error('PowerPoint file export must be the only action in a proposal.');
       const hasUiAction = actions.some((entry) => uiTools.has(entry.tool));
       if (hasLiveAction && actions.length !== 1) throw new Error('Live-output and broadcast controls must be requested as a single action so they cannot be combined with unrelated changes.');
       if (hasUiAction && actions.some((entry) => !uiTools.has(entry.tool))) throw new Error('Generic ChurchFlow UI controls must be proposed separately from other app actions.');
