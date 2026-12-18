@@ -42,7 +42,7 @@ assert.match(app, /const isSensitiveOperatorField =/);
 assert.match(app, /!isSensitiveOperatorField\(element\)/);
 assert.match(app, /isSensitiveOperatorField\(field\)/);
 assert.ok(app.includes('bank|card|cvv|security.?code|recovery|private.?key|authorization|auth.?code|otp'));
-assert.match(app, /element\.labels \|\| \[\]/);
+assert.ok(app.includes('Array.from(element?.labels || [])'), 'sensitive-field filter must inspect associated labels');
 assert.match(server, /hasLiveAction && plan\.actions\.length !== 1/);
 assert.match(app, /await searchOnline\(query\)/);
 assert.match(app, /lyricFragmentSearch/);
