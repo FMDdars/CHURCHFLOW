@@ -1079,6 +1079,32 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   }
 
   if (item?.type === 'presentation') {
+    // Keep the PDF page cached and transparent outside its own artwork so the
+    // continuously playing programme background remains visible underneath.
+    const presentationBackground = getActiveBackground();
+    if (presentationBackground?.url) {
+      if (presentationBackground.type === 'video') {
+        const video = $('#backgroundVideo');
+        // Audience windows render the video source in their own persistent
+        // element; this canvas carries only the transparent slide/overlay.
+        if (!skipVideoSource && video?.readyState >= 2 && video.videoWidth && video.videoHeight) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(video, 0, 0, 1920, 1080);
+        }
+      } else {
+        if (!backgroundImageCache || backgroundImageCache.src !== presentationBackground.url) {
+          const image = new Image();
+          image.src = presentationBackground.url;
+          await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; });
+          backgroundImageCache = image;
+        }
+        ctx.drawImage(backgroundImageCache, 0, 0, 1920, 1080);
+      }
+    } else {
+      ctx.fillStyle = '#050914';
+      ctx.fillRect(0, 0, 1920, 1080);
+    }
     // Rasterise a PDF slide once, then composite live camera/captions over the cached frame.
     // This keeps camera refresh smooth without re-rendering the PDF 25 times per second.
     const cacheKey = String(item.id || item.presentationId) + ':' + index;
@@ -1089,8 +1115,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
       const scale = Math.min(1920 / base.width, 1080 / base.height);
       const viewport = page.getViewport({ scale });
       const baseCanvas = document.createElement('canvas'); baseCanvas.width = 1920; baseCanvas.height = 1080;
-      const baseContext = baseCanvas.getContext('2d', { alpha: false });
-      baseContext.fillStyle = '#050914'; baseContext.fillRect(0, 0, 1920, 1080);
+      const baseContext = baseCanvas.getContext('2d', { alpha: true });
       const left = (1920 - viewport.width) / 2; const top = (1080 - viewport.height) / 2;
       await page.render({ canvasContext: baseContext, viewport, transform: [1, 0, 0, 1, left, top] }).promise;
       presentationFrameCache = { key: cacheKey, canvas: baseCanvas };
@@ -1291,9 +1316,21 @@ function startBackgroundRefreshLoop(){
    const frame=await createOutputCanvas(liveItem,liveIndex,false,data.outputMode,backgroundOutputCanvas);
    const preview=$('#livePreview');
    if(preview){let previewCanvas=preview.querySelector('canvas');if(!previewCanvas){preview.replaceChildren();previewCanvas=document.createElement('canvas');previewCanvas.className='preview-output-canvas';preview.append(previewCanvas);}if(previewCanvas.width!==frame.width||previewCanvas.height!==frame.height){previewCanvas.width=frame.width;previewCanvas.height=frame.height;}previewCanvas.getContext('2d',{alpha:true}).drawImage(frame,0,0);}
-   // Transfer decoded frames directly; JPEG encode/decode and object URLs added latency.
-   const targets=videoUrl||directVideoPlaying?[]:displayWindows.filter(display=>!display.closed&&display.__churchflowOutputRole!=='confidence');
-   if(targets.length){
+   // Video sources decode in each audience window. When a camera overlay is
+   // active, transfer only the transparent slide/camera layer so the camera
+   // remains live without re-encoding or replacing the audience video element.
+   const targets=displayWindows.filter(display=>!display.closed&&display.__churchflowOutputRole!=='confidence');
+   if((videoUrl||directVideoPlaying)&&cameraOverlay&&targets.length){
+    try{
+     const overlay=await createOutputCanvas(liveItem,liveIndex,false,data.outputMode,null,true);
+     const bitmap=await createImageBitmap(overlay);
+     for(const display of targets){
+      try{display.postMessage({type:'renderVideoOverlayFrame',bitmap},'*');}
+      catch(error){console.warn('Audience camera overlay transfer failed:',error);}
+     }
+     bitmap.close?.();
+    }catch(error){console.warn('Audience camera overlay preparation failed:',error);}
+   }else if(!videoUrl&&!directVideoPlaying&&targets.length){
     try{
      const bitmap=await createImageBitmap(frame);
      for(const display of targets){
@@ -1465,7 +1502,6 @@ function getOutputVideoSource(item) {
     if (item.mediaType === 'video' && !item.paused && item.url) return { url: item.url, loop: item.loop !== false, fit: 'contain' };
     return null;
   }
-  if (item?.type === 'presentation') return null;
   const background = item?.type === 'scripture' && item.background?.url ? item.background : getActiveBackground();
   if (background?.type === 'video' && background.url) return { url: background.url, loop: true, fit: 'fill' };
   return null;
