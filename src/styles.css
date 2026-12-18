@@ -1156,10 +1156,10 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 
 /* ChurchFlow AI workspace: clear request-first hierarchy and optional tools. */
 .churchflow-ai-dock-panel{
-  width:min(560px,calc(100vw - 28px));
-  height:min(82vh,820px);
+  width:min(620px,calc(100vw - 28px));
+  height:auto;
   min-width:min(340px,calc(100vw - 20px));
-  min-height:360px;
+  min-height:0;
   max-height:88vh;
   padding:16px;
 }
@@ -1206,8 +1206,8 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .churchflow-ai-dock-panel #proAiTools .pro-ai-status{margin:0}
 .churchflow-ai-dock-panel #proAiTools .pro-ai-response-card{margin-top:0}
 .churchflow-ai-dock-panel #proAiTools .pro-ai-result{max-height:260px;min-height:90px;white-space:pre-wrap;overflow-wrap:anywhere}
-@media(max-width:560px){
-  .churchflow-ai-dock-panel{width:calc(100vw - 20px);height:80vh;min-width:0;padding:11px}
+@media(max-width:760px){
+  .churchflow-ai-dock-panel{width:calc(100vw - 20px);height:auto;max-height:88vh;min-width:0;padding:11px}
   .churchflow-ai-dock-header{margin:-11px -11px 11px;padding:11px}
   .churchflow-ai-dock-panel #proAiTools .pro-ai-composer{padding:10px}
   .churchflow-ai-dock-panel #proAiTools .pro-ai-composer-actions{grid-template-columns:1fr}
@@ -1303,3 +1303,32 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .pro-ai-signature-voice select{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text-primary)}
 .pro-ai-signature-voice .btn{justify-self:start}
 .pro-ai-signature-voice p{margin:0;line-height:1.5}
+
+
+/* Final responsive fixes for the AI dock: native checkboxes stay compact,
+   the consent copy and toggle remain readable, and the workspace grows
+   with its content instead of reserving a large empty fixed-height area. */
+.churchflow-ai-dock-panel #proAiTools input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.churchflow-ai-dock-panel #proAiTools select,
+.churchflow-ai-dock-panel #proAiTools textarea{max-width:100%;box-sizing:border-box}
+.churchflow-ai-dock-panel #proAiTools input[type="checkbox"],
+.churchflow-ai-dock-panel #proAiTools input[type="radio"]{
+  width:16px!important;height:16px;min-width:16px;padding:0;margin:2px 0 0;flex:0 0 16px;
+  accent-color:var(--accent);vertical-align:middle
+}
+.churchflow-ai-dock-panel #proAiTools .caption-consent{
+  display:flex;align-items:flex-start;gap:9px;min-width:0;padding:9px 10px;
+  border:1px solid var(--border);border-radius:9px;background:color-mix(in srgb,var(--surface) 88%,transparent)
+}
+.churchflow-ai-dock-panel #proAiTools .caption-consent input[type="checkbox"]{width:16px!important;flex:0 0 16px}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-data-consent{min-width:0}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-consent-copy{min-width:0;overflow-wrap:anywhere}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-consent-toggle{white-space:nowrap}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-call-stage{min-height:0}
+.churchflow-ai-dock-panel #proAiTools .pro-ai-call-session-actions{padding-top:2px}
+@media(max-width:760px){
+  .churchflow-ai-dock-panel #proAiTools .pro-ai-composer-actions{grid-template-columns:minmax(0,1fr)}
+  .churchflow-ai-dock-panel #proAiTools .pro-ai-data-consent{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+  .churchflow-ai-dock-panel #proAiTools .pro-ai-consent-toggle{justify-self:start}
+  .churchflow-ai-dock-panel #proAiTools .pro-ai-generate{width:100%;min-width:0}
+}
