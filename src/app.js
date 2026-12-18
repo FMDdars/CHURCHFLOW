@@ -3245,7 +3245,7 @@ themeToggle?.addEventListener('click', () => {
           const slideTitles = Array.isArray(entry.slides) ? entry.slides.slice(0, 12).map((slide) => String(slide?.title || 'Untitled slide').slice(0, 80)) : [];
           return (entry.tool === 'edit_slides' ? 'Edit ' : 'Create ') + '"' + String(entry.title || entry.query || 'Untitled deck').slice(0, 80) + '" (' + slideTitles.length + ' slides): ' + slideTitles.join('; ');
         }
-        if (entry?.tool === 'export_powerpoint') return 'Generate an editable PowerPoint .pptx file titled \'" + String(entry.title || 'Untitled presentation').slice(0, 80) + "\' with ' + (Array.isArray(entry.slides) ? entry.slides.length : 0) + ' content slides; choose a save location.';
+        if (entry?.tool === 'export_powerpoint') return 'Generate an editable PowerPoint .pptx file titled "' + String(entry.title || 'Untitled presentation').slice(0, 80) + '" with ' + (Array.isArray(entry.slides) ? entry.slides.length : 0) + ' content slides; choose a save location.';
         if (entry?.tool === 'create_song') return 'Create original song "' + String(entry.title || 'Untitled song').slice(0, 80) + '".';
         if (entry?.tool === 'edit_song') return 'Edit song "' + String(entry.query || 'unspecified song').slice(0, 80) + '".';
         if (entry?.tool === 'delete_library_item') return 'Delete library item "' + String(entry.query || 'unspecified item').slice(0, 80) + '" (confirmation required).';
