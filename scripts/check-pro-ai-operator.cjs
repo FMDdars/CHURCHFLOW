@@ -44,6 +44,7 @@ assert.match(app, /lyricFragmentSearch/);
 assert.match(app, /lyric-fragment suggestions/);
 assert.match(server, /check_for_updates and get_app_status are approved read-only maintenance capabilities/);
 assert.match(localRuntime, /'check_for_updates', 'get_app_status'/);
+assert.match(localRuntime, /item\.tool === 'get_capability_report'.*Object\.keys\(item\)\.every\(\(key\) => key === 'tool'\)/, 'local capability report must be accepted only without extra parameters');
 assert.match(localRuntime, /check_for_updates and get_app_status and get_capability_report require no parameters/);
 assert.match(app, /currentScreen: String\(tab/);
 assert.match(app, /outputMode: String\(data\.outputMode/);
