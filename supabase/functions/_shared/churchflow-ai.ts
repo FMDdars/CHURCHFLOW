@@ -35,7 +35,7 @@ async function gemini(key: string, system: string, context: string): Promise<Chu
   };
   try { return await request(configuredModel); }
   catch (error) {
-    if (!(error instanceof Error) || !/HTTP 404\\b/.test(error.message) || configuredModel === "gemini-3.5-flash-lite") throw error;
+    if (!(error instanceof Error) || !/HTTP 404\b/.test(error.message) || configuredModel === "gemini-3.5-flash-lite") throw error;
     return await request("gemini-3.5-flash-lite");
   }
 }
