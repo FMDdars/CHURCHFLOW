@@ -9,6 +9,7 @@ const { execFile, spawn } = require('node:child_process');
 const { pathToFileURL, fileURLToPath } = require('node:url');
 const http = require('node:http');
 const QRCode = require('qrcode');
+const { createPowerPointBuffer } = require('./src/powerpoint-export.js');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 const proConfig = require('./src/pro-config.js');
@@ -931,6 +932,23 @@ async function requireProAiAccess(feature) {
   if (!access.allowed) throw new Error(access.message || "An active ChurchFlow Pro licence and activated device are required.");
   return access;
 }
+ipcMain.handle('churchflow:ai-export-powerpoint', async (_event, request) => {
+  await requireProAiAccess('command-centre');
+  const title = String(request?.title || '').trim();
+  const slides = request?.slides;
+  const buffer = createPowerPointBuffer({ title, slides });
+  const safeName = title.replace(/[<>:"/\\|?*\\x00-\\x1f]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 80) || 'ChurchFlow Presentation';
+  const result = await dialog.showSaveDialog(mainWindow, {
+    title: 'Save PowerPoint presentation',
+    defaultPath: safeName + '.pptx',
+    buttonLabel: 'Save PowerPoint',
+    filters: [{ name: 'PowerPoint Presentation', extensions: ['pptx'] }]
+  });
+  if (result.canceled || !result.filePath) return { saved: false, cancelled: true };
+  const target = /\\.pptx$/i.test(result.filePath) ? result.filePath : result.filePath + '.pptx';
+  await fsp.writeFile(target, buffer);
+  return { saved: true, fileName: path.basename(target), slideCount: slides.length + 1 };
+});
 ipcMain.handle('churchflow:local-ai-status', async () => localAiRuntime.getLocalAiStatus());
 
 ipcMain.handle('churchflow:pro-ai-run', async (_event, request) => {
