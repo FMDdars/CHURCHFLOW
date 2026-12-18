@@ -3180,7 +3180,7 @@ themeToggle?.addEventListener('click', () => {
     { tool: 'clear_interface', category: 'live-output', description: 'Clear the live audience output without advancing the service.', confirmation: true },
     { tool: 'next_slide', category: 'live-output', description: 'Advance the live presentation by one slide.', confirmation: false },
     { tool: 'previous_slide', category: 'live-output', description: 'Return the live presentation by one slide.', confirmation: false },
-    { tool: 'media_playback', category: 'live-media', description: 'Play, pause, restart, mute, unmute, loop or adjust volume for the currently live video.', confirmation: false },
+    { tool: 'media_playback', category: 'live-media', description: 'Play, pause, restart, mute, unmute, loop or adjust volume for the currently live video.', confirmation: true },
     { tool: 'inspect_controls', category: 'app-controls', description: 'Find currently visible ChurchFlow buttons and non-sensitive fields by their displayed labels or IDs.', confirmation: false },
     { tool: 'activate_control', category: 'app-controls', description: 'Activate a currently visible ChurchFlow app button by its exact ID; always asks for confirmation.', confirmation: true },
     { tool: 'set_control_value', category: 'app-controls', description: 'Fill a visible, non-sensitive ChurchFlow text, number, select, checkbox or textarea field by exact ID without submitting it.', confirmation: false },
@@ -3275,7 +3275,7 @@ themeToggle?.addEventListener('click', () => {
     async execute(actions) {
       const allowed = new Set(Object.keys(labels));
       if (!Array.isArray(actions) || !actions.length || actions.length > 8 || actions.some((entry) => !entry || typeof entry !== 'object' || !allowed.has(entry.tool))) throw new Error('The proposal contains unsupported actions.');
-      const liveTools = new Set(['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide', 'end_presentation', 'obs_start_stream', 'obs_stop_stream', 'obs_set_scene']);
+      const liveTools = new Set(['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide', 'media_playback', 'end_presentation', 'obs_start_stream', 'obs_stop_stream', 'obs_set_scene']);
       const uiTools = new Set(['activate_control', 'set_control_value']);
       const hasLiveAction = actions.some((entry) => liveTools.has(entry.tool));
       const hasUiAction = actions.some((entry) => uiTools.has(entry.tool));
@@ -3460,7 +3460,9 @@ themeToggle?.addEventListener('click', () => {
             else { if (typeof action.value !== 'string' && typeof action.value !== 'number') throw new Error('Field values must be text or a number.'); const value = String(action.value); if (field.maxLength > 0 && value.length > field.maxLength) throw new Error('That value exceeds the field length limit.'); if (field.tagName === 'SELECT' && !Array.from(field.options).some((option) => option.value === value)) throw new Error('Choose one of the available options for this field.'); field.value = value; }
             field.dispatchEvent(new Event('input', { bubbles: true })); field.dispatchEvent(new Event('change', { bubbles: true }));
             results.push('Filled the visible ChurchFlow field "' + fieldId + '". No form was submitted.');
+          } else if (action.tool === 'media_playback') {
             const operations = new Set(['play', 'pause', 'restart', 'mute', 'unmute', 'loop_on', 'loop_off', 'volume']);
+            if (!window.confirm('Apply live video playback control "' + String(action.operation || 'unknown') + '" now? This changes the live audience output.')) throw new Error('Live video playback change cancelled.');
             if (!operations.has(action.operation)) throw new Error('Choose a supported live-video playback operation.');
             if (!liveItem || liveItem.type !== 'media' || liveItem.mediaType !== 'video' || !programMediaVideo) throw new Error('There is no live video with playback controls available.');
             if (action.operation === 'play') { await programMediaVideo.play(); liveItem.paused = false; }
