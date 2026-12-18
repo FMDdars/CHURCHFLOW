@@ -20,5 +20,9 @@ assert.ok(js.includes('document.getElementById("adminAiVoice").addEventListener(
 assert.ok(js.includes('if (!window.isSecureContext)'), 'Voice input must require a secure context.');
 assert.ok(js.includes('adminAiVoiceActive = true'), 'Voice mode must only activate from the explicit control.');
 assert.ok(!/delete-account|temporary-ban|permanent-ban|grant-complimentary-pro/.test(js), 'Voice workspace must not introduce account-changing AI actions.');
-assert.ok(server.includes('proposal.type === "refresh_dashboard"') || server.includes('type: "refresh_dashboard"'), 'Admin AI server must retain its safe typed-action allowlist.');
+assert.ok(server.includes('if (item.type === "refresh_dashboard")') && server.includes('return item.type === "navigate_view"'), 'Admin AI server must retain its safe typed-action allowlist.');
+assert.ok(server.includes('else return reply({ error: "This Admin AI action is not supported." }, 400)'), 'Admin AI confirmation endpoint must reject every unsupported action.');
+const recognitionStart = js.indexOf('adminAiRecognition.start()');
+const voiceClick = js.indexOf('document.getElementById("adminAiVoice").addEventListener("click"');
+assert.ok(recognitionStart > voiceClick, 'Microphone capture must not start automatically during page initialization.');
 console.log('ChurchFlow Admin AI voice workspace checks passed.');
