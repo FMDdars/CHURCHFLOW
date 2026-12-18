@@ -3392,7 +3392,18 @@ themeToggle?.addEventListener('click', () => {
               return groups;
             }, {});
             const report = Object.entries(grouped).map(([category, tools]) => category + ': ' + tools.join(', ')).join(' | ');
-            results.push('AI Operator capability report for this build (not a guarantee of account entitlement or connected-device availability): ' + report + '. Features not listed here are not exposed as typed AI actions; visible controls may still require manual steps, and all normal app permissions and confirmations remain in force.');
+            const notIntegrated = [
+              'media-library-management beyond the current live-video playback action',
+              'independent output routing and per-display layout management',
+              'camera capture configuration and camera-overlay controls',
+              'NDI sender/receiver configuration and receiver monitoring controls',
+              'RTMP Studio encoder configuration and stream-destination management',
+              'remote-controller pairing, operator-session and permission administration',
+              'service scheduling and automation configuration',
+              'team membership, shared-service and cloud-backup administration',
+              'account, subscription, payment and licence administration'
+            ];
+            results.push('AI Operator capability report for this build (not a guarantee of account entitlement or connected-device availability): ' + report + '. Known feature areas without dedicated typed AI actions: ' + notIntegrated.join('; ') + '. These are not authorised AI actions. Visible controls may still require manual operation; all normal app permissions and confirmations remain in force.');
 
             const item = findItem(action.query); selected = item.id; slideIndex = 0; results.push('Selected "' + item.title + '".');
           } else if (action.tool === 'add_to_service') {
