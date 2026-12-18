@@ -26,9 +26,9 @@ assert.match(js, /Listening automatically/, 'Voice UI should explain automatic t
 assert.match(js, /utterance\.onend = \(\) => \{[\s\S]*?scheduleVoiceResume\(250\)/, 'Voice should automatically listen again after speaking');
 assert.match(js, /chooseGraceVoice\(availableVoices\)/, 'Speech should choose Grace profile from installed platform voices');
 assert.match(css, /cf-avatar-speaking-glow/, 'Avatar should animate while speaking');
-assert.match(css, /input\\[type="checkbox"\\][\\s\\S]*?width:16px!important/, 'AI consent checkboxes must remain compact instead of inheriting full-width text input styles');
-assert.match(css, /height:auto;[\\s\\S]*?min-height:0;[\\s\\S]*?max-height:88vh/, 'AI dock should size to content and scroll within the viewport');
-assert.match(css, /@media\\(max-width:760px\\)[\\s\\S]*?pro-ai-composer-actions\\{grid-template-columns:minmax\\(0,1fr\\)\\}/, 'AI composer should stack cleanly on tablet and phone widths');
+assert.match(css, /input\[type="checkbox"\][\s\S]*?width:16px!important/, 'AI consent checkboxes must remain compact instead of inheriting full-width text input styles');
+assert.match(css, /height:auto;[\s\S]*?min-height:0;[\s\S]*?max-height:88vh/, 'AI dock should size to content and scroll within the viewport');
+assert.match(css, /@media\(max-width:760px\)[\s\S]*?pro-ai-composer-actions\{grid-template-columns:minmax\(0,1fr\)\}/, 'AI composer should stack cleanly on tablet and phone widths');
 
 assert.match(js, /voiceRecorder\.stop\(\)/);
 assert.match(js, /track\.stop\(\)/);
