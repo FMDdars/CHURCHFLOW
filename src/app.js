@@ -3160,6 +3160,7 @@ themeToggle?.addEventListener('click', () => {
 (() => {
   const capabilities = Object.freeze([
     { tool: 'create_slides', category: 'presentation', description: 'Create a new editable announcement or teaching-support slide deck.', confirmation: false },
+    { tool: 'export_powerpoint', category: 'presentation', description: 'Create a real editable .pptx PowerPoint file with a title slide and up to 12 content slides; the operator chooses where to save it.', confirmation: false },
     { tool: 'edit_slides', category: 'presentation', description: 'Edit an existing announcement slide deck by exact title.', confirmation: false },
     { tool: 'create_song', category: 'library', description: 'Create an original song item using operator-supplied or original text.', confirmation: false },
     { tool: 'edit_song', category: 'library', description: 'Edit an existing song item by exact title.', confirmation: false },
@@ -3244,6 +3245,7 @@ themeToggle?.addEventListener('click', () => {
           const slideTitles = Array.isArray(entry.slides) ? entry.slides.slice(0, 12).map((slide) => String(slide?.title || 'Untitled slide').slice(0, 80)) : [];
           return (entry.tool === 'edit_slides' ? 'Edit ' : 'Create ') + '"' + String(entry.title || entry.query || 'Untitled deck').slice(0, 80) + '" (' + slideTitles.length + ' slides): ' + slideTitles.join('; ');
         }
+        if (entry?.tool === 'export_powerpoint') return 'Generate an editable PowerPoint .pptx file titled \'" + String(entry.title || 'Untitled presentation').slice(0, 80) + "\' with ' + (Array.isArray(entry.slides) ? entry.slides.length : 0) + ' content slides; choose a save location.';
         if (entry?.tool === 'create_song') return 'Create original song "' + String(entry.title || 'Untitled song').slice(0, 80) + '".';
         if (entry?.tool === 'edit_song') return 'Edit song "' + String(entry.query || 'unspecified song').slice(0, 80) + '".';
         if (entry?.tool === 'delete_library_item') return 'Delete library item "' + String(entry.query || 'unspecified item').slice(0, 80) + '" (confirmation required).';
@@ -3286,7 +3288,7 @@ themeToggle?.addEventListener('click', () => {
       if (actions.some((entry) => entry.tool === 'activate_control') && (actions.filter((entry) => entry.tool === 'activate_control').length !== 1 || actions[actions.length - 1].tool !== 'activate_control')) throw new Error('A button activation must be the final step, after any requested form fields are filled.');
       const rollback = { data: JSON.parse(JSON.stringify(data)), selected, slideIndex, liveItem: liveItem ? JSON.parse(JSON.stringify(liveItem)) : null, liveIndex, liveBlank, liveCleared };
       const uiFieldRollback = actions.filter((entry) => entry.tool === 'set_control_value').map((entry) => { const field = document.getElementById(String(entry.fieldId || '')); return field ? { id: field.id, value: field.value, checked: field.checked } : null; }).filter(Boolean);
-      previous = hasLiveAction || hasUiAction ? null : { data: rollback.data };
+      previous = hasLiveAction || hasUiAction || actions.some((entry) => entry.tool === 'export_powerpoint') ? null : { data: rollback.data };
       const results = [];
       try {
         for (const action of actions) {
@@ -3313,6 +3315,15 @@ themeToggle?.addEventListener('click', () => {
               results.push('Created "' + title + '" with ' + pages.length + ' editable slides.');
             }
             slideIndex = 0;
+          } else if (action.tool === 'export_powerpoint') {
+            const title = String(action.title || '').trim().slice(0, 100);
+            const slides = action.slides;
+            if (!title || !Array.isArray(slides) || slides.length < 1 || slides.length > 12) throw new Error('A PowerPoint presentation needs a title and 1–12 content slides.');
+            if (slides.some((slide) => !slide || typeof slide.title !== 'string' || !slide.title.trim() || slide.title.length > 100 || typeof slide.body !== 'string' || !slide.body.trim() || slide.body.length > 700)) throw new Error('Every PowerPoint slide needs a title and original body text within the supported limits.');
+            if (typeof window.churchflowDesktop?.exportPowerPoint !== 'function') throw new Error('PowerPoint file export is available in the installed ChurchFlow desktop app.');
+            const saved = await window.churchflowDesktop.exportPowerPoint({ title, slides });
+            if (!saved?.saved) throw new Error('PowerPoint export was cancelled. No file was saved.');
+            results.push('Saved editable PowerPoint file "' + String(saved.fileName || title + '.pptx').slice(0, 120) + '" with ' + String(saved.slideCount || slides.length + 1) + ' slides.');
           } else if (action.tool === 'create_song') {
             const title = String(action.title || '').trim().slice(0, 100);
             const body = String(action.body || '').trim().slice(0, 10000);
