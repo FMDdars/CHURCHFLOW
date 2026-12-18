@@ -9,17 +9,23 @@ const ui = read('src/pro-ai-assistant.js');
 const captions = read('src/pro-live-captions.js');
 const html = read('index.html');
 const fn = read('supabase/functions/pro-ai-assistant/index.ts');
+const sharedAi = read('supabase/functions/_shared/churchflow-ai.ts');
+const adminFn = read('supabase/functions/churchflow-admin/index.ts');
 const config = read('supabase/config.toml');
 const deploy = read('.github/workflows/deploy-supabase.yml');
 const problems = [];
 if (!fn.includes('auth.getUser()') || !fn.includes('/functions/v1/validate-device') || !fn.includes('status.active !== true')) problems.push('The Pro AI Edge Function must verify the signed-in user and active Pro device server-side.');
 if (/function providerKeys\(\)[\s\S]*?CHURCHFLOW_EMAIL_BACKUP_|function providerKeys\(\)[\s\S]*?CHURCHFLOW_OPENAI_API_KEY/.test(fn)) problems.push('The Pro AI provider configuration must not fall back to email-generator credentials.');
 for (const provider of ['CHURCHFLOW_ASSISTANTS_OPENAI_API_KEY', 'CHURCHFLOW_ASSISTANTS_GEMINI_API_KEY', 'CHURCHFLOW_ASSISTANTS_GROQ_API_KEY', 'CHURCHFLOW_ASSISTANTS_CLAUDE_API_KEY']) {
-  if (!fn.includes(provider)) problems.push('The Pro AI provider fallback is missing server-side secret support for ' + provider + '.');
+  if (!sharedAi.includes(provider)) problems.push('The shared ChurchFlow AI provider is missing server-side secret support for ' + provider + '.');
 }
 for (const provider of ['api.openai.com/v1/chat/completions', 'generativelanguage.googleapis.com/v1beta/models/', 'api.groq.com/openai/v1/chat/completions', 'api.anthropic.com/v1/messages']) {
-  if (!fn.includes(provider)) problems.push('The Pro AI text provider chain is missing ' + provider + '.');
+  if (!sharedAi.includes(provider)) problems.push('The shared ChurchFlow AI text provider chain is missing ' + provider + '.');
 }
+if (!fn.includes('generateChurchFlowAIText') || !adminFn.includes('generateChurchFlowAIText')) problems.push('Pro AI and Admin AI must call the same shared ChurchFlow AI provider engine.');
+if (!adminFn.includes('churchFlowAIProviderStatus') || !adminFn.includes('CHURCHFLOW_ASSISTANTS provider secrets')) problems.push('Admin AI must report only safe shared-provider configuration status.');
+if (adminFn.includes('CHURCHFLOW_OPENAI_API_KEY') || adminFn.includes('OPENAI_API_KEY') || adminFn.includes('CHURCHFLOW_ADMIN_AI_MODEL')) problems.push('Admin AI must not require a separate OpenAI-only credential or model configuration.');
+if (!sharedAi.includes('CHURCHFLOW_PRO_AI_OPENAI_MODEL') || !sharedAi.includes('CHURCHFLOW_PRO_AI_GEMINI_MODEL') || !sharedAi.includes('CHURCHFLOW_PRO_AI_GROQ_MODEL') || !sharedAi.includes('CHURCHFLOW_PRO_AI_CLAUDE_MODEL')) problems.push('Shared AI must use the Pro Assistant model configuration.');
 if (!fn.includes('api.openai.com/v1/audio/transcriptions') || !fn.includes('api.groq.com/openai/v1/audio/transcriptions')) problems.push('Live captions must use server-side OpenAI/Groq transcription fallback.');
 if (!fn.includes('audioBase64') || !fn.includes('4 * 1024 * 1024') || !fn.includes('validate-device')) problems.push('The server AI endpoint must validate and size-limit audio chunks before forwarding them.');
 if (!main.includes("proFunction('pro-ai-assistant'") || main.includes('PRO_AI_CONFIG_PATH') || main.includes('pro-ai-save-config')) problems.push('The desktop main process must call the server AI function and must not persist a customer AI key.');
