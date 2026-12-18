@@ -362,7 +362,11 @@ function stopAdminAiVoice() {
   setAdminAiState("idle", "Ready when you are", "Voice conversation ended. You can continue by typing.");
 }
 function speakAdminAiReply(reply) {
-  if (!adminAiVoiceActive || !("speechSynthesis" in window)) return;
+  if (!adminAiVoiceActive) return;
+  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance !== "function") {
+    setAdminAiState("idle", "Reply ready", "Speech playback is unavailable in this browser. You can continue by typing.");
+    return;
+  }
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(reply);
   utterance.rate = 1;
