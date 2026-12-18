@@ -937,7 +937,7 @@ ipcMain.handle('churchflow:ai-export-powerpoint', async (_event, request) => {
   const title = String(request?.title || '').trim();
   const slides = request?.slides;
   const buffer = createPowerPointBuffer({ title, slides });
-  const safeName = title.replace(/[<>:"/\\|?*\\x00-\\x1f]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 80) || 'ChurchFlow Presentation';
+  const safeName = title.replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'ChurchFlow Presentation';
   const result = await dialog.showSaveDialog(mainWindow, {
     title: 'Save PowerPoint presentation',
     defaultPath: safeName + '.pptx',
@@ -945,7 +945,7 @@ ipcMain.handle('churchflow:ai-export-powerpoint', async (_event, request) => {
     filters: [{ name: 'PowerPoint Presentation', extensions: ['pptx'] }]
   });
   if (result.canceled || !result.filePath) return { saved: false, cancelled: true };
-  const target = /\\.pptx$/i.test(result.filePath) ? result.filePath : result.filePath + '.pptx';
+  const target = /\.pptx$/i.test(result.filePath) ? result.filePath : result.filePath + '.pptx';
   await fsp.writeFile(target, buffer);
   return { saved: true, fileName: path.basename(target), slideCount: slides.length + 1 };
 });
