@@ -1,5 +1,6 @@
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
 import { renderChurchFlowEmail } from "../_shared/email-template.ts";
+import { sendChurchFlowTransactionalEmail } from "../_shared/email-delivery.ts";
 
 type EmailData = {
   token?: string;
@@ -85,32 +86,50 @@ function emailContent(actionType: string, link?: string, otp?: string, extra?: s
   };
 }
 
-async function deliver(to: string, subject: string, html: string, internalKey: string, supabaseUrl: string) {
-  const response = await fetch(supabaseUrl.replace(/\/$/, "") + "/functions/v1/gmail-send", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-churchflow-internal-key": internalKey },
-    body: JSON.stringify({ to, subject, html, reply_to: "churchflow.support@gmail.com" }),
+async function deliver(to: string, subject: string, html: string) {
+  const text = html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p\s*>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;/gi, "'")
+    .replace(/[ \t]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  const result = await sendChurchFlowTransactionalEmail({
+    to,
+    subject,
+    text,
+    html,
+    replyTo: "churchflow.support@gmail.com",
   });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || result.sent !== true) {
-    console.error("ChurchFlow Auth email delivery failed:", response.status, result.error || "unknown");
-    throw new Error("ChurchFlow could not deliver the authentication email.");
-  }
+  console.info("ChurchFlow Auth email delivery accepted:", JSON.stringify({
+    event: "auth_email_delivery_accepted",
+    provider: result.provider,
+    provider_message_id_present: Boolean(result.id),
+  }));
 }
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: { http_code: 405, message: "Method not allowed." } }, 405);
+  let diagnosticStage = "initialization";
+  let diagnosticAction = "unknown";
   try {
     const hookSecret = (Deno.env.get("SEND_EMAIL_HOOK_SECRET") || "").replace(/^v1,whsec_/, "");
-    const internalKey = Deno.env.get("GMAIL_INTERNAL_API_KEY") || "";
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-    if (!hookSecret || !internalKey || !supabaseUrl) {
+    if (!hookSecret || !supabaseUrl) {
       return json({ error: { http_code: 503, message: "ChurchFlow Auth email service is not configured." } }, 503);
     }
 
     const rawBody = await req.text();
     const headers = Object.fromEntries(req.headers.entries());
     const webhook = new Webhook(hookSecret);
+    diagnosticStage = "webhook_verification";
     const payload = webhook.verify(rawBody, headers) as HookPayload;
     const user = payload.user;
     const data = payload.email_data;
@@ -119,6 +138,15 @@ Deno.serve(async (req) => {
     }
 
     const action = data.email_action_type;
+    diagnosticAction = action;
+    diagnosticStage = "payload_validation";
+    console.info("ChurchFlow Auth email hook received:", JSON.stringify({
+      event: "auth_email_hook_received",
+      action,
+      recipient_present: Boolean(user.email || user.new_email),
+      redirect_present: Boolean(data.redirect_to),
+      token_hash_present: Boolean(data.token_hash),
+    }));
     const jobs: Array<{ to: string; subject: string; html: string }> = [];
     const addLinkEmail = (to: string, tokenHash: string, type: string, otp?: string) => {
       const link = actionUrl(data, tokenHash, type, supabaseUrl);
@@ -144,10 +172,28 @@ Deno.serve(async (req) => {
       jobs.push({ to: user.email, ...content });
     }
 
-    for (const job of jobs) await deliver(job.to, job.subject, job.html, internalKey, supabaseUrl);
+    diagnosticStage = "message_construction";
+    if (!jobs.length) throw new Error("Auth email hook produced no messages.");
+    console.info("ChurchFlow Auth email messages prepared:", JSON.stringify({
+      event: "auth_email_messages_prepared",
+      action,
+      message_count: jobs.length,
+    }));
+    diagnosticStage = "provider_handoff";
+    for (const job of jobs) await deliver(job.to, job.subject, job.html);
+    console.info("ChurchFlow Auth email hook completed:", JSON.stringify({
+      event: "auth_email_hook_completed",
+      action,
+      message_count: jobs.length,
+    }));
     return json({}, 200);
   } catch (error) {
-    console.error("ChurchFlow Auth email hook failed:", error instanceof Error ? error.message : "unknown error");
+    console.error("ChurchFlow Auth email hook failed:", JSON.stringify({
+      event: "auth_email_hook_failed",
+      stage: diagnosticStage,
+      action: diagnosticAction,
+      error: error instanceof Error ? error.message.slice(0, 160) : "unknown error",
+    }));
     return json({ error: { http_code: 500, message: "ChurchFlow could not send the authentication email. Please try again later." } }, 500);
   }
 });

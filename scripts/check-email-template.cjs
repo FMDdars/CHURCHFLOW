@@ -37,6 +37,8 @@ assert(delivery.includes("churchFlowEmailHtml(text, subject)"), "transactional e
 assert(!delivery.includes("RESEND_API_KEY") && !delivery.includes("api.resend.com"), "Resend must remain disabled; Gmail and Mailjet only");
 assert(admin.includes('const subject = "ChurchFlow account access update";') && admin.includes('"Update: " + input.actionLabel + "."') && !admin.includes("The account action is applied only after this notice is accepted."), "account notices must use a neutral, accurate subject and clear action wording");
 assert(auth.includes('from "../_shared/email-template.ts"'), "Supabase Auth emails must use the shared template");
+assert(auth.includes('from "../_shared/email-delivery.ts"'), "Supabase Auth emails must use the Gmail-first/Mailjet-backup dispatcher");
+assert(auth.includes("sendChurchFlowTransactionalEmail({") && auth.includes("provider: result.provider"), "Auth email delivery must use the shared provider dispatcher and report the accepted provider");
 assert(auth.includes("renderChurchFlowEmail({ heading, intro, contentHtml, preheader: intro })"), "Auth email actions must be wrapped in the shared template");
 for (const file of transactionalFunctions) {
   assert(read(file).includes('../_shared/email-delivery.ts'), file + " must route through shared transactional delivery");
