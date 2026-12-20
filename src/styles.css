@@ -1332,3 +1332,6 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
   .churchflow-ai-dock-panel #proAiTools .pro-ai-consent-toggle{justify-self:start}
   .churchflow-ai-dock-panel #proAiTools .pro-ai-generate{width:100%;min-width:0}
 }
+
+/* Brand login control: compact stack under the app logo. */
+.brand-stack{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:76px}.brand-logo-trigger{display:grid;place-items:center;padding:0;border:0;background:transparent;cursor:pointer;border-radius:8px}.brand-logo-trigger:focus-visible,.brand-login-button:focus-visible{outline:2px solid var(--accent,#7f9bff);outline-offset:3px}.brand-login-button{border:0;background:transparent;color:var(--text-muted,#9aa7bd);font:700 10px var(--font-family,Arial,sans-serif);padding:2px 7px;border-radius:5px;cursor:pointer}.brand-login-button:hover{color:var(--text-primary,#fff);background:var(--surface,#1a263b)}.brand-logo-trigger .brand-logo{height:32px;max-width:64px}
