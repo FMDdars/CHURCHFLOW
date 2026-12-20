@@ -45,7 +45,7 @@
     if (settingsDialog && !settingsDialog.open) settingsDialog.showModal();
     if (accountSection) accountSection.open = true;
     window.setTimeout(() => $('proAccountAccessPanel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 0);
-    if (email && !email.value) email.focus({ preventScroll: true });
+    if (signInForm && !signInForm.hidden && email && !email.value) email.focus({ preventScroll: true });
   };
   brandLoginButton?.addEventListener('click', openAccountPanel);
   brandLoginLogo?.addEventListener('click', openAccountPanel);
