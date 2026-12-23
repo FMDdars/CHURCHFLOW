@@ -167,3 +167,8 @@ assert.match(ui, /dockToggle\.hidden = true/, 'AI dock button must start hidden 
 assert.match(ui, /dockToggle\.hidden = !allowed/, 'AI dock button must only show for an active Pro subscriber');
 assert.match(ui, /studio\.hidden = !allowed/, 'AI workspace must be hidden without active Pro entitlement');
 assert.match(ui, /if \(open && !allowed\) return/, 'AI dock must fail closed without Pro access');
+
+assert.match(ui, /runtimeSelect\.value = 'cloud'/, 'ChurchFlow AI must default to its managed service without asking operators to install or choose a model');
+assert.match(ui, /const localRuntime = runtimeSelect\?\.value === 'local' && Boolean\(modelSelect\?\.value\)/, 'local inference may only be used when an installed local model is explicitly selected');
+assert.doesNotMatch(ui, /const localRuntime = true/, 'AI requests must not be forced into local mode on computers without an installed model');
+assert.match(ui, /Provider credentials and[\s\S]*remain server-side/, 'provider selection and credentials must remain behind the ChurchFlow service');
