@@ -176,7 +176,7 @@ assert.match(app, /refreshOpenDisplayButton\(\)/, 'the open display action must 
 assert.match(app, /function getLyricsStyle\(_item\)[\s\S]*?const style=data\.lyricsStyle/, 'all song lyrics must render from one global lyrics style');
 assert.match(app, /data\.lyricsStyle=readLyricsDisplayStyle\(\)/, 'lyrics style changes must save to the global preference');
 assert.match(app, /legacyLyricsStyle/, 'existing saved per-song typography must migrate into the global preference');
-assert.doesNotMatch(app, /editingLyricsStyle|readInlineLyricsStyle|updateInlineLyricsStyle|item\.lyricsStyle\s*=/, 'song editing must not retain separate per-song typography controls or saves');
+assert.doesNotMatch(app, /editingLyricsStyle|readInlineLyricsStyle|updateInlineLyricsStyle|item\.lyricsStyle\s*=(?!=)/, 'song editing must not retain separate per-song typography controls or saves');
 const lyricsSettingsStart = html.indexOf('<summary><h3>Lyrics display</h3>');
 const lyricsSettingsEnd = html.indexOf('</details>', lyricsSettingsStart);
 const songEditorStart = html.indexOf('id="inlineSongEditor"');
