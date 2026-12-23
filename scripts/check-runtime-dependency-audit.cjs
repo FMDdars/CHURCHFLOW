@@ -8,9 +8,10 @@ if (!lock.packages || typeof lock.packages !== 'object') {
   throw new Error('package-lock.json does not contain an npm v7+ package map.');
 }
 
-const result = spawnSync('npm', ['audit', '--json', '--audit-level=high'], {
+const result = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['audit', '--json', '--audit-level=high'], {
   encoding: 'utf8',
   windowsHide: true,
+  shell: process.platform === 'win32',
   maxBuffer: 16 * 1024 * 1024
 });
 if (result.error) throw result.error;
@@ -21,6 +22,12 @@ try {
 } catch (error) {
   const detail = String(result.stderr || result.stdout || error.message).slice(0, 4000);
   console.error('npm audit did not return valid JSON. Failing closed.\n' + detail);
+  process.exit(1);
+}
+
+if (report.error || (result.status !== 0 && !report.vulnerabilities)) {
+  console.error('npm audit failed before producing a usable dependency report. Failing closed.');
+  console.error(JSON.stringify(report.error || { status: result.status, stderr: result.stderr }));
   process.exit(1);
 }
 
