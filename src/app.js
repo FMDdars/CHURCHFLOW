@@ -1462,7 +1462,7 @@ function renderDisplayRoutingControls() {
   list.replaceChildren();
   if (!displayRoutingAllowed) return;
   displayWindows.forEach((display, index) => {
-    const displayNumber = display.__churchflowDisplayNumber || displayNumber;
+    const displayNumber = display.__churchflowDisplayNumber || (index + 1);
     const row = document.createElement('div'); row.className = 'display-routing-row';
     const heading = document.createElement('strong'); heading.textContent = display.__churchflowOutputRole === 'confidence' ? 'Confidence monitor' : 'Display ' + displayNumber;
     row.append(heading);
