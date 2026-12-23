@@ -237,6 +237,19 @@
     }
     update();
   });
+  window.addEventListener('churchflow:pro-status-updated', (event) => {
+    if (event.detail?.hasProAccess !== true) {
+      allowed = false;
+      dockToggle.hidden = true;
+      studio.hidden = true;
+      modelManager.hidden = true;
+      setDockOpen(false);
+      status('ChurchFlow AI is locked because this account no longer has an active Pro entitlement on this computer.', true);
+      update();
+      return;
+    }
+    refresh();
+  });
   contextInput.addEventListener('input', update);
   contextInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey) {
