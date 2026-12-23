@@ -168,7 +168,9 @@ assert.match(ui, /dockToggle\.hidden = !allowed/, 'AI dock button must only show
 assert.match(ui, /studio\.hidden = !allowed/, 'AI workspace must be hidden without active Pro entitlement');
 assert.match(ui, /if \(open && !allowed\) return/, 'AI dock must fail closed without Pro access');
 
-assert.match(ui, /runtimeSelect\.value = 'cloud'/, 'ChurchFlow AI must default to its managed service without asking operators to install or choose a model');
-assert.match(ui, /const localRuntime = runtimeSelect\?\.value === 'local' && Boolean\(modelSelect\?\.value\)/, 'local inference may only be used when an installed local model is explicitly selected');
-assert.doesNotMatch(ui, /const localRuntime = true/, 'AI requests must not be forced into local mode on computers without an installed model');
-assert.match(ui, /Provider credentials and[\s\S]*remain server-side/, 'provider selection and credentials must remain behind the ChurchFlow service');
+assert.match(ui, /const DEFAULT_LOCAL_MODEL_ID = 'qwen3:4b'/, 'the assistant must expose one recommended local model');
+assert.match(ui, /const localRuntime = true/, 'ChurchFlow app assistance must always use the local engine');
+assert.match(ui, /Install ChurchFlow AI/, 'the assistant must offer one recommended model setup action instead of a selector');
+assert.match(ui, /localAiReady/, 'the assistant must not submit a request until the local model is ready');
+assert.doesNotMatch(ui, /runtimeSelect|modelSelect|modelChoice/, 'operators must not be asked to choose a runtime or model');
+assert.match(localRuntime, /status\.models\.find\(\(item\) => item\.name === 'qwen3:4b'\)/, 'the preferred installed model must be auto-selected');
