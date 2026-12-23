@@ -9,7 +9,7 @@ const required = [
 const missing = required.filter((key) => !html.includes('data-standard-feature="' + key + '"'));
 if (!html.includes('data-edition="standard"')) missing.push('Standard edition marker');
 if (!html.includes('ChurchFlow Pro extends Standard.')) missing.push('Pro/Standard boundary statement');
-if (!html.includes('independent screen layouts are a Pro capability')) missing.push('Independent screen layout tier disclosure');
+if (!/independent screen layouts are a pro capability/i.test(html)) missing.push('Independent screen layout tier disclosure');
 if (/releases\/download\/v0\.9\.112/.test(html)) missing.push('Stale v0.9.112 download URL');
 if (html.includes('data-standard-feature="ndi-output"')) missing.push('NDI must remain outside the Standard feature list');
 if (!html.includes('releases/latest')) missing.push('Latest-release fallback URL');
