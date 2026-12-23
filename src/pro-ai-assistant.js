@@ -261,9 +261,18 @@
     }
   });
   dataConsent?.addEventListener('change', update);
-  if (runtimeSelect) { runtimeSelect.value = 'local'; runtimeSelect.disabled = true; }
-  if (modelSelect) modelSelect.closest('label')?.removeAttribute('hidden');
-  if (refreshModelsButton) refreshModelsButton.hidden = false;
+  // Use ChurchFlow's centrally managed AI service by default. Operators must
+  // never have to install Ollama, pick a model, or configure a provider to use AI.
+  // A local model is an optional advanced/offline runtime only when explicitly
+  // enabled by a future supported setting and a model is already installed.
+  if (runtimeSelect) { runtimeSelect.value = 'cloud'; runtimeSelect.disabled = true; }
+  if (runtimeSelect) runtimeSelect.closest('label')?.setAttribute('hidden', '');
+  if (modelSelect) {
+    modelSelect.closest('label')?.setAttribute('hidden', '');
+    modelSelect.disabled = true;
+  }
+  if (refreshModelsButton) refreshModelsButton.hidden = true;
+  modelManager.hidden = true;
 
   function renderAttachments() {
     if (!attachmentList) return;
@@ -627,7 +636,9 @@
     const prompt = contextInput.value.trim(), operator = true, slideDesigner = false, actionMode = true;
     if (!allowed || prompt.split(/\s+/).filter(Boolean).length < 2 || busy) return;
     if (actionMode && !window.churchflowAiOperator?.getContext) { status('The app action bridge is unavailable. Update ChurchFlow and try again.', true); return; }
-    const localRuntime = true; // ChurchFlow-owned local inference; never route app prompts to external model providers.
+    // Default to the ChurchFlow-managed AI endpoint. Provider credentials and
+    // fallback routing remain server-side; the operator never chooses a provider.
+    const localRuntime = runtimeSelect?.value === 'local' && Boolean(modelSelect?.value);
     if (!dataConsent?.checked && !voiceSessionConsent) { voiceChatAutoRun = false; status('Allow AI data processing before sending a request.', true); return; }
     pendingPrompt = prompt;
     contextInput.value = '';
