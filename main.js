@@ -2369,16 +2369,8 @@ async function startControllerServer() {
         const title = String(body.title || '').trim().slice(0, 120);
         const lyrics = String(body.body || '');
         if (!id || !title || lyrics.length > 100000 || !controllerState.items?.some((item) => item.id === id && item.type === 'song')) return controllerJson(response, 400, { error: 'Choose a song and enter a valid title and lyrics.' });
-        const style = body.lyricsStyle && typeof body.lyricsStyle === 'object' ? body.lyricsStyle : {};
-        const fontFamily = ['Arial','Inter','Georgia','Verdana','Tahoma','Trebuchet MS'].includes(style.fontFamily) ? style.fontFamily : 'Arial';
-        const fontSize = Math.max(28, Math.min(100, Number(style.fontSize) || 62));
-        const fontColor = /^#[0-9a-f]{6}$/i.test(String(style.fontColor || '')) ? String(style.fontColor) : '#ffffff';
-        const textAlign = ['left','center','right'].includes(style.textAlign) ? style.textAlign : 'center';
-        const verticalPosition = Math.max(10, Math.min(90, Number(style.verticalPosition) || 50));
-        const horizontalPosition = Math.max(10, Math.min(90, Number(style.horizontalPosition) || 50));
-        const lyricsStyle = { fontFamily, fontSize, fontColor, textAlign, verticalPosition, horizontalPosition, bold: Boolean(style.bold), italic: Boolean(style.italic) };
         if (!mainWindow || mainWindow.isDestroyed()) return controllerJson(response, 503, { error: 'ChurchFlow is not ready.' });
-        mainWindow.webContents.send('churchflow:controller-command', { type: 'song-save', id, title, body: lyrics, lyricsStyle });
+        mainWindow.webContents.send('churchflow:controller-command', { type: 'song-save', id, title, body: lyrics });
         return controllerJson(response, 202, { accepted: true });
       }
       if (request.method === 'POST' && pathname === '/api/online/search') {
