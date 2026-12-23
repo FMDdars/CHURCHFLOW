@@ -24,9 +24,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Reject high or critical dependency advisories
-        run: npm audit --audit-level=high
-
       - name: Build Electron-compatible NDI native addon
         run: node_modules/.bin/node-gyp.cmd rebuild --directory native/ndi --arch=x64 --target=45.2.3 --dist-url=https://electronjs.org/headers
 
@@ -79,3 +76,8 @@ jobs:
             dist/*Portable*.exe
           if-no-files-found: error
           retention-days: 14
+
+      # Keep the dependency audit as a blocking release gate, but run it after
+      # Windows build/smoke evidence has been collected so it cannot mask failures.
+      - name: Reject high or critical dependency advisories
+        run: npm audit --audit-level=high
