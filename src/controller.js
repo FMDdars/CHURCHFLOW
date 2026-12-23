@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s);
-let token='',poll=null,libraryPoll=null,libraryItems=[],serviceIds=[],selectedSlides=[],selectedSongId=null,selectedSongBody='',selectedSongStyle={},onlineResults=[],onlinePreview=null,editorSongId=null,currentRole='',currentName='';
+let token='',poll=null,libraryPoll=null,libraryItems=[],serviceIds=[],selectedSlides=[],selectedSongId=null,selectedSongBody='',onlineResults=[],onlinePreview=null,editorSongId=null,currentRole='',currentName='';
 function setConnected(yes,role='',name=''){$('#pairPanel').hidden=yes;$('#controls').hidden=!yes;$('#connection').textContent=yes?'Connected':'Not connected';$('#connection').classList.toggle('online',yes);document.body.dataset.role=yes?role:'';const badge=$('#sessionRole');badge.hidden=!yes;badge.textContent=yes?(role==='admin'?'Administrator':role==='pastor'?'Pastor mode':role==='viewer'?'Monitor only':'Operator'):'';}
 async function api(path,options={}){const response=await fetch(path,{...options,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,...options.headers}});const data=await response.json();if(!response.ok)throw new Error(data.error||'Connection failed');return data;}
 async function refresh(){
@@ -19,7 +19,7 @@ async function refreshLibrary(){
  try{
   const data=await api('/api/library');
   libraryItems=data.items||[];serviceIds=data.service||[];selectedSlides=data.selectedSlides||[];
-  selectedSongId=data.selectedId||null;selectedSongBody=data.selectedSongBody||'';selectedSongStyle=data.selectedSongStyle||{};
+  selectedSongId=data.selectedId||null;selectedSongBody=data.selectedSongBody||'';
   renderLibrary();renderService();renderSelectedSlides();syncSongEditor();
  }catch(e){$('#pairError').textContent=e.message;}
 }
@@ -84,11 +84,6 @@ function syncSongEditor(){
  $('#remoteBold').checked=Boolean(st.bold);$('#remoteItalic').checked=Boolean(st.italic);updateStyleLabels();
  $('#remoteSongStatus').textContent='';
 }
-function updateStyleLabels(){
- $('#remoteFontSizeValue').textContent=$('#remoteFontSize').value+' px';
- $('#remoteVerticalValue').textContent=$('#remoteVerticalPosition').value+'%';
- $('#remoteHorizontalValue').textContent=$('#remoteHorizontalPosition').value+'%';
-}
 async function reorder(from,to){
  if(to<0||to>=serviceIds.length)return;
  const next=serviceIds.slice(),[id]=next.splice(from,1);next.splice(to,0,id);
@@ -150,12 +145,10 @@ $('#remoteOnlineAdd').addEventListener('click',async()=>{
  try{await api('/api/online/add',{method:'POST',body:'{}'});$('#remoteOnlineStatus').textContent='Song added to the service order.';await refreshLibrary();}
  catch(e){$('#remoteOnlineStatus').textContent=e.message;}
 });
-['remoteFontSize','remoteVerticalPosition','remoteHorizontalPosition'].forEach(id=>$('#'+id).addEventListener('input',updateStyleLabels));
 $('#remoteSaveSong').addEventListener('click',async()=>{
- const style={fontFamily:$('#remoteFontFamily').value,fontSize:Number($('#remoteFontSize').value),fontColor:$('#remoteFontColor').value,textAlign:$('#remoteTextAlign').value,verticalPosition:Number($('#remoteVerticalPosition').value),horizontalPosition:Number($('#remoteHorizontalPosition').value),bold:$('#remoteBold').checked,italic:$('#remoteItalic').checked};
  if(!selectedSongId){$('#remoteSongStatus').textContent='Select a song first.';return;}
  const button=$('#remoteSaveSong');button.disabled=true;
- try{await api('/api/song/save',{method:'POST',body:JSON.stringify({id:selectedSongId,title:$('#remoteSongTitle').value,body:$('#remoteSongBody').value,lyricsStyle:style})});$('#remoteSongStatus').textContent='Saved. The desktop library and any live copy of this song have been updated.';editorSongId=null;await refreshLibrary();}
+ try{await api('/api/song/save',{method:'POST',body:JSON.stringify({id:selectedSongId,title:$('#remoteSongTitle').value,body:$('#remoteSongBody').value})});$('#remoteSongStatus').textContent='Song saved to the ChurchFlow library.';editorSongId=null;await refreshLibrary();}
  catch(e){$('#remoteSongStatus').textContent=e.message;}finally{button.disabled=false;}
 });
 $('#disconnect').onclick=()=>{clearInterval(poll);clearInterval(libraryPoll);poll=null;libraryPoll=null;token='';currentRole='';currentName='';$('#pairCode').value='';setConnected(false);};
