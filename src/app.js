@@ -1478,14 +1478,14 @@ function renderDisplayRoutingControls() {
       syncDisplayWindow(display).catch((error) => console.warn('Display route update failed:', error));
       renderDisplayRoutingControls();
     });
-    const modeSelect = document.createElement('select'); modeSelect.setAttribute('aria-label', 'Layout for display ' + (index + 1));
+    const modeSelect = document.createElement('select'); modeSelect.setAttribute('aria-label', 'Layout for display ' + (display.__churchflowDisplayNumber || index + 1));
     [['inherit','Follow main layout'],['full','Full-screen'],['lower-third','Transparent lower thirds']].forEach(([value,label]) => { const option = document.createElement('option'); option.value = value; option.textContent = label; modeSelect.append(option); });
     modeSelect.value = display.__churchflowOutputMode || 'inherit';
     modeSelect.addEventListener('change', () => {
       display.__churchflowOutputMode = modeSelect.value === 'inherit' ? null : modeSelect.value;
       syncDisplayWindow(display).catch((error) => console.warn('Display layout update failed:', error));
     });
-    const transitionSelect = document.createElement('select'); transitionSelect.setAttribute('aria-label', 'Slide transition for display ' + (index + 1));
+    const transitionSelect = document.createElement('select'); transitionSelect.setAttribute('aria-label', 'Slide transition for display ' + (display.__churchflowDisplayNumber || index + 1));
     [['inherit','Use global transition'],['none','No transition'],['fade','Fade'],['slide-left','Slide left'],['slide-right','Slide right'],['zoom','Zoom']].forEach(([value,label]) => { const option = document.createElement('option'); option.value = value; option.textContent = label; transitionSelect.append(option); });
     transitionSelect.value = display.__churchflowTransition || 'inherit';
     transitionSelect.addEventListener('change', () => { display.__churchflowTransition = transitionSelect.value === 'inherit' ? null : transitionSelect.value; syncDisplayWindow(display).catch((error) => console.warn('Display transition update failed:', error)); });
