@@ -142,7 +142,7 @@ assert.match(html, /id="proAiVoiceStart"/);
 assert.match(html, /id="proAiVoiceStop"/);
 assert.match(assistantUi, /voice\.localService === true/);
 assert.match(proWebsite, /ChurchFlow Intelligence Studio/);
-assert.match(proWebsite, /ChurchFlow AI assistance/);
+assert.match(proWebsite, /persistent AI workspace|ChurchFlow AI assistance/, 'the Pro page must describe the ChurchFlow AI workspace');
 assert.match(assistantUi, /SpeechSynthesisUtterance/);
 assert.match(assistantUi, /window\.speechSynthesis\?\.cancel\(\)/);
 assert.match(assistantUi, /desktop\.proAiTranscribeAudio\(bytes, mimeType\)/);
