@@ -400,7 +400,6 @@
     voiceStream?.getTracks().forEach((track) => track.stop());
     voiceStream = null;
     voiceRecorder = null;
-    if (runtimeSelect) runtimeSelect.disabled = false;
     updateVoiceControls();
   }
   async function startVoiceRequest() {
@@ -513,7 +512,6 @@
           scheduleVoiceResume(1400);
         }
       }, { once: true });
-      if (runtimeSelect) runtimeSelect.disabled = true;
       recorder.start(500);
       updateVoiceControls();
       if (voiceStatus) voiceStatus.textContent = 'Listening automatically. Pause naturally when you finish; ChurchFlow will respond aloud.';
@@ -623,7 +621,7 @@
       const fullPrompt = prompt + documentContext;
       const context = actionMode ? JSON.stringify({ request: fullPrompt, mode: operator ? 'operator' : 'slide-designer', app: window.churchflowAiOperator.getContext() }) : fullPrompt;
       if (context.length > 12000) throw new Error('This request is too large to send safely in one operation. Split it into smaller tasks or reduce attached context.');
-      const response = await desktop.proAiRun({ action: actionSelect.value, context, runtime: localRuntime ? 'local' : 'cloud', model: localRuntime ? modelSelect?.value : undefined });
+      const response = await desktop.proAiRun({ action: actionSelect.value, context, runtime: localRuntime ? 'local' : 'cloud' });
       if (actionMode) {
         const plan = response.plan;
         if (!plan || !Array.isArray(plan.actions) || plan.actions.length > 8) throw new Error('ChurchFlow AI returned an invalid action proposal. No app changes were made.');
