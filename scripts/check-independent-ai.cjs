@@ -139,7 +139,7 @@ assert.match(html, /id="proAiVoiceStop"/);
 assert.match(assistantUi, /voice\.localService === true/);
 assert.match(proWebsite, /ChurchFlow Intelligence Studio/);
 assert.match(proWebsite, /One workspace for ChurchFlow AI assistance/);
-const aiFeatureParagraph = (proWebsite.match(/<article class="pro-category-card" id="intelligence">[\\s\\S]*?<p>(.*?)<\\/p>/) || [,''])[1].replace(/<[^>]+>/g, '');
+const aiFeatureParagraph = (proWebsite.match(/<article class="pro-category-card" id="intelligence">[\s\S]*?<p>(.*?)<\/p>/) || [,''])[1].replace(/<[^>]+>/g, '');
 assert.ok(aiFeatureParagraph.length > 0 && aiFeatureParagraph.length <= 110, 'Pro AI feature description must remain concise');
 assert.match(assistantUi, /SpeechSynthesisUtterance/);
 assert.match(assistantUi, /window\.speechSynthesis\?\.cancel\(\)/);
