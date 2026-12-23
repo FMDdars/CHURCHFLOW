@@ -167,3 +167,20 @@ assert.match(ui, /dockToggle\.hidden = true/, 'AI dock button must start hidden 
 assert.match(ui, /dockToggle\.hidden = !allowed/, 'AI dock button must only show for an active Pro subscriber');
 assert.match(ui, /studio\.hidden = !allowed/, 'AI workspace must be hidden without active Pro entitlement');
 assert.match(ui, /if \(open && !allowed\) return/, 'AI dock must fail closed without Pro access');
+
+
+assert.match(app, /let nextDisplayNumber = 1/, 'display windows must have a sequential numbering counter');
+assert.match(app, /display\.__churchflowDisplayNumber = nextDisplayNumber\+\+/, 'each successfully opened display must receive its own sequential number');
+assert.match(app, /const label = nextDisplayNumber <= 1 \? 'Open display' : 'Open display ' \+ nextDisplayNumber/, 'the open display action must advance to Open display 2, 3 and onward');
+assert.match(app, /refreshOpenDisplayButton\(\)/, 'the open display action must update after a window opens');
+assert.match(app, /function getLyricsStyle\(_item\)[\s\S]*?const style=data\.lyricsStyle/, 'all song lyrics must render from one global lyrics style');
+assert.match(app, /data\.lyricsStyle=readLyricsDisplayStyle\(\)/, 'lyrics style changes must save to the global preference');
+assert.match(app, /legacyLyricsStyle/, 'existing saved per-song typography must migrate into the global preference');
+assert.doesNotMatch(app, /editingLyricsStyle|readInlineLyricsStyle|updateInlineLyricsStyle|item\.lyricsStyle\s*=/, 'song editing must not retain separate per-song typography controls or saves');
+const lyricsSettingsStart = html.indexOf('<summary><h3>Lyrics display</h3>');
+const lyricsSettingsEnd = html.indexOf('</details>', lyricsSettingsStart);
+const songEditorStart = html.indexOf('id="inlineSongEditor"');
+const songEditorEnd = html.indexOf('</section>', songEditorStart);
+const lyricsFontControl = html.indexOf('id="lyricsFontFamily"');
+assert.ok(lyricsSettingsStart >= 0 && lyricsFontControl > lyricsSettingsStart && lyricsFontControl < lyricsSettingsEnd, 'lyrics font controls must be under Settings → Lyrics display');
+assert.ok(!(lyricsFontControl > songEditorStart && lyricsFontControl < songEditorEnd), 'lyrics font controls must not remain in Edit selected song');
