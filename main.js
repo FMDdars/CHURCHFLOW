@@ -637,6 +637,7 @@ async function checkProFeatureAccess(featureKey) {
   const key = String(featureKey || '');
   if (!PRO_FEATURE_KEYS.has(key)) return { allowed: false, reason: 'unknown-feature' };
   if (!proConfigured()) return { allowed: false, reason: 'not-configured' };
+  if (!readProSession()?.access_token) return { allowed: false, reason: 'signed-out', message: 'Sign in to your ChurchFlow Pro account first.' };
   try {
     const device = await proFunction('validate-device', { deviceId: getProDeviceId() });
     if (device.active !== true) return { allowed: false, reason: 'device-not-activated', message: device.error || 'This computer is not activated for ChurchFlow Pro. Sign in to the Pro account, then activate this computer in Account settings.' };
