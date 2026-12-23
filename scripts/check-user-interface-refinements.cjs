@@ -1,0 +1,72 @@
+'use strict';
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const read = (path) => fs.readFileSync(path, 'utf8');
+
+const html = read('index.html');
+const app = read('src/app.js');
+const controllerHtml = read('src/controller.html');
+const controllerJs = read('src/controller.js');
+const main = read('main.js');
+const standard = read('website/index.html');
+const pro = read('website/pro.html');
+
+// Display launch buttons must announce the next sequential window number.
+assert.match(app, /let nextDisplayNumber = 1/);
+assert.match(app, /const label = nextDisplayNumber === 1 \? 'Open display' : 'Open display ' \+ nextDisplayNumber/);
+assert.match(app, /const displayNumber = nextDisplayNumber/);
+assert.match(app, /nextDisplayNumber = displayNumber \+ 1/);
+assert.match(app, /display\.__churchflowDisplayNumber = displayNumber/);
+assert.match(app, /display\.addEventListener\('pagehide'/);
+assert.match(app, /display\.\_\_churchflowDisplayNumber \|\| index \+ 1/);
+assert.match(app, /primaryButton\.textContent = label/);
+assert.match(app, /settingsButton\.textContent = label/);
+
+// Global lyric styling lives in Settings > Lyrics display, never in Edit Selected Song.
+const editor = html.match(/<section id="inlineSongEditor"[\s\S]*?<\/section>/)?.[0] || '';
+const lyricsSettings = html.match(/<summary><h3>Lyrics display<\/h3>[\s\S]*?<\/details>/)?.[0] || '';
+assert.ok(editor && lyricsSettings, 'Song editor and Lyrics display settings must both exist.');
+const styleIds = ['lyricsFontFamily', 'lyricsFontSize', 'lyricsFontColor', 'lyricsTextAlign', 'lyricsVerticalPosition', 'lyricsHorizontalPosition', 'lyricsBold', 'lyricsItalic'];
+for (const id of styleIds) {
+  assert.ok(lyricsSettings.includes('id="' + id + '"'), id + ' must be in Lyrics display settings.');
+  assert.ok(!editor.includes('id="' + id + '"'), id + ' must not appear in Edit Selected Song.');
+}
+assert.match(lyricsSettings, /Default style for all lyrics/);
+assert.match(lyricsSettings, /applies to every song, including songs already in your library/i);
+assert.match(app, /lyricsStyle: \{ fontFamily: 'Arial', fontSize: 62/);
+assert.match(app, /stored\.items\.find\(\(item\) => item\?\.type === 'song' && item\.lyricsStyle/);
+assert.match(app, /function getLyricsStyle\(\)\s*\{\s*const style=data\.lyricsStyle/);
+assert.doesNotMatch(app, /function getLyricsStyle\(item\)/);
+assert.match(app, /getLyricsStyle\(item\)/, 'All song rendering must use the single shared lyrics style.');
+assert.match(app, /function applyLyricsDisplayStyleSettings\(persist\)/);
+assert.match(app, /data\.lyricsStyle = readLyricsDisplayStyleSettings\(\)/);
+assert.match(app, /sendDisplays\(\)\.catch\(\(error\) => console\.warn\('Could not update audience lyrics styling:'/);
+assert.doesNotMatch(app, /editingLyricsStyle|readInlineLyricsStyle|updateInlineLyricsStyle/);
+
+// The LAN Web Controller edits song text only; it points to the shared desktop style.
+assert.match(controllerHtml, /Lyrics appearance is managed on the ChurchFlow computer under Settings/);
+for (const legacyId of ['remoteFontFamily', 'remoteFontSize', 'remoteFontColor', 'remoteTextAlign', 'remoteVerticalPosition', 'remoteHorizontalPosition', 'remoteBold', 'remoteItalic']) {
+  assert.ok(!controllerHtml.includes('id="' + legacyId + '"'), legacyId + ' must not remain as a per-song setting.');
+  assert.ok(!controllerJs.includes(legacyId), legacyId + ' must not be read by the Web Controller.');
+}
+assert.doesNotMatch(controllerJs, /selectedSongStyle|updateStyleLabels/);
+assert.match(controllerJs, /JSON\.stringify\(\{id:selectedSongId,title:\$\('#remoteSongTitle'\)\.value,body:\$\('#remoteSongBody'\)\.value\}\)/);
+assert.match(main, /type: 'song-save', id, title, body: lyrics \}/);
+assert.doesNotMatch(main, /lyricsStyle: payload\.lyricsStyle/);
+
+// Keep marketing descriptions compact enough to scan quickly.
+const standardCards = [...standard.matchAll(/data-standard-feature="[^"]+"[\s\S]*?<p>([\s\S]*?)<\/p>/g)];
+assert.equal(standardCards.length, 13, 'All Standard feature cards must remain present.');
+for (const match of standardCards) {
+  const description = match[1].replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').trim();
+  assert.ok(description.length <= 125, 'Standard feature description is too long: ' + description);
+}
+const proCards = [...pro.matchAll(/<article class="pro-category-card"[\s\S]*?<p>([\s\S]*?)<\/p>([\s\S]*?)<\/article>/g)];
+assert.equal(proCards.length, 6, 'All six Pro feature categories must remain present.');
+for (const match of proCards) {
+  const description = match[1].replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').trim();
+  assert.ok(description.length <= 150, 'Pro feature description is too long: ' + description);
+  assert.ok(!/<ul|capability-note/.test(match[2]), 'Pro feature cards should not contain long secondary detail lists.');
+}
+assert.doesNotMatch(pro, /Ollama must be installed separately|explicit model selection and download controls/i);
+console.log('Display numbering, global lyrics styling and concise website feature checks passed.');
