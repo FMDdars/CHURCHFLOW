@@ -230,7 +230,11 @@ async function runLocalAssistant({ action, context, model }) {
   if (model && !safeModelName(model)) throw new Error('The selected local model name is invalid.');
   const status = await getLocalAiStatus();
   if (!status.available) throw new Error(status.message);
-  const selected = model ? status.models.find((item) => item.name === model) : status.models[0];
+  const selected = model
+    ? status.models.find((item) => item.name === model)
+    : status.models.find((item) => item.name === 'qwen3:4b')
+      || status.models.find((item) => item.name === 'qwen3:0.6b')
+      || status.models[0];
   if (!selected) throw new Error(model ? 'The selected model is not installed in the local runtime.' : 'No local AI model is installed. Download a compatible model in Ollama first.');
   const data = await requestLocal('/api/chat', {
     model: selected.name,
