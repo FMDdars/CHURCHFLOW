@@ -2059,7 +2059,6 @@ $('#saveInlineSongEdit').onclick = async () => {
   $('#inlineSongEditor').hidden = true;
   $('#inlineSongEditor').classList.remove('is-open');
   editingId = null;
-  editingLyricsStyle = null;
   render();
 };
 window.addEventListener('churchflow:add-scripture-to-service', (event) => {
