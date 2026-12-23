@@ -2147,7 +2147,7 @@ async function executeCloudRemoteCommand(command) {
     case 'online-add':
       event = { type: 'online-add' }; break;
     case 'song-save':
-      event = { type: 'song-save', id: String(payload.id || '').slice(0, 100), title: String(payload.title || '').slice(0, 120), body: String(payload.body || '').slice(0, 100000), lyricsStyle: payload.lyricsStyle && typeof payload.lyricsStyle === 'object' ? payload.lyricsStyle : {} }; break;
+      event = { type: 'song-save', id: String(payload.id || '').slice(0, 100), title: String(payload.title || '').slice(0, 120), body: String(payload.body || '').slice(0, 100000) }; break;
   }
   mainWindow.webContents.send('churchflow:controller-command', event);
   return { accepted: true };
