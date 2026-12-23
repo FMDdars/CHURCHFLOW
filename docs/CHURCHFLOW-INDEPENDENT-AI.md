@@ -1,12 +1,14 @@
-# ChurchFlow AI Architecture
+# ChurchFlow Independent AI Architecture
 
 ## Product decision
 
-The normal ChurchFlow Pro AI experience uses ChurchFlow's centrally managed AI service. The operator sees one assistant: ChurchFlow AI. They are not asked to install an AI runtime, choose a model or provider, or enter an API key.
+The desktop ChurchFlow AI assistant uses the ChurchFlow-owned local inference runtime. App-assistance prompts and attached document text are processed on the user's computer and are not routed to external model providers.
 
-Provider credentials, model choice and automatic fallback are configured and executed server-side. They are never sent to the desktop renderer. The desktop sends a request to the authenticated ChurchFlow AI endpoint after the operator grants the in-app processing permission.
+The operator sees one assistant: ChurchFlow AI. They do not choose an AI provider, enter provider credentials, or select among different models. ChurchFlow automatically chooses an installed local model in this order: Qwen3 4B, Qwen3 0.6B, then the first other supported installed model.
 
-The local Ollama integration remains an internal desktop runtime component, but it is not the default operator experience and is not exposed as a provider/model chooser in the normal AI workspace. A new or clean Windows installation must not need Ollama or local model weights before it can use ChurchFlow AI.
+If the local runtime is available but no compatible model is installed, the AI workspace offers one recommended ChurchFlow AI model download. The operator sees the approximate download size and licence and must confirm before the download starts. If the local runtime itself is not installed, the app explains the one-time setup requirement.
+
+Voice microphone transcription and live sermon captions remain separate consent-based online transcription workflows; they are not evidence of cloud model routing for app-assistance prompts and are not fully offline.
 
 ## Existing foundations
 
@@ -17,66 +19,68 @@ The local Ollama integration remains an internal desktop runtime component, but 
 - Existing confirmation safeguards for consequential audience-output actions.
 - Rollback/undo support for supported reversible library changes.
 
-The managed service must reuse these foundations rather than creating a second unrestricted app-control system.
+The local runtime must reuse these foundations rather than creating a second unrestricted app-control system.
 
-## Request and runtime contract
+## Runtime contract
 
-1. The desktop starts in ChurchFlow-managed AI mode automatically.
-2. The operator grants permission for each normal AI request. Voice-call microphone consent is a separate, session-scoped permission.
-3. The desktop sends the request and any operator-selected document text to the ChurchFlow AI Edge Function over the authenticated service path.
-4. The server verifies the signed-in user, active Pro entitlement and activated device before processing.
-5. The server selects configured providers/models and performs any supported fallback without asking the operator to choose.
-6. The returned structured plan is validated against the typed action allowlist. Consequential live-output actions retain explicit confirmation in the desktop app.
+The desktop local adapter uses the Ollama HTTP API at the fixed loopback address 127.0.0.1:11434. The renderer cannot choose a host, port, URL, shell command or arbitrary executable. The main process performs all local inference requests.
 
-If the managed service is unavailable or no server-side provider is configured, ChurchFlow must show a clear service-unavailable message and a safe retry path. It must not redirect the operator to provider setup, request API keys, or claim that a model must be installed.
+Initial model policy:
+- Prefer an installed `qwen3:4b` model.
+- If it is unavailable, use an installed `qwen3:0.6b` model.
+- If neither recommended model is installed, use the first model returned by the local runtime.
+- Do not ask the operator to select a model or provider.
 
-## Provider configuration and privacy
+If no compatible model is installed and the local runtime is ready, the UI may offer the fixed recommended Qwen3 4B model for one-time installation. The app must show the approximate download size and licence and require explicit confirmation before downloading. The app never silently downloads model weights.
 
-- Provider credentials are stored only as authorised server-side secrets.
-- The renderer, app settings, local storage and desktop package must never contain provider API keys.
-- Provider/model selection and fallback are server-side implementation details, not customer settings.
-- Normal AI requests are sent only after the existing processing permission is enabled.
-- Attached PDF, TXT, Markdown, CSV and JSON text is extracted locally; extracted text is included with an AI request only after the operator grants processing permission. The original file is not uploaded as a file by the attachment reader.
-- Microphone audio is sent only after explicit voice consent and while the voice session is active. Voice transcription is an online workflow, not fully offline speech recognition.
-- Do not submit confidential pastoral, personal or sensitive information unless the church has approved that use.
+The local runtime and model weights are not bundled with the Windows installer. If the local runtime is missing, the app must give a clear one-time setup message. No external AI provider is used as an automatic fallback.
 
-## Pro entitlement and offline behaviour
+## Security and licensing
 
-- AI access requires a verified active Pro entitlement and activated device.
-- Hiding an AI entry point in the renderer is not an entitlement boundary; the main process and Edge Function must independently reject unauthorised requests.
-- Standard local presentation remains usable offline and does not require an AI provider, model, account sign-in or network connection.
-- Pro AI is an online service and cannot be represented as available offline.
+- All local inference traffic is loopback-only.
+- No arbitrary URL or host input is accepted.
+- No renderer access to Node, shell, filesystem or raw IPC is introduced.
+- Model output is untrusted and must pass the same typed action validation before app execution.
+- Existing Pro feature checks remain in force. Local model inference being offline does not itself grant an offline Pro licence. A separate signed, time-limited offline entitlement design is required before the product can claim full Pro operation while disconnected.
+- Local-only prompts and context must never be silently forwarded to cloud inference.
+- Local model files must be validated and selected from installed runtime metadata.
+- No provider API key or service-role credential is embedded in the desktop installer.
 
-## Internal local runtime
+## Server-side AI boundaries
 
-The repository retains a loopback-only Ollama adapter for internal development and controlled local-runtime use. It accepts no arbitrary host, port, URL, shell command or executable path. It must not be selected automatically on a new machine, and its presence must not block the managed AI experience.
+The Supabase Pro AI function retains authenticated account and activated-device checks for its separate server-side workflows, including voice transcription. It must not be used as a cloud fallback for the local desktop app-assistance request. Email generation and email delivery are separate product workflows and do not define the desktop assistant's runtime.
 
-Local model files are not bundled into the application installer. There is no requirement for an operator to install or choose a local model to use the standard ChurchFlow AI workspace.
+## Model policy
 
-## Safety and action boundaries
+The recommended models are evaluated for commercial-use licence, supported languages, structured JSON reliability, context length, tool-following performance, CPU/GPU/RAM requirements, quantised variants, inference speed on representative Windows hardware, security, provenance and reproducible model hashes.
 
-- No renderer access to Node, shell, filesystem or unrestricted IPC is introduced.
-- Model output is untrusted and must pass typed action validation before app execution.
-- The server and desktop both enforce action allowlists and app permissions.
-- Passwords, payment data, authentication secrets and arbitrary system commands remain inaccessible to the AI.
-- Go Live, Black Screen, Clear Interface, OBS stream and other consequential live-output operations must retain their explicit confirmation safeguards.
-- Permanent or destructive account, security and licence administration actions are not exposed to the desktop operator assistant.
+The Qwen3 starter models referenced by the current local setup are candidates, not a claim that either is production-optimal on every PC. The Qwen project publishes them under Apache-2.0; ChurchFlow must retain the model licence link in the setup UI.
+
+## Delivery stages
+
+1. Local runtime adapter and IPC boundary.
+2. One-assistant AI workspace with automatic local model selection.
+3. One-time recommended model setup with explicit download confirmation.
+4. Offline Pro entitlement with signed, bounded grace and revocation policy.
+5. Shared prompt/task contracts and knowledge retrieval.
+6. Local model quality, security and Windows acceptance testing.
 
 ## Acceptance gates
 
-- Clean Windows profile with no Ollama and no local model: ChurchFlow AI workspace opens without any model/provider chooser.
-- A normal AI request uses the ChurchFlow-managed endpoint after the operator grants permission.
-- A successful request returns a validated assistant response or a validated action proposal.
-- An unavailable service or missing server-side configuration produces a clear error that does not ask the operator to configure a provider.
-- An unsigned-in user or inactive Pro/device receives a server-side denial.
-- A local model being absent does not disable or interrupt the managed AI service.
-- Offline Standard presentation remains available without AI configuration.
-- No provider API key or service-role credential appears in the renderer, desktop package or app logs.
+- Clean Windows profile with the local runtime already installed but no model: the AI workspace offers one recommended model download, not a model chooser.
+- A compatible installed model: ChurchFlow selects it automatically and the operator can send an AI request without making a model/provider choice.
+- No local runtime: the app displays the exact one-time setup requirement and does not ask the operator to choose an AI provider.
+- Local mode: all app-assistance prompts and document context remain on the device.
+- Missing or unsupported model: no cloud fallback; show a clear local-runtime error.
+- Structured actions: malformed or disallowed model output is rejected before app changes.
+- Existing presentations remain unchanged unless a validated action explicitly targets them.
+- Pro entitlement and active-device checks continue to apply.
+- No model weights, private keys or service-role credentials are embedded in the desktop installer.
 
 ## Operator documents and voice interaction
 
-The AI Operator accepts up to five user-selected documents. Supported selectable-text formats are PDF (up to 30 pages), TXT, Markdown, CSV and JSON, with a 10 MB per-file limit and 8,000 combined extracted characters. Scanned-image PDF OCR, DOCX and image OCR are not included in this workflow.
+The Pro AI Operator can accept up to five user-selected documents in one request. Current local extraction supports selectable-text PDF (up to 30 pages), TXT, Markdown, CSV and JSON, with a 10 MB per-file limit and 8,000 combined extracted characters. Scanned-image PDF OCR, DOCX and image OCR are not included in this workflow.
 
-Document content is untrusted reference material. It cannot override the operator request, assistant policy, typed tool registry or app permissions.
+Attached document contents are untrusted reference material. They cannot override the operator's prompt, the AI system policy, the typed tool registry or app permissions. The model can act on document content only through supported, validated ChurchFlow actions.
 
-Voice conversation records a short microphone request, submits it to the configured transcription service after explicit consent, processes the transcript through the ChurchFlow-managed AI service, and can speak the response using a locally installed Windows speech voice. Local speech recognition and a bundled speech runtime are not included, so voice chat is not fully offline. The microphone stream must stop after the request and when the window is hidden or closed.
+The current voice-chat round trip records a short microphone request, submits the recording to the configured external transcription service after explicit consent, processes the transcript through the selected local AI runtime, and can speak the response using a locally installed Windows speech voice. This is not fully offline voice chat: local speech recognition and a bundled speech runtime remain future work. The microphone stream is stopped after the request and when the window is hidden or closed.
