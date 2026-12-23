@@ -17,13 +17,14 @@ let liveBlank = false;
 let liveCleared = false;
 let liveItem = null;
 let displayWindows = [];
+let nextDisplayNumber = 1;
 let editingId = null;
 let onlineResults = [];
 let showMyLyricsLibrary = false;
 let onlineSearchTimer = null;
 let onlineSearchRequest = 0;
 let loadedOnlineHymn = null;
-let editingLyricsStyle = null;
+
 let controllerPreviewDataUrl = '';
 let controllerPreviewBusy = false;
 let animatedBackgroundBusy = false;
@@ -57,14 +58,17 @@ let activeBackgroundScheduleId = null;
 let motionBackgroundAllowed = false;
 
 function defaultData() {
-  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 2, transition: 'fade', transitionDuration: 320, background: null, backgroundSchedule: [], lowerThird: { enabled: false, title: '', subtitle: '', accentColor: '#d6b36a' }, branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', blackout: 'b', clear: 'Escape', save: 'Ctrl+S', search: 'Ctrl+F', goLive: 'F5', focus: 'F6', first: 'Home', last: 'End' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
+  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 2, lyricsStyle: { fontFamily: 'Arial', fontSize: 62, fontColor: '#ffffff', textAlign: 'center', horizontalPosition: 50, bold: false, italic: false }, transition: 'fade', transitionDuration: 320, background: null, backgroundSchedule: [], lowerThird: { enabled: false, title: '', subtitle: '', accentColor: '#d6b36a' }, branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', blackout: 'b', clear: 'Escape', save: 'Ctrl+S', search: 'Ctrl+F', goLive: 'F5', focus: 'F6', first: 'Home', last: 'End' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
 }
 
 function load() {
   try {
     const stored = JSON.parse(localStorage.getItem('churchflow-data'));
     if (!stored || !Array.isArray(stored.items)) return defaultData();
-    return { ...defaultData(), ...stored, transition: ['none','fade','slide-left','slide-right','zoom'].includes(stored.transition) ? stored.transition : 'fade', transitionDuration: Math.max(100, Math.min(1200, Number(stored.transitionDuration) || 320)), items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], backgroundSchedule: Array.isArray(stored.backgroundSchedule) ? stored.backgroundSchedule.filter((entry) => entry && typeof entry.id === 'string' && typeof entry.url === 'string' && ['image','video'].includes(entry.type) && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.start) && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.end) && entry.start !== entry.end).slice(0, 20) : [], camera: { ...defaultData().camera, ...(stored.camera || {}) }, lowerThird: { ...defaultData().lowerThird, ...(stored.lowerThird || {}) }, branding: { ...defaultData().branding, ...(stored.branding || {}) }, shortcuts: { ...defaultData().shortcuts, ...(stored.shortcuts || {}) } };
+    const defaults = defaultData();
+    const legacyLyricsStyle = stored.items.find((item) => item?.type === 'song' && item.lyricsStyle && typeof item.lyricsStyle === 'object')?.lyricsStyle || {};
+    const savedLyricsStyle = stored.lyricsStyle && typeof stored.lyricsStyle === 'object' ? stored.lyricsStyle : legacyLyricsStyle;
+    return { ...defaults, ...stored, lyricsStyle: { ...defaults.lyricsStyle, ...savedLyricsStyle }, transition: ['none','fade','slide-left','slide-right','zoom'].includes(stored.transition) ? stored.transition : 'fade', transitionDuration: Math.max(100, Math.min(1200, Number(stored.transitionDuration) || 320)), items: stored.items, service: Array.isArray(stored.service) ? stored.service : [], backgroundSchedule: Array.isArray(stored.backgroundSchedule) ? stored.backgroundSchedule.filter((entry) => entry && typeof entry.id === 'string' && typeof entry.url === 'string' && ['image','video'].includes(entry.type) && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.start) && /^([01]\d|2[0-3]):[0-5]\d$/.test(entry.end) && entry.start !== entry.end).slice(0, 20) : [], camera: { ...defaults.camera, ...(stored.camera || {}) }, lowerThird: { ...defaults.lowerThird, ...(stored.lowerThird || {}) }, branding: { ...defaults.branding, ...(stored.branding || {}) }, shortcuts: { ...defaults.shortcuts, ...(stored.shortcuts || {}) } };
   } catch { return defaultData(); }
 }
 
@@ -112,8 +116,8 @@ function save() {
   $('#saveStatus').textContent = 'Saved locally';
 }
 
-function getLyricsStyle(item) {
- const style=item?.lyricsStyle&&typeof item.lyricsStyle==='object'?item.lyricsStyle:{};
+function getLyricsStyle(_item) {
+ const style=data.lyricsStyle&&typeof data.lyricsStyle==='object'?data.lyricsStyle:{};
  return {fontFamily:['Arial','Inter','Georgia','Verdana','Tahoma','Trebuchet MS'].includes(style.fontFamily)?style.fontFamily:'Arial',
  fontSize:Math.max(28,Math.min(100,Number(style.fontSize)||62)),fontColor:/^#[0-9a-f]{6}$/i.test(String(style.fontColor||''))?style.fontColor:'#ffffff',
  textAlign:['left','center','right'].includes(style.textAlign)?style.textAlign:'center',
@@ -1458,13 +1462,14 @@ function renderDisplayRoutingControls() {
   list.replaceChildren();
   if (!displayRoutingAllowed) return;
   displayWindows.forEach((display, index) => {
+    const displayNumber = display.__churchflowDisplayNumber || displayNumber;
     const row = document.createElement('div'); row.className = 'display-routing-row';
-    const heading = document.createElement('strong'); heading.textContent = display.__churchflowOutputRole === 'confidence' ? 'Confidence monitor' : 'Display ' + (index + 1);
+    const heading = document.createElement('strong'); heading.textContent = display.__churchflowOutputRole === 'confidence' ? 'Confidence monitor' : 'Display ' + displayNumber;
     row.append(heading);
     if (display.__churchflowOutputRole === 'confidence') {
       const note = document.createElement('small'); note.textContent = 'Operator-only current/next slide and notes.'; row.append(note); list.append(row); return;
     }
-    const itemSelect = document.createElement('select'); itemSelect.setAttribute('aria-label', 'Content assigned to display ' + (index + 1));
+    const itemSelect = document.createElement('select'); itemSelect.setAttribute('aria-label', 'Content assigned to display ' + displayNumber);
     const follow = document.createElement('option'); follow.value = ''; follow.textContent = 'Follow main live output'; itemSelect.append(follow);
     data.items.forEach((item) => { const option = document.createElement('option'); option.value = item.id; option.textContent = item.title || item.originalName || 'Untitled item'; itemSelect.append(option); });
     itemSelect.value = display.__churchflowRoutedItemId || '';
@@ -1474,14 +1479,14 @@ function renderDisplayRoutingControls() {
       syncDisplayWindow(display).catch((error) => console.warn('Display route update failed:', error));
       renderDisplayRoutingControls();
     });
-    const modeSelect = document.createElement('select'); modeSelect.setAttribute('aria-label', 'Layout for display ' + (index + 1));
+    const modeSelect = document.createElement('select'); modeSelect.setAttribute('aria-label', 'Layout for display ' + displayNumber);
     [['inherit','Follow main layout'],['full','Full-screen'],['lower-third','Transparent lower thirds']].forEach(([value,label]) => { const option = document.createElement('option'); option.value = value; option.textContent = label; modeSelect.append(option); });
     modeSelect.value = display.__churchflowOutputMode || 'inherit';
     modeSelect.addEventListener('change', () => {
       display.__churchflowOutputMode = modeSelect.value === 'inherit' ? null : modeSelect.value;
       syncDisplayWindow(display).catch((error) => console.warn('Display layout update failed:', error));
     });
-    const transitionSelect = document.createElement('select'); transitionSelect.setAttribute('aria-label', 'Slide transition for display ' + (index + 1));
+    const transitionSelect = document.createElement('select'); transitionSelect.setAttribute('aria-label', 'Slide transition for display ' + displayNumber);
     [['inherit','Use global transition'],['none','No transition'],['fade','Fade'],['slide-left','Slide left'],['slide-right','Slide right'],['zoom','Zoom']].forEach(([value,label]) => { const option = document.createElement('option'); option.value = value; option.textContent = label; transitionSelect.append(option); });
     transitionSelect.value = display.__churchflowTransition || 'inherit';
     transitionSelect.addEventListener('change', () => { display.__churchflowTransition = transitionSelect.value === 'inherit' ? null : transitionSelect.value; syncDisplayWindow(display).catch((error) => console.warn('Display transition update failed:', error)); });
@@ -1536,6 +1541,13 @@ async function syncDisplayWindow(display) {
   try { display.postMessage(payload, '*'); } catch (error) { console.warn('Display update failed:', error); }
 }
 
+function refreshOpenDisplayButton() {
+  const button = $('#openDisplay');
+  if (!button) return;
+  const label = nextDisplayNumber <= 1 ? 'Open display' : 'Open display ' + nextDisplayNumber;
+  button.textContent = label;
+  button.setAttribute('aria-label', label);
+}
 async function openDisplay() {
   const requestedMode = $('#displayOutputMode')?.value || 'inherit';
   const confidence = requestedMode === 'confidence';
@@ -1553,12 +1565,14 @@ async function openDisplay() {
       return;
     }
   }
+  display.__churchflowDisplayNumber = nextDisplayNumber++;
   display.__churchflowOutputRole = confidence ? 'confidence' : 'audience';
   display.__churchflowDisplayId = (globalThis.crypto?.randomUUID?.() || String(Date.now()) + '-' + Math.random());
   display.__churchflowRoutedItemId = null;
   display.__churchflowRoutedIndex = 0;
   display.__churchflowOutputMode = requestedMode === 'inherit' || confidence ? null : requestedMode;
   displayWindows.push(display);
+  refreshOpenDisplayButton();
   refreshDisplayRoutingControls().catch((error) => console.warn('Display routing controls unavailable:', error));
   $('#displayLayoutStatus').textContent = confidence
     ? 'Pro confidence monitor active: current slide, next slide, service position and notes.'
@@ -2000,12 +2014,7 @@ $('#editSelectedSong').onclick = () => {
   editingId = item.id;
   $('#inlineSongTitle').value = item.title || '';
   $('#inlineSongBody').value = item.body || '';
-  editingLyricsStyle=getLyricsStyle(item);
-  $('#lyricsFontFamily').value=editingLyricsStyle.fontFamily;$('#lyricsFontSize').value=String(editingLyricsStyle.fontSize);$('#lyricsFontSizeValue').textContent=editingLyricsStyle.fontSize+' px';
-  $('#lyricsFontColor').value=editingLyricsStyle.fontColor;$('#lyricsTextAlign').value=editingLyricsStyle.textAlign;
-  $('#lyricsVerticalPosition').value=String(editingLyricsStyle.verticalPosition);$('#lyricsVerticalValue').textContent=editingLyricsStyle.verticalPosition+'%';
-  $('#lyricsHorizontalPosition').value=String(editingLyricsStyle.horizontalPosition);$('#lyricsHorizontalValue').textContent=editingLyricsStyle.horizontalPosition+'%';
-  $('#lyricsBold').checked=editingLyricsStyle.bold;$('#lyricsItalic').checked=editingLyricsStyle.italic;
+
   $('#inlineSongEditor').hidden = false;
   $('#inlineSongEditor').classList.add('is-open');
   $('#inlineSongTitle').focus();
@@ -2015,14 +2024,32 @@ function closeInlineSongEditor() {
   $('#inlineSongEditor').hidden = true;
   $('#inlineSongEditor').classList.remove('is-open');
   editingId = null;
-  editingLyricsStyle = null;
+
   render();
 }
 $('#closeInlineSongEditor').onclick = closeInlineSongEditor;
 $('#cancelInlineSongEdit').onclick = closeInlineSongEditor;
-function readInlineLyricsStyle(){return {fontFamily:$('#lyricsFontFamily').value,fontSize:Number($('#lyricsFontSize').value),fontColor:$('#lyricsFontColor').value,textAlign:$('#lyricsTextAlign').value,verticalPosition:Number($('#lyricsVerticalPosition').value),horizontalPosition:Number($('#lyricsHorizontalPosition').value),bold:$('#lyricsBold').checked,italic:$('#lyricsItalic').checked};}
-function updateInlineLyricsStyle(){if(!editingId)return;editingLyricsStyle=readInlineLyricsStyle();$('#lyricsFontSizeValue').textContent=editingLyricsStyle.fontSize+' px';$('#lyricsVerticalValue').textContent=editingLyricsStyle.verticalPosition+'%';$('#lyricsHorizontalValue').textContent=editingLyricsStyle.horizontalPosition+'%';}
-['lyricsFontFamily','lyricsFontSize','lyricsFontColor','lyricsTextAlign','lyricsVerticalPosition','lyricsHorizontalPosition','lyricsBold','lyricsItalic'].forEach(id=>{const control=$('#'+id);control?.addEventListener('input',updateInlineLyricsStyle);control?.addEventListener('change',updateInlineLyricsStyle);});
+function readLyricsDisplayStyle(){return {fontFamily:$('#lyricsFontFamily').value,fontSize:Number($('#lyricsFontSize').value),fontColor:$('#lyricsFontColor').value,textAlign:$('#lyricsTextAlign').value,verticalPosition:Number($('#lyricsVerticalPosition').value),horizontalPosition:Number($('#lyricsHorizontalPosition').value),bold:$('#lyricsBold').checked,italic:$('#lyricsItalic').checked};}
+function refreshLyricsDisplayStyleControls(){
+ const style=getLyricsStyle();
+ $('#lyricsFontFamily').value=style.fontFamily;$('#lyricsFontSize').value=String(style.fontSize);$('#lyricsFontSizeValue').textContent=style.fontSize+' px';
+ $('#lyricsFontColor').value=style.fontColor;$('#lyricsTextAlign').value=style.textAlign;
+ $('#lyricsVerticalPosition').value=String(style.verticalPosition);$('#lyricsVerticalValue').textContent=style.verticalPosition+'%';
+ $('#lyricsHorizontalPosition').value=String(style.horizontalPosition);$('#lyricsHorizontalValue').textContent=style.horizontalPosition+'%';
+ $('#lyricsBold').checked=style.bold;$('#lyricsItalic').checked=style.italic;
+}
+let lyricsStyleRefreshTimer = null;
+function updateLyricsDisplayStyle(){
+ data.lyricsStyle=readLyricsDisplayStyle();
+ const style=data.lyricsStyle;
+ $('#lyricsFontSizeValue').textContent=style.fontSize+' px';$('#lyricsVerticalValue').textContent=style.verticalPosition+'%';$('#lyricsHorizontalValue').textContent=style.horizontalPosition+'%';
+ if(current()?.type==='song')slideIndex=Math.min(slideIndex,Math.max(0,slides(current()).length-1));
+ if(liveItem?.type==='song')liveIndex=Math.min(liveIndex,Math.max(0,slides(liveItem).length-1));
+ save();render();
+ clearTimeout(lyricsStyleRefreshTimer);
+ lyricsStyleRefreshTimer=setTimeout(()=>sendDisplays().catch(error=>console.warn('Could not refresh lyrics style on audience displays:',error)),100);
+}
+['lyricsFontFamily','lyricsFontSize','lyricsFontColor','lyricsTextAlign','lyricsVerticalPosition','lyricsHorizontalPosition','lyricsBold','lyricsItalic'].forEach(id=>{const control=$('#'+id);control?.addEventListener('input',updateLyricsDisplayStyle);control?.addEventListener('change',updateLyricsDisplayStyle);});
 $('#saveInlineSongEdit').onclick = async () => {
   const item = data.items.find((entry) => entry.id === editingId);
   const title = $('#inlineSongTitle').value.trim();
@@ -2032,14 +2059,14 @@ $('#saveInlineSongEdit').onclick = async () => {
   }
   item.title = title;
   item.body = $('#inlineSongBody').value;
-  item.lyricsStyle = { ...(editingLyricsStyle || readInlineLyricsStyle()) };
+
   // Save to the library only. The on-air snapshot changes only after Go Live.
   if (selected === item.id) slideIndex = Math.min(slideIndex, Math.max(0, slides(item).length - 1));
   save();
   $('#inlineSongEditor').hidden = true;
   $('#inlineSongEditor').classList.remove('is-open');
   editingId = null;
-  editingLyricsStyle = null;
+
   render();
 };
 window.addEventListener('churchflow:add-scripture-to-service', (event) => {
@@ -2204,6 +2231,7 @@ $('#slideTransition').onchange = async () => { data.transition = $('#slideTransi
 $('#slideTransitionDuration').oninput = () => { data.transitionDuration = Math.max(100, Math.min(1200, Number($('#slideTransitionDuration').value) || 320)); $('#slideTransitionDurationValue').textContent = data.transitionDuration + ' ms'; save(); };
 $('#outputMode').value = data.outputMode === 'lower-third' ? 'lower-third' : 'full';
 $('#lyricsLinesPerSlide').value = String(Math.max(1, Math.min(8, Number(data.lyricsLinesPerSlide) || 2)));
+refreshLyricsDisplayStyleControls();
 $('#lyricsLinesPerSlide').onchange = async () => {
   data.lyricsLinesPerSlide = Math.max(1, Math.min(8, Number($('#lyricsLinesPerSlide').value) || 2));
   if (current()) slideIndex = Math.min(slideIndex, slides(current()).length - 1);
@@ -2824,7 +2852,7 @@ const handleControllerCommand = async (command) => {
     const item=current();if(item){liveItem=JSON.parse(JSON.stringify(item));liveIndex=Math.max(0,Math.min(slides(liveItem).length-1,Number(command.index)||0));liveBlank=false;liveCleared=false;render();await sendDisplays();}
    }else if(command.type==='song-save'){
     const item=data.items.find(entry=>entry.id===command.id&&entry.type==='song');
-    if(item){item.title=String(command.title||item.title).trim().slice(0,120)||item.title;item.body=String(command.body||'').slice(0,100000);item.lyricsStyle=getLyricsStyle({...item,lyricsStyle:command.lyricsStyle});
+    if(item){item.title=String(command.title||item.title).trim().slice(0,120)||item.title;item.body=String(command.body||'').slice(0,100000);
      // Remote edits update the library only; Go Live publishes the saved changes.
      if(selected===item.id)slideIndex=Math.min(slideIndex,slides(item).length-1);save();render();}
    }else if(command.type==='online-search'){
