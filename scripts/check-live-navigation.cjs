@@ -83,3 +83,6 @@ const { t } = context;
   assert.match(app, /\['song', 'slide', 'presentation', 'media'\]\.includes\(item\.type\)/);
   console.log('Live navigation, black screen and library checks passed.');
 })().catch((error) => { console.error(error); process.exitCode = 1; });
+
+// The tour practises these same controls.
+require('./check-tour.cjs');
