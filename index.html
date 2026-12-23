@@ -140,20 +140,7 @@
             <div class="pro-ai-sparkle" aria-hidden="true">✦</div>
           </div>
           <select id="proAiAction" class="pro-ai-action-native" aria-label="ChurchFlow AI mode" hidden><option value="operator" selected>ChurchFlow AI</option><option value="slides">Slide design task</option><option value="scripture">Scripture task</option><option value="song">Song discovery task</option></select>
-          <details class="pro-ai-advanced" open><summary>ChurchFlow-owned local AI engine &amp; model setup</summary>
-          <div class="pro-ai-runtime-row" aria-label="AI runtime selection">
-            <label class="compact-label">AI runtime
-              <select id="proAiRuntime">
-                <option value="local" selected>ChurchFlow AI · On this computer</option>
-              </select>
-            </label>
-            <label class="compact-label" id="proAiModelLabel">Installed local model
-              <select id="proAiModel" disabled><option value="">Checking local models…</option></select>
-            </label>
-            <button id="proAiRefreshModels" class="btn btn-subtle" type="button">Refresh models</button>
-          </div>
-          <p id="proAiRuntimeStatus" class="pro-account-notice" aria-live="polite">Checking local AI runtime…</p>
-          </details>
+          <p id="proAiRuntimeStatus" class="pro-account-notice" aria-live="polite">Checking the ChurchFlow local AI engine…</p>
           <section class="pro-ai-composer" aria-label="Write a request for ChurchFlow AI">
             <div class="pro-ai-section-heading pro-ai-prompt-heading"><div><span class="pro-ai-step">1 · YOUR REQUEST</span><h5>What would you like ChurchFlow AI to do?</h5></div><span class="pro-ai-char-hint">Be as specific as you like</span></div>
             <label class="pro-ai-prompt-wrap"><span class="pro-ai-prompt-icon">✎</span><textarea id="proAiContext" rows="4" maxlength="12000" placeholder="Ask a question or describe what you need. ChurchFlow AI can help with services, slides, Scripture, songs and supported app tasks…"></textarea><span class="pro-ai-prompt-footer"><span>✦ Your ideas stay in your control</span><span>At least 2 words · Up to 12,000 characters</span></span></label>
@@ -203,7 +190,7 @@
           <p id="proAiStatus" class="pro-account-notice pro-ai-status" aria-live="polite">Checking ChurchFlow Pro access…</p>
           <section class="pro-ai-response-card" aria-label="AI response"><div class="pro-ai-response-head"><div><span class="pro-ai-step">YOUR CREATION SPACE</span><h5>Assistant response</h5></div><span class="pro-ai-response-mark">✧</span></div><pre id="proAiResult" class="pro-ai-result" aria-live="polite">Your ChurchFlow AI assistant is ready. Describe a task or ask a question about your service, slides, Scripture, songs or supported ChurchFlow features.</pre><div class="pro-ai-response-actions"><span class="pro-ai-response-caption">Review every response before presenting.</span><button id="proAiUndo" class="btn btn-subtle" type="button" hidden>↶ Undo AI changes</button><button id="proAiSpeak" class="btn btn-subtle" type="button" disabled>▶ Speak response</button><button id="proAiStopSpeaking" class="btn btn-subtle" type="button" disabled>■ Stop speaking</button><button id="proAiCopy" class="btn btn-subtle" type="button" disabled>▣ Copy response</button></div></section>
           <details class="pro-ai-advanced pro-ai-privacy-details"><summary>Privacy, voice and AI limitations</summary>
-          <p class="muted pro-ai-privacy">ChurchFlow AI uses the configured service to process requests after you enable the permission above. Do not submit confidential pastoral, personal or sensitive information unless your church has approved that use. Voice audio is sent separately only while voice permission is enabled. Supported app actions remain limited by built-in permissions and safeguards. ChurchFlow AI can work with Scripture passages you provide and help identify songs and themes; it will not generate or reproduce full copyrighted song lyrics.</p>
+          <p class="muted pro-ai-privacy">ChurchFlow AI processes app-assistance requests on this computer after you enable the permission above; these requests are not sent to external AI providers. Do not submit confidential pastoral, personal or sensitive information unless your church has approved that use. Voice audio is sent separately to a transcription service only while voice permission is enabled. Supported app actions remain limited by built-in permissions and safeguards. ChurchFlow AI can work with Scripture passages you provide and help identify songs and themes; it will not generate or reproduce full copyrighted song lyrics.</p>
           </details>
         </section>
         <div id="proLiveCaptionsPanel" class="pro-live-captions" hidden>
