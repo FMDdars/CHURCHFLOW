@@ -35,7 +35,7 @@ const checks = [
  ['built-in Scripture artwork works offline without ComfyUI', ['creation','still-waters','cross','prayer'].every(scene => runtime.includes(`${scene}: \u0060<svg`) || runtime.includes(`'${scene}': \u0060<svg`)) && runtime.includes('saveBuiltInBackground') && main.includes("action === 'builtin-save'")],
  ['built-in artwork is saved as local SVG in managed media folder', runtime.includes('scripture-builtin-') && runtime.includes('.svg') && runtime.includes('ChurchFlow built-in artwork')],
  ['managed local media accepts built-in SVG backgrounds', main.includes("'.svg'") && main.includes('localImageExtensions')],
- ['AI advanced settings, voice and privacy are collapsed by default', html.includes('class="pro-ai-advanced"') && html.includes('pro-ai-voice-advanced') && html.includes('pro-ai-privacy-details')],
+  ['AI attachments, voice and privacy details are collapsed by default', (() => { const details = [...html.matchAll(/<details class="pro-ai-advanced[^"]*"([^>]*)>/g)]; return details.length >= 2 && details.every((match) => !/\bopen\b/.test(match[1])) && html.includes('pro-ai-voice-advanced') && html.includes('pro-ai-privacy-details'); })()],
  ['AI dock is compact and resizable', styles.includes('.churchflow-ai-dock-panel{width:min(430px') && styles.includes('resize:both') && styles.includes('height:min(70vh')],
  ['original ChurchFlow workspace styling is preserved without the BibleShow-inspired console override', !styles.includes('BibleShow-inspired operator console') && !styles.includes('grid-template-columns: minmax(225px,.76fr) minmax(500px,1.62fr) minmax(355px,1fr)')],
 ];
