@@ -74,14 +74,6 @@ function syncSongEditor(){
  editorSongId=selectedSongId;
  $('#remoteSongTitle').value=song.title||'';
  $('#remoteSongBody').value=selectedSongBody;
- const st=selectedSongStyle||{};
- $('#remoteFontFamily').value=st.fontFamily||'Arial';
- $('#remoteFontSize').value=String(st.fontSize||62);
- $('#remoteFontColor').value=st.fontColor||'#ffffff';
- $('#remoteTextAlign').value=st.textAlign||'center';
- $('#remoteVerticalPosition').value=String(st.verticalPosition||50);
- $('#remoteHorizontalPosition').value=String(st.horizontalPosition||50);
- $('#remoteBold').checked=Boolean(st.bold);$('#remoteItalic').checked=Boolean(st.italic);updateStyleLabels();
  $('#remoteSongStatus').textContent='';
 }
 async function reorder(from,to){
