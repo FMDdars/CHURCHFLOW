@@ -32,7 +32,7 @@ for (const id of styleIds) {
   assert.ok(!editor.includes('id="' + id + '"'), id + ' must not appear in Edit Selected Song.');
 }
 assert.match(lyricsSettings, /Default style for all lyrics/);
-assert.match(lyricsSettings, /applies to every song, including songs already in your library/i);
+assert.match(lyricsSettings, /settings apply to every song, including songs already in your library/i);
 assert.match(app, /lyricsStyle: \{ fontFamily: 'Arial', fontSize: 62/);
 assert.match(app, /stored\.items\.find\(\(item\) => item\?\.type === 'song' && item\.lyricsStyle/);
 assert.match(app, /function getLyricsStyle\(\)\s*\{\s*const style=data\.lyricsStyle/);
