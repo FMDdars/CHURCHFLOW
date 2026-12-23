@@ -163,6 +163,13 @@
   window.addEventListener('churchflow:pro-status-updated', event => {
     proStatus = event.detail || null;
     hasActivePro = proStatus?.hasProAccess === true;
+    if (!hasActivePro) {
+      document.querySelectorAll('dialog.pro-feature-dialog[open]').forEach(dialog => {
+        // Keep the account panel open so the user can sign in or inspect their licence.
+        if (!dialog.querySelector('#proAccountAccessPanel')) dialog.close();
+      });
+      setCommandCentreExpanded(false);
+    }
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') refreshProAccess();
