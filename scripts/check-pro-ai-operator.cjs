@@ -184,3 +184,11 @@ const songEditorEnd = html.indexOf('</section>', songEditorStart);
 const lyricsFontControl = html.indexOf('id="lyricsFontFamily"');
 assert.ok(lyricsSettingsStart >= 0 && lyricsFontControl > lyricsSettingsStart && lyricsFontControl < lyricsSettingsEnd, 'lyrics font controls must be under Settings → Lyrics display');
 assert.ok(!(lyricsFontControl > songEditorStart && lyricsFontControl < songEditorEnd), 'lyrics font controls must not remain in Edit selected song');
+
+
+assert.match(ui, /const DEFAULT_LOCAL_MODEL_ID = 'qwen3:4b'/, 'ChurchFlow AI uses one recommended local model');
+assert.match(ui, /const localRuntime = true/, 'app assistance remains on ChurchFlow-owned local inference');
+assert.match(ui, /Install ChurchFlow AI/, 'operators get a single recommended model setup action rather than a selector');
+assert.match(ui, /localAiReady/, 'AI requests stay disabled until the local runtime and a model are ready');
+assert.doesNotMatch(ui, /runtimeSelect|modelSelect|modelChoice/, 'the operator cannot choose a runtime or model');
+assert.match(localRuntime, /status\.models\.find\(\(item\) => item\.name === 'qwen3:4b'\)/, 'ChurchFlow automatically prefers the recommended installed model');
