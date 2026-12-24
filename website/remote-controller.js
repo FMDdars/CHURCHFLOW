@@ -5,13 +5,14 @@ const loginForm=document.getElementById("remoteLogin"),signupForm=document.getEl
 const pairingCodeFromLink=new URLSearchParams(window.location.search).get("code")||"";
 if(/^[a-f0-9]{8}$/i.test(pairingCodeFromLink))document.getElementById("remoteCode").value=pairingCodeFromLink;
 let supabase=null,sessionId=localStorage.getItem("churchflow.remote.session")||"",polling=false;
-const say=(message,error=false)=>{notice.textContent=message;notice.dataset.kind=error?"error":"info";};
+const say=(message,error=false)=>{if(!notice)return;notice.textContent=message;notice.dataset.kind=error?"error":"info";};
 const invoke=async(body)=>{const {data,error}=await supabase.functions.invoke("remote-control",{body});if(error||data?.error)throw new Error(data?.error||error.message);return data;};
 function show(mode){auth.classList.toggle("hidden",mode!=="auth");pair.classList.toggle("hidden",mode!=="pair");dashboard.classList.toggle("hidden",mode!=="dashboard");}
 function setAuthMode(mode){const signup=mode==="signup";loginForm.classList.toggle("hidden",signup);signupForm.classList.toggle("hidden",!signup);document.getElementById("remoteAuthTitle").textContent=signup?"Create your ChurchFlow account":"Sign in";document.getElementById("remoteAuthSwitch").classList.toggle("hidden",signup);document.getElementById("remoteSignupSwitch").classList.toggle("hidden",!signup);}
 async function refreshStatus(){if(!sessionId||polling)return;polling=true;try{const state=await invoke({action:"status",sessionId});document.getElementById("hostConnection").textContent=state.connected?"Connected":"Offline";document.getElementById("hostLiveTitle").textContent=state.hostState?.liveTitle||"No live item";document.getElementById("hostLiveSlide").textContent=state.hostState?.slideCount?((state.hostState.liveIndex||0)+1)+" / "+state.hostState.slideCount:"—";document.getElementById("hostRole").textContent=state.role||"—";window.remoteSelectedId=state.hostState?.selectedId||"";renderActivity(state.activity||[],state.role);renderLibrary(state.hostState||{});renderScriptureControls(state.hostState?.scriptureControls||{},state.role,state.connected);document.querySelectorAll("[data-command]").forEach(button=>button.disabled=state.role==="viewer"||!state.connected);if(!state.connected)say("Your presentation computer is currently offline. It must be running ChurchFlow and connected to the internet.");else say("Connected securely. Last status refresh: "+new Date().toLocaleTimeString());}catch(e){say(e.message,true);if(/expired|revoked|sign in/i.test(e.message)){sessionId="";localStorage.removeItem("churchflow.remote.session");show("pair");}}finally{polling=false;}}
 function renderScriptureControls(scripture,role,connected){
  const panel=document.getElementById("remoteScripturePanel");
+ if(!panel)return;
  const available=Boolean(scripture?.available);
  panel.hidden=!available;
  if(!available)return;
@@ -23,6 +24,8 @@ function renderScriptureControls(scripture,role,connected){
 }
 function renderActivity(entries,role){
  const panel=document.getElementById("remoteActivity"),heading=document.getElementById("remoteActivityHeading");
+ // Older cached controller pages may not contain the activity region; never dereference a missing node.
+ if(!panel||!heading)return;
  const allowed=["owner","admin","operator","pastor"].includes(String(role));
  panel.hidden=!allowed;heading.hidden=!allowed;
  if(!allowed)return;
