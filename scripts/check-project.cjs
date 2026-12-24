@@ -298,7 +298,7 @@ if (!appJs.includes('function scheduleWindowContains(') || !appJs.includes('func
 if (!appJs.includes('current >= from || current < until') || !appJs.includes('.slice(0, 20)')) problems.push('Scheduled background time windows must support overnight ranges and enforce the 20-entry limit.');
 
 
-if (!html.includes('id="splashMotion"') || !appJs.includes('}, 7000);')) problems.push('The branded motion splash must play for seven seconds with a fallback logo.');
+if (!html.includes('id="splashMotion"') || !html.includes('source src="assets/churchflow_logo_motion.mp4"') || !html.includes("addEventListener('ended', dismissSplash") || !html.includes('window.setTimeout(dismissSplash, 8500)') || !html.includes('class="splash-logo"')) problems.push('The branded motion splash must play the complete eight-second animation once, dismiss on video end with an 8.5-second safety fallback, and retain the fallback logo.');
 if (!html.includes('id="cameraInputSelect"') || !html.includes('id="cameraProgramOverlay"') || !appJs.includes('async function startCameraInput()') || !appJs.includes('function drawCameraOverlay(ctx)')) problems.push('ChurchFlow Pro camera inputs must be selectable and composited into production output.');
 const proBuildConfigPathForChecks = path.join(root, 'build/electron-builder.pro.yml');
 if (fs.existsSync(proBuildConfigPathForChecks)) {
