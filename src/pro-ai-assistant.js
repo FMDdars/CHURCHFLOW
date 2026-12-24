@@ -220,6 +220,7 @@
       status(allowed ? 'ChurchFlow AI Pro access verified. No ChurchFlow daily request cap is applied.' : 'ChurchFlow AI is available only to active Pro subscribers with an activated device.', !allowed);
     } catch (error) { allowed = false; dockToggle.hidden = true; studio.hidden = true; modelManager.hidden = true; setDockOpen(false); status(error.message || 'Could not verify ChurchFlow Pro access.', true); }
     await refreshLocalModels();
+    if (!allowed) modelManager.hidden = true;
     update();
   }
   actionSelect.addEventListener('change', async () => {
