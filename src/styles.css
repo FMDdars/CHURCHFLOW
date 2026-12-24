@@ -1387,3 +1387,13 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
  .churchflow-ai-dock-panel #proAiTools .pro-ai-hero p{max-width:38ch}
  .churchflow-ai-dock-panel #proAiTools .pro-ai-prompt-wrap textarea{min-height:88px}
 }
+
+/* Live sermon captions: clear numbered setup and separate control groups. */
+.pro-live-captions .caption-setup{display:grid;gap:9px;margin:12px 0;padding:13px;border:1px solid var(--border);border-radius:11px;background:var(--surface-dark)}
+.pro-live-captions .caption-setup h5{margin:0;color:var(--text-secondary);font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.pro-live-captions .caption-setup .compact-label{margin:0}
+.pro-live-captions .caption-setup .pro-account-actions{margin:0;display:flex;flex-wrap:wrap;gap:8px}
+.pro-live-captions #captionStatus{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.pro-live-captions #captionStatus[data-state="error"]{border-color:var(--danger-border);background:var(--danger);color:var(--danger-text)}
+.pro-live-captions #captionLatest{min-height:64px;max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.pro-live-captions #captionClear{justify-self:start}
