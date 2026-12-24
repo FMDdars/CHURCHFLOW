@@ -51,6 +51,7 @@ async function downloadArchive(target, onProgress, signal) {
   let url = PIN.url;
   let response;
   for (let redirects = 0; redirects <= 5; redirects += 1) {
+    response = null;
     {
       const requestOptions = { redirect: 'manual', signal, headers: { 'User-Agent': 'ChurchFlow-Desktop' } };
       const transports = [electronNet?.fetch ? (target) => electronNet.fetch(target, requestOptions) : null, (target) => fetch(target, requestOptions)].filter(Boolean);
