@@ -175,12 +175,12 @@ async function installManagedRuntime(userData, onProgress = () => {}) {
     await fsp.rename(p.staging, p.runtime);
     await fsp.mkdir(p.models, { recursive: true });
     await fsp.rm(p.archive, { force: true });
-    onProgress({ stage: 'complete', status: 'ChurchFlow AI runtime installed and verified', completed: uncompressed, total: uncompressed, percent: 100 });
+    onProgress({ stage: 'complete', status: 'ChurchFlow AI runtime installed and verified', completed: extracted.extractedBytes, total: extracted.extractedBytes, percent: 100 });
     return { installed: true, version: PIN.version };
   } catch (error) {
     await fsp.rm(p.staging, { recursive: true, force: true }).catch(() => {});
     await fsp.rm(p.archive, { force: true }).catch(() => {});
-    if (error?.name === 'AbortError') throw new Error('ChurchFlow AI runtime download was cancelled. You can safely retry.');
+    if (error?.name === 'AbortError' || installController?.signal.aborted) throw new Error('ChurchFlow AI runtime setup was cancelled. You can safely retry.');
     throw error;
   } finally {
     installBusy = false;
