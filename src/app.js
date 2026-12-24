@@ -2844,18 +2844,25 @@ render();
 window.addEventListener('load', () => {
   const splashMotion = document.getElementById('splashMotion');
   const splashFallback = document.getElementById('splashFallbackLogo');
-  if (splashMotion) {
-    splashMotion.addEventListener('canplay', () => { splashMotion.classList.add('is-ready'); if (splashFallback) splashFallback.classList.add('is-video-ready'); }, { once:true });
-    splashMotion.addEventListener('error', () => { splashMotion.hidden=true; }, { once:true });
-    splashMotion.play().catch(() => { splashMotion.hidden=true; });
-  }
-  window.setTimeout(() => {
+  let splashDismissed = false;
+  const dismissSplash = () => {
+    if (splashDismissed) return;
+    splashDismissed = true;
     const splash = document.getElementById('splashScreen');
     if (splash) {
       splash.classList.add('is-hidden');
       window.setTimeout(() => splash.remove(), 500);
     }
-  }, 7000);
+  };
+  if (splashMotion) {
+    splashMotion.addEventListener('canplay', () => { splashMotion.classList.add('is-ready'); if (splashFallback) splashFallback.classList.add('is-video-ready'); }, { once:true });
+    splashMotion.addEventListener('ended', dismissSplash, { once:true });
+    splashMotion.addEventListener('error', () => { splashMotion.hidden=true; dismissSplash(); }, { once:true });
+    splashMotion.play().catch(() => { splashMotion.hidden=true; dismissSplash(); });
+  }
+  // Match the supplied 8-second brand animation; this is a safety fallback
+  // if media playback stalls or the browser never fires the ended event.
+  window.setTimeout(dismissSplash, 8500);
 }, { once: true });
 
 
