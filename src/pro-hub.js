@@ -9,6 +9,8 @@
   const desktop = window.churchflowDesktop;
   let proStatus = null;
   let hasActivePro = false;
+  // Premium entry points stay hidden until a signed-in account and active device are verified.
+  open.hidden = true;
   async function refreshProAccess() {
     if (typeof desktop?.getProAccountStatus !== 'function') {
       proStatus = null;
@@ -17,10 +19,12 @@
     }
     try {
       proStatus = await desktop.getProAccountStatus();
-      hasActivePro = proStatus?.hasProAccess === true;
+      hasActivePro = proStatus?.signedIn === true && proStatus?.hasProAccess === true;
+      open.hidden = !hasActivePro;
     } catch (error) {
       proStatus = { hasProAccess: false, message: error?.message || 'Could not verify the Pro licence.' };
       hasActivePro = false;
+      open.hidden = true;
     }
     return proStatus;
   }
@@ -159,10 +163,18 @@
   });
 
   // Re-check after account sign-in, renewal, device activation or returning to the app.
+  window.addEventListener('churchflow:account-signing-out', () => {
+    hasActivePro = false;
+    open.hidden = true;
+    closeHub();
+    document.querySelectorAll('dialog.pro-feature-dialog[open]').forEach(dialog => dialog.close());
+    setCommandCentreExpanded(false);
+  });
   window.addEventListener('focus', refreshProAccess);
   window.addEventListener('churchflow:pro-status-updated', event => {
     proStatus = event.detail || null;
-    hasActivePro = proStatus?.hasProAccess === true;
+    hasActivePro = proStatus?.signedIn === true && proStatus?.hasProAccess === true;
+    open.hidden = !hasActivePro;
     if (!hasActivePro) {
       document.querySelectorAll('dialog.pro-feature-dialog[open]').forEach(dialog => {
         // Keep the account panel open so the user can sign in or inspect their licence.
@@ -174,4 +186,5 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') refreshProAccess();
   });
+  refreshProAccess();
 })();
