@@ -82,6 +82,10 @@ assert.throws(() => runtime.validatePlan('operator', {
 }), /unsupported or malformed/);
 
 assert.match(main, /churchflow:local-ai-status/);
+assert.match(main, /managedAiRuntime\.installManagedRuntime/);
+assert.match(main, /managedAiRuntime\.startManagedRuntime/);
+assert.match(main, /managedAiRuntime\.stopManagedRuntime/);
+assert.match(preload, /onManagedAiRuntimeProgress/);
 assert.match(main, /runtime !== 'local'/);
 assert.match(main, /return localAiRuntime\.runLocalAssistant\(/);
 assert.doesNotMatch(main, /return proFunction\('pro-ai-assistant', \{ action, deviceId: getProDeviceId\(\), context \}/);
@@ -94,8 +98,11 @@ assert.match(main, /modelTask === 'remove'/);
 assert.match(main, /churchflow:local-ai-progress/);
 assert.match(assistantUi, /Install ChurchFlow AI/);
 assert.doesNotMatch(assistantUi, /Install the local AI engine|ollama\.com\/download\/windows/, 'ChurchFlow must not send operators to a separate manual engine installer');
-assert.match(assistantUi, /modelManager\.hidden = !allowed \|\| localAiReady \|\| !localRuntimeAvailable/, 'do not show the setup card or external engine installer when the local engine is unavailable');
-assert.match(assistantUi, /Install the recommended ChurchFlow AI model/);
+assert.match(assistantUi, /modelManager\.hidden = !allowed \|\| localAiReady/, 'show managed runtime setup to eligible Pro users when the engine is missing');
+assert.match(assistantUi, /modelTask: 'install-runtime'/, 'runtime installation must require an explicit in-app setup action');
+assert.match(assistantUi, /cancel-runtime-install/, 'runtime download must be cancellable');
+assert.match(assistantUi, /Install recommended ChurchFlow AI model/);
+assert.match(assistantUi, /verified Windows AI engine/);
 assert.doesNotMatch(html, /id="proAiRuntime"|id="proAiModel"/, 'operators must not be shown AI runtime or model dropdowns');
 assert.doesNotMatch(html, /id="proAiContext"[\s\S]{0,1600}(?:Choose an AI provider|Select an AI provider|OpenAI API key|Gemini API key)/i, 'the operator prompt must not request provider selection or provider credentials');
 assert.match(html, /id="proAiRuntimeStatus"/, 'the AI workspace must show local engine readiness');
