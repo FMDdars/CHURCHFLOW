@@ -15,6 +15,7 @@
     if (typeof desktop?.getProAccountStatus !== 'function') {
       proStatus = null;
       hasActivePro = false;
+      open.hidden = true;
       return null;
     }
     try {
@@ -152,6 +153,7 @@
     if (!action) return;
     event.preventDefault();
     await refreshProAccess();
+    if (!hasActivePro) { closeHub(); return; }
     const target = document.querySelector(action.dataset.proTarget);
     if (!target) return;
     closeHub();
