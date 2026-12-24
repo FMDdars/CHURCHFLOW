@@ -944,7 +944,7 @@ ipcMain.handle('churchflow:ai-export-powerpoint', async (_event, request) => {
   if (!operatorAccess.allowed) await requireProAiAccess('ai-slide-designer');
   const title = String(request?.title || '').trim();
   const slides = request?.slides;
-  const buffer = createPowerPointBuffer({ title, slides });
+  const buffer = createPowerPointBuffer({ title, slides, design: request?.design });
   const safeName = title.replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'ChurchFlow Presentation';
   const result = await dialog.showSaveDialog(mainWindow, {
     title: 'Save PowerPoint presentation',

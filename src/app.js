@@ -3478,13 +3478,14 @@ themeToggle?.addEventListener('click', () => {
             }
             slideIndex = 0;
           } else if (action.tool === 'export_powerpoint') {
-            if (!Object.keys(action).every((key) => ['tool', 'title', 'slides'].includes(key))) throw new Error('The PowerPoint export proposal contains unsupported fields.');
+            if (!Object.keys(action).every((key) => ['tool', 'title', 'slides', 'design'].includes(key))) throw new Error('The PowerPoint export proposal contains unsupported fields.');
+            if (action.design !== undefined && (!action.design || typeof action.design !== 'object' || Array.isArray(action.design) || Object.keys(action.design).some((key) => key !== 'theme') || (action.design.theme !== undefined && !['midnight', 'light', 'royal', 'warm', 'forest'].includes(action.design.theme)))) throw new Error('The PowerPoint design theme is not supported.');
             const title = String(action.title || '').trim().slice(0, 100);
             const slides = action.slides;
             if (!title || !Array.isArray(slides) || slides.length < 1 || slides.length > 12) throw new Error('A PowerPoint presentation needs a title and 1–12 content slides.');
             if (slides.some((slide) => !slide || typeof slide.title !== 'string' || !slide.title.trim() || slide.title.length > 100 || typeof slide.body !== 'string' || !slide.body.trim() || slide.body.length > 700)) throw new Error('Every PowerPoint slide needs a title and original body text within the supported limits.');
             if (typeof window.churchflowDesktop?.exportPowerPoint !== 'function') throw new Error('PowerPoint file export is available in the installed ChurchFlow desktop app.');
-            const saved = await window.churchflowDesktop.exportPowerPoint({ title, slides });
+            const saved = await window.churchflowDesktop.exportPowerPoint({ title, slides, design: action.design });
             if (!saved?.saved) throw new Error('PowerPoint export was cancelled. No file was saved.');
             results.push('Saved editable PowerPoint file "' + String(saved.fileName || title + '.pptx').slice(0, 120) + '" with ' + String(saved.slideCount || slides.length + 1) + ' slides.');
           } else if (action.tool === 'create_song') {
