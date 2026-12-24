@@ -124,6 +124,7 @@
   runtimeStatus?.insertAdjacentElement('afterend', modelManager);
   let localModelCatalog = [];
   let localRuntimeAvailable = false;
+  let managedRuntimeInstalled = false;
   let modelInstallTask = 'install';
   const formatModelProgress = (progress) => {
     const pct = Number.isFinite(progress?.percent) ? ' · ' + progress.percent + '%' : '';
@@ -136,7 +137,7 @@
     const defaultModel = localModelCatalog.find((item) => item.id === DEFAULT_LOCAL_MODEL_ID);
     modelManager.hidden = !allowed || localAiReady;
     installModelButton.hidden = localAiReady;
-    installModelButton.textContent = localRuntimeAvailable ? 'Install recommended ChurchFlow AI model' : 'Install ChurchFlow AI';
+    installModelButton.textContent = localRuntimeAvailable ? 'Install recommended ChurchFlow AI model' : managedRuntimeInstalled ? 'Start ChurchFlow AI' : 'Install ChurchFlow AI';
     installModelButton.disabled = !allowed || modelInstallBusy || (localRuntimeAvailable && !defaultModel);
     cancelModelButton.hidden = !modelInstallBusy;
     cancelModelButton.disabled = !modelInstallBusy;
@@ -149,19 +150,23 @@
   installModelButton.addEventListener('click', async () => {
     const model = localModelCatalog.find((item) => item.id === DEFAULT_LOCAL_MODEL_ID);
     if (!allowed || modelInstallBusy) return;
-    const task = localRuntimeAvailable ? 'install' : 'install-runtime';
+    const task = localRuntimeAvailable ? 'install' : managedRuntimeInstalled ? 'start-runtime' : 'install-runtime';
     const approved = task === 'install-runtime'
       ? window.confirm('Set up the ChurchFlow AI engine on this computer? This downloads the official verified Windows runtime (about 1.81 GB) and needs at least 8 GB of free disk space. After setup, ChurchFlow will offer its recommended AI model separately. Nothing is installed unless you confirm.')
+      : task === 'start-runtime' ? window.confirm('Start the already-installed ChurchFlow AI engine on this computer? AI remains local to this device.')
       : window.confirm('Install the recommended ChurchFlow AI model (' + model.id + ', ' + model.sizeLabel + ')? This uses approximately ' + model.sizeLabel + ' of internet data and disk space. The model is licensed under ' + model.license + '. ChurchFlow will select it automatically after installation.');
     if (!approved) return;
     modelInstallBusy = true;
     modelInstallTask = task;
-    modelManagerStatus.textContent = task === 'install-runtime' ? 'Preparing the verified ChurchFlow AI runtime…' : 'Preparing the recommended ChurchFlow AI model…';
+    modelManagerStatus.textContent = task === 'install-runtime' ? 'Preparing the verified ChurchFlow AI runtime…' : task === 'start-runtime' ? 'Starting the managed ChurchFlow AI engine…' : 'Preparing the recommended ChurchFlow AI model…';
     refreshModelManager(); update();
     try {
       if (task === 'install-runtime') {
         await desktop.proAiRun({ modelTask: 'install-runtime' });
         modelManagerStatus.textContent = 'ChurchFlow AI engine installed. Starting and checking readiness…';
+      } else if (task === 'start-runtime') {
+        await desktop.proAiRun({ modelTask: 'start-runtime' });
+        modelManagerStatus.textContent = 'ChurchFlow AI engine started. Checking readiness…';
       } else {
         await desktop.proAiRun({ modelTask: 'install', model: model.id });
         modelManagerStatus.textContent = 'ChurchFlow AI model installed. Checking readiness…';
@@ -185,6 +190,7 @@
     try {
       if (!desktop.localAiStatus) throw new Error('This ChurchFlow build does not include the local AI runtime bridge. Update the desktop application.');
       const result = await desktop.localAiStatus();
+      managedRuntimeInstalled = result.managedRuntime?.installed === true;
       localModelCatalog = Array.isArray(result.catalog) ? result.catalog : [];
       localRuntimeAvailable = result.available === true;
       const installedModels = Array.isArray(result.models) ? result.models : [];
@@ -205,6 +211,7 @@
       }
     } catch (error) {
       localRuntimeAvailable = false;
+      managedRuntimeInstalled = false;
       localAiReady = false;
       runtimeStatus.textContent = error.message || 'Could not inspect the ChurchFlow local AI engine.';
       modelManagerHelp.textContent = 'ChurchFlow could not check its managed AI engine. Retry the check or restart the app.';
