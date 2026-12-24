@@ -442,6 +442,15 @@
       if (voiceStatus) voiceStatus.textContent = 'Start a voice session before turning on the microphone.';
       return;
     }
+    if (!localAiReady) {
+      if (voiceStatus) voiceStatus.textContent = 'ChurchFlow AI is not ready on this computer. Complete the AI engine and model setup first. Your microphone will stay off until AI is ready.';
+      setVoiceStage('error', 'ChurchFlow AI setup required', 'Install the managed AI engine and approve the recommended model. Then start your voice turn again.');
+      return;
+    }
+    if (modelInstallBusy) {
+      if (voiceStatus) voiceStatus.textContent = 'ChurchFlow AI is still installing its model. Your microphone will stay off until setup finishes.';
+      return;
+    }
     if (!allowed) {
       if (voiceStatus) voiceStatus.textContent = 'An active ChurchFlow Pro entitlement and device session are required for online transcription.';
       return;
@@ -533,9 +542,42 @@
           if (voiceStatus) voiceStatus.textContent = 'Transcript ready. Sending it to ChurchFlow AI for a response…';
           setVoiceStage('thinking', 'ChurchFlow AI is thinking', 'Your transcript is ready. The assistant is preparing a reply.');
           status('Voice request transcribed. ChurchFlow AI is processing it.');
+          const transcriptWords = transcript.split(/\\s+/).filter(Boolean).length;
+          if (!allowed) {
+            if (voiceStatus) voiceStatus.textContent = 'ChurchFlow Pro access could not be verified. Your transcript is kept in the request box; reconnect and verify your account before continuing.';
+            setVoiceStage('error', 'ChurchFlow access needs attention', 'Your microphone is off. Verify the Pro account and device connection, then retry this request.');
+            return;
+          }
+          if (!localAiReady) {
+            if (voiceStatus) voiceStatus.textContent = 'ChurchFlow AI is not ready on this computer. Your transcript is kept in the request box. Complete the AI engine and model setup, then press Send to ChurchFlow AI.';
+            setVoiceStage('error', 'ChurchFlow AI setup required', 'Your transcript is saved in the request box. Finish local AI setup before asking for a spoken reply.');
+            return;
+          }
+          if (modelInstallBusy) {
+            if (voiceStatus) voiceStatus.textContent = 'ChurchFlow AI is still installing its model. Your transcript is kept; wait for setup to finish before sending.';
+            setVoiceStage('ready', 'AI setup in progress', 'Your transcript is saved. The microphone is off while the model installs.');
+            return;
+          }
+          if (busy) {
+            if (voiceStatus) voiceStatus.textContent = 'ChurchFlow AI is finishing another request. Your transcript is kept; it will be ready to send when that request finishes.';
+            scheduleVoiceResume(1600);
+            return;
+          }
+          if (transcriptWords < 2) {
+            if (voiceStatus) voiceStatus.textContent = 'I heard a very short phrase. Please say a little more; listening will resume automatically.';
+            setVoiceStage('ready', 'Please say a little more', 'Speak a phrase with at least two words.');
+            scheduleVoiceResume(1200);
+            return;
+          }
+          if (!dataConsent?.checked && !voiceSessionConsent) {
+            if (voiceStatus) voiceStatus.textContent = 'AI processing permission is not active. Start a new voice session and approve the required permissions.';
+            setVoiceStage('error', 'AI permission required', 'Your microphone is off until you grant permission again.');
+            return;
+          }
+          update();
           if (runButton.disabled) {
-            if (voiceStatus) voiceStatus.textContent = 'ChurchFlow AI is temporarily unavailable for this turn. Listening will resume automatically.';
-            scheduleVoiceResume(1400);
+            if (voiceStatus) voiceStatus.textContent = 'ChurchFlow AI is not ready to accept this request. Your transcript is kept in the request box; check the setup and permissions, then send it manually.';
+            setVoiceStage('error', 'Voice request paused', 'Your transcript is saved. Review the AI setup and permissions before sending.');
             return;
           }
           voiceChatAutoRun = true;
