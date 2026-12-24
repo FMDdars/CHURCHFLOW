@@ -97,6 +97,9 @@ assert.throws(() => runtime.validatePlan('operator', {
 }), /unsupported or malformed/);
 
 assert.match(main, /churchflow:local-ai-status/);
+const statusHandler = main.slice(main.indexOf("ipcMain.handle('churchflow:local-ai-status'"), main.indexOf("ipcMain.handle('churchflow:pro-ai-run'"));
+assert.match(statusHandler, /requireProAiAccess\('command-centre'\)/, 'only an entitled Pro user may start or inspect the managed AI runtime');
+assert.doesNotMatch(main.slice(main.indexOf('app.whenReady().then('), main.indexOf("app.on('before-quit'")), /startManagedRuntime/, 'the managed AI engine must not start for users who are not using entitled Pro AI');
 assert.match(main, /managedAiRuntime\.installManagedRuntime/);
 assert.match(main, /managedAiRuntime\.startManagedRuntime/);
 assert.match(main, /ChurchFlow AI managed runtime needs setup/);
