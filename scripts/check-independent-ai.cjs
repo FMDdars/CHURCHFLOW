@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const runtime = require('../src/ai/local-runtime.js');
+const managedRuntime = require('../src/ai/managed-runtime.js');
 const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
 const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
 const assistantUi = fs.readFileSync(path.join(__dirname, '..', 'src', 'pro-ai-assistant.js'), 'utf8');
@@ -13,6 +14,16 @@ const styles = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 
 const proWebsite = fs.readFileSync(path.join(__dirname, '..', 'website', 'pro.html'), 'utf8');
 
 assert.equal(runtime.LOCAL_OLLAMA_ORIGIN, 'http://127.0.0.1:11434');
+assert.equal(managedRuntime.PIN.version, '0.40.25');
+assert.equal(managedRuntime.PIN.size, 1808745969);
+assert.equal(managedRuntime.PIN.sha256, '200af8fb0c11526e1f35fff6302edd18908e571da77d30a228eeed49a73b0ec1');
+assert.match(managedRuntime.PIN.url, /^https:\/\/github\.com\/ollama\/ollama\/releases\/download\/v0\.40\.25\//);
+assert.equal(typeof managedRuntime.installManagedRuntime, 'function');
+assert.equal(typeof managedRuntime.startManagedRuntime, 'function');
+assert.equal(typeof managedRuntime.stopManagedRuntime, 'function');
+assert.equal(managedRuntime.safeZipEntry({ entryName: 'ollama.exe', header: { attr: 0 } }), true);
+assert.equal(managedRuntime.safeZipEntry({ entryName: '../outside.exe', header: { attr: 0 } }), false);
+assert.equal(managedRuntime.safeZipEntry({ entryName: 'C:/outside.exe', header: { attr: 0 } }), false);
 assert.equal(typeof runtime.getLocalAiStatus, 'function');
 assert.equal(typeof runtime.runLocalAssistant, 'function');
 assert.equal(typeof runtime.validatePlan, 'function');
@@ -84,6 +95,8 @@ assert.throws(() => runtime.validatePlan('operator', {
 assert.match(main, /churchflow:local-ai-status/);
 assert.match(main, /managedAiRuntime\.installManagedRuntime/);
 assert.match(main, /managedAiRuntime\.startManagedRuntime/);
+assert.match(main, /ChurchFlow AI managed runtime needs setup/);
+assert.match(main, /managedAiRuntime\.cancelRuntimeInstall/);
 assert.match(main, /managedAiRuntime\.stopManagedRuntime/);
 assert.match(preload, /onManagedAiRuntimeProgress/);
 assert.match(main, /runtime !== 'local'/);
