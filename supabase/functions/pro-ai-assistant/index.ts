@@ -262,6 +262,17 @@ async function runTextAssistant(action: string, context: string) {
   throw new Error("ChurchFlow AI could not complete this request. Provider checks: " + (failures.join(", ") || "no provider returned a response") + ". Check model access, API billing/limits and Supabase function logs.");
 }
 
+function transcriptionFailureReason(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error || "");
+  const status = message.match(/HTTP\s+(\d{3})/i)?.[1] || "";
+  if (status === "401" || status === "403") return "provider authentication or model access was rejected";
+  if (status === "429") return "provider rate limit or usage quota was reached";
+  if (/HTTP\s+5\d\d/i.test(message)) return "provider service is temporarily unavailable";
+  if (/timeout|timed out|AbortError|fetch failed|network/i.test(message)) return "provider connection timed out or could not be reached";
+  if (/format|unsupported|invalid/i.test(message)) return "provider rejected the audio format or request";
+  return "provider request failed";
+}
+
 async function transcribeWithOpenAI(key: string, bytes: Uint8Array, mimeType: string) {
   const form = new FormData();
   const ext = mimeType === "audio/mp4" ? "m4a" : mimeType === "audio/ogg" ? "ogg" : mimeType === "audio/wav" || mimeType === "audio/x-wav" ? "wav" : mimeType === "audio/mpeg" ? "mp3" : "webm";
@@ -309,13 +320,22 @@ Deno.serve(async (req) => {
         ["OpenAI", keys.openai, transcribeWithOpenAI],
         ["Groq", keys.groq, transcribeWithGroq],
       ];
+      const failures: string[] = [];
       for (const [name, key, transcribe] of attempts) {
         if (!key) continue;
         try { return reply({ text: (await transcribe(key, bytes, mimeType)).slice(0, 6000), provider: name }); }
-        catch (error) { console.warn("ChurchFlow caption provider fallback:", name, error instanceof Error ? error.name : "provider error"); }
+        catch (error) {
+          const reason = transcriptionFailureReason(error);
+          failures.push(name + ": " + reason);
+          // Log provider name and category only; never log audio, credentials or transcript.
+          console.warn("ChurchFlow caption provider fallback:", name, reason);
+        }
       }
-      if (!keys.openai && !keys.groq) return reply({ error: "ChurchFlow live captions are not configured. An authorised administrator must configure OpenAI or Groq transcription." }, 503);
-      return reply({ error: "Live transcription is temporarily unavailable. Please try again." }, 503);
+      if (!keys.openai && !keys.groq) return reply({ error: "Live captions are not configured. An authorised administrator must configure a server-side OpenAI or Groq transcription key." }, 503);
+      return reply({
+        error: "Live transcription could not be completed (" + failures.join("; ") + "). Microphone capture should be stopped. Ask the ChurchFlow administrator to check the transcription provider key, model access, quota and Supabase function logs; then try again.",
+        providerFailures: failures
+      }, 503);
     }
 
     const feature = featureActions[action];
