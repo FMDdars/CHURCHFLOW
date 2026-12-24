@@ -10,8 +10,8 @@
   const activate = $('proActivateDevice');
   const brandLoginButton = $('brandLoginButton');
   const brandLoginLogo = $('brandLoginLogo');
-  const accountSection = $('proAccountSettingsSection');
-  const settingsDialog = $('settingsDialog');
+  const accountPanel = $('proAccountAccessPanel');
+  let accountDialog = $('churchflowAccountDialog');
   const email = $('proEmail');
   const password = $('proPassword');
   const show = (message, isError = false) => { notice.textContent = message; notice.dataset.state = isError ? 'error' : 'info'; };
@@ -41,14 +41,42 @@
           : ' · Pro licence found. Activate this computer before using Pro features.')
         : ' · No active Pro licence on this account.'));
   };
+  const ensureAccountDialog = () => {
+    if (accountDialog) return accountDialog;
+    if (!accountPanel) return null;
+    accountDialog = document.createElement('dialog');
+    accountDialog.id = 'churchflowAccountDialog';
+    accountDialog.className = 'settings-dialog pro-account-dialog';
+    accountDialog.setAttribute('aria-labelledby', 'churchflowAccountTitle');
+    const header = document.createElement('div');
+    header.className = 'dialog-head';
+    const heading = document.createElement('div');
+    heading.innerHTML = '<span class="pro-hub-kicker">CHURCHFLOW ACCOUNT</span><h2 id="churchflowAccountTitle">Sign in to ChurchFlow</h2><p class="muted">Manage your account and verify your Pro licence.</p>';
+    const close = document.createElement('button');
+    close.className = 'icon-btn';
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close account');
+    close.textContent = '×';
+    close.addEventListener('click', () => accountDialog.close());
+    header.append(heading, close);
+    accountDialog.append(header, accountPanel);
+    accountDialog.addEventListener('click', event => {
+      if (event.target === accountDialog) accountDialog.close();
+    });
+    document.body.append(accountDialog);
+    return accountDialog;
+  };
   const openAccountPanel = () => {
-    if (settingsDialog && !settingsDialog.open) settingsDialog.showModal();
-    if (accountSection) accountSection.open = true;
-    window.setTimeout(() => $('proAccountAccessPanel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 0);
-    if (signInForm && !signInForm.hidden && email && !email.value) email.focus({ preventScroll: true });
+    const dialog = ensureAccountDialog();
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    if (signInForm && !signInForm.hidden && email && !email.value) {
+      window.setTimeout(() => email.focus({ preventScroll: true }), 0);
+    }
   };
   brandLoginButton?.addEventListener('click', openAccountPanel);
   brandLoginLogo?.addEventListener('click', openAccountPanel);
+  window.addEventListener('churchflow:open-account-dialog', openAccountPanel);
   const refresh = async () => { try { const account = await desktop.getProAccountStatus(); render(account); window.dispatchEvent(new CustomEvent('churchflow:pro-status-updated', { detail: account })); } catch (error) { show(error.message || 'Could not load account status.', true); window.dispatchEvent(new CustomEvent('churchflow:pro-status-updated', { detail: null })); } };
   const sendPresence = async () => { try { await desktop.presenceHeartbeat(document.visibilityState === 'visible' && document.hasFocus() ? 'in-use' : 'idle'); } catch { /* Presence must never interrupt presenting. */ } };
   sendPresence();
