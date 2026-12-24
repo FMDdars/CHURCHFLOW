@@ -100,12 +100,6 @@
   const modelManagerHelp = document.createElement('p');
   modelManagerHelp.className = 'muted';
   modelManagerHelp.textContent = 'ChurchFlow AI runs locally on this computer. Checking the recommended model…';
-  const ollamaLink = document.createElement('a');
-  ollamaLink.href = 'https://ollama.com/download/windows';
-  ollamaLink.target = '_blank';
-  ollamaLink.rel = 'noopener noreferrer';
-  ollamaLink.textContent = 'Install the local AI engine';
-  ollamaLink.style.fontSize = '12px';
   const modelActions = document.createElement('div');
   modelActions.className = 'pro-account-actions';
   const installModelButton = document.createElement('button');
@@ -126,7 +120,7 @@
   modelManagerStatus.setAttribute('role', 'status');
   modelManagerStatus.setAttribute('aria-live', 'polite');
   modelActions.append(installModelButton, cancelModelButton, retryModelButton);
-  modelManager.append(modelManagerTitle, modelManagerHelp, ollamaLink, modelActions, modelManagerStatus);
+  modelManager.append(modelManagerTitle, modelManagerHelp, modelActions, modelManagerStatus);
   runtimeStatus?.insertAdjacentElement('afterend', modelManager);
   let localModelCatalog = [];
   let localRuntimeAvailable = false;
@@ -140,7 +134,6 @@
   const refreshModelManager = () => {
     const defaultModel = localModelCatalog.find((item) => item.id === DEFAULT_LOCAL_MODEL_ID);
     modelManager.hidden = !allowed || localAiReady || !localRuntimeAvailable;
-    ollamaLink.hidden = localRuntimeAvailable;
     installModelButton.hidden = !localRuntimeAvailable || localAiReady;
     installModelButton.disabled = !allowed || !localRuntimeAvailable || modelInstallBusy || !defaultModel;
     cancelModelButton.hidden = !modelInstallBusy;
@@ -195,9 +188,9 @@
         modelManagerHelp.textContent = 'ChurchFlow will install and select its recommended Qwen3 4B model automatically. It is approximately 2.5 GB and only downloads after you confirm.';
         modelManagerStatus.textContent = 'One-time setup required on this computer.';
       } else {
-        runtimeStatus.textContent = result.message || 'The ChurchFlow local AI engine is not running on this computer.';
-        modelManagerHelp.textContent = 'Install and start the local AI engine once. ChurchFlow will then install and select its recommended model automatically; no provider or model choice is required.';
-        modelManagerStatus.textContent = 'The local engine is not available yet.';
+        runtimeStatus.textContent = result.message || 'ChurchFlow AI is not ready on this computer yet.';
+        modelManagerHelp.textContent = 'ChurchFlow AI is not ready yet. This app will keep AI requests disabled until its managed local runtime is available.';
+        modelManagerStatus.textContent = 'Local AI runtime unavailable.';
       }
     } catch (error) {
       localRuntimeAvailable = false;
