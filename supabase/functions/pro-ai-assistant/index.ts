@@ -343,7 +343,7 @@ Deno.serve(async (req) => {
       }
       if (!keys.openai && !keys.groq) return reply({ error: "Live captions are not configured. An authorised administrator must configure a server-side OpenAI or Groq transcription key." }, 503);
       return reply({
-        error: "Live transcription could not be completed (" + failures.join("; ") + "). Microphone capture should be stopped. Ask the ChurchFlow administrator to check the dedicated caption provider key, model access, quota and Supabase function logs; then try again.",
+        error: "Live transcription could not be completed (" + failures.join("; ") + "). Microphone capture should be stopped. Ask the ChurchFlow administrator to check the caption provider credentials (dedicated keys or compatibility fallback), model access, quota and Supabase function logs; then try again.",
         providerFailures: failures,
         providerSources: { openai: keys.openaiSource, groq: keys.groqSource }
       }, 503);
