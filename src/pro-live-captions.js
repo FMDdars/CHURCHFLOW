@@ -30,7 +30,7 @@
       panel.hidden = !allowed;
       if (!allowed) return;
       configured = true;
-      status('Ready. Live captions have their own consent and session settings. Provider credentials are managed separately on ChurchFlow’s server.');
+      status('Ready. Live captions have their own consent and session settings. Separate caption-provider credentials are supported and managed on ChurchFlow’s server.');
     } catch (error) {
       allowed = false; panel.hidden = true;
       status(error.message || 'Could not verify live-caption access.', true);
