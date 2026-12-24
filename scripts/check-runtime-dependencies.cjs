@@ -1,18 +1,16 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const AdmZip = require('adm-zip');
+const unzipper = require('unzipper');
 
 async function main() {
-  const archive = new AdmZip();
-  archive.addFile('ppt/notesSlides/notesSlide1.xml', Buffer.from('<note>ChurchFlow</note>', 'utf8'));
-  const reopened = new AdmZip(archive.toBuffer());
-  assert.equal(reopened.readAsText('ppt/notesSlides/notesSlide1.xml'), '<note>ChurchFlow</note>');
+  assert.equal(typeof unzipper.Parse, 'function', 'the packaged streaming ZIP parser must expose Parse');
+  assert.equal(typeof unzipper.Open?.file, 'function', 'the packaged ZIP parser must expose its file reader');
 
   const pdfjs = await import('pdfjs-dist/build/pdf.mjs');
   assert.equal(typeof pdfjs.getDocument, 'function', 'PDF.js must expose getDocument from the packaged ESM entry point');
 
-  console.log('ChurchFlow runtime dependency smoke tests passed (adm-zip and PDF.js).');
+  console.log('ChurchFlow runtime dependency smoke tests passed (streaming ZIP parser and PDF.js).');
 }
 
 main().catch((error) => {
