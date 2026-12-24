@@ -241,11 +241,22 @@ async function waitForHealth(timeoutMs) {
   return false;
 }
 
-function stopManagedRuntime() {
-  if (child && child.exitCode === null) {
-    try { child.kill(); } catch {}
-  }
+async function stopManagedRuntime() {
+  const processToStop = child;
   child = null;
+  if (!processToStop || processToStop.exitCode !== null) return;
+  await new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timeout);
+      resolve();
+    };
+    const timeout = setTimeout(() => {
+      try { processToStop.kill(); } catch {}
+      finish();
+    }, 5000);
+    processToStop.once('exit', finish);
+    try { processToStop.kill(); } catch { finish(); }
+  });
 }
 
 async function assertModelSpace(userData, modelId) {
