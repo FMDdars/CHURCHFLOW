@@ -100,17 +100,19 @@ async function extractRuntimeArchive(archivePath, destination, onProgress = () =
     for await (const entry of parser) {
       if (signal?.aborted) throw new Error('ChurchFlow AI runtime installation was cancelled.');
       const rawName = String(entry.path || '').replace(/\\\\/g, '/');
-      const parts = rawName.split('/');
-      if (!rawName || rawName.startsWith('/') || /^[a-zA-Z]:/.test(rawName) ||
+      const normalizedName = entry.type === 'Directory' ? rawName.replace(/\\/+$/, '') : rawName;
+      const parts = normalizedName.split('/');
+      const unixMode = (Number(entry.vars?.externalFileAttributes || 0) >>> 16) & 0o170000;
+      if (!normalizedName || rawName.startsWith('/') || /^[a-zA-Z]:/.test(normalizedName) ||
           parts.some((part) => !part || part === '.' || part === '..' || part.includes(':') || /[. ]$/.test(part))) {
         entry.autodrain();
         throw new Error('The runtime archive contains an unsafe file path. Installation was stopped.');
       }
-      if (entry.type === 'SymbolicLink' || !['File', 'Directory'].includes(entry.type)) {
+      if (entry.type === 'SymbolicLink' || unixMode === 0o120000 || !['File', 'Directory'].includes(entry.type)) {
         entry.autodrain();
         throw new Error('The runtime archive contains an unsupported link or entry type. Installation was stopped.');
       }
-      const key = rawName.toLocaleLowerCase('en-US');
+      const key = normalizedName.toLocaleLowerCase('en-US');
       if (seen.has(key)) {
         entry.autodrain();
         throw new Error('The runtime archive contains duplicate paths. Installation was stopped.');
@@ -136,7 +138,7 @@ async function extractRuntimeArchive(archivePath, destination, onProgress = () =
         await fsp.mkdir(path.dirname(target), { recursive: true });
         await pipeline(entry, createWriteStream(target, { flags: 'wx' }), { signal });
         extracted += size;
-        if (rawName === 'ollama.exe') hasExecutable = true;
+        if (normalizedName === 'ollama.exe') hasExecutable = true;
         onProgress({ stage: 'extract', status: 'Installing verified runtime files', completed: extracted, total: Math.max(uncompressed, extracted), percent: 0 });
       }
     }
