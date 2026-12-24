@@ -210,7 +210,6 @@ if (!controllerJs.includes("'/api/service/reorder'")) problems.push('Web Control
 if (!cloudControllerHtml.includes('id="remoteMainOutputPreview"') || !cloudControllerHtml.includes('value="viewer">Monitor') || !cloudControllerHtml.includes('data-roles="admin,operator"')) problems.push('Internet Web Controller must show the main output and assign role-specific views.');
 if (!cloudControllerJs.includes('function renderOutputPreview') || !cloudControllerJs.includes('function applyRolePermissions') || !cloudControllerJs.includes('ROLE_COMMANDS')) problems.push('Internet Web Controller role-based presentation permissions and output preview are incomplete.');
 if (!cloudControllerFunction.includes('const visibleState = role === "viewer" ? liveOnly') || !cloudControllerFunction.includes('livePreview: typeof snapshot.livePreview') || !cloudControllerFunction.includes('64 * 1024')) problems.push('Internet Web Controller relay must enforce least-privilege host-state visibility and securely bound its output preview.');
-if (!mainJs.includes("livePreview: (() => { const preview = String(controllerState.livePreview || ''); return preview.length <= 48000 ? preview : ''; })()") || !appJs.includes('small.width=320;small.height=180')) problems.push('Internet Web Controller host must send a compact rendered main-output preview.');
 const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
 const appSelectors = [...appJs.matchAll(/\$\(['"]#([A-Za-z][A-Za-z0-9_-]*)['"]\)/g)].map((match) => match[1]);
 if (!htmlIds.has('settingsButton') || !htmlIds.has('settingsDialog')) problems.push('The Settings button or Settings dialog is missing from index.html.');
@@ -220,6 +219,7 @@ if (!appJs.includes('element.draggable = true') || !appJs.includes("dataset.drop
 if (!appJs.includes("settingsButton?.addEventListener('click', openSettingsDialog)")) problems.push('The Settings button is not wired to open the Settings dialog.');
 if (!appJs.includes('settingsDialog.showModal') || !appJs.includes("settingsDialog.setAttribute('open', '')")) problems.push('The Settings dialog is missing its native and fallback open paths.');
 const mainJs = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
+if (!mainJs.includes("livePreview: (() => { const preview = String(controllerState.livePreview || ''); return preview.length <= 48000 ? preview : ''; })()") || !appJs.includes('small.width=320;small.height=180')) problems.push('Internet Web Controller host must send a compact rendered main-output preview.');
 const preloadJs = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 if (!preloadJs.includes('teamMediaShare') || !mainJs.includes("ipcMain.handle('churchflow:team-media-share'")) problems.push('The desktop team media sharing bridge is missing.');
 if (!html.includes('id="teamMediaShare"') || !html.includes('id="teamMediaList"') || !html.includes('src/pro-media-sharing.js')) problems.push('The ChurchFlow Pro team media interface is incomplete.');
