@@ -94,6 +94,7 @@ assert.match(main, /modelTask === 'remove'/);
 assert.match(main, /churchflow:local-ai-progress/);
 assert.match(assistantUi, /Install ChurchFlow AI/);
 assert.match(assistantUi, /Install the local AI engine/);
+assert.match(assistantUi, /modelManager\.hidden = !allowed \|\| localAiReady \|\| !localRuntimeAvailable/, 'do not show the setup card or external engine installer when the local engine is unavailable');
 assert.match(assistantUi, /Install the recommended ChurchFlow AI model/);
 assert.doesNotMatch(html, /id="proAiRuntime"|id="proAiModel"/, 'operators must not be shown AI runtime or model dropdowns');
 assert.doesNotMatch(html, /id="proAiContext"[\s\S]{0,1600}(?:Choose an AI provider|Select an AI provider|OpenAI API key|Gemini API key)/i, 'the operator prompt must not request provider selection or provider credentials');

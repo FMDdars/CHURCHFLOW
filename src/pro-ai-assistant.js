@@ -139,7 +139,7 @@
   };
   const refreshModelManager = () => {
     const defaultModel = localModelCatalog.find((item) => item.id === DEFAULT_LOCAL_MODEL_ID);
-    modelManager.hidden = !allowed || localAiReady;
+    modelManager.hidden = !allowed || localAiReady || !localRuntimeAvailable;
     ollamaLink.hidden = localRuntimeAvailable;
     installModelButton.hidden = !localRuntimeAvailable || localAiReady;
     installModelButton.disabled = !allowed || !localRuntimeAvailable || modelInstallBusy || !defaultModel;
