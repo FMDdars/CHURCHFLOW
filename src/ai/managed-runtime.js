@@ -91,6 +91,7 @@ async function extractRuntimeArchive(archivePath, destination, onProgress = () =
   const unzipper = require('unzipper');
   const { pipeline, finished } = require('node:stream/promises');
   const { createWriteStream } = require('node:fs');
+  const { Transform } = require('node:stream');
   const archiveStream = fs.createReadStream(archivePath);
   const parser = archiveStream.pipe(unzipper.Parse({ forceStream: true }));
   const seen = new Set();
@@ -137,10 +138,19 @@ async function extractRuntimeArchive(archivePath, destination, onProgress = () =
         await finished(entry);
       } else {
         await fsp.mkdir(path.dirname(target), { recursive: true });
-        await pipeline(entry, createWriteStream(target, { flags: 'wx' }), { signal });
-        extracted += size;
+        const byteLimiter = new Transform({
+          transform(chunk, _encoding, callback) {
+            extracted += chunk.length;
+            if (extracted > 12 * 1024 * 1024 * 1024) {
+              callback(new Error('The runtime archive exceeds ChurchFlow’s extraction safety limit.'));
+              return;
+            }
+            onProgress({ stage: 'extract', status: 'Installing verified runtime files', completed: extracted, total: Math.max(uncompressed, extracted), percent: 0 });
+            callback(null, chunk);
+          }
+        });
+        await pipeline(entry, byteLimiter, createWriteStream(target, { flags: 'wx' }), { signal });
         if (normalizedName === 'ollama.exe') hasExecutable = true;
-        onProgress({ stage: 'extract', status: 'Installing verified runtime files', completed: extracted, total: Math.max(uncompressed, extracted), percent: 0 });
       }
     }
   } catch (error) {
