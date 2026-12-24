@@ -981,6 +981,7 @@ ipcMain.handle('churchflow:pro-ai-run', async (_event, request) => {
   if (modelTask === 'cancel') return localAiRuntime.cancelLocalModelPull();
   if (modelTask === 'install') {
     await requireProAiAccess('command-centre');
+    await managedAiRuntime.assertModelSpace(app.getPath('userData'), request?.model);
     return localAiRuntime.pullLocalModel(request?.model, (progress) => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('churchflow:local-ai-progress', progress);
     });
