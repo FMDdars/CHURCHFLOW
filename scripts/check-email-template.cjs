@@ -20,7 +20,9 @@ function assert(condition, message) {
 
 assert(template.includes("export function renderChurchFlowEmail"), "shared template renderer must be exported");
 assert(template.includes("data-churchflow-email-brand"), "shared template must include the ChurchFlow brand marker");
-assert(template.includes("churchflow-email-monogram-v2.png"), "shared template must use the official ChurchFlow email monogram asset");
+assert(template.includes("website/assets/churchflow-wordmark.svg"), "shared email template must use the exact website wordmark asset");
+assert(template.includes('width="260" height="28" alt="ChurchFlow"'), "email header must display the website wordmark at a responsive horizontal size");
+assert(!template.includes("churchflow-email-monogram-v2.png"), "transactional emails must not use the old app monogram");
 assert(template.includes('role="presentation"'), "shared template must use email-client-friendly presentation tables");
 assert(template.includes("#f4f6fb") && template.includes("#ffffff"), "shared template must preserve the Supabase-style neutral background and white email card");
 assert(template.includes("escapeChurchFlowEmailHtml"), "dynamic text must be HTML-escaped");
