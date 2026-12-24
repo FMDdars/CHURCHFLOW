@@ -147,7 +147,7 @@ async function pullLocalModel(modelId, onProgress = () => {}) {
     return { installed: true, model: model.id };
   } catch (error) {
     if (controller.signal.aborted || error?.name === 'AbortError') throw new Error('Local model download cancelled. Incomplete model data was not reported as installed.');
-    if (error instanceof TypeError) throw new Error('ChurchFlow could not reach Ollama at 127.0.0.1:11434. Check that Ollama is installed and running.');
+    if (error instanceof TypeError) throw new Error('ChurchFlow AI could not reach its managed local engine. Retry setup or restart ChurchFlow.');
     throw error;
   } finally {
     if (activeModelPull?.controller === controller) activeModelPull = null;
