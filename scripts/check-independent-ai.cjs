@@ -98,6 +98,8 @@ assert.match(main, /managedAiRuntime\.installManagedRuntime/);
 assert.match(main, /managedAiRuntime\.startManagedRuntime/);
 assert.match(main, /ChurchFlow AI managed runtime needs setup/);
 assert.match(main, /managedAiRuntime\.cancelRuntimeInstall/);
+assert.match(main, /modelTask === 'start-runtime'/);
+assert.match(assistantUi, /modelTask: 'start-runtime'/);
 assert.match(main, /managedAiRuntime\.stopManagedRuntime/);
 assert.match(preload, /onManagedAiRuntimeProgress/);
 assert.match(main, /runtime !== 'local'/);
