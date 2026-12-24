@@ -2895,9 +2895,9 @@ async function refreshControllerPreview(){
   if(!liveItem||liveBlank){controllerPreviewDataUrl='';}
   else{
    const frame=await createOutputCanvas(liveItem,liveIndex,false);
-   const small=document.createElement('canvas');small.width=480;small.height=270;
-   const ctx=small.getContext('2d');ctx.fillStyle='#050914';ctx.fillRect(0,0,480,270);ctx.drawImage(frame,0,0,480,270);
-   controllerPreviewDataUrl=small.toDataURL('image/jpeg',0.72);
+   const small=document.createElement('canvas');small.width=320;small.height=180;
+   const ctx=small.getContext('2d');ctx.fillStyle='#050914';ctx.fillRect(0,0,320,180);ctx.drawImage(frame,0,0,320,180);
+   controllerPreviewDataUrl=small.toDataURL('image/jpeg',0.55);
   }
   publishWebControllerState();
  }catch(error){console.warn('Web Controller preview refresh failed:',error);}
