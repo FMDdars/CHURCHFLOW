@@ -3662,7 +3662,7 @@ themeToggle?.addEventListener('click', () => {
               if (field.maxLength > 0 && proposedValue.length > field.maxLength) throw new Error('That value exceeds the field length limit.');
               if (field.tagName === 'SELECT' && !Array.from(field.options).some((option) => option.value === proposedValue)) throw new Error('Choose one of the available options for this field.');
             }
-            const fieldLabel = String(field.labels?.[0]?.textContent || field.getAttribute('aria-label') || field.placeholder || fieldId).trim().replace(/\\s+/g, ' ').slice(0, 80);
+            const fieldLabel = String(field.labels?.[0]?.textContent || field.getAttribute('aria-label') || field.placeholder || fieldId).trim().replace(/\s+/g, ' ').slice(0, 80);
             if (!window.confirm('Set the ChurchFlow field "' + fieldLabel + '" to "' + String(proposedValue) + '"? This changes the visible field only; it will not submit the form.')) throw new Error('Field change cancelled.');
             if (type === 'checkbox' || type === 'radio') field.checked = proposedValue;
             else field.value = proposedValue;

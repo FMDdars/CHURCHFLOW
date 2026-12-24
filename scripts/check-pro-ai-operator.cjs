@@ -37,6 +37,7 @@ assert.match(app, /window\.churchflowDesktop\?\.obsStreamStop/);
 assert.match(app, /control\.click\(\)/);
 assert.match(app, /field\.dispatchEvent\(new Event\('input'/);
 assert.match(app, /Set the ChurchFlow field/);
+assert.ok(app.includes(".trim().replace(/\\s+/g, ' ').slice(0, 80)"), 'AI Operator field labels must collapse whitespace correctly');
 assert.match(app, /Field change cancelled/);
 assert.match(app, /No form was submitted/);
 const setValueActionIndex = app.indexOf("action.tool === 'set_control_value'");
