@@ -16,6 +16,7 @@ const proConfig = require('./src/pro-config.js');
 const { ObsWebSocketClient, isPrivateIPv4, validateRtmpServerUrl } = require('./src/obs-websocket-client.js');
 const controllerAccess = require('./src/controller-access.js');
 const localAiRuntime = require('./src/ai/local-runtime.js');
+const managedAiRuntime = require('./src/ai/managed-runtime.js');
 const scriptureMediaRuntime = require('./src/ai/scripture-media-runtime.js');
 const { runDownloadWithRetry } = require('./src/updater-download.js');
 
@@ -957,13 +958,37 @@ ipcMain.handle('churchflow:ai-export-powerpoint', async (_event, request) => {
   await fsp.writeFile(target, buffer);
   return { saved: true, fileName: path.basename(target), slideCount: slides.length + 1 };
 });
-ipcMain.handle('churchflow:local-ai-status', async () => localAiRuntime.getLocalAiStatus());
+ipcMain.handle('churchflow:local-ai-status', async () => {
+  await requireProAiAccess('command-centre');
+  const managed = await managedAiRuntime.getManagedRuntimeStatus(app.getPath('userData'));
+  if (!managed.installed) return {
+    available: false, runtime: 'ollama', origin: 'http://127.0.0.1:11434', models: [],
+    catalog: localAiRuntime.LOCAL_MODEL_CATALOG, message: 'ChurchFlow AI managed runtime needs setup.', managedRuntime: managed
+  };
+  const started = await managedAiRuntime.startManagedRuntime(app.getPath('userData'));
+  const local = started.available ? await localAiRuntime.getLocalAiStatus() : { available: false, models: [], catalog: localAiRuntime.LOCAL_MODEL_CATALOG, message: started.message };
+  return { ...local, available: started.available && local.available, models: started.available ? local.models : [], managedRuntime: { ...managed, ...started } };
+});
 
 ipcMain.handle('churchflow:pro-ai-run', async (_event, request) => {
   const modelTask = String(request?.modelTask || '');
+  if (modelTask === 'cancel-runtime-install') return managedAiRuntime.cancelRuntimeInstall();
+  if (modelTask === 'start-runtime') {
+    await requireProAiAccess('command-centre');
+    const started = await managedAiRuntime.startManagedRuntime(app.getPath('userData'));
+    if (!started.available) throw new Error(started.message || 'ChurchFlow AI could not start.');
+    return started;
+  }
+  if (modelTask === 'install-runtime') {
+    await requireProAiAccess('command-centre');
+    return managedAiRuntime.installManagedRuntime(app.getPath('userData'), (progress) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('churchflow:local-ai-progress', progress);
+    });
+  }
   if (modelTask === 'cancel') return localAiRuntime.cancelLocalModelPull();
   if (modelTask === 'install') {
     await requireProAiAccess('command-centre');
+    await managedAiRuntime.assertModelSpace(app.getPath('userData'), request?.model);
     return localAiRuntime.pullLocalModel(request?.model, (progress) => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('churchflow:local-ai-progress', progress);
     });
@@ -2557,6 +2582,7 @@ app.on('before-quit', () => {
   obsClient?.disconnect();
   obsClient = null;
   if (rtmpStudioProcess) { try { rtmpStudioProcess.kill(); } catch { /* exiting */ } rtmpStudioProcess = null; }
+  managedAiRuntime.stopManagedRuntime();
   stopControllerServer();
   if (cloudRemoteTimer) clearInterval(cloudRemoteTimer);
   if (ndiTimer) clearInterval(ndiTimer);

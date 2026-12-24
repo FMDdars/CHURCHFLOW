@@ -20,6 +20,11 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   generateScriptureMedia: (request) => ipcRenderer.invoke('churchflow:scripture-media-generate', request),
   scriptureMediaStatus: () => ipcRenderer.invoke('churchflow:scripture-media-status'),
   localAiStatus: () => ipcRenderer.invoke('churchflow:local-ai-status'),
+  onManagedAiRuntimeProgress: (callback) => {
+    const listener = (_event, progress) => callback(progress);
+    ipcRenderer.on('churchflow:local-ai-progress', listener);
+    return () => ipcRenderer.removeListener('churchflow:local-ai-progress', listener);
+  },
   onLocalAiProgress: (callback) => {
     const listener = (_event, progress) => callback(progress);
     ipcRenderer.on('churchflow:local-ai-progress', listener);
