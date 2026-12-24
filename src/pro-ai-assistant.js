@@ -213,7 +213,7 @@
   async function refresh() {
     try {
       const [account, access] = await Promise.all([desktop.getProAccountStatus(), desktop.checkProFeatureAccess(features[actionSelect.value])]);
-      allowed = account?.hasProAccess === true && access?.allowed === true;
+      allowed = account?.signedIn === true && account?.hasProAccess === true && access?.allowed === true;
       dockToggle.hidden = !allowed;
       studio.hidden = !allowed;
       if (!allowed) setDockOpen(false);
@@ -226,7 +226,7 @@
     syncCards(); if (undoButton) undoButton.hidden = true;
     try {
       const [account, access] = await Promise.all([desktop.getProAccountStatus(), desktop.checkProFeatureAccess(features[actionSelect.value])]);
-      allowed = account?.hasProAccess === true && access?.allowed === true;
+      allowed = account?.signedIn === true && account?.hasProAccess === true && access?.allowed === true;
       dockToggle.hidden = !allowed;
       studio.hidden = !allowed;
       if (!allowed) setDockOpen(false);
@@ -237,8 +237,17 @@
     }
     update();
   });
+  window.addEventListener('churchflow:account-signing-out', () => {
+    allowed = false;
+    dockToggle.hidden = true;
+    studio.hidden = true;
+    modelManager.hidden = true;
+    setDockOpen(false);
+    status('ChurchFlow AI is hidden because this account has signed out.');
+    update();
+  });
   window.addEventListener('churchflow:pro-status-updated', (event) => {
-    if (event.detail?.hasProAccess !== true) {
+    if (event.detail?.signedIn !== true || event.detail?.hasProAccess !== true) {
       allowed = false;
       dockToggle.hidden = true;
       studio.hidden = true;
