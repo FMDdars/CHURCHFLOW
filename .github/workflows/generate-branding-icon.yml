@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "assets/churchflow-logo-chevrons.svg"
+      - "assets/CHURCHFLOW MONOGRAM.svg"
       - ".github/workflows/generate-branding-icon.yml"
 
 permissions:
@@ -32,16 +32,9 @@ jobs:
           import cairosvg
           from PIL import Image
 
-          source = Path("assets/churchflow-logo-chevrons.svg").read_text(encoding="utf-8")
-          mark_start = source.index('<g transform="translate(15,15)"')
-          mark_end = source.index("</g>", mark_start) + len("</g>")
-          mark = source[mark_start:mark_end]
-          # Use only the chevron mark for square app icons; never stretch the horizontal wordmark.
-          icon_svg = (
-              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" '
-              'width="256" height="256">' + mark + '</svg>'
-          )
-          png = cairosvg.svg2png(bytestring=icon_svg.encode("utf-8"), output_width=256, output_height=256)
+          icon_source = Path("assets/CHURCHFLOW MONOGRAM.svg").read_text(encoding="utf-8")
+          # Use the approved square monogram artwork as-is for app icon and splash identity.
+          png = cairosvg.svg2png(bytestring=icon_source.encode("utf-8"), output_width=256, output_height=256)
           image = Image.open(BytesIO(png)).convert("RGBA")
           image.save("assets/churchflow.ico", format="ICO",
                      sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
