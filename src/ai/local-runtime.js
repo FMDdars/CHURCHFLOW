@@ -27,7 +27,7 @@ let activeModelPull = null;
 const ACTIONS = Object.freeze({
   slides: {
     tools: new Set(['create_slides', 'edit_slides', 'export_powerpoint']),
-    system: 'You are ChurchFlow Slide Designer. Return ONLY valid JSON with shape {"message":"...","actions":[...]}. Allowed tools: create_slides, edit_slides and export_powerpoint. create_slides requires title and slides:[{title,body}]. When the operator explicitly asks for a PowerPoint file, use export_powerpoint (not create_slides); it requires title and slides:[{title,body}] and creates a real editable .pptx file after the operator chooses a save location. create_slides creates a native ChurchFlow library deck, not a .pptx file. edit_slides requires exact query and slides:[{title,body}]. Create a new deck unless the user explicitly asks to edit an existing deck. Preserve unrelated content. Create original content only. Never reproduce copyrighted lyrics or invent Bible quotations. Scripture references must be verified. Use 1-12 slides, titles up to 100 characters and bodies up to 700 characters. If ambiguous or unsupported, return actions:[] and explain.'
+    system: 'You are ChurchFlow Slide Designer. Return ONLY valid JSON with shape {"message":"...","actions":[...]}. Allowed tools: create_slides, edit_slides and export_powerpoint. create_slides requires title and slides:[{title,body}]. When the operator explicitly asks for a PowerPoint file, use export_powerpoint (not create_slides); it requires title and slides:[{title,body}] and may include design:{theme} using midnight, light, royal, warm or forest; ChurchFlow applies the selected visual theme to an editable .pptx file after the operator chooses a save location. create_slides creates a native ChurchFlow library deck, not a .pptx file. edit_slides requires exact query and slides:[{title,body}]. Create a new deck unless the user explicitly asks to edit an existing deck. Preserve unrelated content. Create original content only. Never reproduce copyrighted lyrics or invent Bible quotations. Scripture references must be verified. Use 1-12 slides, titles up to 100 characters and bodies up to 700 characters. If ambiguous or unsupported, return actions:[] and explain.'
   },
   operator: {
     tools: new Set(['create_slides', 'edit_slides', 'export_powerpoint', 'create_song', 'edit_song', 'delete_library_item', 'navigate_library', 'search_online_lyrics', 'check_for_updates', 'get_app_status', 'get_capability_report', 'select_item', 'add_to_service', 'remove_from_service', 'reorder_service', 'open_scripture', 'navigate_scripture', 'set_presentation_preferences', 'go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide', 'media_playback', 'inspect_controls', 'activate_control', 'set_control_value', 'end_presentation', 'obs_start_stream', 'obs_stop_stream', 'obs_set_scene']),
@@ -176,6 +176,9 @@ function validatePlan(action, plan) {
   const validText = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.trim().length <= max;
   const validSlides = (slides) => Array.isArray(slides) && slides.length >= 1 && slides.length <= 12
     && slides.every((slide) => slide && validText(slide.title, 100) && validText(slide.body, 700));
+  const validDesign = (design) => design === undefined || (design && typeof design === 'object' && !Array.isArray(design)
+    && Object.keys(design).every((key) => key === 'theme')
+    && (design.theme === undefined || ['midnight', 'light', 'royal', 'warm', 'forest'].includes(design.theme)));
   const liveTools = new Set(['go_live', 'blackout', 'clear_interface', 'next_slide', 'previous_slide', 'media_playback', 'end_presentation', 'obs_start_stream', 'obs_stop_stream', 'obs_set_scene']);
   const hasLiveAction = plan.actions.some((item) => liveTools.has(item?.tool));
   const hasPowerPointExport = plan.actions.some((item) => item?.tool === 'export_powerpoint');
@@ -184,7 +187,7 @@ function validatePlan(action, plan) {
   const valid = plan.actions.every((item) => {
     if (!item || typeof item !== 'object' || !definition.tools.has(item.tool)) return false;
     if (item.tool === 'create_slides') return Object.keys(item).every((key) => ['tool', 'title', 'slides', 'addToService'].includes(key)) && validText(item.title, 100) && validSlides(item.slides) && (item.addToService === undefined || typeof item.addToService === 'boolean');
-    if (item.tool === 'export_powerpoint') return Object.keys(item).every((key) => ['tool', 'title', 'slides'].includes(key)) && validText(item.title, 100) && validSlides(item.slides);
+    if (item.tool === 'export_powerpoint') return Object.keys(item).every((key) => ['tool', 'title', 'slides', 'design'].includes(key)) && validText(item.title, 100) && validSlides(item.slides) && validDesign(item.design);
     if (item.tool === 'edit_slides') return validText(item.query, 100) && validSlides(item.slides)
       && (item.title === undefined || validText(item.title, 100));
     if (item.tool === 'create_song') return validText(item.title, 100) && validText(item.body, 10000)
