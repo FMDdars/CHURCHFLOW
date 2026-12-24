@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
   let body: Record<string, any>;
   try {
     const raw = await req.text();
-    if (raw.length > 16_384) return reply({ error: "Request is too large." }, 413);
+    if (raw.length > 64 * 1024) return reply({ error: "Request is too large." }, 413);
     body = JSON.parse(raw);
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid object");
   } catch { return reply({ error: "Invalid request body." }, 400); }
@@ -102,6 +102,7 @@ Deno.serve(async (req) => {
         liveIndex: Math.max(0,Math.min(10000,Number(snapshot.liveIndex)||0)),
         slideCount: Math.max(0,Math.min(10000,Number(snapshot.slideCount)||0)),
         liveBlank: Boolean(snapshot.liveBlank),
+        livePreview: typeof snapshot.livePreview === "string" && snapshot.livePreview.length <= 48_000 && /^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(snapshot.livePreview) ? snapshot.livePreview : "",
         selectedTitle: String(snapshot.selectedTitle || "").slice(0,160),
         selectedId: String(snapshot.selectedId || "").slice(0,100),
         slideIndex: Math.max(0,Math.min(10000,Number(snapshot.slideIndex)||0)),
@@ -322,11 +323,32 @@ Deno.serve(async (req) => {
       if (activityError) return reply({ error: "Could not load controller activity." }, 500);
       activity = (recent || []).map((entry) => ({ command: String(entry.command), issuedAt: String(entry.issued_at) }));
     }
+    const fullState = latest?.host_state || {};
+    const role = String(controller.role || "viewer");
+    // Enforce least-privilege data visibility at the relay, not just in browser UI.
+    const liveOnly = {
+      liveTitle: fullState.liveTitle || "",
+      liveIndex: fullState.liveIndex || 0,
+      slideCount: fullState.slideCount || 0,
+      liveBlank: Boolean(fullState.liveBlank),
+      livePreview: fullState.livePreview || ""
+    };
+    const pastorState = {
+      ...liveOnly,
+      selectedTitle: fullState.selectedTitle || "",
+      selectedId: fullState.selectedId || "",
+      slideIndex: fullState.slideIndex || 0,
+      selectedSlides: fullState.selectedSlides || [],
+      scriptureControls: fullState.scriptureControls || { available: false }
+    };
+    const visibleState = role === "viewer" ? liveOnly
+      : role === "pastor" ? pastorState
+      : fullState;
     return reply({
       connected: Boolean(latest?.host_last_seen_at && Date.now() - new Date(latest.host_last_seen_at).getTime() < 15_000),
-      role: controller.role,
+      role,
       expiresAt: session.expires_at,
-      hostState: latest?.host_state || {},
+      hostState: visibleState,
       activity
     });
   }
