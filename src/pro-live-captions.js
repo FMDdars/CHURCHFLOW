@@ -66,7 +66,7 @@
           if (text) {
             preview.textContent = text;
             window.churchflowLiveCaptions?.setText(text);
-            status('Live transcription is running via ' + String(result?.provider || 'ChurchFlow provider') + '. ' + (result?.providerSource === 'shared-fallback' ? 'Using the shared Pro AI provider as a compatibility fallback; dedicated caption credentials are not configured yet. ' : 'Using dedicated caption provider credentials. ') + 'Audio chunks are sent securely and are not saved by the desktop app.');
+            status('Live transcription is running via ' + String(result?.provider || 'ChurchFlow provider') + '. ' + (result?.providerSource === 'shared-fallback' ? 'Using the shared Pro AI provider as a compatibility fallback; dedicated caption credentials are not configured yet. ' : result?.providerSource === 'dedicated' ? 'Using dedicated caption provider credentials. ' : 'Provider credential source has not been reported. ') + 'Audio chunks are sent securely and are not saved by the desktop app.');
           }
         } catch (error) {
           if (entry.sessionId === sessionId) {
