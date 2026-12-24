@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "assets/CHURCHFLOW MONOGRAM.svg"
+      - "assets/churchflow-logo-chevrons.svg"
       - ".github/workflows/generate-branding-icon.yml"
 
 permissions:
@@ -32,21 +32,28 @@ jobs:
           import cairosvg
           from PIL import Image
 
-          source = Path("assets/CHURCHFLOW MONOGRAM.svg")
-          png = cairosvg.svg2png(url=str(source), output_width=256, output_height=256)
+          import re
+          source = Path("assets/churchflow-logo-chevrons.svg").read_text(encoding="utf-8")
+          mark = re.search(r'(<g transform="translate\\(15,15\\)".*?</g>)', source, re.S)
+          if not mark:
+              raise SystemExit("The approved chevrons mark was not found in the app wordmark SVG.")
+          # Use only the chevron mark for square app icons; never stretch the horizontal wordmark.
+          icon_svg = (
+              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" '
+              'width="256" height="256">' + mark.group(1) + '</svg>'
+          )
+          png = cairosvg.svg2png(bytestring=icon_svg.encode("utf-8"), output_width=256, output_height=256)
           image = Image.open(BytesIO(png)).convert("RGBA")
           image.save("assets/churchflow.ico", format="ICO",
                      sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
           image.save("assets/churchflow.png", format="PNG", optimize=True)
-          image.resize((256, 256), Image.Resampling.LANCZOS).save(
-              "assets/churchflow-email-monogram.png", format="PNG", optimize=True)
-          print("Generated the Windows icon, app PNG and hosted email monogram from the PR's official SVG.")
+          print("Generated the Windows icon and app PNG from the approved chevrons mark.")
           PY
       - name: Commit updated installer and app icon
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/churchflow.ico assets/churchflow.png assets/churchflow-email-monogram.png
+          git add assets/churchflow.ico assets/churchflow.png
           if git diff --cached --quiet; then
             echo "The Windows icon is already current."
           else
