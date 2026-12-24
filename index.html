@@ -13,8 +13,8 @@
 </head>
 <body>
   <div id="splashScreen" class="splash-screen" role="status" aria-label="Starting ChurchFlow">
-    <video id="splashMotion" class="splash-motion" autoplay muted playsinline loop preload="none" aria-hidden="true"></video>
-    <img class="splash-logo" src="assets/CHURCHFLOW%20MONOGRAM.svg" alt="ChurchFlow">
+    <video id="splashMotion" class="splash-motion" autoplay muted playsinline preload="auto" aria-hidden="true"><source src="assets/churchflow_logo_motion.mp4" type="video/mp4"></video>
+    <img id="splashFallbackLogo" class="splash-logo" src="assets/CHURCHFLOW%20MONOGRAM.svg" alt="ChurchFlow">
   </div>
   <header class="topbar">
     <div class="brand-stack"><button id="brandLoginLogo" class="brand-logo-trigger" type="button" aria-label="Open ChurchFlow account sign-in"><img class="brand-logo" src="assets/CHURCHFLOW MONOGRAM.svg" alt="ChurchFlow"></button><button id="brandLoginButton" class="brand-login-button" type="button">Sign in</button></div>
