@@ -6,7 +6,8 @@ const read = (file) => require('node:fs').readFileSync(require('node:path').join
 const main = read('main.js');
 const preload = read('preload.js');
 const app = read('src/app.js');
-const localRuntime = read('src/ai/local-runtime.js');
+const localRuntimeSource = read('src/ai/local-runtime.js');
+const localRuntime = require('../src/ai/local-runtime.js');
 const server = read('supabase/functions/pro-ai-assistant/index.ts');
 
 const buffer = createPowerPointBuffer({
@@ -69,7 +70,7 @@ assert.ok(preload.includes("exportPowerPoint: (request) => ipcRenderer.invoke('c
 assert.ok(app.includes("tool: 'export_powerpoint', category: 'presentation'"));
 assert.ok(app.includes("window.churchflowDesktop.exportPowerPoint({ title, slides, design: action.design })"));
 assert.ok(app.includes('PowerPoint file export must be the only action'));
-assert.ok(localRuntime.includes("item.tool === 'export_powerpoint'"));
+assert.ok(localRuntimeSource.includes("item.tool === 'export_powerpoint'"));
 assert.ok(server.includes('item.tool === "export_powerpoint"'));
 assert.ok(server.includes('hasPowerPointExport && plan.actions.length !== 1'));
 assert.ok(server.includes('validDesign(item.design)'));
