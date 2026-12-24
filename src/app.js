@@ -2884,7 +2884,7 @@ function publishWebControllerState() {
   selectedSongBody:preview?.type==='song'?preview.body||'':'',selectedSongStyle:preview?.type==='song'?getLyricsStyle(preview):{},
   onlineResults:onlineResults.slice(0,40),onlineStatus:$('#onlineStatus')?.textContent||'',onlinePreview:loadedOnlineHymn?{title:loadedOnlineHymn.title,artist:loadedOnlineHymn.artist,body:loadedOnlineHymn.body,source:loadedOnlineHymn.source}:null,
   scriptureControls:(liveItem?.type==='scripture'?liveItem:preview?.type==='scripture'?preview:null)?{available:true,id:(liveItem?.type==='scripture'?liveItem:preview).id,reference:(liveItem?.type==='scripture'?liveItem:preview).reference||'',title:(liveItem?.type==='scripture'?liveItem:preview).title||'Scripture passage',translation:(liveItem?.type==='scripture'?liveItem:preview).translation||'',versionIds:(liveItem?.type==='scripture'?liveItem:preview).versionIds||[],isLive:liveItem?.type==='scripture'&&!liveBlank&&!liveCleared}: {available:false},
-  liveTitle:liveItem?.title||'',liveIndex,liveSlideCount:liveItem?slides(liveItem).length:0,liveBlank,livePreview:controllerPreviewDataUrl,
+  liveTitle:liveItem?.title||'',liveIndex,liveSlideCount:liveItem?slides(liveItem).length:0,liveBlank,liveCleared,livePreview:controllerPreviewDataUrl,
   items:data.items.map(item=>({id:item.id,title:item.title,type:item.type,slideCount:slides(item).length})),
   service:data.service,outputMode:data.outputMode,lines:data.lyricsLinesPerSlide,ndiActive
  }).catch(()=>{});
@@ -2892,7 +2892,7 @@ function publishWebControllerState() {
 async function refreshControllerPreview(){
  if(controllerPreviewBusy)return;controllerPreviewBusy=true;
  try{
-  if(!liveItem||liveBlank){controllerPreviewDataUrl='';}
+  if(!liveItem||liveBlank||liveCleared){controllerPreviewDataUrl='';}
   else{
    const frame=await createOutputCanvas(liveItem,liveIndex,false);
    const small=document.createElement('canvas');small.width=320;small.height=180;
