@@ -16,6 +16,7 @@
     "dist:win:publish": "electron-builder --win --x64 --publish always"
   },
   "dependencies": {
+    "adm-zip": "^0.6.1",
     "unzipper": "^0.12.5",
     "pdfjs-dist": "^6.5.438",
     "electron-updater": "^6.6.2",
