@@ -111,9 +111,7 @@
       });
       dialog.querySelector('.pro-feature-account').addEventListener('click', () => {
         dialog.close();
-        const accountAction = hub.querySelector('[data-pro-target="#proAccountAccessPanel"]');
-        const accountTarget = document.getElementById('proAccountAccessPanel');
-        if (accountAction && accountTarget) openFeatureDialog(accountAction, accountTarget);
+        window.dispatchEvent(new CustomEvent('churchflow:open-account-dialog'));
       });
     }
 
@@ -159,6 +157,10 @@
     closeHub();
     if (target.id === 'proAiTools') {
       window.dispatchEvent(new CustomEvent('churchflow:open-ai-dock'));
+      return;
+    }
+    if (target.id === 'proAccountAccessPanel') {
+      window.dispatchEvent(new CustomEvent('churchflow:open-account-dialog'));
       return;
     }
     openFeatureDialog(action, target);
