@@ -5,11 +5,55 @@ const loginForm=document.getElementById("remoteLogin"),signupForm=document.getEl
 const pairingCodeFromLink=new URLSearchParams(window.location.search).get("code")||"";
 if(/^[a-f0-9]{8}$/i.test(pairingCodeFromLink))document.getElementById("remoteCode").value=pairingCodeFromLink;
 let supabase=null,sessionId=localStorage.getItem("churchflow.remote.session")||"",polling=false;
+const ROLE_LABELS={owner:"Administrator",admin:"Administrator",operator:"Operator",pastor:"Pastor",viewer:"Monitor"};
+const ROLE_DESCRIPTIONS={
+ owner:"Administrator: full presentation, library, service, output and controller access. Team/account security remains governed by ChurchFlow administration.",
+ admin:"Administrator: full presentation, library, service, output and controller access. Team/account security remains governed by ChurchFlow administration.",
+ operator:"Operator: control slides, go live, service order, library, song editing and Scripture. No administrator-only output/device settings or role administration.",
+ pastor:"Pastor: monitor the main output, navigate the live presentation and control Scripture. No library, service-order, song-editing or device administration.",
+ viewer:"Monitor: view-only access to the main output and live status. No commands, editing, library or service access."
+};
+const ROLE_COMMANDS={
+ owner:["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save","scripture-previous","scripture-next","scripture-open"],
+ admin:["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save","scripture-previous","scripture-next","scripture-open"],
+ operator:["previous","next","go-live","blackout","clear","select","service-add","service-reorder","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save","scripture-previous","scripture-next","scripture-open"],
+ pastor:["previous","next","go-live","blackout","clear","select","select-slide","go-live-slide","scripture-previous","scripture-next","scripture-open"],
+ viewer:[]
+};
 const say=(message,error=false)=>{if(!notice)return;notice.textContent=message;notice.dataset.kind=error?"error":"info";};
 const invoke=async(body)=>{const {data,error}=await supabase.functions.invoke("remote-control",{body});if(error||data?.error)throw new Error(data?.error||error.message);return data;};
 function show(mode){auth.classList.toggle("hidden",mode!=="auth");pair.classList.toggle("hidden",mode!=="pair");dashboard.classList.toggle("hidden",mode!=="dashboard");}
 function setAuthMode(mode){const signup=mode==="signup";loginForm.classList.toggle("hidden",signup);signupForm.classList.toggle("hidden",!signup);document.getElementById("remoteAuthTitle").textContent=signup?"Create your ChurchFlow account":"Sign in";document.getElementById("remoteAuthSwitch").classList.toggle("hidden",signup);document.getElementById("remoteSignupSwitch").classList.toggle("hidden",!signup);}
-async function refreshStatus(){if(!sessionId||polling)return;polling=true;try{const state=await invoke({action:"status",sessionId});document.getElementById("hostConnection").textContent=state.connected?"Connected":"Offline";document.getElementById("hostLiveTitle").textContent=state.hostState?.liveTitle||"No live item";document.getElementById("hostLiveSlide").textContent=state.hostState?.slideCount?((state.hostState.liveIndex||0)+1)+" / "+state.hostState.slideCount:"—";document.getElementById("hostRole").textContent=state.role||"—";window.remoteSelectedId=state.hostState?.selectedId||"";renderActivity(state.activity||[],state.role);renderLibrary(state.hostState||{});renderScriptureControls(state.hostState?.scriptureControls||{},state.role,state.connected);document.querySelectorAll("[data-command]").forEach(button=>button.disabled=state.role==="viewer"||!state.connected);if(!state.connected)say("Your presentation computer is currently offline. It must be running ChurchFlow and connected to the internet.");else say("Connected securely. Last status refresh: "+new Date().toLocaleTimeString());}catch(e){say(e.message,true);if(/expired|revoked|sign in/i.test(e.message)){sessionId="";localStorage.removeItem("churchflow.remote.session");show("pair");}}finally{polling=false;}}
+async function refreshStatus(){if(!sessionId||polling)return;polling=true;try{const state=await invoke({action:"status",sessionId});const host=state.hostState||{};document.getElementById("hostConnection").textContent=state.connected?"Connected":"Offline";document.getElementById("hostLiveTitle").textContent=host.liveTitle||"No live item";document.getElementById("hostLiveSlide").textContent=host.slideCount?((host.liveIndex||0)+1)+" / "+host.slideCount:"—";document.getElementById("hostRole").textContent=ROLE_LABELS[state.role]||"Monitor";window.remoteSelectedId=host.selectedId||"";renderOutputPreview(host,state.connected);applyRolePermissions(state.role,state.connected);renderActivity(state.activity||[],state.role);renderLibrary(host);renderScriptureControls(host.scriptureControls||{},state.role,state.connected);if(!state.connected)say("Your presentation computer is offline. Keep ChurchFlow running and connected to the internet on the presentation computer.");else say("Connected securely · updated "+new Date().toLocaleTimeString());}catch(e){say(e.message,true);if(/expired|revoked|sign in/i.test(e.message)){sessionId="";localStorage.removeItem("churchflow.remote.session");show("pair");}}finally{polling=false;}}
+function renderOutputPreview(host,connected){
+ const image=document.getElementById("remoteMainOutputPreview"),placeholder=document.getElementById("remoteOutputPlaceholder"),state=document.getElementById("remoteOutputState");
+ if(!image||!placeholder||!state)return;
+ const preview=typeof host.livePreview==="string"&&host.livePreview.startsWith("data:image/")?host.livePreview:"";
+ state.textContent=!connected?"Host offline":host.liveBlank?"Black screen":host.liveTitle?"LIVE":"Standby";
+ if(preview&&!host.liveBlank){if(image.src!==preview)image.src=preview;image.hidden=false;placeholder.hidden=true;}
+ else{image.removeAttribute("src");image.hidden=true;placeholder.hidden=false;placeholder.textContent=!connected?"The presentation computer is offline.":host.liveBlank?"The audience output is currently black.":host.liveTitle?"The live output preview is being prepared.":"No presentation is currently live.";}
+}
+function applyRolePermissions(role,connected){
+ const current=ROLE_LABELS[role]||"Monitor";
+ const description=ROLE_DESCRIPTIONS[role]||ROLE_DESCRIPTIONS.viewer;
+ const summary=document.getElementById("remoteRoleSummary");
+ if(summary)summary.textContent=current+" access · "+description;
+ document.querySelectorAll("[data-roles]").forEach(node=>{const roles=(node.dataset.roles||"").split(",");node.hidden=!roles.includes(role);});
+ const allowed=new Set(ROLE_COMMANDS[role]||[]);
+ document.querySelectorAll("[data-command]").forEach(button=>{const permitted=allowed.has(button.dataset.command);button.hidden=!permitted;button.disabled=!permitted||!connected;});
+ const settings=document.querySelector(".remote-output-settings");
+ const saveSettings=document.getElementById("remoteSaveSettings");
+ if(settings)settings.hidden=role!=="admin"&&role!=="owner";
+ if(saveSettings)saveSettings.hidden=role!=="admin"&&role!=="owner";
+ const activityAllowed=["owner","admin","operator","pastor"].includes(role);
+ const activity=document.getElementById("remoteActivity"),heading=document.getElementById("remoteActivityHeading");
+ if(activity)activity.hidden=!activityAllowed;if(heading)heading.hidden=!activityAllowed;
+}
+function updateRoleDescription(){
+ const role=document.getElementById("remoteRole")?.value||"operator";
+ const node=document.getElementById("remoteRoleDescription");
+ if(node)node.textContent=ROLE_DESCRIPTIONS[role]||ROLE_DESCRIPTIONS.operator;
+}
 function renderScriptureControls(scripture,role,connected){
  const panel=document.getElementById("remoteScripturePanel");
  if(!panel)return;
@@ -64,11 +108,13 @@ function send(command,payload={}){
  const run=async()=>{try{await invoke({action:"command",sessionId,command,payload});say("Sent: "+command.replace(/-/g," "));setTimeout(refreshStatus,650);}catch(e){say(e.message,true);}};
  commandQueue=commandQueue.then(run,run);return commandQueue;
 }
+document.getElementById("remoteRole")?.addEventListener("change",updateRoleDescription);
+updateRoleDescription();
 document.getElementById("remoteShowSignup").addEventListener("click",()=>setAuthMode("signup"));
 document.getElementById("remoteShowLogin").addEventListener("click",()=>setAuthMode("login"));
 signupForm.addEventListener("submit",async e=>{e.preventDefault();const email=document.getElementById("remoteSignupEmail").value.trim(),password=document.getElementById("remoteSignupPassword").value,confirm=document.getElementById("remoteSignupConfirm").value,button=signupForm.querySelector("button[type=submit]");if(password!==confirm){say("The passwords do not match.",true);return;}button.disabled=true;try{const {data,error}=await supabase.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin+window.location.pathname}});if(error)throw error;signupForm.reset();if(data.session){say("ChurchFlow account created. You are signed in.");show("pair");}else{setAuthMode("login");document.getElementById("remoteEmail").value=email;say("Account created. Check your email for a verification link, then sign in here before pairing.");}}catch(error){say(error.message,true);}finally{button.disabled=false;}});
 document.getElementById("remoteLogin").addEventListener("submit",async e=>{e.preventDefault();const button=e.currentTarget.querySelector("button");button.disabled=true;try{const {error}=await supabase.auth.signInWithPassword({email:document.getElementById("remoteEmail").value.trim(),password:document.getElementById("remotePassword").value});if(error)throw error;document.getElementById("remotePassword").value="";if(sessionId){show("dashboard");await refreshStatus();}else{say("Signed in. Enter the pairing code from the presentation computer.");show("pair");}}catch(error){say(error.message,true);}finally{button.disabled=false;}});
-document.getElementById("remotePairForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.currentTarget.querySelector("button");button.disabled=true;try{const result=await invoke({action:"pair",pairingCode:document.getElementById("remoteCode").value.trim(),role:document.getElementById("remoteRole").value,name:document.getElementById("remoteName").value.trim()});sessionId=result.sessionId;localStorage.setItem("churchflow.remote.session",sessionId);say("Controller paired as "+result.role+".");show("dashboard");await refreshStatus();}catch(error){say(error.message,true);}finally{button.disabled=false;}});
+document.getElementById("remotePairForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.currentTarget.querySelector("button");button.disabled=true;try{const result=await invoke({action:"pair",pairingCode:document.getElementById("remoteCode").value.trim(),role:document.getElementById("remoteRole").value,name:document.getElementById("remoteName").value.trim()});sessionId=result.sessionId;localStorage.setItem("churchflow.remote.session",sessionId);say("Controller paired as "+(ROLE_LABELS[result.role]||result.role)+". Permissions are enforced by ChurchFlow.");show("dashboard");await refreshStatus();}catch(error){say(error.message,true);}finally{button.disabled=false;}});
 document.querySelectorAll("[data-command]").forEach(button=>button.addEventListener("click",()=>send(button.dataset.command)));
 document.getElementById("remoteSearchForm").addEventListener("submit",e=>{e.preventDefault();send("online-search",{query:document.getElementById("remoteSearchQuery").value.trim()});});
 document.getElementById("remoteSongForm").addEventListener("submit",e=>{e.preventDefault();send("song-save",{id:window.remoteSelectedId||"",title:"",body:document.getElementById("remoteSongBody").value,lyricsStyle:{fontFamily:document.getElementById("remoteFont").value,fontSize:Number(document.getElementById("remoteFontSize").value),fontColor:document.getElementById("remoteFontColor").value,textAlign:document.getElementById("remoteAlign").value,verticalPosition:Number(document.getElementById("remoteVertical").value),horizontalPosition:Number(document.getElementById("remoteHorizontal").value),bold:document.getElementById("remoteBold").checked,italic:document.getElementById("remoteItalic").checked}});});
