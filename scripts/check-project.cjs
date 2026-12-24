@@ -38,7 +38,7 @@ for (const relative of requiredFiles) {
   if (!fs.existsSync(path.join(root, relative))) problems.push(`Missing required file: ${relative}`);
 }
 
-for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js', 'src/obs-websocket-client.js', 'src/obs-control.js', 'src/rtmp-studio.js', 'src/controller-access.js', 'src/output-routing.js']) {
+for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/pro-account.js', 'src/pro-hub.js', 'src/controller.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js', 'src/obs-websocket-client.js', 'src/obs-control.js', 'src/rtmp-studio.js', 'src/controller-access.js', 'src/output-routing.js']) {
   const file = path.join(root, relative);
   if (!fs.existsSync(file)) continue;
   try { new vm.Script(fs.readFileSync(file, 'utf8'), { filename: relative }); }
@@ -194,6 +194,12 @@ if (!controllerJs.includes("'/api/service/reorder'")) problems.push('Web Control
 const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
 const appSelectors = [...appJs.matchAll(/\$\(['"]#([A-Za-z][A-Za-z0-9_-]*)['"]\)/g)].map((match) => match[1]);
 if (!htmlIds.has('settingsButton') || !htmlIds.has('settingsDialog')) problems.push('The Settings button or Settings dialog is missing from index.html.');
+const proAccountJs = fs.existsSync(path.join(root, 'src/pro-account.js')) ? fs.readFileSync(path.join(root, 'src/pro-account.js'), 'utf8') : '';
+const proHubJs = fs.existsSync(path.join(root, 'src/pro-hub.js')) ? fs.readFileSync(path.join(root, 'src/pro-hub.js'), 'utf8') : '';
+if (!html.includes('id="brandLoginLogo"') || !html.includes('id="brandLoginButton"') || !proAccountJs.includes("brandLoginLogo?.addEventListener('click', openAccountPanel)") || !proAccountJs.includes("brandLoginButton?.addEventListener('click', openAccountPanel)")) problems.push('The ChurchFlow logo and account button must both open the account dialog.');
+if (!proAccountJs.includes("accountDialog.id = 'churchflowAccountDialog'") || !proAccountJs.includes("accountDialog.showModal()") || proAccountJs.includes("settingsDialog.showModal()")) problems.push('The logo/account action must open a dedicated account dialog, never the general Settings dialog.');
+if (!proHubJs.includes("target.id === 'proAccountAccessPanel'") || !proHubJs.includes("churchflow:open-account-dialog")) problems.push('The Pro Studio account shortcut must open the same dedicated account dialog.');
+
 if (/data-tab=["']slides["']/.test(html)) problems.push('The Library must not show a separate Slides tab.');
 if (/tab\s*=\s*['"]slides['"]/.test(appJs)) problems.push('Announcement slides should return to the Songs Library tab, not a removed Slides tab.');
 if (!appJs.includes('element.draggable = true') || !appJs.includes("dataset.dropPosition")) problems.push('Service items must support drag-and-drop reordering.');
