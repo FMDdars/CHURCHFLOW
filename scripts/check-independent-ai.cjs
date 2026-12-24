@@ -21,6 +21,7 @@ assert.match(managedRuntime.PIN.url, /^https:\/\/github\.com\/ollama\/ollama\/re
 assert.equal(typeof managedRuntime.installManagedRuntime, 'function');
 assert.equal(typeof managedRuntime.startManagedRuntime, 'function');
 assert.equal(typeof managedRuntime.stopManagedRuntime, 'function');
+assert.equal(typeof managedRuntime.assertModelSpace, 'function');
 assert.equal(managedRuntime.safeZipEntry({ entryName: 'ollama.exe', header: { attr: 0 } }), true);
 assert.equal(managedRuntime.safeZipEntry({ entryName: '../outside.exe', header: { attr: 0 } }), false);
 assert.equal(managedRuntime.safeZipEntry({ entryName: 'C:/outside.exe', header: { attr: 0 } }), false);
