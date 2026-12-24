@@ -116,7 +116,9 @@ async function installManagedRuntime(userData, onProgress = () => {}) {
     await fsp.rm(p.staging, { recursive: true, force: true });
     await fsp.mkdir(p.staging, { recursive: true });
     onProgress({ stage: 'extract', status: 'Installing the verified runtime files', completed: 0, total: uncompressed, percent: 0 });
-    zip.extractAllTo(p.staging, true);
+    await new Promise((resolve, reject) => {
+      zip.extractAllToAsync(p.staging, true, false, (error) => error ? reject(error) : resolve());
+    });
     if (!fs.existsSync(path.join(p.staging, 'ollama.exe'))) throw new Error('Runtime extraction did not produce the expected executable.');
     await fsp.mkdir(path.dirname(p.runtime), { recursive: true });
     await fsp.rm(p.runtime, { recursive: true, force: true });
@@ -151,6 +153,7 @@ async function startManagedRuntime(userData) {
   }
   const env = { ...process.env, OLLAMA_HOST: '127.0.0.1:11434', OLLAMA_MODELS: p.models, OLLAMA_KEEP_ALIVE: '5m' };
   child = spawn(p.executable, ['serve'], { cwd: p.runtime, env, windowsHide: true, stdio: 'ignore' });
+  child.once('error', () => { child = null; });
   child.once('exit', () => { child = null; });
   const ready = await waitForHealth(30000);
   return ready ? { available: true, managed: true, version: PIN.version } : { available: false, installed: true, message: 'ChurchFlow AI runtime could not start. Restart the app and retry setup.' };
@@ -183,4 +186,4 @@ async function getManagedRuntimeStatus(userData) {
   return { supported: process.platform === 'win32', installed, running, version: installed ? PIN.version : null, downloadBytes: PIN.size, message: installed ? 'Managed runtime installed.' : 'ChurchFlow AI runtime needs setup.' };
 }
 
-module.exports = Object.freeze({ installManagedRuntime, cancelRuntimeInstall, startManagedRuntime, stopManagedRuntime, getManagedRuntimeStatus, PIN });
+module.exports = Object.freeze({ installManagedRuntime, cancelRuntimeInstall, startManagedRuntime, stopManagedRuntime, getManagedRuntimeStatus, safeZipEntry, PIN });
