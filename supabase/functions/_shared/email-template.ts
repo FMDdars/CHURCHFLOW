@@ -29,12 +29,12 @@ export function renderChurchFlowEmail(input: ChurchFlowEmailTemplateInput): stri
   const preheader = input.preheader
     ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">' + escapeChurchFlowEmailHtml(input.preheader) + "</div>"
     : "";
-  const logo = "https://fmddars.github.io/CHURCHFLOW/assets/churchflow-email-monogram-v2.png";
+  const logo = "https://fmddars.github.io/CHURCHFLOW/assets/churchflow-wordmark.svg";
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + heading + '</title></head>' +
     '<body style="margin:0;padding:0;background:#f4f6fb;font-family:Arial,Helvetica,sans-serif;color:#172033">' + preheader +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background:#f4f6fb"><tr><td align="center" style="padding:28px 14px">' +
     '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #e7ebf2;border-radius:14px;border-collapse:separate">' +
-    '<tr><td align="center" style="padding:28px 28px 10px"><img data-churchflow-email-brand="true" src="' + logo + '" width="72" height="72" alt="ChurchFlow monogram" style="display:block;width:72px;height:72px;max-width:72px;border:0;outline:none;text-decoration:none;border-radius:14px"></td></tr>' +
+    '<tr><td align="center" style="padding:30px 28px 14px"><img data-churchflow-email-brand="true" src="' + logo + '" width="260" height="28" alt="ChurchFlow" style="display:block;width:260px;height:auto;max-width:100%;border:0;outline:none;text-decoration:none"></td></tr>' +
     '<tr><td style="padding:12px 36px 34px"><h1 style="margin:0;color:#172033;font-size:23px;line-height:1.3;font-weight:700">' + heading + "</h1>" + intro +
     '<div style="font-size:15px;line-height:1.7;color:#243247">' + (input.contentHtml || "") + "</div>" +
     '<div style="margin-top:28px;padding-top:18px;border-top:1px solid #e8edf4;color:#64748b;font-size:12px;line-height:1.6">ChurchFlow · Made for Church Presentations<br>Need help? Contact <a href="mailto:support.churchflow@gmail.com" style="color:#2563eb;text-decoration:underline">ChurchFlow Support</a>.</div>' +
