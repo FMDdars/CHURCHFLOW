@@ -67,7 +67,7 @@ async function requestLocal(pathname, body, timeoutMs = REQUEST_TIMEOUT_MS) {
   } catch (error) {
     if (error?.name === 'AbortError') throw new Error('The local AI request timed out. Try a smaller model or a shorter request.');
     if (error instanceof TypeError || error?.code === 'ECONNREFUSED') {
-      throw new Error('ChurchFlow could not reach the local model runtime at 127.0.0.1:11434. Install and start Ollama, then download a compatible model.');
+      throw new Error('ChurchFlow AI local runtime is unavailable. AI requests remain disabled until the managed runtime is ready.');
     }
     throw error;
   } finally {
