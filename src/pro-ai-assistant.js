@@ -542,7 +542,7 @@
           if (voiceStatus) voiceStatus.textContent = 'Transcript ready. Sending it to ChurchFlow AI for a response…';
           setVoiceStage('thinking', 'ChurchFlow AI is thinking', 'Your transcript is ready. The assistant is preparing a reply.');
           status('Voice request transcribed. ChurchFlow AI is processing it.');
-          const transcriptWords = transcript.split(/\\s+/).filter(Boolean).length;
+          const transcriptWords = transcript.split(/\s+/).filter(Boolean).length;
           if (!allowed) {
             if (voiceStatus) voiceStatus.textContent = 'ChurchFlow Pro access could not be verified. Your transcript is kept in the request box; reconnect and verify your account before continuing.';
             setVoiceStage('error', 'ChurchFlow access needs attention', 'Your microphone is off. Verify the Pro account and device connection, then retry this request.');
