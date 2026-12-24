@@ -67,6 +67,7 @@ const obsControlJs = fs.existsSync(path.join(root, 'src/obs-control.js')) ? fs.r
 const controllerJs = fs.existsSync(path.join(root, 'src/controller.js')) ? fs.readFileSync(path.join(root, 'src/controller.js'), 'utf8') : '';
 const controllerHtml = fs.existsSync(path.join(root, 'src/controller.html')) ? fs.readFileSync(path.join(root, 'src/controller.html'), 'utf8') : '';
 const css = fs.existsSync(path.join(root, 'src/styles.css')) ? fs.readFileSync(path.join(root, 'src/styles.css'), 'utf8') : '';
+if (!css.includes('#splashScreen #splashMotion{position:absolute;inset:0;z-index:2!important;display:block!important;visibility:visible;opacity:1}') || !css.includes('#splashScreen #splashFallbackLogo{display:none!important;visibility:hidden!important;opacity:0!important}')) problems.push('The motion splash video must be the only visible splash artwork; the static fallback must never cover it.');
 const accountHtml = fs.existsSync(path.join(root, 'website/account.html')) ? fs.readFileSync(path.join(root, 'website/account.html'), 'utf8') : '';
 const accountJs = fs.existsSync(path.join(root, 'website/account.js')) ? fs.readFileSync(path.join(root, 'website/account.js'), 'utf8') : '';
 const teamFunction = fs.existsSync(path.join(root, 'supabase/functions/team-accounts/index.ts')) ? fs.readFileSync(path.join(root, 'supabase/functions/team-accounts/index.ts'), 'utf8') : '';
