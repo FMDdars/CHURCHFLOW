@@ -972,6 +972,12 @@ ipcMain.handle('churchflow:local-ai-status', async () => {
 ipcMain.handle('churchflow:pro-ai-run', async (_event, request) => {
   const modelTask = String(request?.modelTask || '');
   if (modelTask === 'cancel-runtime-install') return managedAiRuntime.cancelRuntimeInstall();
+  if (modelTask === 'start-runtime') {
+    await requireProAiAccess('command-centre');
+    const started = await managedAiRuntime.startManagedRuntime(app.getPath('userData'));
+    if (!started.available) throw new Error(started.message || 'ChurchFlow AI could not start.');
+    return started;
+  }
   if (modelTask === 'install-runtime') {
     await requireProAiAccess('command-centre');
     return managedAiRuntime.installManagedRuntime(app.getPath('userData'), (progress) => {
