@@ -46,6 +46,12 @@ for (const relative of ['main.js', 'preload.js', 'src/app.js', 'src/controller.j
 }
 
 const html = fs.existsSync(path.join(root, 'index.html')) ? fs.readFileSync(path.join(root, 'index.html'), 'utf8') : '';
+const accountDialogProAccountJs = fs.readFileSync(path.join(root, 'src/pro-account.js'), 'utf8');
+const accountDialogProHubJs = fs.readFileSync(path.join(root, 'src/pro-hub.js'), 'utf8');
+if (!html.includes('id="brandLoginLogo"') || !html.includes('id="brandLoginButton"') || !accountDialogProAccountJs.includes("brandLoginLogo?.addEventListener('click', openAccountPanel)") || !accountDialogProAccountJs.includes("brandLoginButton?.addEventListener('click', openAccountPanel)")) problems.push('The ChurchFlow logo and account button must both open the account dialog.');
+if (!accountDialogProAccountJs.includes("accountDialog.id = 'churchflowAccountDialog'") || !accountDialogProAccountJs.includes("if (!dialog.open) dialog.showModal();") || accountDialogProAccountJs.includes("settingsDialog.showModal()")) problems.push('The logo/account action must open a dedicated account dialog, never the general Settings dialog.');
+if (!accountDialogProHubJs.includes("target.id === 'proAccountAccessPanel'") || !accountDialogProHubJs.includes("churchflow:open-account-dialog")) problems.push('The Pro Studio account shortcut must open the same dedicated account dialog.');
+
 const appJs = fs.existsSync(path.join(root, 'src/app.js')) ? fs.readFileSync(path.join(root, 'src/app.js'), 'utf8') : '';
 const serviceAutomationJs = fs.existsSync(path.join(root, 'src/service-automation.js')) ? fs.readFileSync(path.join(root, 'src/service-automation.js'), 'utf8') : '';
 const serviceHistoryJs = fs.existsSync(path.join(root, 'src/service-history.js')) ? fs.readFileSync(path.join(root, 'src/service-history.js'), 'utf8') : '';
