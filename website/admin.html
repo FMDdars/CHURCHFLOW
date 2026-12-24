@@ -137,11 +137,19 @@
             <section class="admin-section admin-ai-section">
               <div class="admin-section-head"><div><div class="eyebrow">ROLE-AWARE ADMIN ASSISTANT</div><h2>ChurchFlow Admin AI</h2><p class="admin-section-subtitle">Get help understanding the dashboard, permissions, support workflows and safe administrative procedures.</p></div></div>
               <div class="admin-ai-boundary"><strong>Permission-checked assistant</strong><span>It can answer questions and, after your confirmation, refresh the dashboard or open a view available to your role. Account, licence, role, email and deletion changes still require their existing dashboard workflows.</span></div>
+              <div class="admin-ai-stage" id="adminAiStage">
+                <div class="admin-ai-avatar" id="adminAiAvatar" data-state="idle" role="img" aria-label="ChurchFlow AI assistant">
+                  <div class="admin-ai-avatar-orbit admin-ai-orbit-one"></div><div class="admin-ai-avatar-orbit admin-ai-orbit-two"></div>
+                  <div class="admin-ai-avatar-core"><span class="admin-ai-avatar-mark">C</span><span class="admin-ai-avatar-eye"></span></div>
+                  <span class="admin-ai-avatar-spark admin-ai-spark-one"></span><span class="admin-ai-avatar-spark admin-ai-spark-two"></span>
+                </div>
+                <div class="admin-ai-presence"><strong id="adminAiPresence">Ready when you are</strong><span id="adminAiVoiceHint">Type a message or start a voice conversation. Voice recognition is provided by your browser.</span></div>
+              </div>
               <div id="adminAiMessages" class="admin-ai-messages" role="log" aria-live="polite"><p class="admin-ai-welcome">Ask about the administration dashboard, role permissions, account and licence workflows, or how to investigate an issue safely.</p></div>
               <form id="adminAiForm" class="admin-ai-form">
                 <label for="adminAiPrompt">Your question</label>
                 <textarea id="adminAiPrompt" rows="3" maxlength="4000" required placeholder="e.g. Explain what a CONTROLLER can do, or how to review an expiring Pro licence."></textarea>
-                <div class="admin-ai-form-footer"><span class="admin-footnote">Do not enter passwords, access tokens or private customer information.</span><button id="adminAiSubmit" class="button button-primary" type="submit">Ask Admin AI</button></div>
+                <div class="admin-ai-form-footer"><span class="admin-footnote">Do not enter passwords, access tokens or private customer information. Browser voice recognition may process speech using your browser's speech service.</span><div class="admin-ai-controls"><button id="adminAiVoice" class="button button-quiet" type="button" aria-pressed="false">Start voice chat</button><button id="adminAiStopVoice" class="button button-quiet" type="button" disabled>End voice</button><button id="adminAiSubmit" class="button button-primary" type="submit">Ask Admin AI</button></div></div>
               </form>
               <p id="adminAiStatus" class="admin-message" role="status" aria-live="polite"></p>
             </section>
