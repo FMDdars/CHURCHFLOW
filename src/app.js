@@ -2843,7 +2843,7 @@ render();
 // Keep the branded splash visible while the initial workspace is rendered.
 window.addEventListener('load', () => {
   const splashMotion = document.getElementById('splashMotion');
-  const splashFallback = document.getElementById('splashFallbackLogo');
+  const splashFallback = document.querySelector('.splash-logo');
   let splashDismissed = false;
   const dismissSplash = () => {
     if (splashDismissed) return;
@@ -2860,9 +2860,9 @@ window.addEventListener('load', () => {
     splashMotion.addEventListener('error', () => { splashMotion.hidden=true; dismissSplash(); }, { once:true });
     splashMotion.play().catch(() => { splashMotion.hidden=true; dismissSplash(); });
   }
-  // Match the supplied 8-second brand animation; this is a safety fallback
-  // if media playback stalls or the browser never fires the ended event.
-  window.setTimeout(dismissSplash, 8500);
+  // The supplied MP4 is exactly 7 seconds. The ended event dismisses it
+  // at its natural end; this 7-second fallback covers browsers that omit it.
+  window.setTimeout(dismissSplash, 7000);
 }, { once: true });
 
 
