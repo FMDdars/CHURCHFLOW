@@ -99,7 +99,7 @@ async function extractRuntimeArchive(archivePath, destination, onProgress = () =
   try {
     for await (const entry of parser) {
       if (signal?.aborted) throw new Error('ChurchFlow AI runtime installation was cancelled.');
-      const rawName = String(entry.path || '').replace(/\\\\/g, '/');
+      const rawName = String(entry.path || '').replace(/\\/g, '/');
       const normalizedName = entry.type === 'Directory' ? rawName.replace(/\/+$/, '') : rawName;
       const parts = normalizedName.split('/');
       const unixMode = (Number(entry.vars?.externalFileAttributes || 0) >>> 16) & 0o170000;
