@@ -29,12 +29,15 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({
 }[char] || char));
 
 function actionUrl(data: EmailData, tokenHash: string, actionType: string, supabaseUrl: string) {
-  if (!data.redirect_to) throw new Error("Auth email redirect metadata is incomplete.");
+  // Supabase normally supplies redirect_to. Some Auth hook events omit it;
+  // use the configured site URL (or the public ChurchFlow account page) rather
+  // than failing an otherwise valid signup confirmation.
+  const redirectTarget = data.redirect_to || data.site_url || "https://fmddars.github.io/CHURCHFLOW/website/account.html";
   const authOrigin = new URL(supabaseUrl);
   if (authOrigin.protocol !== "https:") {
     throw new Error("Supabase Auth URL must use HTTPS.");
   }
-  const redirect = new URL(data.redirect_to);
+  const redirect = new URL(redirectTarget);
   if (redirect.protocol !== "https:" && redirect.hostname !== "localhost") {
     throw new Error("Auth redirect URL must use HTTPS.");
   }
@@ -112,6 +115,7 @@ async function deliver(to: string, subject: string, html: string) {
 }
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: { http_code: 405, message: "Method not allowed." } }, 405);
+  let stage = "configuration";
   try {
     const hookSecret = (Deno.env.get("SEND_EMAIL_HOOK_SECRET") || "").replace(/^v1,whsec_/, "");
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
@@ -119,16 +123,19 @@ Deno.serve(async (req) => {
       return json({ error: { http_code: 503, message: "ChurchFlow Auth email service is not configured." } }, 503);
     }
 
+    stage = "signature_verification";
     const rawBody = await req.text();
     const headers = Object.fromEntries(req.headers.entries());
     const webhook = new Webhook(hookSecret);
     const payload = webhook.verify(rawBody, headers) as HookPayload;
+    stage = "payload_validation";
     const user = payload.user;
     const data = payload.email_data;
     if (!user || !data || !data.email_action_type) {
       return json({ error: { http_code: 400, message: "Invalid Auth email payload." } }, 400);
     }
 
+    stage = "message_preparation";
     const action = data.email_action_type;
     console.info("ChurchFlow Auth email hook received:", JSON.stringify({ event: "auth_email_hook_received", action, recipient_present: Boolean(user.email || user.new_email), redirect_present: Boolean(data.redirect_to), token_hash_present: Boolean(data.token_hash) }));
     const jobs: Array<{ to: string; subject: string; html: string }> = [];
@@ -157,11 +164,31 @@ Deno.serve(async (req) => {
     }
 
     if (!jobs.length) throw new Error("Auth email hook produced no messages.");
+    stage = "email_delivery";
     for (const job of jobs) await deliver(job.to, job.subject, job.html);
     console.info("ChurchFlow Auth email hook completed:", JSON.stringify({ event: "auth_email_hook_completed", action, message_count: jobs.length }));
     return json({}, 200);
   } catch (error) {
-    console.error("ChurchFlow Auth email hook failed:", error instanceof Error ? error.message.slice(0, 160) : "unknown error");
-    return json({ error: { http_code: 500, message: "ChurchFlow could not send the authentication email. Please try again later." } }, 500);
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    const status = stage === "signature_verification" ? 401
+      : stage === "payload_validation" || stage === "message_preparation" ? 400
+      : stage === "configuration" ? 503 : 502;
+    const diagnosticCode = "AUTH_EMAIL_" + stage.toUpperCase();
+    console.error("ChurchFlow Auth email hook failed:", JSON.stringify({
+      event: "auth_email_hook_failed",
+      stage,
+      diagnostic_code: diagnosticCode,
+      error_type: errorName,
+      // Keep the operational cause in function logs, never return it to the browser.
+      reason: error instanceof Error ? error.message.slice(0, 160) : "unknown error",
+    }));
+    const message = stage === "signature_verification"
+      ? "ChurchFlow could not verify the authentication email request. Please contact support."
+      : stage === "configuration"
+        ? "ChurchFlow authentication email is not configured. Please contact support."
+        : stage === "email_delivery"
+          ? "ChurchFlow could not deliver the authentication email. Please try again later."
+          : "ChurchFlow received an incomplete authentication email request. Please try again.";
+    return json({ error: { http_code: status, message }, diagnostic_code: diagnosticCode }, status);
   }
 });
