@@ -31,7 +31,7 @@
   dockToggle.setAttribute('aria-expanded', 'false');
   dockToggle.setAttribute('aria-controls', 'churchflowAiDockPanel');
   dockToggle.hidden = true;
-  dockToggle.innerHTML = '<span aria-hidden="true">✦</span><span>ChurchFlow AI · Pro</span>';
+  dockToggle.innerHTML = '<span aria-hidden="true">✦</span><span>ChurchFlow AI</span>';
   const dockPanel = document.createElement('div');
   dockPanel.id = 'churchflowAiDockPanel';
   dockPanel.className = 'churchflow-ai-dock-panel';
