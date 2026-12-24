@@ -1530,7 +1530,7 @@ async function requestProUpdateManifest() {
   const device = await proFunction('validate-device', { deviceId });
   if (device.active !== true) throw new Error(device.error || 'Sign in and activate this computer for ChurchFlow Pro before checking Pro updates.');
   const manifest = await proFunction('request-download', { deviceId }, 30000);
-  const match = /^ChurchFlow-Pro-Setup-(0\\.9\\.\\d+)-x64\\.exe$/.exec(String(manifest.fileName || ''));
+  const match = /^ChurchFlow-Pro-Setup-(0\.9\.\d+)-x64\\.exe$/.exec(String(manifest.fileName || ''));
   if (!match || !Array.isArray(manifest.parts) || !manifest.parts.length || manifest.parts.length > 16 ||
       !Number.isSafeInteger(manifest.totalBytes) || manifest.totalBytes <= 0 || manifest.totalBytes > 536870912) {
     throw new Error('The Pro update service returned an invalid installer manifest.');
