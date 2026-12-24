@@ -940,6 +940,43 @@ async function requireProAiAccess(feature) {
   if (!access.allowed) throw new Error(access.message || "An active ChurchFlow Pro licence and activated device are required.");
   return access;
 }
+
+let managedAiSetupPromptActive = false;
+async function offerManagedAiRuntimeSetupAfterInstall() {
+  if (process.platform !== 'win32' || !app.isPackaged || managedAiSetupPromptActive || !mainWindow || mainWindow.isDestroyed()) return;
+  managedAiSetupPromptActive = true;
+  try {
+    const status = await managedAiRuntime.getManagedRuntimeStatus(app.getPath('userData'));
+    if (status.installed) return;
+    const access = await checkProFeatureAccess('command-centre');
+    if (!access.allowed || !mainWindow || mainWindow.isDestroyed()) return;
+    const choice = await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'Set up ChurchFlow AI',
+      message: 'Install the ChurchFlow AI engine now?',
+      detail: 'ChurchFlow can prepare its verified Windows AI engine as part of this installation/update. The engine download is about 1.81 GB and needs at least 8 GB of free disk space. The AI model is separate and will only download after you approve it. You can choose Later and install the engine from the ChurchFlow AI panel.',
+      buttons: ['Install now', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true
+    });
+    if (choice.response !== 0 || !mainWindow || mainWindow.isDestroyed()) return;
+    await managedAiRuntime.installManagedRuntime(app.getPath('userData'), (progress) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('churchflow:local-ai-progress', progress);
+    });
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('churchflow:local-ai-progress', {
+      stage: 'complete', status: 'ChurchFlow AI engine installed. Open ChurchFlow AI to approve the separate model download.', completed: 1, total: 1, percent: 100
+    });
+  } catch (error) {
+    const message = error?.message || 'ChurchFlow could not prepare the AI engine. Open ChurchFlow AI to retry.';
+    console.warn('ChurchFlow AI post-install setup:', message);
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('churchflow:local-ai-progress', {
+      stage: 'error', status: message, completed: 0, total: 0, percent: 0
+    });
+  } finally {
+    managedAiSetupPromptActive = false;
+  }
+}
 ipcMain.handle('churchflow:ai-export-powerpoint', async (_event, request) => {
   const operatorAccess = await checkProFeatureAccess('command-centre');
   if (!operatorAccess.allowed) await requireProAiAccess('ai-slide-designer');
@@ -980,7 +1017,7 @@ ipcMain.handle('churchflow:pro-ai-run', async (_event, request) => {
     return started;
   }
   if (modelTask === 'install-runtime') {
-    await requireProAiAccess('command-centre');
+    // Downloading the verified open-source engine does not grant Pro access. Pro checks remain mandatory to start it or use AI.
     return managedAiRuntime.installManagedRuntime(app.getPath('userData'), (progress) => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('churchflow:local-ai-progress', progress);
     });
@@ -2571,6 +2608,8 @@ app.whenReady().then(() => {
   createWindow();
   if (mainWindow) mainWindow.webContents.once('did-finish-load', () => {
     resumeCloudRemoteHost().catch((error) => console.warn('Could not resume cloud controller host:', error.message));
+    // Offer the verified runtime immediately after a clean install or update for activated Pro devices.
+    setTimeout(() => offerManagedAiRuntimeSetupAfterInstall().catch((error) => console.warn('ChurchFlow AI setup offer failed:', error.message)), 3500);
   });
   if (app.isPackaged) {
     setTimeout(() => checkForUpdatesWithRetry().catch((error) => publishUpdateState('error', { message: error.message })), 5000);
