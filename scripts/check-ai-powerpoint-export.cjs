@@ -4,7 +4,7 @@ const unzipper = require('unzipper');
 const { Readable } = require('node:stream');
 const { createPowerPointBuffer } = require('../src/powerpoint-export.js');
 const read = (file) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', file), 'utf8');
-const main = read('main.js');
+const mainJs = read('main.js');
 const preload = read('preload.js');
 const app = read('src/app.js');
 const localRuntimeSource = read('src/ai/local-runtime.js');
@@ -81,8 +81,8 @@ assert.throws(() => localRuntime.validatePlan('operator', {
 assert.throws(() => createPowerPointBuffer({ title: '', slides: [{ title: 'A', body: 'B' }] }), /title/);
 assert.throws(() => createPowerPointBuffer({ title: 'Too many', slides: Array.from({ length: 13 }, (_, i) => ({ title: 'Slide ' + i, body: 'Text' })) }), /1–12/);
 assert.throws(() => createPowerPointBuffer({ title: 'Missing body', slides: [{ title: 'A', body: '' }] }), /Each PowerPoint slide/);
-assert.ok(main.includes("checkProFeatureAccess('command-centre')") && main.includes("requireProAiAccess('ai-slide-designer')") && main.includes("createPowerPointBuffer({ title, slides, design: request?.design })"), 'PowerPoint generation must be protected by either supported Pro AI entitlement and use the native generator');
-assert.ok(main.includes("churchflow:ai-export-powerpoint"));
+assert.ok(mainJs.includes("checkProFeatureAccess('command-centre')") && mainJs.includes("requireProAiAccess('ai-slide-designer')") && mainJs.includes("createPowerPointBuffer({ title, slides, design: request?.design })"), 'PowerPoint generation must be protected by either supported Pro AI entitlement and use the native generator');
+assert.ok(mainJs.includes("churchflow:ai-export-powerpoint"));
 assert.ok(preload.includes("exportPowerPoint: (request) => ipcRenderer.invoke('churchflow:ai-export-powerpoint', request)"));
 assert.ok(app.includes("tool: 'export_powerpoint', category: 'presentation'"));
 assert.ok(app.includes("window.churchflowDesktop.exportPowerPoint({ title, slides, design: action.design })"));
@@ -91,7 +91,7 @@ assert.ok(localRuntimeSource.includes("item.tool === 'export_powerpoint'"));
 assert.ok(server.includes('item.tool === "export_powerpoint"'));
 assert.ok(server.includes('hasPowerPointExport && plan.actions.length !== 1'));
 assert.ok(server.includes('validDesign(item.design)'));
-assert.ok(main.includes('design: request?.design'));
+assert.ok(mainJs.includes('design: request?.design'));
 console.log('ChurchFlow AI PowerPoint export and integration tests passed.');
 }
 
