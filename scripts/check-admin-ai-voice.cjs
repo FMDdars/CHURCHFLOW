@@ -19,6 +19,9 @@ for (const feature of ['window.SpeechRecognition', 'window.webkitSpeechRecogniti
 assert.ok(js.includes('document.getElementById("adminAiVoice").addEventListener("click"'), 'Microphone must require explicit user activation.');
 assert.ok(js.includes('if (!window.isSecureContext)'), 'Voice input must require a secure context.');
 assert.ok(js.includes('adminAiVoiceActive = true'), 'Voice mode must only activate from the explicit control.');
+assert.ok(js.includes('.join("\\n")'), 'Admin AI conversation turns must be separated by real newlines.');
+assert.ok(js.includes('"\\n\\nChurchFlow AI provider: "'), 'Provider attribution must be separated from the answer by real newlines.');
+assert.ok(!js.includes('.join("\\\\n")'), 'Admin AI must not send literal backslash-n separators to the model.');
 const aiStart = js.indexOf('function setAdminAiState');
 const aiEnd = js.indexOf('async function loadDashboard()', aiStart);
 assert.ok(aiStart >= 0 && aiEnd > aiStart, 'Admin AI workflow boundaries must be identifiable.');
