@@ -2143,6 +2143,7 @@ function cloudRemoteSnapshot() {
     liveIndex: controllerState.liveIndex || 0,
     slideCount: controllerState.liveSlideCount || controllerState.slideCount || 0,
     liveBlank: Boolean(controllerState.liveBlank),
+    liveCleared: Boolean(controllerState.liveCleared),
     // Compact rendered audience-output preview for the authenticated cloud controller.
     livePreview: (() => { const preview = String(controllerState.livePreview || ''); return preview.length <= 48000 ? preview : ''; })(),
     selectedTitle: controllerState.selectedTitle || '',
