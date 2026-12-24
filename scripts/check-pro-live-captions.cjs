@@ -39,7 +39,7 @@ const checks = [
 ];
 
 const failures = checks.filter(([label, pattern]) => {
-  const target = label.includes('AI assistant') || label.includes('AI voice') || label.includes('cost confirmation') ? assistant : label.includes('dedicated provider') || label.includes('provider model') || label.includes('transcription errors') ? edge : label.includes('duration control') ? html : source;
+  const target = label.includes('AI assistant') || label.includes('AI voice') || label.includes('cost confirmation') ? assistant : label.includes('dedicated OpenAI') || label.includes('provider model') || label.includes('transcription errors') ? edge : label.includes('duration control') ? html : source;
   return !pattern.test(target);
 });
 if (failures.length) {
