@@ -305,7 +305,7 @@ if (!appJs.includes('current >= from || current < until') || !appJs.includes('.s
 
 
 if (!mainJs.includes('mainWindow.maximize();') || !mainJs.includes('mainWindow.show();')) problems.push('The main ChurchFlow window must open maximized while remaining manually restorable by the operator.');
-if (!html.includes('id="splashMotion"') || !appJs.includes('}, 7000);')) problems.push('The branded motion splash must play for seven seconds with a fallback logo.');
+if (!html.includes('id="splashMotion"') || !html.includes('src="assets/churchflow_logo_motion.mp4"') || !html.includes('id="splashFallbackLogo"') || html.includes('id="splashMotion" class="splash-motion" autoplay muted playsinline loop') || !appJs.includes("splashMotion.addEventListener('ended', dismissSplash") || !appJs.includes('window.setTimeout(dismissSplash, 8500)')) problems.push('The branded motion splash must play the complete local video, dismiss on its ended event, retain a fallback logo and use only an 8.5-second safety timeout.');
 if (!html.includes('id="cameraInputSelect"') || !html.includes('id="cameraProgramOverlay"') || !appJs.includes('async function startCameraInput()') || !appJs.includes('function drawCameraOverlay(ctx)')) problems.push('ChurchFlow Pro camera inputs must be selectable and composited into production output.');
 const proBuildConfigPathForChecks = path.join(root, 'build/electron-builder.pro.yml');
 if (fs.existsSync(proBuildConfigPathForChecks)) {
