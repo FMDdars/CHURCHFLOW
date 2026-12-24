@@ -315,6 +315,29 @@ if (!appJs.includes('current >= from || current < until') || !appJs.includes('.s
 
 if (!mainJs.includes('mainWindow.maximize();') || !mainJs.includes('mainWindow.show();')) problems.push('The main ChurchFlow window must open maximized while remaining manually restorable by the operator.');
 if (!html.includes('id="splashMotion"') || !html.includes('src="assets/ChurchFlow_motion.mp4"') || !html.includes('id="splashFallbackLogo"') || html.includes('id="splashMotion" class="splash-motion" autoplay muted playsinline loop') || !appJs.includes("splashMotion.addEventListener('ended', dismissSplash") || !appJs.includes('window.setTimeout(dismissSplash, 8500)')) problems.push('The branded motion splash must play the complete local video, dismiss on its ended event, retain a fallback logo and use only an 8.5-second safety timeout.');
+
+const splashVideoPath = path.join(root, 'assets/ChurchFlow_motion.mp4');
+if (fs.existsSync(splashVideoPath)) {
+  const splashVideo = fs.readFileSync(splashVideoPath);
+  if (splashVideo.length < 1000 || splashVideo.toString('ascii', 4, 8) !== 'ftyp') {
+    problems.push('assets/ChurchFlow_motion.mp4 must be a valid MP4 video, not an HTML page or Git LFS pointer.');
+  } else {
+    const mvhd = splashVideo.indexOf(Buffer.from('mvhd'));
+    if (mvhd < 0) {
+      problems.push('The ChurchFlow splash MP4 is missing its movie duration metadata.');
+    } else {
+      const version = splashVideo[mvhd + 4];
+      const timescaleOffset = mvhd + (version === 1 ? 24 : 16);
+      const timescale = splashVideo.readUInt32BE(timescaleOffset);
+      const duration = version === 1
+        ? Number(splashVideo.readBigUInt64BE(timescaleOffset + 4)) / timescale
+        : splashVideo.readUInt32BE(timescaleOffset + 4) / timescale;
+      if (!Number.isFinite(duration) || Math.abs(duration - 8) > 0.1) {
+        problems.push(`The official ChurchFlow splash video must be 8 seconds long; detected ${duration} seconds.`);
+      }
+    }
+  }
+}
 if (!html.includes('id="cameraInputSelect"') || !html.includes('id="cameraProgramOverlay"') || !appJs.includes('async function startCameraInput()') || !appJs.includes('function drawCameraOverlay(ctx)')) problems.push('ChurchFlow Pro camera inputs must be selectable and composited into production output.');
 const proBuildConfigPathForChecks = path.join(root, 'build/electron-builder.pro.yml');
 if (fs.existsSync(proBuildConfigPathForChecks)) {
