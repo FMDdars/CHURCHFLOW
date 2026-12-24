@@ -56,6 +56,8 @@ let backgroundOutputCanvas = null;
 let backgroundScheduleTimer = null;
 let activeBackgroundScheduleId = null;
 let motionBackgroundAllowed = false;
+// On while the tour runs: nothing is saved and nothing leaves this window.
+let practiceMode = false;
 
 function defaultData() {
   return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 2, lyricsStyle: { fontFamily: 'Arial', fontSize: 62, fontColor: '#ffffff', textAlign: 'center', verticalPosition: 50, horizontalPosition: 50, bold: false, italic: false }, transition: 'fade', transitionDuration: 320, background: null, backgroundSchedule: [], lowerThird: { enabled: false, title: '', subtitle: '', accentColor: '#d6b36a' }, branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', blackout: 'b', clear: 'Escape', save: 'Ctrl+S', search: 'Ctrl+F', goLive: 'F5', focus: 'F6', first: 'Home', last: 'End' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
@@ -110,6 +112,7 @@ function getDisplayTransition(display, routeKey) {
 }
 
 function save() {
+  if (practiceMode) return;
   localStorage.setItem('churchflow-data', JSON.stringify(data));
   window.dispatchEvent(new CustomEvent('churchflow:data-saved'));
   $('#saveStatus').textContent = 'Saved locally';
@@ -1552,6 +1555,7 @@ function syncDisplayOpenLabels() {
 }
 
 async function openDisplay() {
+  if (practiceMode) return;
   if (displayOpenPending) return;
   displayOpenPending = true;
   syncDisplayOpenLabels();
@@ -1601,6 +1605,7 @@ async function openDisplay() {
 }
 
 async function sendDisplays() {
+  if (practiceMode) return;
   const previousCount = displayWindows.length;
   displayWindows = displayWindows.filter((display) => !display.closed);
   syncDisplayOpenLabels();
@@ -1918,6 +1923,7 @@ async function updateNdiReceiverStatus() {
 }
 
 async function startNdi() {
+  if (practiceMode) return;
   data.ndi = { name: $('#ndiName').value.trim() || 'ChurchFlow - Main Output', profile: $('#ndiProfile').value };
   save();
   try {
@@ -2704,7 +2710,7 @@ function saveOnlineSong(addToService = false) {
 $('#importOnlineHymn').onclick = () => saveOnlineSong(false);
 $('#addOnlineHymnToService').onclick = () => saveOnlineSong(true);
 
-window.addEventListener('storage', (event) => { if (event.key === 'churchflow-data') { data = load(); render(); } });
+window.addEventListener('storage', (event) => { if (event.key === 'churchflow-data' && !practiceMode) { data = load(); render(); } });
 window.addEventListener('beforeunload', () => { if (ndiActive) window.churchflowDesktop?.ndiStop(); });
 
 // Presentation shortcuts are configurable and never hijack normal text entry.
@@ -2877,6 +2883,7 @@ window.addEventListener('load', () => {
 
 // Web Controller bridge: the desktop remains the single source of presentation state.
 function publishWebControllerState() {
+ if (practiceMode) return;
  const preview=current();
  window.churchflowDesktop?.publishControllerState?.({
   selectedId:preview?.id||'',selectedTitle:preview?.title||'',slideIndex,slideCount:preview?slides(preview).length:0,
@@ -2890,6 +2897,7 @@ function publishWebControllerState() {
  }).catch(()=>{});
 }
 async function refreshControllerPreview(){
+ if(practiceMode)return;
  if(controllerPreviewBusy)return;controllerPreviewBusy=true;
  try{
   if(!liveItem||liveBlank||liveCleared){controllerPreviewDataUrl='';}
@@ -2916,6 +2924,7 @@ async function moveLiveSlide(direction){
  render();await sendDisplays();publishWebControllerState();
 }
 const handleControllerCommand = async (command) => {
+ if (practiceMode) return;
  try{
   if(typeof command==='object'&&command){
    if(command.type==='scripture-navigation'){

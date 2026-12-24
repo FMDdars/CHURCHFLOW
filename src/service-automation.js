@@ -193,6 +193,8 @@
     cueForm.append(cueMinutes, cueText, cueAdd); cueDetails.append(cueSummary, cueForm, cueList); controls.append(durationLabel, notes, cueDetails); element.append(controls); renderCues();
   }
   function enhanceAll() {
+    // The tour's practice songs must not reach the timer or the activity history.
+    if (typeof practiceMode !== 'undefined' && practiceMode) return;
     serviceItems().forEach(enhanceServiceItem);
     const item = selectedItem(), id = item ? item.dataset.serviceId : null;
     if (id !== selectedId) {
