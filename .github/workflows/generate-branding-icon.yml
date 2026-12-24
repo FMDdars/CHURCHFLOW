@@ -39,7 +39,7 @@ jobs:
           # Use only the chevron mark for square app icons; never stretch the horizontal wordmark.
           icon_svg = (
               '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" '
-              'width="256" height="256">' + mark.group(1) + '</svg>'
+              'width="256" height="256">' + mark + '</svg>'
           )
           png = cairosvg.svg2png(bytestring=icon_svg.encode("utf-8"), output_width=256, output_height=256)
           image = Image.open(BytesIO(png)).convert("RGBA")
