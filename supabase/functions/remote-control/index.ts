@@ -102,6 +102,7 @@ Deno.serve(async (req) => {
         liveIndex: Math.max(0,Math.min(10000,Number(snapshot.liveIndex)||0)),
         slideCount: Math.max(0,Math.min(10000,Number(snapshot.slideCount)||0)),
         liveBlank: Boolean(snapshot.liveBlank),
+        liveCleared: Boolean(snapshot.liveCleared),
         livePreview: typeof snapshot.livePreview === "string" && snapshot.livePreview.length <= 48_000 && /^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(snapshot.livePreview) ? snapshot.livePreview : "",
         selectedTitle: String(snapshot.selectedTitle || "").slice(0,160),
         selectedId: String(snapshot.selectedId || "").slice(0,100),
@@ -331,6 +332,7 @@ Deno.serve(async (req) => {
       liveIndex: fullState.liveIndex || 0,
       slideCount: fullState.slideCount || 0,
       liveBlank: Boolean(fullState.liveBlank),
+      liveCleared: Boolean(fullState.liveCleared),
       livePreview: fullState.livePreview || ""
     };
     const pastorState = {
