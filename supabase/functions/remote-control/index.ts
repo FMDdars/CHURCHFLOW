@@ -337,10 +337,6 @@ Deno.serve(async (req) => {
     };
     const pastorState = {
       ...liveOnly,
-      selectedTitle: fullState.selectedTitle || "",
-      selectedId: fullState.selectedId || "",
-      slideIndex: fullState.slideIndex || 0,
-      selectedSlides: fullState.selectedSlides || [],
       scriptureControls: fullState.scriptureControls || { available: false }
     };
     const operatorState = {
