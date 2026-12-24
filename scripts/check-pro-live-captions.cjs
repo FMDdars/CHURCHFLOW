@@ -5,6 +5,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'pro-live-captions.js'), 'utf8');
 const assistant = fs.readFileSync(path.join(__dirname, '..', 'src', 'pro-ai-assistant.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const edge = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/pro-ai-assistant/index.ts'), 'utf8');
 
 const checks = [
   ['microphone capture requires explicit consent', /!consent\.checked/],
@@ -17,6 +18,9 @@ const checks = [
   ['caption session duration control is present', /id="captionSessionLimit"/],
   ['caption duration is restricted to supported limits', /\[5, 10, 15, 30\]/],
   ['caption capture auto-stops at the selected session limit', /sessionChunks >= maxSessionChunks[\s\S]*?stop\('The selected '/],
+  ['live captions have dedicated OpenAI and Groq credentials with compatibility fallback', /CHURCHFLOW_CAPTIONS_OPENAI_API_KEY[\s\S]*?CHURCHFLOW_CAPTIONS_GROQ_API_KEY[\s\S]*?shared-fallback/],
+  ['live captions have independent provider model overrides', /CHURCHFLOW_CAPTIONS_OPENAI_MODEL[\s\S]*?CHURCHFLOW_CAPTIONS_GROQ_MODEL/],
+  ['transcription errors distinguish authentication, quota, model and network failures', /provider authentication or model access was rejected[\s\S]*?provider rate limit or usage quota was reached[\s\S]*?configured transcription model or endpoint was not found[\s\S]*?provider connection timed out/],
   ['caption session limit uses a wall-clock auto-stop', /window\.setTimeout\(\(\) => stop\('The selected '[\s\S]*?safeMinutes \* 60 \* 1000/],
   ['manual stop clears the caption session timer', /window\.clearTimeout\(sessionStopTimer\)/],
   ['caption duration selector is locked during capture and permission prompt', /sessionLimit\.disabled = Boolean\(recorder\) \|\| busy/],
@@ -35,7 +39,7 @@ const checks = [
 ];
 
 const failures = checks.filter(([label, pattern]) => {
-  const target = label.includes('AI assistant') || label.includes('AI voice') || label.includes('cost confirmation') ? assistant : label.includes('duration control') ? html : source;
+  const target = label.includes('AI assistant') || label.includes('AI voice') || label.includes('cost confirmation') ? assistant : label.includes('dedicated provider') || label.includes('provider model') || label.includes('transcription errors') ? edge : label.includes('duration control') ? html : source;
   return !pattern.test(target);
 });
 if (failures.length) {
