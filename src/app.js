@@ -2860,9 +2860,9 @@ window.addEventListener('load', () => {
     splashMotion.addEventListener('error', () => { splashMotion.hidden=true; dismissSplash(); }, { once:true });
     splashMotion.play().catch(() => { splashMotion.hidden=true; dismissSplash(); });
   }
-  // The supplied MP4 is exactly 7 seconds. The ended event dismisses it
-  // at its natural end; this 7-second fallback covers browsers that omit it.
-  window.setTimeout(dismissSplash, 7000);
+  // The supplied replacement MP4 is exactly 8 seconds. The ended event
+  // dismisses it at its natural end; this 8.5-second fallback covers browsers that omit it.
+  window.setTimeout(dismissSplash, 8500);
 }, { once: true });
 
 
