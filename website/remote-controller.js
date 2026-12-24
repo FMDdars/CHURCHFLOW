@@ -38,7 +38,7 @@ function applyRolePermissions(role,connected){
  const description=ROLE_DESCRIPTIONS[role]||ROLE_DESCRIPTIONS.viewer;
  const summary=document.getElementById("remoteRoleSummary");
  if(summary)summary.textContent=current+" access · "+description;
- document.querySelectorAll("[data-roles]").forEach(node=>{const roles=(node.dataset.roles||"").split(",");node.hidden=!roles.includes(role);});
+ document.querySelectorAll("[data-roles]").forEach(node=>{const visible=(node.dataset.roles||"").split(",").includes(role);node.hidden=!visible;node.classList.toggle("hidden",!visible);});
  const allowed=new Set(ROLE_COMMANDS[role]||[]);
  document.querySelectorAll("[data-command]").forEach(button=>{const permitted=allowed.has(button.dataset.command);button.hidden=!permitted;button.disabled=!permitted||!connected;});
  const settings=document.querySelector(".remote-output-settings");
@@ -57,8 +57,9 @@ function updateRoleDescription(){
 function renderScriptureControls(scripture,role,connected){
  const panel=document.getElementById("remoteScripturePanel");
  if(!panel)return;
- const available=Boolean(scripture?.available);
+ const available=Boolean(scripture?.available)&&role!=="viewer";
  panel.hidden=!available;
+ panel.classList.toggle("hidden",!available);
  if(!available)return;
  const reference=document.getElementById("remoteScriptureReference");
  reference.textContent=(scripture.reference||scripture.title||"Scripture passage")+(scripture.isLive?" · LIVE":" · SELECTED");
