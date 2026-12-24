@@ -298,6 +298,7 @@ if (!appJs.includes('function scheduleWindowContains(') || !appJs.includes('func
 if (!appJs.includes('current >= from || current < until') || !appJs.includes('.slice(0, 20)')) problems.push('Scheduled background time windows must support overnight ranges and enforce the 20-entry limit.');
 
 
+if (!mainJs.includes('mainWindow.maximize();') || !mainJs.includes('mainWindow.show();')) problems.push('The main ChurchFlow window must open maximized while remaining manually restorable by the operator.');
 if (!html.includes('id="splashMotion"') || !appJs.includes('}, 7000);')) problems.push('The branded motion splash must play for seven seconds with a fallback logo.');
 if (!html.includes('id="cameraInputSelect"') || !html.includes('id="cameraProgramOverlay"') || !appJs.includes('async function startCameraInput()') || !appJs.includes('function drawCameraOverlay(ctx)')) problems.push('ChurchFlow Pro camera inputs must be selectable and composited into production output.');
 const proBuildConfigPathForChecks = path.join(root, 'build/electron-builder.pro.yml');
