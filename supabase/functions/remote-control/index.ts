@@ -341,6 +341,10 @@ Deno.serve(async (req) => {
     };
     const operatorState = {
       ...pastorState,
+      selectedTitle: fullState.selectedTitle || "",
+      selectedId: fullState.selectedId || "",
+      slideIndex: fullState.slideIndex || 0,
+      selectedSlides: fullState.selectedSlides || [],
       selectedSongBody: fullState.selectedSongBody || "",
       selectedSongStyle: fullState.selectedSongStyle || {},
       onlineResults: fullState.onlineResults || [],
