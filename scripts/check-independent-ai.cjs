@@ -188,4 +188,8 @@ assert.match(main, /offerManagedAiRuntimeSetupAfterInstall/, 'packaged clean ins
 assert.match(main, /Install now/);
 assert.match(managedRuntimeSource, /electronNet\?\.fetch/, 'runtime downloads must use the Windows/Electron network stack when available');
 assert.match(managedRuntimeSource, /ChurchFlow could not download its verified AI engine/, 'runtime download failures must show actionable network guidance');
+const voiceAssistantSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'pro-ai-assistant.js'), 'utf8');
+assert.match(voiceAssistantSource, /ChurchFlow AI setup required/, 'voice must not begin recording when local AI is not ready');
+assert.match(voiceAssistantSource, /Your transcript is kept in the request box/, 'voice failures must preserve the transcript for retry');
+assert.doesNotMatch(voiceAssistantSource, /ChurchFlow AI is temporarily unavailable for this turn/, 'voice must not hide setup and readiness failures behind a generic unavailable message');
 console.log('ChurchFlow independent local AI runtime checks passed.');
