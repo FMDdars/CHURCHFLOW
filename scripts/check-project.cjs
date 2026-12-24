@@ -66,6 +66,9 @@ const obsClientJs = fs.existsSync(path.join(root, 'src/obs-websocket-client.js')
 const obsControlJs = fs.existsSync(path.join(root, 'src/obs-control.js')) ? fs.readFileSync(path.join(root, 'src/obs-control.js'), 'utf8') : '';
 const controllerJs = fs.existsSync(path.join(root, 'src/controller.js')) ? fs.readFileSync(path.join(root, 'src/controller.js'), 'utf8') : '';
 const controllerHtml = fs.existsSync(path.join(root, 'src/controller.html')) ? fs.readFileSync(path.join(root, 'src/controller.html'), 'utf8') : '';
+const cloudControllerHtml = fs.readFileSync(path.join(root, 'website/remote-controller.html'), 'utf8');
+const cloudControllerJs = fs.readFileSync(path.join(root, 'website/remote-controller.js'), 'utf8');
+const cloudControllerFunction = fs.readFileSync(path.join(root, 'supabase/functions/remote-control/index.ts'), 'utf8');
 const css = fs.existsSync(path.join(root, 'src/styles.css')) ? fs.readFileSync(path.join(root, 'src/styles.css'), 'utf8') : '';
 const accountHtml = fs.existsSync(path.join(root, 'website/account.html')) ? fs.readFileSync(path.join(root, 'website/account.html'), 'utf8') : '';
 const accountJs = fs.existsSync(path.join(root, 'website/account.js')) ? fs.readFileSync(path.join(root, 'website/account.js'), 'utf8') : '';
@@ -262,9 +265,6 @@ for (const feature of ['cloud-backup', 'team-accounts', 'advanced-screen-layouts
 if (!mainJs.includes("ipcMain.handle('churchflow:pro-feature-access'") || !mainJs.includes("device.active !== true")) problems.push('Pro feature access must verify an active entitlement and activated device, and fail closed.');
 const proAiJs = fs.existsSync(path.join(root, 'src/pro-ai-assistant.js')) ? fs.readFileSync(path.join(root, 'src/pro-ai-assistant.js'), 'utf8') : '';
 const liveCaptionsJs = fs.existsSync(path.join(root, 'src/pro-live-captions.js')) ? fs.readFileSync(path.join(root, 'src/pro-live-captions.js'), 'utf8') : '';
-const cloudControllerHtml = fs.readFileSync(path.join(root, 'website/remote-controller.html'), 'utf8');
-const cloudControllerJs = fs.readFileSync(path.join(root, 'website/remote-controller.js'), 'utf8');
-const cloudControllerFunction = fs.readFileSync(path.join(root, 'supabase/functions/remote-control/index.ts'), 'utf8');
 if (!html.includes('id="proAiAction"') || !html.includes('id="proAiRun"') || !html.includes('src/pro-ai-assistant.js') || html.includes('proAiApiKey') || html.includes('Paste your API key')) problems.push('The ChurchFlow Pro AI assistant must use server-managed provider credentials and must not request a customer API key.');
 if (!mainJs.includes("ipcMain.handle('churchflow:pro-ai-run'") || !mainJs.includes("proFunction('pro-ai-assistant'") || mainJs.includes('PRO_AI_CONFIG_PATH') || mainJs.includes('pro-ai-save-config')) problems.push('ChurchFlow AI text requests must be sent through the authenticated server-side AI function, never a customer-supplied local API key.');
 if (!preloadJs.includes('proAiRun') || preloadJs.includes('proAiSaveConfig') || preloadJs.includes('proAiGetConfig')) problems.push('The secure ChurchFlow Pro AI bridge must expose requests without exposing provider credential management.');
