@@ -146,6 +146,7 @@ assert.match(ui, /chooseGraceVoice/, 'voice playback selects a suitable installe
 assert.match(ui, /churchflow-ai-signature-voice-v1/, 'voice preference is persisted locally');
 assert.match(html, /id="proAiSignatureVoice"/, 'voice selector is available in the voice call settings');
 assert.match(html, /id="proAiVoicePreview"/, 'voice preview control is available');
+assert.ok(html.includes('▶ Preview AI voice'), 'voice preview button uses the concise Preview AI voice label');
 assert.match(ui, /dataConsent\?\.checked/, 'AI provider calls require inline permission');
 
 assert.match(app, /action\.tool === 'search_online_lyrics'/, 'AI song lookup must invoke the supported Online lyrics catalogue search');
