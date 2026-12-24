@@ -33,6 +33,9 @@ jobs:
       - name: Run project validation
         run: npm run check
 
+      - name: Verify managed ChurchFlow AI runtime, model download and real local inference
+        run: node scripts/smoke-managed-ai-runtime.cjs
+
       - name: Download the latest published ChurchFlow installer for upgrade testing
         shell: pwsh
         env:
