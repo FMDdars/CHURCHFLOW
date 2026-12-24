@@ -129,6 +129,7 @@ async function installManagedRuntime(userData, onProgress = () => {}) {
     return { installed: true, version: PIN.version };
   } catch (error) {
     await fsp.rm(p.staging, { recursive: true, force: true }).catch(() => {});
+    await fsp.rm(p.archive, { force: true }).catch(() => {});
     if (error?.name === 'AbortError') throw new Error('ChurchFlow AI runtime download was cancelled. You can safely retry.');
     throw error;
   } finally {
@@ -156,7 +157,12 @@ async function startManagedRuntime(userData) {
   child.once('error', () => { child = null; });
   child.once('exit', () => { child = null; });
   const ready = await waitForHealth(30000);
-  return ready ? { available: true, managed: true, version: PIN.version } : { available: false, installed: true, message: 'ChurchFlow AI runtime could not start. Restart the app and retry setup.' };
+  if (ready) return { available: true, managed: true, version: PIN.version };
+  if (child && child.exitCode === null) {
+    try { child.kill(); } catch {}
+  }
+  child = null;
+  return { available: false, installed: true, message: 'ChurchFlow AI runtime could not start. Retry the check or restart the app.' };
 }
 
 async function waitForHealth(timeoutMs) {
