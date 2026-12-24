@@ -959,6 +959,7 @@ ipcMain.handle('churchflow:ai-export-powerpoint', async (_event, request) => {
   return { saved: true, fileName: path.basename(target), slideCount: slides.length + 1 };
 });
 ipcMain.handle('churchflow:local-ai-status', async () => {
+  await requireProAiAccess('command-centre');
   const managed = await managedAiRuntime.getManagedRuntimeStatus(app.getPath('userData'));
   if (!managed.installed) return {
     available: false, runtime: 'ollama', origin: 'http://127.0.0.1:11434', models: [],
@@ -2568,7 +2569,6 @@ app.whenReady().then(() => {
   });
   if (!hasSingleInstanceLock) return;
   createWindow();
-  managedAiRuntime.startManagedRuntime(app.getPath('userData')).catch((error) => console.warn('ChurchFlow AI managed runtime is not ready:', error.message));
   if (mainWindow) mainWindow.webContents.once('did-finish-load', () => {
     resumeCloudRemoteHost().catch((error) => console.warn('Could not resume cloud controller host:', error.message));
   });
