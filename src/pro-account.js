@@ -74,9 +74,14 @@
   signOut.addEventListener('click', async () => {
     // Revoke premium UI synchronously on the operator's logout action, before any network work.
     window.dispatchEvent(new CustomEvent('churchflow:account-signing-out'));
-    try { await desktop.presenceHeartbeat('offline'); } catch {}
-    await desktop.proSignOut();
-    await refresh();
+    try {
+      try { await desktop.presenceHeartbeat('offline'); } catch {}
+      await desktop.proSignOut();
+    } catch (error) {
+      show(error.message || 'Could not complete sign-out. Please try again.', true);
+    } finally {
+      await refresh();
+    }
   });
   activate.addEventListener('click', async () => {
     activate.disabled = true; show('Activating this computer…');
