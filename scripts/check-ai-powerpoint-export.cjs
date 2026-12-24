@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
-const AdmZip = require('adm-zip');
+const unzipper = require('unzipper');
+const { Readable } = require('node:stream');
 const { createPowerPointBuffer } = require('../src/powerpoint-export.js');
 const read = (file) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', file), 'utf8');
 const main = read('main.js');
@@ -10,6 +11,22 @@ const localRuntimeSource = read('src/ai/local-runtime.js');
 const localRuntime = require('../src/ai/local-runtime.js');
 const server = read('supabase/functions/pro-ai-assistant/index.ts');
 
+async function inspectZip(buffer) {
+  const parser = Readable.from([buffer]).pipe(unzipper.Parse({ forceStream: true }));
+  const files = new Map();
+  for await (const entry of parser) {
+    if (entry.type === 'Directory') {
+      entry.autodrain();
+      continue;
+    }
+    const chunks = [];
+    for await (const chunk of entry) chunks.push(chunk);
+    files.set(entry.path, Buffer.concat(chunks).toString('utf8'));
+  }
+  return files;
+}
+
+async function main() {
 const buffer = createPowerPointBuffer({
   title: 'Sunday Worship & Thanksgiving',
   slides: [
@@ -18,36 +35,36 @@ const buffer = createPowerPointBuffer({
   ]
 });
 assert.ok(Buffer.isBuffer(buffer) && buffer.length > 1000, 'PowerPoint export must return a real ZIP-based PPTX buffer');
-const zip = new AdmZip(buffer);
-const entries = zip.getEntries().map((entry) => entry.entryName);
+const zip = await inspectZip(buffer);
+const entries = Array.from(zip.keys());
 assert.ok(entries.includes('[Content_Types].xml'));
 assert.ok(entries.includes('ppt/presentation.xml'));
 assert.ok(entries.includes('ppt/slides/slide1.xml'));
 assert.ok(entries.includes('ppt/slides/slide2.xml'));
 assert.ok(entries.includes('ppt/slides/slide3.xml'));
-const presentation = zip.readAsText('ppt/presentation.xml');
+const presentation = zip.get('ppt/presentation.xml');
 assert.equal((presentation.match(/<p:sldId /g) || []).length, 3, 'PowerPoint must include a cover slide plus all requested content slides');
-const firstContent = zip.readAsText('ppt/slides/slide2.xml');
+const firstContent = zip.get('ppt/slides/slide2.xml');
 assert.ok(firstContent.includes('Welcome'));
 assert.ok(firstContent.includes('Welcome to worship.'));
-const cover = zip.readAsText('ppt/slides/slide1.xml');
+const cover = zip.get('ppt/slides/slide1.xml');
 assert.ok(cover.includes('Sunday Worship &amp; Thanksgiving'), 'XML text must be safely escaped');
 assert.match(cover, /<p:transition spd="med" advClick="1"><p:fade\/>/);
 for (const slideNumber of [2, 3]) {
-  const xml = zip.readAsText(`ppt/slides/slide${slideNumber}.xml`);
+  const xml = zip.get(`ppt/slides/slide${slideNumber}.xml`);
   assert.match(xml, /<p:transition spd="med" advClick="1"><p:(fade|push|wipe|cover)/, 'Every slide must include a native PowerPoint transition');
 }
-assert.ok(zip.readAsText('ppt/slides/slide2.xml').includes('<p:push dir="l"/>'));
-assert.ok(zip.readAsText('ppt/slides/slide3.xml').includes('<p:wipe dir="r"/>'));
+assert.ok(zip.get('ppt/slides/slide2.xml').includes('<p:push dir="l"/>'));
+assert.ok(zip.get('ppt/slides/slide3.xml').includes('<p:wipe dir="r"/>'));
 const themedBuffer = createPowerPointBuffer({
   title: 'Community & Hope',
   design: { theme: 'forest' },
   slides: [{ title: 'Together', body: 'A community shaped by hope.' }]
 });
-const themedZip = new AdmZip(themedBuffer);
-const themedCover = themedZip.readAsText('ppt/slides/slide1.xml');
-const themedContent = themedZip.readAsText('ppt/slides/slide2.xml');
-const themedTheme = themedZip.readAsText('ppt/theme/theme1.xml');
+const themedZip = await inspectZip(themedBuffer);
+const themedCover = themedZip.get('ppt/slides/slide1.xml');
+const themedContent = themedZip.get('ppt/slides/slide2.xml');
+const themedTheme = themedZip.get('ppt/theme/theme1.xml');
 assert.match(themedCover, /val="10251F"/, 'the selected theme must style the editable cover background');
 assert.match(themedContent, /val="65D6A6"/, 'the selected theme must style editable slide accents');
 assert.match(themedContent, /val="D6EEE3"/, 'the selected theme must style slide body text');
@@ -76,3 +93,9 @@ assert.ok(server.includes('hasPowerPointExport && plan.actions.length !== 1'));
 assert.ok(server.includes('validDesign(item.design)'));
 assert.ok(main.includes('design: request?.design'));
 console.log('ChurchFlow AI PowerPoint export and integration tests passed.');
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
