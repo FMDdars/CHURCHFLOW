@@ -213,20 +213,21 @@
   async function refresh() {
     try {
       const [account, access] = await Promise.all([desktop.getProAccountStatus(), desktop.checkProFeatureAccess(features[actionSelect.value])]);
-      allowed = account?.hasProAccess === true && access?.allowed === true;
+      allowed = account?.signedIn === true && account?.hasProAccess === true && access?.allowed === true;
       dockToggle.hidden = !allowed;
       studio.hidden = !allowed;
       if (!allowed) setDockOpen(false);
       status(allowed ? 'ChurchFlow AI Pro access verified. No ChurchFlow daily request cap is applied.' : 'ChurchFlow AI is available only to active Pro subscribers with an activated device.', !allowed);
-    } catch (error) { allowed = false; status(error.message || 'Could not verify ChurchFlow Pro access.', true); }
+    } catch (error) { allowed = false; dockToggle.hidden = true; studio.hidden = true; modelManager.hidden = true; setDockOpen(false); status(error.message || 'Could not verify ChurchFlow Pro access.', true); }
     await refreshLocalModels();
+    if (!allowed) modelManager.hidden = true;
     update();
   }
   actionSelect.addEventListener('change', async () => {
     syncCards(); if (undoButton) undoButton.hidden = true;
     try {
       const [account, access] = await Promise.all([desktop.getProAccountStatus(), desktop.checkProFeatureAccess(features[actionSelect.value])]);
-      allowed = account?.hasProAccess === true && access?.allowed === true;
+      allowed = account?.signedIn === true && account?.hasProAccess === true && access?.allowed === true;
       dockToggle.hidden = !allowed;
       studio.hidden = !allowed;
       if (!allowed) setDockOpen(false);
@@ -237,14 +238,23 @@
     }
     update();
   });
+  window.addEventListener('churchflow:account-signing-out', () => {
+    allowed = false;
+    dockToggle.hidden = true;
+    studio.hidden = true;
+    modelManager.hidden = true;
+    setDockOpen(false);
+    status('ChurchFlow AI is hidden because this account has signed out.');
+    update();
+  });
   window.addEventListener('churchflow:pro-status-updated', (event) => {
-    if (event.detail?.hasProAccess !== true) {
+    if (event.detail?.signedIn !== true || event.detail?.hasProAccess !== true) {
       allowed = false;
       dockToggle.hidden = true;
       studio.hidden = true;
       modelManager.hidden = true;
       setDockOpen(false);
-      status('ChurchFlow AI is locked because this account no longer has an active Pro entitlement on this computer.', true);
+      status('ChurchFlow AI is hidden until a signed-in account has a verified active Pro entitlement and authorised device.', true);
       update();
       return;
     }
