@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const requiredFiles = [
-  'index.html', 'display.html', 'manifest.webmanifest', 'main.js', 'preload.js', 'NDI 6 Runtime.exe', 'build/ndi-runtime-installer.nsh',
+  'index.html', 'assets/ChurchFlow_motion.mp4', 'display.html', 'manifest.webmanifest', 'main.js', 'preload.js', 'NDI 6 Runtime.exe', 'build/ndi-runtime-installer.nsh',
   'src/app.js', 'src/pro-media-sharing.js', 'src/pro-ai-assistant.js', 'src/pro-live-captions.js', 'src/service-automation.js', 'src/service-history.js', 'src/obs-websocket-client.js', 'src/obs-control.js', 'src/rtmp-studio.js', 'scripts/check-rtmp-studio.cjs', 'src/controller.html', 'src/controller.js', 'src/controller.css', 'src/controller-access.js', 'scripts/check-controller-access.cjs', 'src/output-routing.js', 'scripts/check-output-routing.cjs', 'scripts/check-slide-transitions.cjs', 'src/styles.css', 'src/updater-download.js', 'scripts/check-updater-download.cjs', 'assets/churchflow.ico', 'assets/churchflow.png', 'assets/churchflow-logo-chevrons.svg',
   'native/ndi/binding.gyp', 'native/ndi/ndi_sender.cpp', 'native/ndi/include/README.md', 'scripts/check-ndi-receiver.cjs',
   'native/ndi/include/Processing.NDI.Lib.h', 'native/ndi/include/Processing.NDI.compat.h',
@@ -314,7 +314,7 @@ if (!appJs.includes('current >= from || current < until') || !appJs.includes('.s
 
 
 if (!mainJs.includes('mainWindow.maximize();') || !mainJs.includes('mainWindow.show();')) problems.push('The main ChurchFlow window must open maximized while remaining manually restorable by the operator.');
-if (!html.includes('id="splashMotion"') || !html.includes('src="assets/churchflow_logo_motion.mp4"') || !html.includes('id="splashFallbackLogo"') || html.includes('id="splashMotion" class="splash-motion" autoplay muted playsinline loop') || !appJs.includes("splashMotion.addEventListener('ended', dismissSplash") || !appJs.includes('window.setTimeout(dismissSplash, 8500)')) problems.push('The branded motion splash must play the complete local video, dismiss on its ended event, retain a fallback logo and use only an 8.5-second safety timeout.');
+if (!html.includes('id="splashMotion"') || !html.includes('src="assets/ChurchFlow_motion.mp4"') || !html.includes('id="splashFallbackLogo"') || html.includes('id="splashMotion" class="splash-motion" autoplay muted playsinline loop') || !appJs.includes("splashMotion.addEventListener('ended', dismissSplash") || !appJs.includes('window.setTimeout(dismissSplash, 8500)')) problems.push('The branded motion splash must play the complete local video, dismiss on its ended event, retain a fallback logo and use only an 8.5-second safety timeout.');
 if (!html.includes('id="cameraInputSelect"') || !html.includes('id="cameraProgramOverlay"') || !appJs.includes('async function startCameraInput()') || !appJs.includes('function drawCameraOverlay(ctx)')) problems.push('ChurchFlow Pro camera inputs must be selectable and composited into production output.');
 const proBuildConfigPathForChecks = path.join(root, 'build/electron-builder.pro.yml');
 if (fs.existsSync(proBuildConfigPathForChecks)) {
