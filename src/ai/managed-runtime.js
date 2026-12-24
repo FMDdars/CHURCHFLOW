@@ -5,7 +5,6 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
-const AdmZip = require('adm-zip');
 
 const PIN = Object.freeze({
   version: '0.40.25',
@@ -102,6 +101,7 @@ async function installManagedRuntime(userData, onProgress = () => {}) {
     onProgress({ stage: 'preparing', status: 'Preparing the official ChurchFlow AI runtime download', completed: 0, total: PIN.size, percent: 0 });
     await downloadArchive(p.archive, onProgress, installController.signal);
     onProgress({ stage: 'verify', status: 'Runtime archive verified. Checking its contents…', completed: PIN.size, total: PIN.size, percent: 100 });
+    const AdmZip = require('adm-zip');
     const zip = new AdmZip(p.archive);
     const entries = zip.getEntries();
     let uncompressed = 0;
