@@ -17,7 +17,7 @@ const ROLE_COMMANDS={
  owner:["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save","scripture-previous","scripture-next","scripture-open"],
  admin:["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save","scripture-previous","scripture-next","scripture-open"],
  operator:["previous","next","go-live","blackout","clear","select","service-add","service-reorder","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save","scripture-previous","scripture-next","scripture-open"],
- pastor:["previous","next","select-slide","go-live-slide","scripture-previous","scripture-next","scripture-open"],
+ pastor:["previous","next","scripture-previous","scripture-next","scripture-open"],
  viewer:[]
 };
 const say=(message,error=false)=>{if(!notice)return;notice.textContent=message;notice.dataset.kind=error?"error":"info";};
