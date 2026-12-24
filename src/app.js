@@ -855,9 +855,6 @@ function prepareNextServiceItem() {
 }
 $('#commandCentrePrepareNext')?.addEventListener('click', prepareNextServiceItem);
 $('#commandCentreNextSlide')?.addEventListener('click', () => $('#nextSlide')?.click());
-$('#commandCentreGoLive')?.addEventListener('click', () => $('#goLive')?.click());
-$('#commandCentreBlackout')?.addEventListener('click', () => $('#blackout')?.click());
-$('#commandCentreClearInterface')?.addEventListener('click', () => $('#clearInterface')?.click());
 $('#commandCentreRefresh')?.addEventListener('click', refreshCommandCentre);
 window.setInterval(refreshCommandCentre, 2500);
 
