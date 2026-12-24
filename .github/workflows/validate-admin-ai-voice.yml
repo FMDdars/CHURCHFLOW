@@ -1,0 +1,40 @@
+name: Validate ChurchFlow Admin AI voice workspace
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "website/admin.html"
+      - "website/admin.css"
+      - "website/admin.js"
+      - "scripts/check-admin-ai-voice.cjs"
+      - "supabase/functions/churchflow-admin/index.ts"
+      - ".github/workflows/validate-admin-ai-voice.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "website/admin.html"
+      - "website/admin.css"
+      - "website/admin.js"
+      - "scripts/check-admin-ai-voice.cjs"
+      - "supabase/functions/churchflow-admin/index.ts"
+      - ".github/workflows/validate-admin-ai-voice.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out ChurchFlow
+        uses: actions/checkout@v5
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check Admin AI JavaScript syntax
+        run: node --check website/admin.js
+      - name: Validate Admin AI voice and permission boundaries
+        run: node scripts/check-admin-ai-voice.cjs
