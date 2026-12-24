@@ -220,6 +220,7 @@ if (!appJs.includes("settingsButton?.addEventListener('click', openSettingsDialo
 if (!appJs.includes('settingsDialog.showModal') || !appJs.includes("settingsDialog.setAttribute('open', '')")) problems.push('The Settings dialog is missing its native and fallback open paths.');
 const mainJs = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
 if (!mainJs.includes("livePreview: (() => { const preview = String(controllerState.livePreview || ''); return preview.length <= 48000 ? preview : ''; })()") || !appJs.includes('small.width=320;small.height=180')) problems.push('Internet Web Controller host must send a compact rendered main-output preview.');
+if (!mainJs.includes('liveCleared: Boolean(controllerState.liveCleared)') || !appJs.includes('if(!liveItem||liveBlank||liveCleared)') || !cloudControllerJs.includes('host.liveCleared')) problems.push('Internet Web Controller must accurately show a cleared audience output rather than a stale slide preview.');
 const preloadJs = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 if (!preloadJs.includes('teamMediaShare') || !mainJs.includes("ipcMain.handle('churchflow:team-media-share'")) problems.push('The desktop team media sharing bridge is missing.');
 if (!html.includes('id="teamMediaShare"') || !html.includes('id="teamMediaList"') || !html.includes('src/pro-media-sharing.js')) problems.push('The ChurchFlow Pro team media interface is incomplete.');
