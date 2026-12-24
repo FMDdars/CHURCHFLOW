@@ -2144,7 +2144,7 @@ function cloudRemoteSnapshot() {
     slideCount: controllerState.liveSlideCount || controllerState.slideCount || 0,
     liveBlank: Boolean(controllerState.liveBlank),
     // Compact rendered audience-output preview for the authenticated cloud controller.
-    livePreview: String(controllerState.livePreview || '').slice(0, 48000),
+    livePreview: (() => { const preview = String(controllerState.livePreview || ''); return preview.length <= 48000 ? preview : ''; })(),
     selectedTitle: controllerState.selectedTitle || '',
     selectedId: controllerState.selectedId || '',
     slideIndex: controllerState.slideIndex || 0,
