@@ -59,6 +59,8 @@ if (!appMainJs.includes("path.join(__dirname, 'assets', 'churchflow.ico')")) pro
 if (!accountDialogProAccountJs.includes("accountDialog.id = 'churchflowAccountDialog'") || !accountDialogProAccountJs.includes("if (!dialog.open) dialog.showModal();") || accountDialogProAccountJs.includes("settingsDialog.showModal()")) problems.push('The logo/account action must open a dedicated account dialog, never the general Settings dialog.');
 if (!accountDialogProHubJs.includes("target.id === 'proAccountAccessPanel'") || !accountDialogProHubJs.includes("churchflow:open-account-dialog")) problems.push('The Pro Studio account shortcut must open the same dedicated account dialog.');
 
+if (!css.includes('#splashScreen #splashMotion{position:absolute;inset:0;z-index:2!important;display:block!important;visibility:visible;opacity:1}') || !css.includes('#splashScreen #splashFallbackLogo{display:none!important;visibility:hidden!important;opacity:0!important}')) problems.push('The motion splash video must be the only visible splash artwork; the static fallback must never cover it.');
+
 const appJs = fs.existsSync(path.join(root, 'src/app.js')) ? fs.readFileSync(path.join(root, 'src/app.js'), 'utf8') : '';
 const serviceAutomationJs = fs.existsSync(path.join(root, 'src/service-automation.js')) ? fs.readFileSync(path.join(root, 'src/service-automation.js'), 'utf8') : '';
 const serviceHistoryJs = fs.existsSync(path.join(root, 'src/service-history.js')) ? fs.readFileSync(path.join(root, 'src/service-history.js'), 'utf8') : '';
