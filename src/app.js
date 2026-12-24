@@ -2840,22 +2840,41 @@ window.addEventListener('keydown', async (event) => {
 
 render();
 
-// Keep the branded splash visible while the initial workspace is rendered.
+// Keep the branded splash visible for the complete motion-logo video.
 window.addEventListener('load', () => {
+  const splash = document.getElementById('splashScreen');
   const splashMotion = document.getElementById('splashMotion');
   const splashFallback = document.getElementById('splashFallbackLogo');
-  if (splashMotion) {
-    splashMotion.addEventListener('canplay', () => { splashMotion.classList.add('is-ready'); if (splashFallback) splashFallback.classList.add('is-video-ready'); }, { once:true });
-    splashMotion.addEventListener('error', () => { splashMotion.hidden=true; }, { once:true });
-    splashMotion.play().catch(() => { splashMotion.hidden=true; });
-  }
-  window.setTimeout(() => {
-    const splash = document.getElementById('splashScreen');
+  let splashDismissed = false;
+  const dismissSplash = () => {
+    if (splashDismissed) return;
+    splashDismissed = true;
     if (splash) {
       splash.classList.add('is-hidden');
       window.setTimeout(() => splash.remove(), 500);
     }
-  }, 7000);
+  };
+  if (!splashMotion || !splashMotion.querySelector('source')) {
+    window.setTimeout(dismissSplash, 2500);
+    return;
+  }
+  splashMotion.addEventListener('canplay', () => {
+    splashMotion.classList.add('is-ready');
+    if (splashFallback) splashFallback.classList.add('is-video-ready');
+  }, { once: true });
+  splashMotion.addEventListener('ended', dismissSplash, { once: true });
+  splashMotion.addEventListener('error', () => {
+    splashMotion.hidden = true;
+    if (splashFallback) splashFallback.classList.remove('is-video-ready');
+    window.setTimeout(dismissSplash, 2500);
+  }, { once: true });
+  splashMotion.play().catch(() => {
+    splashMotion.hidden = true;
+    if (splashFallback) splashFallback.classList.remove('is-video-ready');
+    window.setTimeout(dismissSplash, 2500);
+  });
+  // Fail-safe only: normal dismissal is driven by the video's ended event.
+  window.setTimeout(dismissSplash, 8500);
 }, { once: true });
 
 
