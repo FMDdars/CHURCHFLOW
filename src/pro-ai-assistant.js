@@ -206,7 +206,7 @@
         modelManagerStatus.textContent = 'One-time setup required on this computer.';
       } else {
         runtimeStatus.textContent = result.message || 'ChurchFlow AI is not ready on this computer yet.';
-        modelManagerHelp.textContent = 'ChurchFlow installs its verified Windows AI engine directly into its own app-data folder. The runtime download is about 1.81 GB and needs at least 8 GB free. Your AI model is downloaded separately only after you confirm.';
+        modelManagerHelp.textContent = 'After installation or an app update, ChurchFlow offers to prepare its verified Windows AI engine automatically for activated Pro devices. If you skipped that step, you can install it here. The engine download is about 1.81 GB and needs at least 8 GB free. Your AI model remains a separate download and is installed only after you confirm.';
         modelManagerStatus.textContent = result.managedRuntime?.installed ? 'Runtime installed · checking local service…' : 'One-time runtime setup required on this computer.';
       }
     } catch (error) {
