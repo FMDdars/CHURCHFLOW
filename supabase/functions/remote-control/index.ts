@@ -26,7 +26,7 @@ const allowedCommands: Record<string, Set<string>> = {
   owner: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save","scripture-previous","scripture-next","scripture-open"]),
   admin: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","settings","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save","scripture-previous","scripture-next","scripture-open"]),
   operator: new Set(["previous","next","go-live","blackout","clear","select","service-add","service-reorder","select-slide","go-live-slide","open-display","choose-background","start-ndi","stop-ndi","import-powerpoint","online-search","online-select","online-add","song-save","scripture-previous","scripture-next","scripture-open"]),
-  pastor: new Set(["previous","next","go-live","blackout","clear","select-slide","go-live-slide","scripture-previous","scripture-next","scripture-open"]),
+  pastor: new Set(["previous","next","select-slide","go-live-slide","scripture-previous","scripture-next","scripture-open"]),
   viewer: new Set(),
 };
 const validCommand = (value: unknown): value is string =>
