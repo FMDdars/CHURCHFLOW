@@ -179,6 +179,16 @@ function stopManagedRuntime() {
   child = null;
 }
 
+async function assertModelSpace(userData, modelId) {
+  const model = require('./local-runtime.js').LOCAL_MODEL_CATALOG.find((item) => item.id === String(modelId || ''));
+  if (!model) throw new Error('Choose the ChurchFlow-recommended AI model.');
+  const p = paths(userData);
+  const available = await freeSpace(p.models);
+  const required = Math.ceil(model.sizeBytes * 1.2) + 1024 * 1024 * 1024;
+  if (available < required) throw new Error('There is not enough free disk space for this AI model. Free up at least ' + (required / 1073741824).toFixed(1) + ' GB and retry.');
+  return { availableBytes: available, requiredBytes: required };
+}
+
 async function getManagedRuntimeStatus(userData) {
   const p = paths(userData);
   const installed = fs.existsSync(p.executable);
@@ -186,4 +196,4 @@ async function getManagedRuntimeStatus(userData) {
   return { supported: process.platform === 'win32', installed, running, version: installed ? PIN.version : null, downloadBytes: PIN.size, message: installed ? 'Managed runtime installed.' : 'ChurchFlow AI runtime needs setup.' };
 }
 
-module.exports = Object.freeze({ installManagedRuntime, cancelRuntimeInstall, startManagedRuntime, stopManagedRuntime, getManagedRuntimeStatus, safeZipEntry, PIN });
+module.exports = Object.freeze({ installManagedRuntime, cancelRuntimeInstall, startManagedRuntime, stopManagedRuntime, getManagedRuntimeStatus, assertModelSpace, safeZipEntry, PIN });
