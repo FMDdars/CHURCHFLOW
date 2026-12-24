@@ -87,6 +87,66 @@ async function downloadArchive(target, onProgress, signal) {
   }
 }
 
+async function extractRuntimeArchive(archivePath, destination, onProgress = () => {}, signal) {
+  const unzipper = require('unzipper');
+  const { pipeline, finished } = require('node:stream/promises');
+  const { createWriteStream } = require('node:fs');
+  const parser = fs.createReadStream(archivePath).pipe(unzipper.Parse({ forceStream: true }));
+  const seen = new Set();
+  let uncompressed = 0;
+  let extracted = 0;
+  let hasExecutable = false;
+  try {
+    for await (const entry of parser) {
+      if (signal?.aborted) throw new Error('ChurchFlow AI runtime installation was cancelled.');
+      const rawName = String(entry.path || '').replace(/\\\\/g, '/');
+      const parts = rawName.split('/');
+      if (!rawName || rawName.startsWith('/') || /^[a-zA-Z]:/.test(rawName) ||
+          parts.some((part) => !part || part === '.' || part === '..' || part.includes(':') || /[. ]$/.test(part))) {
+        entry.autodrain();
+        throw new Error('The runtime archive contains an unsafe file path. Installation was stopped.');
+      }
+      if (entry.type === 'SymbolicLink' || !['File', 'Directory'].includes(entry.type)) {
+        entry.autodrain();
+        throw new Error('The runtime archive contains an unsupported link or entry type. Installation was stopped.');
+      }
+      const key = rawName.toLocaleLowerCase('en-US');
+      if (seen.has(key)) {
+        entry.autodrain();
+        throw new Error('The runtime archive contains duplicate paths. Installation was stopped.');
+      }
+      seen.add(key);
+      const size = Number(entry.vars?.uncompressedSize || 0);
+      uncompressed += size;
+      if (!Number.isSafeInteger(size) || size < 0 || uncompressed > 12 * 1024 * 1024 * 1024) {
+        entry.autodrain();
+        throw new Error('The runtime archive exceeds ChurchFlow’s extraction safety limit.');
+      }
+      const target = path.resolve(destination, ...parts);
+      const relative = path.relative(destination, target);
+      if (!relative || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+        entry.autodrain();
+        throw new Error('The runtime archive contains an unsafe destination path.');
+      }
+      if (entry.type === 'Directory') {
+        await fsp.mkdir(target, { recursive: true });
+        entry.autodrain();
+        await finished(entry);
+      } else {
+        await fsp.mkdir(path.dirname(target), { recursive: true });
+        await pipeline(entry, createWriteStream(target, { flags: 'wx' }), { signal });
+        extracted += size;
+        if (rawName === 'ollama.exe') hasExecutable = true;
+        onProgress({ stage: 'extract', status: 'Installing verified runtime files', completed: extracted, total: Math.max(uncompressed, extracted), percent: 0 });
+      }
+    }
+  } catch (error) {
+    parser.destroy();
+    throw error;
+  }
+  return { hasExecutable, extractedBytes: extracted, entryCount: seen.size };
+}
+
 async function installManagedRuntime(userData, onProgress = () => {}) {
   if (process.platform !== 'win32') throw new Error('The managed ChurchFlow AI runtime is currently supported on Windows only.');
   if (installBusy) throw new Error('ChurchFlow AI runtime setup is already running.');
@@ -101,25 +161,13 @@ async function installManagedRuntime(userData, onProgress = () => {}) {
     onProgress({ stage: 'preparing', status: 'Preparing the official ChurchFlow AI runtime download', completed: 0, total: PIN.size, percent: 0 });
     await downloadArchive(p.archive, onProgress, installController.signal);
     onProgress({ stage: 'verify', status: 'Runtime archive verified. Checking its contents…', completed: PIN.size, total: PIN.size, percent: 100 });
-    const AdmZip = require('adm-zip');
-    const zip = new AdmZip(p.archive);
-    const entries = zip.getEntries();
-    let uncompressed = 0;
-    for (const entry of entries) {
-      if (!safeZipEntry(entry)) throw new Error('The runtime archive contains an unsafe file path or link. Installation was stopped.');
-      uncompressed += Number(entry.header?.size || 0);
-      if (uncompressed > 12 * 1024 * 1024 * 1024) throw new Error('The runtime archive exceeds ChurchFlow’s extraction safety limit.');
-    }
-    if (!entries.some((entry) => entry.entryName.replace(/\\/g, '/') === 'ollama.exe')) {
-      throw new Error('The verified archive does not contain the expected Ollama runtime executable.');
-    }
     await fsp.rm(p.staging, { recursive: true, force: true });
     await fsp.mkdir(p.staging, { recursive: true });
-    onProgress({ stage: 'extract', status: 'Installing the verified runtime files', completed: 0, total: uncompressed, percent: 0 });
-    await new Promise((resolve, reject) => {
-      zip.extractAllToAsync(p.staging, true, false, (error) => error ? reject(error) : resolve());
-    });
-    if (!fs.existsSync(path.join(p.staging, 'ollama.exe'))) throw new Error('Runtime extraction did not produce the expected executable.');
+    onProgress({ stage: 'extract', status: 'Installing verified runtime files safely', completed: 0, total: 0, percent: 0 });
+    const extracted = await extractRuntimeArchive(p.archive, p.staging, onProgress, installController.signal);
+    if (!extracted.hasExecutable || !fs.existsSync(path.join(p.staging, 'ollama.exe'))) {
+      throw new Error('The verified archive does not contain the expected runtime executable.');
+    }
     await fsp.mkdir(path.dirname(p.runtime), { recursive: true });
     await fsp.rm(p.runtime, { recursive: true, force: true });
     await fsp.rename(p.staging, p.runtime);
@@ -202,4 +250,4 @@ async function getManagedRuntimeStatus(userData) {
   return { supported: process.platform === 'win32', installed, running, version: installed ? PIN.version : null, downloadBytes: PIN.size, message: installed ? 'Managed runtime installed.' : 'ChurchFlow AI runtime needs setup.' };
 }
 
-module.exports = Object.freeze({ installManagedRuntime, cancelRuntimeInstall, startManagedRuntime, stopManagedRuntime, getManagedRuntimeStatus, assertModelSpace, safeZipEntry, PIN });
+module.exports = Object.freeze({ installManagedRuntime, cancelRuntimeInstall, startManagedRuntime, stopManagedRuntime, getManagedRuntimeStatus, assertModelSpace, safeZipEntry, extractRuntimeArchive, PIN });
