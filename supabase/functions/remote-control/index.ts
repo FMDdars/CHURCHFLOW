@@ -341,8 +341,21 @@ Deno.serve(async (req) => {
       selectedSlides: fullState.selectedSlides || [],
       scriptureControls: fullState.scriptureControls || { available: false }
     };
+    const operatorState = {
+      ...pastorState,
+      selectedSongBody: fullState.selectedSongBody || "",
+      selectedSongStyle: fullState.selectedSongStyle || {},
+      onlineResults: fullState.onlineResults || [],
+      onlineStatus: fullState.onlineStatus || "",
+      onlinePreview: fullState.onlinePreview || null,
+      items: fullState.items || [],
+      service: fullState.service || [],
+      lines: fullState.lines || 4,
+      ndiActive: Boolean(fullState.ndiActive)
+    };
     const visibleState = role === "viewer" ? liveOnly
       : role === "pastor" ? pastorState
+      : role === "operator" ? operatorState
       : fullState;
     return reply({
       connected: Boolean(latest?.host_last_seen_at && Date.now() - new Date(latest.host_last_seen_at).getTime() < 15_000),
