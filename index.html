@@ -195,11 +195,10 @@
           <h4>Live sermon captions · Pro</h4>
           <p class="muted">Use your computer microphone to transcribe the speaker in short audio chunks. Captions stay in memory and are not saved to your library.</p>
           <label class="caption-consent"><input id="captionConsent" type="checkbox"> I agree that microphone audio will be sent securely to ChurchFlow's configured transcription provider. I have church approval to use this microphone and service.</label>
-          <label class="compact-label">Maximum live-caption session<select id="captionSessionLimit"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></label>
-          <p class="muted">ChurchFlow automatically stops microphone capture at this limit. ChurchFlow applies a per-session time limit. The configured provider processes the audio; check your church's data-handling policy before starting.</p>
-          <div class="pro-account-actions"><button id="captionStart" class="btn btn-primary" type="button" disabled>Start microphone captions</button><button id="captionStop" class="btn btn-subtle" type="button" disabled>Stop captions</button></div>
-          <label class="caption-consent"><input id="captionShowOutput" type="checkbox"> Show the latest caption on audience displays and NDI</label>
-          <button id="captionClear" class="btn btn-subtle" type="button">Clear caption</button>
+          <div class="caption-setup"><h5>2 · Session limit</h5><label class="compact-label">Automatically stop after<select id="captionSessionLimit"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></label></div>
+          <p class="muted">ChurchFlow automatically stops microphone capture at this limit. The default is 10 minutes; choose a duration that matches the sermon segment.</p>
+          <div class="caption-setup"><h5>3 · Microphone controls</h5><div class="pro-account-actions"><button id="captionStart" class="btn btn-primary" type="button" disabled>Start microphone captions</button><button id="captionStop" class="btn btn-subtle" type="button" disabled>Stop microphone</button></div></div>
+          <div class="caption-setup"><h5>4 · Audience output</h5><label class="caption-consent"><input id="captionShowOutput" type="checkbox"> Show the latest recognised caption on audience displays and NDI</label><button id="captionClear" class="btn btn-subtle" type="button">Clear audience caption</button></div>
           <p id="captionStatus" class="pro-account-notice" role="status">Checking ChurchFlow Pro access and transcription availability…</p>
           <pre id="captionLatest" class="pro-ai-result" aria-live="polite">Recognised speech will appear here.</pre>
           <p class="muted">Audio is sent securely to ChurchFlow's transcription service and is not saved to disk by the desktop app. Stop the microphone when captions are no longer needed.</p>
