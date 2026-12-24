@@ -9,13 +9,15 @@ const local = require('../src/ai/local-runtime.js');
 async function main() {
   if (process.platform !== 'win32') throw new Error('The managed AI runtime smoke test must run on Windows.');
   const userData = await fs.mkdtemp(path.join(os.tmpdir(), 'churchflow-managed-ai-'));
+  let extractionLogged = false;
   try {
     console.log('Installing the pinned ChurchFlow-managed Windows AI runtime…');
     const installed = await managed.installManagedRuntime(userData, (progress) => {
       if (progress.stage === 'download' && progress.percent % 10 === 0) {
         console.log('Runtime download: ' + progress.percent + '%');
-      } else if (progress.stage === 'extract') {
-        console.log(progress.status);
+      } else if (progress.stage === 'extract' && !extractionLogged) {
+        extractionLogged = true;
+        console.log('Installing the verified AI runtime files…');
       }
     });
     if (!installed.installed) throw new Error('Managed AI runtime installation was not confirmed.');
