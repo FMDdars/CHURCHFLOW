@@ -5,6 +5,8 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
+let electronNet = null;
+try { electronNet = require('electron').net; } catch { /* Node-based validation runs outside Electron. */ }
 
 const PIN = Object.freeze({
   version: '0.40.25',
@@ -49,7 +51,19 @@ async function downloadArchive(target, onProgress, signal) {
   let url = PIN.url;
   let response;
   for (let redirects = 0; redirects <= 5; redirects += 1) {
-    response = await fetch(url, { redirect: 'manual', signal, headers: { 'User-Agent': 'ChurchFlow-Desktop' } });
+    {
+      const requestOptions = { redirect: 'manual', signal, headers: { 'User-Agent': 'ChurchFlow-Desktop' } };
+      const transports = [electronNet?.fetch ? (target) => electronNet.fetch(target, requestOptions) : null, (target) => fetch(target, requestOptions)].filter(Boolean);
+      let transportError;
+      for (const transport of transports) {
+        try { response = await transport(url); transportError = null; break; }
+        catch (error) { transportError = error; }
+      }
+      if (!response) {
+        const detail = String(transportError?.message || transportError || 'network request failed').slice(0, 180);
+        throw new Error('ChurchFlow could not download its verified AI engine. Check your internet connection, Windows proxy/firewall and access to github.com, then retry. Details: ' + detail);
+      }
+    }
     if (![301, 302, 303, 307, 308].includes(response.status)) break;
     const next = response.headers.get('location');
     if (!next) throw new Error('The official runtime download returned an invalid redirect.');
