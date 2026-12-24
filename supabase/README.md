@@ -107,7 +107,7 @@ Configure these Supabase Edge Function secrets (an authorised administrator must
 - `CHURCHFLOW_EMAIL_MODEL`: optional email model override; defaults to `gpt-4o-mini`.
 - `CHURCHFLOW_ASSISTANTS_OPENAI_API_KEY`: separate OpenAI key for Pro AI assistants (slide designer, scripture assistant and song assistant).
 - `CHURCHFLOW_ASSISTANTS_GEMINI_API_KEY`: separate Gemini fallback key for Pro AI assistants.
-- `CHURCHFLOW_ASSISTANTS_GROQ_API_KEY`: separate Groq fallback and live-caption transcription key for Pro AI assistants.
+- `CHURCHFLOW_ASSISTANTS_GROQ_API_KEY`: separate Groq fallback key for Pro AI assistants.
 - `CHURCHFLOW_ASSISTANTS_CLAUDE_API_KEY`: separate Claude fallback key for Pro AI assistants.
 - The four `CHURCHFLOW_EMAIL_BACKUP_*` and `CHURCHFLOW_OPENAI_API_KEY` secrets remain dedicated to email generation and notifications; the Pro AI assistant function does not read them.
 - `CHURCHFLOW_PRO_AI_OPENAI_MODEL`: optional Pro assistant model override; defaults to `gpt-4o-mini`.
@@ -115,7 +115,12 @@ Configure these Supabase Edge Function secrets (an authorised administrator must
 - `CHURCHFLOW_PRO_AI_GROQ_MODEL`: optional Pro assistant Groq model override; defaults to `openai/gpt-oss-20b`.
 - `CHURCHFLOW_PRO_AI_CLAUDE_MODEL`: optional Pro assistant Claude model override; defaults to `claude-haiku-4-5-20251001`.
 - `CHURCHFLOW_PRO_AI_TRANSCRIPTION_MODEL`: optional OpenAI transcription model override; defaults to `whisper-1`.
-- `CHURCHFLOW_PRO_AI_GROQ_TRANSCRIPTION_MODEL`: optional Groq transcription model override; defaults to `whisper-large-v3-turbo`.
+- `CHURCHFLOW_PRO_AI_GROQ_TRANSCRIPTION_MODEL`: legacy Groq transcription model override; defaults to `whisper-large-v3-turbo`.
+- `CHURCHFLOW_CAPTIONS_OPENAI_API_KEY`: dedicated OpenAI credential for Live Sermon Captions; takes priority over the Pro assistant key.
+- `CHURCHFLOW_CAPTIONS_GROQ_API_KEY`: dedicated Groq credential for Live Sermon Captions; takes priority over the Pro assistant key.
+- `CHURCHFLOW_CAPTIONS_OPENAI_MODEL`: optional dedicated OpenAI transcription model override; defaults to `whisper-1`.
+- `CHURCHFLOW_CAPTIONS_GROQ_MODEL`: optional dedicated Groq transcription model override; defaults to `whisper-large-v3-turbo`.
+- Live captions fall back to the corresponding Pro assistant key/model only when a dedicated caption secret is not configured. Set the dedicated secrets to isolate caption provider access, quota and model configuration from the other Pro AI tools.
 - `MAILJET_API_KEY` and `MAILJET_SECRET_KEY`: Mailjet API credentials; keep both server-side.
 - `CHURCHFLOW_MAILJET_FROM_EMAIL`: sender address verified in Mailjet.
 - `CHURCHFLOW_MAILJET_FROM_NAME`: optional sender display name; defaults to `ChurchFlow`.
