@@ -960,9 +960,13 @@ ipcMain.handle('churchflow:ai-export-powerpoint', async (_event, request) => {
 });
 ipcMain.handle('churchflow:local-ai-status', async () => {
   const managed = await managedAiRuntime.getManagedRuntimeStatus(app.getPath('userData'));
-  if (!managed.installed) return { ...(await localAiRuntime.getLocalAiStatus()), managedRuntime: managed };
+  if (!managed.installed) return {
+    available: false, runtime: 'ollama', origin: 'http://127.0.0.1:11434', models: [],
+    catalog: localAiRuntime.LOCAL_MODEL_CATALOG, message: 'ChurchFlow AI managed runtime needs setup.', managedRuntime: managed
+  };
   const started = await managedAiRuntime.startManagedRuntime(app.getPath('userData'));
-  return { ...(await localAiRuntime.getLocalAiStatus()), managedRuntime: { ...managed, ...started } };
+  const local = started.available ? await localAiRuntime.getLocalAiStatus() : { available: false, models: [], catalog: localAiRuntime.LOCAL_MODEL_CATALOG, message: started.message };
+  return { ...local, available: started.available && local.available, models: started.available ? local.models : [], managedRuntime: { ...managed, ...started } };
 });
 
 ipcMain.handle('churchflow:pro-ai-run', async (_event, request) => {
