@@ -30,7 +30,7 @@
       panel.hidden = !allowed;
       if (!allowed) return;
       configured = true;
-      status('Ready. Consent is required each time you start microphone capture. Transcription uses ChurchFlow’s configured provider service.');
+      status('Ready. Live captions have their own consent and session settings. Separate caption-provider credentials are supported and managed on ChurchFlow’s server.');
     } catch (error) {
       allowed = false; panel.hidden = true;
       status(error.message || 'Could not verify live-caption access.', true);
@@ -66,10 +66,18 @@
           if (text) {
             preview.textContent = text;
             window.churchflowLiveCaptions?.setText(text);
-            status('Live transcription is running. Audio chunks are sent securely to ChurchFlow’s configured transcription provider and are not saved by the desktop app.');
+            status('Live transcription is running via ' + String(result?.provider || 'ChurchFlow provider') + '. ' + (result?.providerSource === 'shared-fallback' ? 'Using the shared Pro AI provider as a compatibility fallback; dedicated caption credentials are not configured yet. ' : result?.providerSource === 'dedicated' ? 'Using dedicated caption provider credentials. ' : 'Provider credential source has not been reported. ') + 'Audio chunks are sent securely and are not saved by the desktop app.');
           }
         } catch (error) {
-          if (entry.sessionId === sessionId) status(error.message || 'Could not transcribe this audio chunk.', true);
+          if (entry.sessionId === sessionId) {
+            const rawMessage = String(error.message || '');
+            const message = rawMessage.replace(/^Error invoking remote method ['"]?churchflow:pro-ai-transcribe-audio['"]?:\s*Error:\s*/i, '')
+              || 'ChurchFlow could not transcribe this audio chunk.';
+            // Stop capture on any failed chunk so the app does not keep uploading
+            // five-second audio chunks while the provider is unavailable.
+            stop('Microphone capture stopped because transcription failed.');
+            status(message, true);
+          }
         }
       }
     } finally {

@@ -1,10 +1,10 @@
-name: Deploy ChurchFlow AI Operator backend
+name: Deploy ChurchFlow Pro AI and Internet Controller backend
 
 on:
   workflow_dispatch:
     inputs:
       confirm_deployment:
-        description: "Type DEPLOY to publish the AI Operator action permissions"
+        description: "Type DEPLOY to publish Live Sermon Captions and Internet Web Controller permissions"
         required: true
         type: string
 
@@ -32,8 +32,11 @@ jobs:
         shell: bash
         run: |
           test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN repository secret."; exit 1; }
-      - name: Deploy ChurchFlow AI Operator Edge Function
+      - name: Deploy ChurchFlow Pro AI and Live Sermon Captions Edge Function
         shell: bash
         run: npx --yes supabase@latest functions deploy pro-ai-assistant --project-ref "$PROJECT_REF" --yes
+      - name: Deploy Internet Web Controller role and output relay
+        shell: bash
+        run: npx --yes supabase@latest functions deploy remote-control --project-ref "$PROJECT_REF" --yes
       - name: Deployment summary
-        run: echo "The ChurchFlow AI Operator backend function was deployed. Provider secrets and Pro entitlement configuration remain separate."
+        run: echo "The Pro AI/Live Sermon Captions and Internet Web Controller backend functions were deployed. Provider secrets and Pro entitlement configuration remain separate."

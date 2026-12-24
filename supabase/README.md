@@ -107,7 +107,7 @@ Configure these Supabase Edge Function secrets (an authorised administrator must
 - `CHURCHFLOW_EMAIL_MODEL`: optional email model override; defaults to `gpt-4o-mini`.
 - `CHURCHFLOW_ASSISTANTS_OPENAI_API_KEY`: separate OpenAI key for Pro AI assistants (slide designer, scripture assistant and song assistant).
 - `CHURCHFLOW_ASSISTANTS_GEMINI_API_KEY`: separate Gemini fallback key for Pro AI assistants.
-- `CHURCHFLOW_ASSISTANTS_GROQ_API_KEY`: separate Groq fallback and live-caption transcription key for Pro AI assistants.
+- `CHURCHFLOW_ASSISTANTS_GROQ_API_KEY`: separate Groq fallback key for Pro AI assistants.
 - `CHURCHFLOW_ASSISTANTS_CLAUDE_API_KEY`: separate Claude fallback key for Pro AI assistants.
 - The four `CHURCHFLOW_EMAIL_BACKUP_*` and `CHURCHFLOW_OPENAI_API_KEY` secrets remain dedicated to email generation and notifications; the Pro AI assistant function does not read them.
 - `CHURCHFLOW_PRO_AI_OPENAI_MODEL`: optional Pro assistant model override; defaults to `gpt-4o-mini`.
@@ -115,7 +115,12 @@ Configure these Supabase Edge Function secrets (an authorised administrator must
 - `CHURCHFLOW_PRO_AI_GROQ_MODEL`: optional Pro assistant Groq model override; defaults to `openai/gpt-oss-20b`.
 - `CHURCHFLOW_PRO_AI_CLAUDE_MODEL`: optional Pro assistant Claude model override; defaults to `claude-haiku-4-5-20251001`.
 - `CHURCHFLOW_PRO_AI_TRANSCRIPTION_MODEL`: optional OpenAI transcription model override; defaults to `whisper-1`.
-- `CHURCHFLOW_PRO_AI_GROQ_TRANSCRIPTION_MODEL`: optional Groq transcription model override; defaults to `whisper-large-v3-turbo`.
+- `CHURCHFLOW_PRO_AI_GROQ_TRANSCRIPTION_MODEL`: legacy Groq transcription model override; defaults to `whisper-large-v3-turbo`.
+- `CHURCHFLOW_CAPTIONS_OPENAI_API_KEY`: dedicated OpenAI credential for Live Sermon Captions; takes priority over the Pro assistant key.
+- `CHURCHFLOW_CAPTIONS_GROQ_API_KEY`: dedicated Groq credential for Live Sermon Captions; takes priority over the Pro assistant key.
+- `CHURCHFLOW_CAPTIONS_OPENAI_MODEL`: optional dedicated OpenAI transcription model override; defaults to `whisper-1`.
+- `CHURCHFLOW_CAPTIONS_GROQ_MODEL`: optional dedicated Groq transcription model override; defaults to `whisper-large-v3-turbo`.
+- Live captions fall back to the corresponding Pro assistant key/model only when a dedicated caption secret is not configured. Set the dedicated secrets to isolate caption provider access, quota and model configuration from the other Pro AI tools.
 - `MAILJET_API_KEY` and `MAILJET_SECRET_KEY`: Mailjet API credentials; keep both server-side.
 - `CHURCHFLOW_MAILJET_FROM_EMAIL`: sender address verified in Mailjet.
 - `CHURCHFLOW_MAILJET_FROM_NAME`: optional sender display name; defaults to `ChurchFlow`.
@@ -173,7 +178,7 @@ The server independently verifies transactions and refunds with Flutterwave. A b
 The repository now contains more than the original entitlement registry. Current implementation foundations include:
 
 - Pro-gated AI slide design, scripture assistance using operator-supplied passage text, song assistance and consent-based live sermon captions. Customers do not provide API keys: requests are authenticated by the Edge Function, which revalidates the signed-in account, active Pro entitlement and activated device before using server-side provider credentials. Daily server-enforced per-device limits are 50 text-assistant requests and 360 five-second transcription chunks (30 minutes) per UTC day. Text requests try OpenAI, Gemini, Groq and Claude in order; transcription tries OpenAI then Groq. Live captions require fresh microphone consent and automatically stop after a selectable 5/10/15/30-minute session limit (10 minutes by default). Provider, microphone and audience-output runtime acceptance is still required.
-- Multi-operator LAN Web Controller sessions with Administrator, Operator, Pastor and Monitor roles, server-side route/command permissions, expiry and revocation. The controller is restricted to private LAN interfaces and devices on the same trusted router. Internet-based remote control is intentionally disabled and is not part of this release.
+- Multi-operator LAN Web Controller sessions and a separate authenticated Internet Web Controller, with Administrator, Operator, Pastor and Monitor roles, server-side route/command and data-visibility permissions, expiry and revocation. The LAN controller is restricted to private interfaces and devices on the same trusted router. The Internet controller uses the authenticated Supabase relay and requires the host computer to remain online with ChurchFlow running.
 - Independent per-display content routing, confidence monitor, slide transitions, service automation/scheduling, service history and recovery.
 - Standalone RTMP Studio using a separately supplied FFmpeg executable, Windows audio-device discovery, device refresh and diagnostics. OBS WebSocket control is a separate optional integration. Validate real capture/audio and playback against a test RTMP destination; do not treat a mock test as a live stream test.
 - NDI sender/receiver diagnostics and camera compositing. A receiver connection count is diagnostic only; real NDI video decode/synchronisation and multi-monitor acceptance are still required.
@@ -198,9 +203,23 @@ Cloud backup is limited to an 8 MB encrypted payload. Saves use revision checks;
 **The cloud-backup migration and Edge Function must be deployed to Supabase before these controls can work against production.** Repository Windows CI validation is not a substitute for a real cross-device backup/restore test.
 
 
-## 6. Web Controller scope
+## 6. Web Controller scope and role permissions
 
-ChurchFlow's supported Web Controller for this release is LAN-only. The desktop binds only to detected private IPv4 addresses; phones and tablets must connect to the same trusted church router. The internet relay is intentionally disabled in the desktop UI and IPC bridge, its Supabase Edge Function is excluded from production deployment, and any previously saved host session is revoked on startup. Historical remote-control database migrations remain in the migration history but are not used by the LAN controller.
+ChurchFlow provides two distinct controller paths:
+
+- **LAN Web Controller:** private IPv4 only. Phones and tablets connect through the same trusted church router.
+- **Internet Web Controller:** authenticated HTTPS through the Supabase remote-control relay. The presentation computer must stay online with ChurchFlow running. Host tokens are stored using Electron safe storage; the relay stores only a SHA-256 digest.
+
+The Internet controller uses server-enforced least-privilege roles:
+
+| Role | Access |
+|---|---|
+| Administrator | Full presentation, library, service, output and controller operations. Team/account security remains governed by ChurchFlow team administration. |
+| Operator | Presentation controls, service order, library, song editing, Scripture and online lyric search. No administrator-only output/device settings. |
+| Pastor | Main-output monitoring, live slide navigation and Scripture controls. No library, service-order, song-editing or device administration. |
+| Monitor | Read-only main-output preview and live status. No commands, editing or library/service data. |
+
+The relay filters returned host-state data by assigned role as well as enforcing commands server-side. Team membership determines which roles a user may pair as; browser-side button visibility is not treated as a security boundary. Pairing codes are one-use and expire; host sessions can be revoked. The main-output preview is a compact rendered image refreshed with controller status. Keep the host computer and ChurchFlow running for remote access.
 
 
 ## 7. Gmail API support-mail integration
