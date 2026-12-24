@@ -2615,13 +2615,13 @@ function showUpdateState(state) {
     lastUpdatePercent = 0;
     title.textContent = `ChurchFlow ${state.version} is available`;
     progressBar.hidden = true; progressFill.style.width = '0%';
-    message.textContent = 'A new version is ready. Download it here, then restart ChurchFlow to finish the update—no setup wizard or manual reinstall.';
-    install.hidden = false; install.textContent = 'Download update'; updateReadyToInstall = false;
+    message.textContent = state.portable ? (state.message || 'A new Pro portable build is available. Open your account downloads to install it.') : 'A new version is ready. Download it here, then restart ChurchFlow to finish the update—no setup wizard or manual reinstall.';
+    install.hidden = false; install.textContent = state.portable ? 'Open account downloads' : 'Download update'; updateReadyToInstall = false;
     if (!updateDialog.open) updateDialog.showModal();
   } else if (state.status === 'current') {
     title.textContent = 'ChurchFlow is up to date'; message.textContent = `You are using the latest available version (v${state.version}).`; progress.textContent = ''; progressBar.hidden = true; install.hidden = true;
   } else if (state.status === 'checking') {
-    title.textContent = 'Checking for updates'; message.textContent = 'Connecting to ChurchFlow Releases on GitHub…'; progressBar.hidden = true; install.hidden = true;
+    title.textContent = 'Checking for updates'; message.textContent = state.message || 'Connecting to ChurchFlow update service…'; progressBar.hidden = true; install.hidden = true;
   } else if (state.status === 'downloading') {
     title.textContent = 'Downloading ChurchFlow update'; message.textContent = state.attempt > 1 ? `Retrying download (attempt ${state.attempt} of ${state.maxAttempts || 3}). Please keep ChurchFlow open.` : 'Please keep ChurchFlow open while the update downloads.'; const transferred = Number(state.transferred) || 0; const total = Number(state.total) || 0; const calculatedPercent = total > 0 ? Math.min(99, Math.max(0, (transferred / total) * 100)) : Math.min(99, Math.max(0, Number(state.percent) || 0)); const percent = calculatedPercent; lastUpdatePercent = percent; const percentLabel = total > 0 ? `${percent.toFixed(1)}%` : `${Math.round(percent)}%`; const sizeText = total > 0 ? ` · ${(transferred / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MB` : ''; progress.textContent = `${percentLabel}${sizeText}`; progressBar.hidden = false; progressFill.style.width = `${percent}%`; progressBar.setAttribute('aria-valuenow', String(Math.round(percent))); install.hidden = true;
   } else if (state.status === 'downloaded') {
@@ -2651,6 +2651,15 @@ function showUpdateState(state) {
     install.hidden = false;
     install.disabled = false;
     install.textContent = 'Try again';
+    updateReadyToInstall = false;
+  } else if (state.status === 'install-error') {
+    title.textContent = 'Update could not start';
+    message.textContent = state.message || 'Windows could not start the verified installer. Your current installation has not been changed.';
+    progress.textContent = '';
+    progressBar.hidden = true;
+    install.hidden = false;
+    install.disabled = false;
+    install.textContent = 'Download again';
     updateReadyToInstall = false;
   } else if (state.status === 'development') {
     title.textContent = 'Updates require the installed app'; message.textContent = 'Build and install ChurchFlow to use automatic updates.'; progressBar.hidden = true; install.hidden = true;
