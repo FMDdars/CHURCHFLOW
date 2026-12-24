@@ -93,7 +93,7 @@ assert.match(main, /modelTask === 'cancel'/);
 assert.match(main, /modelTask === 'remove'/);
 assert.match(main, /churchflow:local-ai-progress/);
 assert.match(assistantUi, /Install ChurchFlow AI/);
-assert.match(assistantUi, /Install the local AI engine/);
+assert.doesNotMatch(assistantUi, /Install the local AI engine|ollama\.com\/download\/windows/, 'ChurchFlow must not send operators to a separate manual engine installer');
 assert.match(assistantUi, /modelManager\.hidden = !allowed \|\| localAiReady \|\| !localRuntimeAvailable/, 'do not show the setup card or external engine installer when the local engine is unavailable');
 assert.match(assistantUi, /Install the recommended ChurchFlow AI model/);
 assert.doesNotMatch(html, /id="proAiRuntime"|id="proAiModel"/, 'operators must not be shown AI runtime or model dropdowns');
