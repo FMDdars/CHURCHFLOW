@@ -147,6 +147,7 @@ assert.match(ui, /churchflow-ai-signature-voice-v1/, 'voice preference is persis
 assert.match(html, /id="proAiSignatureVoice"/, 'voice selector is available in the voice call settings');
 assert.match(html, /id="proAiVoicePreview"/, 'voice preview control is available');
 assert.ok(html.includes('▶ Preview AI voice'), 'voice preview button uses the concise Preview AI voice label');
+assert.ok(ui.includes("dockToggle.innerHTML = '<span aria-hidden=\"true\">✦</span><span>ChurchFlow AI</span>'"), 'the app-wide assistant launcher has a clean, non-redundant label');
 assert.match(ui, /dataConsent\?\.checked/, 'AI provider calls require inline permission');
 
 assert.match(app, /action\.tool === 'search_online_lyrics'/, 'AI song lookup must invoke the supported Online lyrics catalogue search');
