@@ -69,7 +69,15 @@
             status('Live transcription is running. Audio chunks are sent securely to ChurchFlow’s configured transcription provider and are not saved by the desktop app.');
           }
         } catch (error) {
-          if (entry.sessionId === sessionId) status(error.message || 'Could not transcribe this audio chunk.', true);
+          if (entry.sessionId === sessionId) {
+            const rawMessage = String(error.message || '');
+            const message = rawMessage.replace(/^Error invoking remote method ['"]?churchflow:pro-ai-transcribe-audio['"]?:\s*Error:\s*/i, '')
+              || 'ChurchFlow could not transcribe this audio chunk.';
+            // Stop capture on any failed chunk so the app does not keep uploading
+            // five-second audio chunks while the provider is unavailable.
+            stop('Microphone capture stopped because transcription failed.');
+            status(message, true);
+          }
         }
       }
     } finally {
