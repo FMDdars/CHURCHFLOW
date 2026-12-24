@@ -91,7 +91,8 @@ async function extractRuntimeArchive(archivePath, destination, onProgress = () =
   const unzipper = require('unzipper');
   const { pipeline, finished } = require('node:stream/promises');
   const { createWriteStream } = require('node:fs');
-  const parser = fs.createReadStream(archivePath).pipe(unzipper.Parse({ forceStream: true }));
+  const archiveStream = fs.createReadStream(archivePath);
+  const parser = archiveStream.pipe(unzipper.Parse({ forceStream: true }));
   const seen = new Set();
   let uncompressed = 0;
   let extracted = 0;
@@ -144,6 +145,8 @@ async function extractRuntimeArchive(archivePath, destination, onProgress = () =
     }
   } catch (error) {
     parser.destroy();
+    archiveStream.destroy();
+    await finished(archiveStream).catch(() => {});
     throw error;
   }
   return { hasExecutable, extractedBytes: extracted, entryCount: seen.size };
