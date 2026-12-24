@@ -151,7 +151,13 @@ function createWindow() {
     }
   });
 
-  mainWindow.once('ready-to-show', () => mainWindow && mainWindow.show());
+  mainWindow.once('ready-to-show', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    // Start the operator workspace maximized on every launch. The operator can
+    // still restore, resize or maximize the window normally after it appears.
+    mainWindow.maximize();
+    mainWindow.show();
+  });
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     try {
       const target = new URL(url);
