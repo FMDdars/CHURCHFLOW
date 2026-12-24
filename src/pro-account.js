@@ -8,10 +8,15 @@
   const signInForm = $('proSignInForm');
   const signOut = $('proSignOut');
   const activate = $('proActivateDevice');
+  const brandLoginButton = $('brandLoginButton');
+  const brandLoginLogo = $('brandLoginLogo');
+  const accountSection = $('proAccountSettingsSection');
+  const settingsDialog = $('settingsDialog');
   const email = $('proEmail');
   const password = $('proPassword');
   const show = (message, isError = false) => { notice.textContent = message; notice.dataset.state = isError ? 'error' : 'info'; };
   const render = (state) => {
+    if (brandLoginButton) brandLoginButton.textContent = state?.signedIn ? 'Account' : 'Sign in';
     if (!state?.configured) {
       status.textContent = 'Not configured';
       show('ChurchFlow Pro sign-in will be available after the project administrator configures the public Supabase project settings.');
@@ -36,6 +41,14 @@
           : ' · Pro licence found. Activate this computer before using Pro features.')
         : ' · No active Pro licence on this account.'));
   };
+  const openAccountPanel = () => {
+    if (settingsDialog && !settingsDialog.open) settingsDialog.showModal();
+    if (accountSection) accountSection.open = true;
+    window.setTimeout(() => $('proAccountAccessPanel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 0);
+    if (signInForm && !signInForm.hidden && email && !email.value) email.focus({ preventScroll: true });
+  };
+  brandLoginButton?.addEventListener('click', openAccountPanel);
+  brandLoginLogo?.addEventListener('click', openAccountPanel);
   const refresh = async () => { try { const account = await desktop.getProAccountStatus(); render(account); window.dispatchEvent(new CustomEvent('churchflow:pro-status-updated', { detail: account })); } catch (error) { show(error.message || 'Could not load account status.', true); window.dispatchEvent(new CustomEvent('churchflow:pro-status-updated', { detail: null })); } };
   const sendPresence = async () => { try { await desktop.presenceHeartbeat(document.visibilityState === 'visible' && document.hasFocus() ? 'in-use' : 'idle'); } catch { /* Presence must never interrupt presenting. */ } };
   sendPresence();

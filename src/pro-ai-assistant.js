@@ -7,7 +7,7 @@
   const dataConsent = $('proAiDataConsent'), voiceConsent = $('proAiVoiceConsent'), voiceStartButton = $('proAiVoiceStart'), voiceStopButton = $('proAiVoiceStop'), voiceStatus = $('proAiVoiceStatus');
   const voiceCallStart = $('proAiVoiceCallStart'), voiceCallEnd = $('proAiVoiceCallEnd'), voiceCallStage = $('proAiCallStage'), voiceCallLabel = $('proAiCallLabel'), voiceCallHint = $('proAiCallHint'), voiceCallMode = $('proAiCallMode');
   let voiceRecorder = null, voiceStream = null, voiceChunks = [], voiceStopTimer = null, voiceRequestPending = false, voiceCallActive = false, voiceCancelled = false, voiceResponseSucceeded = false, voiceAudioContext = null, voiceAnalyserFrame = 0;
-  const runtimeSelect = $('proAiRuntime'), modelSelect = $('proAiModel'), refreshModelsButton = $('proAiRefreshModels'), runtimeStatus = $('proAiRuntimeStatus');
+  const runtimeStatus = $('proAiRuntimeStatus');
   const cards = [...document.querySelectorAll('[data-ai-action]')];
   const fileInput = $('proAiFiles'), attachmentList = $('proAiAttachments');
   const attachedDocuments = [];
@@ -72,13 +72,13 @@
   });
   const features = { slides: 'ai-slide-designer', scripture: 'scripture-assistant', song: 'song-assistant', operator: 'command-centre' };
   actionSelect.value = 'operator';
-  let allowed = false, busy = false, modelInstallBusy = false;
+  let allowed = false, busy = false, modelInstallBusy = false, localAiReady = false;
   studio.hidden = true;
   const status = (message, error = false) => { statusNode.textContent = message; statusNode.dataset.state = error ? 'error' : 'info'; };
   const syncCards = () => cards.forEach((card) => { const active = card.dataset.aiAction === actionSelect.value; card.classList.toggle('is-selected', active); card.setAttribute('aria-pressed', String(active)); });
   cards.forEach((card) => card.addEventListener('click', () => { actionSelect.value = card.dataset.aiAction; actionSelect.dispatchEvent(new Event('change', { bubbles: true })); }));
   function update() {
-    runButton.disabled = !allowed || busy || modelInstallBusy || (!dataConsent?.checked && !voiceSessionConsent) || contextInput.value.trim().split(/\s+/).filter(Boolean).length < 2;
+    runButton.disabled = !allowed || !localAiReady || busy || modelInstallBusy || (!dataConsent?.checked && !voiceSessionConsent) || contextInput.value.trim().split(/\s+/).filter(Boolean).length < 2;
     refreshModelManager();
     if (copyButton) copyButton.disabled = !resultNode.textContent.trim();
     if (speakButton) speakButton.disabled = !resultNode.textContent.trim() || !window.speechSynthesis || !window.SpeechSynthesisUtterance;
@@ -87,87 +87,84 @@
     if (label) label.textContent = 'Send to ChurchFlow AI';
   }
 
-  // Local model provisioning uses a short, fixed allowlist. Model weights are
-  // downloaded only after the operator explicitly chooses a model and starts.
+  // ChurchFlow AI uses one built-in local engine. The operator never chooses
+  // a provider or model: the app selects an installed recommended model, and
+  // offers one fixed model download when no supported model is installed.
+  const DEFAULT_LOCAL_MODEL_ID = 'qwen3:4b';
   const modelManager = document.createElement('section');
   modelManager.className = 'pro-ai-voice-input';
-  modelManager.setAttribute('aria-label', 'Local AI model management');
+  modelManager.setAttribute('aria-label', 'ChurchFlow AI setup');
   modelManager.style.marginTop = '8px';
   const modelManagerTitle = document.createElement('strong');
-  modelManagerTitle.textContent = 'Local model setup';
+  modelManagerTitle.textContent = 'ChurchFlow AI setup';
   const modelManagerHelp = document.createElement('p');
   modelManagerHelp.className = 'muted';
-  modelManagerHelp.textContent = 'Install Ollama with its official Windows installer, then choose a model below. Downloads are optional and begin only when you press Install. Model files stay on this computer.';
+  modelManagerHelp.textContent = 'ChurchFlow AI runs locally on this computer. Checking the recommended model…';
   const ollamaLink = document.createElement('a');
   ollamaLink.href = 'https://ollama.com/download/windows';
   ollamaLink.target = '_blank';
   ollamaLink.rel = 'noopener noreferrer';
-  ollamaLink.textContent = 'Get Ollama for Windows';
+  ollamaLink.textContent = 'Install the local AI engine';
   ollamaLink.style.fontSize = '12px';
-  const modelChoice = document.createElement('select');
-  modelChoice.setAttribute('aria-label', 'Choose a local AI model to install');
-  modelChoice.style.width = '100%';
   const modelActions = document.createElement('div');
   modelActions.className = 'pro-account-actions';
   const installModelButton = document.createElement('button');
   installModelButton.type = 'button';
   installModelButton.className = 'btn btn-primary';
-  installModelButton.textContent = 'Install selected model';
+  installModelButton.textContent = 'Install ChurchFlow AI';
   const cancelModelButton = document.createElement('button');
   cancelModelButton.type = 'button';
   cancelModelButton.className = 'btn btn-subtle';
   cancelModelButton.textContent = 'Cancel download';
   cancelModelButton.hidden = true;
-  const removeModelButton = document.createElement('button');
-  removeModelButton.type = 'button';
-  removeModelButton.className = 'btn btn-subtle';
-  removeModelButton.textContent = 'Remove selected model';
+  const retryModelButton = document.createElement('button');
+  retryModelButton.type = 'button';
+  retryModelButton.className = 'btn btn-subtle';
+  retryModelButton.textContent = 'Check again';
   const modelManagerStatus = document.createElement('p');
   modelManagerStatus.className = 'pro-account-notice';
   modelManagerStatus.setAttribute('role', 'status');
   modelManagerStatus.setAttribute('aria-live', 'polite');
-  modelActions.append(installModelButton, cancelModelButton, removeModelButton);
-  modelManager.append(modelManagerTitle, modelManagerHelp, ollamaLink, modelChoice, modelActions, modelManagerStatus);
+  modelActions.append(installModelButton, cancelModelButton, retryModelButton);
+  modelManager.append(modelManagerTitle, modelManagerHelp, ollamaLink, modelActions, modelManagerStatus);
   runtimeStatus?.insertAdjacentElement('afterend', modelManager);
   let localModelCatalog = [];
   let localRuntimeAvailable = false;
-  let removeModelBusy = false;
   const formatModelProgress = (progress) => {
     const pct = Number.isFinite(progress?.percent) ? ' · ' + progress.percent + '%' : '';
     const bytes = Number(progress?.total) > 0
       ? ' (' + (Number(progress.completed || 0) / 1073741824).toFixed(2) + ' / ' + (Number(progress.total) / 1073741824).toFixed(2) + ' GB)'
       : '';
-    return String(progress?.status || 'Downloading model') + pct + bytes;
+    return String(progress?.status || 'Preparing ChurchFlow AI') + pct + bytes;
   };
   const refreshModelManager = () => {
-    const local = runtimeSelect?.value === 'local';
-    modelManager.hidden = !local;
-    installModelButton.disabled = !local || !localRuntimeAvailable || !allowed || modelInstallBusy || !localModelCatalog.length;
+    const defaultModel = localModelCatalog.find((item) => item.id === DEFAULT_LOCAL_MODEL_ID);
+    modelManager.hidden = !allowed || localAiReady;
+    ollamaLink.hidden = localRuntimeAvailable;
+    installModelButton.hidden = !localRuntimeAvailable || localAiReady;
+    installModelButton.disabled = !allowed || !localRuntimeAvailable || modelInstallBusy || !defaultModel;
     cancelModelButton.hidden = !modelInstallBusy;
     cancelModelButton.disabled = !modelInstallBusy;
-    removeModelButton.disabled = !local || !allowed || removeModelBusy || modelInstallBusy || !modelSelect?.value;
+    retryModelButton.disabled = modelInstallBusy;
   };
   desktop.onLocalAiProgress?.((progress) => {
     if (!modelInstallBusy || !progress) return;
     modelManagerStatus.textContent = formatModelProgress(progress);
   });
   installModelButton.addEventListener('click', async () => {
-    const model = localModelCatalog.find((item) => item.id === modelChoice.value);
-    if (!model || !allowed || modelInstallBusy) return;
-    const approved = window.confirm('Download ' + model.id + ' (' + model.sizeLabel + ')? This uses approximately ' + model.sizeLabel + ' of internet data and disk space. The model is licensed under ' + model.license + '. The download starts only after this confirmation.');
+    const model = localModelCatalog.find((item) => item.id === DEFAULT_LOCAL_MODEL_ID);
+    if (!model || !allowed || !localRuntimeAvailable || modelInstallBusy) return;
+    const approved = window.confirm('Install the recommended ChurchFlow AI model (' + model.id + ', ' + model.sizeLabel + ')? This uses approximately ' + model.sizeLabel + ' of internet data and disk space. The model is licensed under ' + model.license + '. ChurchFlow will select it automatically after installation.');
     if (!approved) return;
     modelInstallBusy = true;
-    modelManagerStatus.textContent = 'Connecting to the local model runtime…';
+    modelManagerStatus.textContent = 'Preparing the recommended ChurchFlow AI model…';
     refreshModelManager(); update();
     try {
-      const result = await desktop.proAiRun({ modelTask: 'install', model: model.id });
-      modelManagerStatus.textContent = 'Installed ' + String(result?.model || model.id) + '. Refreshing installed models…';
+      await desktop.proAiRun({ modelTask: 'install', model: model.id });
+      modelManagerStatus.textContent = 'ChurchFlow AI model installed. Checking readiness…';
       await refreshLocalModels();
-      const installed = [...modelSelect.options].find((option) => option.value === model.id);
-      if (installed) modelSelect.value = model.id;
-      modelManagerStatus.textContent = 'Model installed. Select it in the Installed local model list to use ChurchFlow AI offline.';
     } catch (error) {
-      modelManagerStatus.textContent = error.message || 'The local model could not be installed.';
+      modelManagerStatus.textContent = error.message || 'ChurchFlow AI could not install its recommended model.';
     } finally {
       modelInstallBusy = false; refreshModelManager(); update();
     }
@@ -175,57 +172,44 @@
   cancelModelButton.addEventListener('click', async () => {
     try {
       await desktop.proAiRun({ modelTask: 'cancel' });
-      modelManagerStatus.textContent = 'Cancellation requested. The download will stop shortly.';
+      modelManagerStatus.textContent = 'Cancellation requested. The model download will stop shortly.';
     } catch (error) { modelManagerStatus.textContent = error.message || 'Could not cancel the model download.'; }
   });
-  removeModelButton.addEventListener('click', async () => {
-    const model = modelSelect?.value;
-    if (!model || !allowed || removeModelBusy || modelInstallBusy) return;
-    if (!window.confirm('Remove ' + model + ' from this computer? This deletes its local model files and cannot be undone.')) return;
-    removeModelBusy = true; refreshModelManager();
-    try {
-      await desktop.proAiRun({ modelTask: 'remove', model });
-      modelManagerStatus.textContent = 'Removed ' + model + '.';
-      await refreshLocalModels();
-    } catch (error) { modelManagerStatus.textContent = error.message || 'The local model could not be removed.'; }
-    finally { removeModelBusy = false; refreshModelManager(); }
-  });
-
+  retryModelButton.addEventListener('click', () => refreshLocalModels());
   async function refreshLocalModels() {
-    if (!runtimeSelect || !modelSelect || !runtimeStatus) return;
-    const local = runtimeSelect.value === 'local';
-    modelSelect.disabled = !local;
-    refreshModelManager();
-    if (!local) { runtimeStatus.textContent = 'Online compatibility mode sends the request to the existing configured provider service.'; update(); return; }
-    modelSelect.replaceChildren(new Option('Checking installed models…', ''));
+    if (!runtimeStatus) { localAiReady = false; update(); return; }
     try {
-      if (!desktop.localAiStatus) throw new Error('This ChurchFlow build does not include the local runtime bridge. Update the desktop application.');
+      if (!desktop.localAiStatus) throw new Error('This ChurchFlow build does not include the local AI runtime bridge. Update the desktop application.');
       const result = await desktop.localAiStatus();
       localModelCatalog = Array.isArray(result.catalog) ? result.catalog : [];
       localRuntimeAvailable = result.available === true;
-      modelChoice.replaceChildren();
-      localModelCatalog.forEach((item) => modelChoice.add(new Option(item.label + ' · ' + item.sizeLabel, item.id)));
-      modelSelect.replaceChildren();
-      if (result.available && result.models.length) {
-        result.models.forEach((model) => {
-          const size = Number(model.size) > 0 ? ' · ' + (Number(model.size) / 1073741824).toFixed(1) + ' GB' : '';
-          modelSelect.add(new Option(model.name + size, model.name));
-        });
-        runtimeStatus.textContent = 'Local runtime ready. Requests stay on this computer and do not fall back to online providers.';
+      const installedModels = Array.isArray(result.models) ? result.models : [];
+      localAiReady = localRuntimeAvailable && installedModels.length > 0;
+      if (localAiReady) {
+        const selected = installedModels.find((item) => item.name === DEFAULT_LOCAL_MODEL_ID) || installedModels.find((item) => item.name === 'qwen3:0.6b') || installedModels[0];
+        runtimeStatus.textContent = 'ChurchFlow AI is ready. The recommended installed model is selected automatically; requests stay on this computer.';
+        modelManagerHelp.textContent = 'ChurchFlow AI is ready. You do not need to choose a provider or model.';
+        modelManagerStatus.textContent = 'Ready · ' + String(selected?.name || 'Installed local model') + ' selected automatically.';
+      } else if (localRuntimeAvailable) {
+        runtimeStatus.textContent = 'ChurchFlow AI needs its recommended local model before it can respond.';
+        modelManagerHelp.textContent = 'ChurchFlow will install and select its recommended Qwen3 4B model automatically. It is approximately 2.5 GB and only downloads after you confirm.';
+        modelManagerStatus.textContent = 'One-time setup required on this computer.';
       } else {
-        modelSelect.add(new Option('No local models installed', ''));
-        runtimeStatus.textContent = result.message || 'Install and start Ollama, then download a compatible model. Local mode never sends requests to online providers.';
+        runtimeStatus.textContent = result.message || 'The ChurchFlow local AI engine is not running on this computer.';
+        modelManagerHelp.textContent = 'Install and start the local AI engine once. ChurchFlow will then install and select its recommended model automatically; no provider or model choice is required.';
+        modelManagerStatus.textContent = 'The local engine is not available yet.';
       }
-      modelManagerHelp.textContent = result.available
-        ? 'Choose an approved model and explicitly start its download. Qwen3 weights are Apache-2.0; actual speed and quality depend on this computer.'
-        : 'Install Ollama using its official Windows installer, then refresh models. Model downloads are optional and require your confirmation.';
     } catch (error) {
-      modelSelect.replaceChildren(new Option('Local runtime unavailable', ''));
-      runtimeStatus.textContent = error.message || 'Could not inspect the local AI runtime.';
+      localRuntimeAvailable = false;
+      localAiReady = false;
+      runtimeStatus.textContent = error.message || 'Could not inspect the ChurchFlow local AI engine.';
+      modelManagerHelp.textContent = 'ChurchFlow could not check its local AI engine. Check the installation and try again.';
+      modelManagerStatus.textContent = error.message || 'AI setup check failed.';
     }
     refreshModelManager();
     update();
   }
+
   async function refresh() {
     try {
       const [account, access] = await Promise.all([desktop.getProAccountStatus(), desktop.checkProFeatureAccess(features[actionSelect.value])]);
@@ -253,6 +237,19 @@
     }
     update();
   });
+  window.addEventListener('churchflow:pro-status-updated', (event) => {
+    if (event.detail?.hasProAccess !== true) {
+      allowed = false;
+      dockToggle.hidden = true;
+      studio.hidden = true;
+      modelManager.hidden = true;
+      setDockOpen(false);
+      status('ChurchFlow AI is locked because this account no longer has an active Pro entitlement on this computer.', true);
+      update();
+      return;
+    }
+    refresh();
+  });
   contextInput.addEventListener('input', update);
   contextInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -261,9 +258,8 @@
     }
   });
   dataConsent?.addEventListener('change', update);
-  if (runtimeSelect) { runtimeSelect.value = 'local'; runtimeSelect.disabled = true; }
-  if (modelSelect) modelSelect.closest('label')?.removeAttribute('hidden');
-  if (refreshModelsButton) refreshModelsButton.hidden = false;
+  // One ChurchFlow-owned local engine and a recommended model are selected automatically.
+  modelManager.hidden = true;
 
   function renderAttachments() {
     if (!attachmentList) return;
@@ -417,7 +413,6 @@
     voiceStream?.getTracks().forEach((track) => track.stop());
     voiceStream = null;
     voiceRecorder = null;
-    if (runtimeSelect) runtimeSelect.disabled = false;
     updateVoiceControls();
   }
   async function startVoiceRequest() {
@@ -530,7 +525,6 @@
           scheduleVoiceResume(1400);
         }
       }, { once: true });
-      if (runtimeSelect) runtimeSelect.disabled = true;
       recorder.start(500);
       updateVoiceControls();
       if (voiceStatus) voiceStatus.textContent = 'Listening automatically. Pause naturally when you finish; ChurchFlow will respond aloud.';
@@ -619,15 +613,15 @@
     voiceStream?.getTracks().forEach((track) => track.stop());
   });
 
-    runtimeSelect?.addEventListener('change', () => { refreshLocalModels(); update(); });
-  modelSelect?.addEventListener('change', () => { refreshModelManager(); update(); });
-  modelChoice?.addEventListener('change', refreshModelManager);
-  refreshModelsButton?.addEventListener('click', refreshLocalModels);
+    // Runtime and model selection are intentionally not exposed to operators.
+
   runButton.addEventListener('click', async () => {
     const prompt = contextInput.value.trim(), operator = true, slideDesigner = false, actionMode = true;
     if (!allowed || prompt.split(/\s+/).filter(Boolean).length < 2 || busy) return;
     if (actionMode && !window.churchflowAiOperator?.getContext) { status('The app action bridge is unavailable. Update ChurchFlow and try again.', true); return; }
-    const localRuntime = true; // ChurchFlow-owned local inference; never route app prompts to external model providers.
+    // Main process enforces ChurchFlow-owned local inference. The runtime selects
+    // the recommended installed model automatically; no provider/model choice is sent.
+    const localRuntime = true;
     if (!dataConsent?.checked && !voiceSessionConsent) { voiceChatAutoRun = false; status('Allow AI data processing before sending a request.', true); return; }
     pendingPrompt = prompt;
     contextInput.value = '';
@@ -640,7 +634,7 @@
       const fullPrompt = prompt + documentContext;
       const context = actionMode ? JSON.stringify({ request: fullPrompt, mode: operator ? 'operator' : 'slide-designer', app: window.churchflowAiOperator.getContext() }) : fullPrompt;
       if (context.length > 12000) throw new Error('This request is too large to send safely in one operation. Split it into smaller tasks or reduce attached context.');
-      const response = await desktop.proAiRun({ action: actionSelect.value, context, runtime: localRuntime ? 'local' : 'cloud', model: localRuntime ? modelSelect?.value : undefined });
+      const response = await desktop.proAiRun({ action: actionSelect.value, context, runtime: localRuntime ? 'local' : 'cloud' });
       if (actionMode) {
         const plan = response.plan;
         if (!plan || !Array.isArray(plan.actions) || plan.actions.length > 8) throw new Error('ChurchFlow AI returned an invalid action proposal. No app changes were made.');

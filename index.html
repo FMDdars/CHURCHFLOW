@@ -13,12 +13,11 @@
 </head>
 <body>
   <div id="splashScreen" class="splash-screen" role="status" aria-label="Starting ChurchFlow">
-    <video id="splashMotion" class="splash-motion" autoplay muted playsinline loop preload="auto">
-      <source src="assets/churchflow_logo_motion.mp4" type="video/mp4">
-    </video>
+    <video id="splashMotion" class="splash-motion" autoplay muted playsinline loop preload="none" aria-hidden="true"></video>
+    <img class="splash-logo" src="assets/CHURCHFLOW%20MONOGRAM.svg" alt="ChurchFlow">
   </div>
   <header class="topbar">
-    <div class="brand"><img class="brand-logo" src="assets/CHURCHFLOW MONOGRAM.svg" alt="ChurchFlow"><div><strong>ChurchFlow</strong><small>Worship presentation</small></div></div>
+    <div class="brand-stack"><button id="brandLoginLogo" class="brand-logo-trigger" type="button" aria-label="Open ChurchFlow account sign-in"><img class="brand-logo" src="assets/CHURCHFLOW MONOGRAM.svg" alt="ChurchFlow"></button><button id="brandLoginButton" class="brand-login-button" type="button">Sign in</button></div>
     <div class="top-actions"><span id="saveStatus" class="status">Saved locally</span><button id="themeToggle" class="icon-btn theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode"><svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg><svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.6 8.6 0 1 0 20.5 14.2Z"/></svg></button><button id="openProHub" class="btn pro-hub-button" type="button" aria-haspopup="dialog" aria-controls="proHubDialog"><span aria-hidden="true">✦</span> Pro Studio</button><button id="settingsButton" class="btn btn-subtle settings-button" type="button" aria-label="Open ChurchFlow settings" aria-haspopup="dialog" aria-controls="settingsDialog"><svg class="settings-gear" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.1"/><circle cx="15" cy="12" r="2.1"/><circle cx="8" cy="18" r="2.1"/></svg><span>Settings</span></button><button id="checkUpdates" class="btn btn-subtle">Check for updates</button><button id="importPowerPoint" class="btn btn-subtle">＋ Import PowerPoint</button><button id="openDisplay" class="btn btn-primary">Open display</button></div>
   </header>
   <main class="workspace">
@@ -45,17 +44,6 @@
         <section id="inlineSongEditor" class="inline-song-editor" aria-label="Edit selected song" hidden>
           <div class="inline-editor-heading"><div><h3>Edit selected song</h3><p class="muted">Changes stay in draft until you save.</p></div><button id="closeInlineSongEditor" class="icon-btn" type="button" aria-label="Close song editor">×</button></div>
           <label class="inline-editor-label">Song title<input id="inlineSongTitle" type="text" maxlength="100" autocomplete="off"></label>
-          <h4 class="lyrics-style-heading">Lyrics font style &amp; placement</h4>
-          <div class="lyrics-style-editor" aria-label="Lyrics typography and position">
-            <label>Font<select id="lyricsFontFamily"><option>Arial</option><option>Inter</option><option>Georgia</option><option>Verdana</option><option>Tahoma</option><option>Trebuchet MS</option></select></label>
-            <label>Size <output id="lyricsFontSizeValue">62 px</output><input id="lyricsFontSize" type="range" min="28" max="100" value="62"></label>
-            <label>Colour<input id="lyricsFontColor" type="color" value="#ffffff"></label>
-            <label>Alignment<select id="lyricsTextAlign"><option value="left">Left</option><option value="center" selected>Centre</option><option value="right">Right</option></select></label>
-            <label>Vertical position <output id="lyricsVerticalValue">50%</output><input id="lyricsVerticalPosition" type="range" min="10" max="90" value="50"></label>
-            <label>Horizontal position <output id="lyricsHorizontalValue">50%</output><input id="lyricsHorizontalPosition" type="range" min="10" max="90" value="50"></label>
-            <label class="lyrics-style-check"><input id="lyricsBold" type="checkbox"> Bold</label>
-            <label class="lyrics-style-check"><input id="lyricsItalic" type="checkbox"> Italic</label>
-          </div>
           <label class="inline-editor-label">Lyrics<textarea id="inlineSongBody" rows="7" spellcheck="true"></textarea></label>
           <div class="inline-editor-actions"><button id="cancelInlineSongEdit" class="btn btn-subtle" type="button">Cancel</button><button id="saveInlineSongEdit" class="btn btn-primary" type="button">Save changes</button></div>
         </section>
@@ -152,20 +140,7 @@
             <div class="pro-ai-sparkle" aria-hidden="true">✦</div>
           </div>
           <select id="proAiAction" class="pro-ai-action-native" aria-label="ChurchFlow AI mode" hidden><option value="operator" selected>ChurchFlow AI</option><option value="slides">Slide design task</option><option value="scripture">Scripture task</option><option value="song">Song discovery task</option></select>
-          <details class="pro-ai-advanced" open><summary>ChurchFlow-owned local AI engine &amp; model setup</summary>
-          <div class="pro-ai-runtime-row" aria-label="AI runtime selection">
-            <label class="compact-label">AI runtime
-              <select id="proAiRuntime">
-                <option value="local" selected>ChurchFlow AI · On this computer</option>
-              </select>
-            </label>
-            <label class="compact-label" id="proAiModelLabel">Installed local model
-              <select id="proAiModel" disabled><option value="">Checking local models…</option></select>
-            </label>
-            <button id="proAiRefreshModels" class="btn btn-subtle" type="button">Refresh models</button>
-          </div>
-          <p id="proAiRuntimeStatus" class="pro-account-notice" aria-live="polite">Checking local AI runtime…</p>
-          </details>
+          <p id="proAiRuntimeStatus" class="pro-account-notice" aria-live="polite">Checking the ChurchFlow local AI engine…</p>
           <section class="pro-ai-composer" aria-label="Write a request for ChurchFlow AI">
             <div class="pro-ai-section-heading pro-ai-prompt-heading"><div><span class="pro-ai-step">1 · YOUR REQUEST</span><h5>What would you like ChurchFlow AI to do?</h5></div><span class="pro-ai-char-hint">Be as specific as you like</span></div>
             <label class="pro-ai-prompt-wrap"><span class="pro-ai-prompt-icon">✎</span><textarea id="proAiContext" rows="4" maxlength="12000" placeholder="Ask a question or describe what you need. ChurchFlow AI can help with services, slides, Scripture, songs and supported app tasks…"></textarea><span class="pro-ai-prompt-footer"><span>✦ Your ideas stay in your control</span><span>At least 2 words · Up to 12,000 characters</span></span></label>
@@ -215,7 +190,7 @@
           <p id="proAiStatus" class="pro-account-notice pro-ai-status" aria-live="polite">Checking ChurchFlow Pro access…</p>
           <section class="pro-ai-response-card" aria-label="AI response"><div class="pro-ai-response-head"><div><span class="pro-ai-step">YOUR CREATION SPACE</span><h5>Assistant response</h5></div><span class="pro-ai-response-mark">✧</span></div><pre id="proAiResult" class="pro-ai-result" aria-live="polite">Your ChurchFlow AI assistant is ready. Describe a task or ask a question about your service, slides, Scripture, songs or supported ChurchFlow features.</pre><div class="pro-ai-response-actions"><span class="pro-ai-response-caption">Review every response before presenting.</span><button id="proAiUndo" class="btn btn-subtle" type="button" hidden>↶ Undo AI changes</button><button id="proAiSpeak" class="btn btn-subtle" type="button" disabled>▶ Speak response</button><button id="proAiStopSpeaking" class="btn btn-subtle" type="button" disabled>■ Stop speaking</button><button id="proAiCopy" class="btn btn-subtle" type="button" disabled>▣ Copy response</button></div></section>
           <details class="pro-ai-advanced pro-ai-privacy-details"><summary>Privacy, voice and AI limitations</summary>
-          <p class="muted pro-ai-privacy">ChurchFlow AI uses the configured service to process requests after you enable the permission above. Do not submit confidential pastoral, personal or sensitive information unless your church has approved that use. Voice audio is sent separately only while voice permission is enabled. Supported app actions remain limited by built-in permissions and safeguards. ChurchFlow AI can work with Scripture passages you provide and help identify songs and themes; it will not generate or reproduce full copyrighted song lyrics.</p>
+          <p class="muted pro-ai-privacy">ChurchFlow AI processes app-assistance requests on this computer after you enable the permission above; these requests are not sent to external AI providers. Do not submit confidential pastoral, personal or sensitive information unless your church has approved that use. Voice audio is sent separately to a transcription service only while voice permission is enabled. Supported app actions remain limited by built-in permissions and safeguards. ChurchFlow AI can work with Scripture passages you provide and help identify songs and themes; it will not generate or reproduce full copyrighted song lyrics.</p>
           </details>
         </section>
         <div id="proLiveCaptionsPanel" class="pro-live-captions" hidden>
@@ -436,6 +411,18 @@
         <label class="compact-label">Lyrics display mode<select id="outputMode"><option value="full">Full-screen lyrics</option><option value="lower-third">Transparent lower thirds</option></select></label>
         <label class="compact-label">Lines per lyric slide<select id="lyricsLinesPerSlide"><option value="1">1 line</option><option value="2" selected>2 lines</option><option value="3">3 lines</option><option value="4">4 lines</option><option value="5">5 lines</option><option value="6">6 lines</option><option value="7">7 lines</option><option value="8">8 lines</option></select></label>
         <p class="muted">Choose how many wrapped lyric lines appear on each slide. This applies to full-screen and lower-thirds lyrics.</p>
+        <h4 class="lyrics-style-heading">Default style for all lyrics</h4>
+        <p class="muted">Choose the font and placement once. These settings apply to every song, including songs already in your library.</p>
+        <div class="lyrics-style-editor" aria-label="Global lyrics typography and position">
+          <label>Font<select id="lyricsFontFamily"><option>Arial</option><option>Inter</option><option>Georgia</option><option>Verdana</option><option>Tahoma</option><option>Trebuchet MS</option></select></label>
+          <label>Size <output id="lyricsFontSizeValue">62 px</output><input id="lyricsFontSize" type="range" min="28" max="100" value="62"></label>
+          <label>Colour<input id="lyricsFontColor" type="color" value="#ffffff"></label>
+          <label>Alignment<select id="lyricsTextAlign"><option value="left">Left</option><option value="center" selected>Centre</option><option value="right">Right</option></select></label>
+          <label>Vertical position <output id="lyricsVerticalValue">50%</output><input id="lyricsVerticalPosition" type="range" min="10" max="90" value="50"></label>
+          <label>Horizontal position <output id="lyricsHorizontalValue">50%</output><input id="lyricsHorizontalPosition" type="range" min="10" max="90" value="50"></label>
+          <label class="lyrics-style-check"><input id="lyricsBold" type="checkbox"> Bold</label>
+          <label class="lyrics-style-check"><input id="lyricsItalic" type="checkbox"> Italic</label>
+        </div>
         <p class="muted">Lower-thirds mode places song lyrics along the bottom on a transparent canvas. Announcements and PowerPoint slides remain full-screen. For vMix transparency, use NDI when the optional NDI module is built; ordinary desktop capture may flatten the alpha channel.</p>
       </div></div>
     </details>
