@@ -20,3 +20,6 @@ assert.equal(missing.item.id, 'live');
 assert.equal(missing.blank, true);
 assert.equal(resolveDisplayRoute({ __churchflowOutputRole: 'confidence' }, [], live, 0, false, 'full').role, 'confidence');
 console.log('Independent display routing checks passed.');
+
+// Slide navigation and black-screen behaviour share this output path.
+require('./check-live-navigation.cjs');

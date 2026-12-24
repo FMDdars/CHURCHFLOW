@@ -238,6 +238,7 @@ function renderLibrary() {
           $('#itemTitle').value = item.title || '';
           $('#itemBody').value = item.body || '';
           $('#editor').dataset.type = 'slide';
+          setEditorHint('slide');
           $('#editor').showModal();
         });
         element.append(editSlides);
@@ -277,7 +278,7 @@ function renderLibrary() {
         });
         element.append(removeMedia);
       }
-      if (item.type === 'song') {
+      if (['song', 'slide', 'presentation', 'media'].includes(item.type)) {
         const serviceAction = document.createElement('button');
         serviceAction.type = 'button';
         serviceAction.className = 'search-add-service';
@@ -1374,7 +1375,7 @@ function startBackgroundRefreshLoop(){
 }
 
 async function renderDisplayPayload() {
-  if (liveBlank) return { type: 'renderImage', blank: true };
+  if (liveBlank) return blankDisplayPayload(data.outputMode);
   const canvas = await createOutputCanvas(liveItem, liveIndex, false);
   return { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false };
 }
@@ -1511,6 +1512,11 @@ function getOutputVideoSource(item) {
   return null;
 }
 
+// Display windows are transparent, so a hidden full-screen slide needs a black backdrop
+// or the Windows desktop shows through. Lower thirds stay transparent for overlays.
+function blankDisplayPayload(mode) {
+  return { type: 'renderImage', blank: true, backdrop: mode === 'lower-third' ? 'transparent' : 'black' };
+}
 async function syncDisplayWindow(display) {
   if (!display || display.closed) return;
   if (display.__churchflowOutputRole === 'confidence') {
@@ -1536,7 +1542,7 @@ async function syncDisplayWindow(display) {
   const canvas = await createOutputCanvas(route.item, route.index, route.blank, route.mode);
   const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
   const transition = route.blank ? null : getDisplayTransition(display, routeKey);
-  const payload = route.blank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, ...(transition || {}) };
+  const payload = route.blank ? blankDisplayPayload(route.mode) : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, ...(transition || {}) };
   try { display.postMessage(payload, '*'); } catch (error) { console.warn('Display update failed:', error); }
 }
 
@@ -1626,13 +1632,20 @@ async function sendDisplays() {
     const canvas = route.mode === data.outputMode && !route.independent ? mainCanvas : await createOutputCanvas(route.item, route.index, route.blank, route.mode);
     const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
     const transition = route.blank ? null : getDisplayTransition(display, routeKey);
-    const payload = route.blank ? { type: 'renderImage', blank: true } : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, ...(transition || {}) };
+    const payload = route.blank ? blankDisplayPayload(route.mode) : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, ...(transition || {}) };
     try { display.postMessage(payload, '*'); } catch (error) { /* display may be closing */ }
   }));
   if (ndiActive) await publishNdiFrame(mainCanvas);
 }
+function setEditorHint(type) {
+  const lines = Math.max(1, Math.min(8, Number(data.lyricsLinesPerSlide) || 2));
+  $('#itemBody').placeholder = type === 'song'
+    ? `Enter the lyrics. ChurchFlow makes the slides for you, with up to ${lines} ${lines === 1 ? 'line' : 'lines'} on each.`
+    : 'Enter the slide text. Separate slides with a line containing ---';
+}
 function addItem(type) {
   editingId = null;
+  setEditorHint(type);
   $('#editorTitle').textContent = type === 'song' ? 'Add song' : 'Add announcement slide';
   $('#itemTitle').value = ''; $('#itemBody').value = '';
   $('#editor').dataset.type = type; $('#editor').showModal();
@@ -2147,7 +2160,23 @@ $('#saveItem').onclick = async (event) => {
   render();
 };
 
-$('#prevSlide').onclick = () => { slideIndex = Math.max(0, slideIndex - 1); render(); };
+$('#prevSlide').onclick = async () => {
+  const item = current();
+  const previousIndex = Math.max(0, slideIndex - 1);
+  const moved = previousIndex !== slideIndex;
+  slideIndex = previousIndex;
+  if (item?.type === 'song' && moved) {
+    // Match the next arrow: stepping through lyrics moves the program output too.
+    liveItem = JSON.parse(JSON.stringify(item));
+    liveIndex = slideIndex;
+    liveBlank = false;
+    liveCleared = false;
+    render();
+    await sendDisplays();
+    return;
+  }
+  render();
+};
 $('#nextSlide').onclick = async () => {
   const item = current();
   slideIndex = Math.min(slides(item).length - 1, slideIndex + 1);
@@ -2794,11 +2823,11 @@ window.addEventListener('keydown', async (event) => {
   } else if (shortcutMatches(event, data.shortcuts?.first)) {
     event.preventDefault();
     if (activeLiveItem) { if (!liveItem) liveItem = JSON.parse(JSON.stringify(activeLiveItem)); liveIndex = 0; }
-    liveBlank = false; liveCleared = false; render(); await sendDisplays();
+    liveBlank = false; liveCleared = false; syncPreviewToLive(); render(); await sendDisplays();
   } else if (shortcutMatches(event, data.shortcuts?.last)) {
     event.preventDefault();
     if (activeLiveItem) { if (!liveItem) liveItem = JSON.parse(JSON.stringify(activeLiveItem)); liveIndex = Math.max(0, liveCount - 1); }
-    liveBlank = false; liveCleared = false; render(); await sendDisplays();
+    liveBlank = false; liveCleared = false; syncPreviewToLive(); render(); await sendDisplays();
   } else if (shortcutMatches(event, data.shortcuts?.goLive)) {
     event.preventDefault();
     if (selectedItem) {
@@ -2858,11 +2887,16 @@ async function refreshControllerPreview(){
  }catch(error){console.warn('Web Controller preview refresh failed:',error);}
  finally{controllerPreviewBusy=false;}
 }
+// Keep the preview on the live slide so Go live restores it after a black screen.
+function syncPreviewToLive(){
+ if(liveItem&&current()?.id===liveItem.id)slideIndex=Math.max(0,Math.min(slides(current()).length-1,liveIndex));
+}
 async function moveLiveSlide(direction){
  const active=liveItem||current();if(!active)return;
  const count=Math.max(1,slides(active).length);
  if(!liveItem){liveItem=JSON.parse(JSON.stringify(active));liveIndex=Math.max(0,Math.min(count-1,slideIndex));}
  liveIndex=Math.max(0,Math.min(count-1,liveIndex+direction));liveBlank=false;liveCleared=false;
+ syncPreviewToLive();
  render();await sendDisplays();publishWebControllerState();
 }
 const handleControllerCommand = async (command) => {
@@ -2885,7 +2919,7 @@ const handleControllerCommand = async (command) => {
    }else if(command.type==='select-slide'){
     const item=current();if(item)slideIndex=Math.max(0,Math.min(slides(item).length-1,Number(command.index)||0));render();
    }else if(command.type==='go-live-slide'){
-    const item=current();if(item){liveItem=JSON.parse(JSON.stringify(item));liveIndex=Math.max(0,Math.min(slides(liveItem).length-1,Number(command.index)||0));liveBlank=false;liveCleared=false;render();await sendDisplays();}
+    const item=current();if(item){liveItem=JSON.parse(JSON.stringify(item));liveIndex=Math.max(0,Math.min(slides(liveItem).length-1,Number(command.index)||0));liveBlank=false;liveCleared=false;syncPreviewToLive();render();await sendDisplays();}
    }else if(command.type==='song-save'){
     const item=data.items.find(entry=>entry.id===command.id&&entry.type==='song');
     if(item){item.title=String(command.title||item.title).trim().slice(0,120)||item.title;item.body=String(command.body||'').slice(0,100000);
