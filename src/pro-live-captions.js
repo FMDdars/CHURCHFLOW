@@ -30,7 +30,7 @@
       panel.hidden = !allowed;
       if (!allowed) return;
       configured = true;
-      status('Ready. Consent is required each time you start microphone capture. Transcription uses ChurchFlow’s configured provider service.');
+      status('Ready. Live captions have their own consent and session settings. Provider credentials are managed separately on ChurchFlow’s server.');
     } catch (error) {
       allowed = false; panel.hidden = true;
       status(error.message || 'Could not verify live-caption access.', true);
@@ -66,7 +66,7 @@
           if (text) {
             preview.textContent = text;
             window.churchflowLiveCaptions?.setText(text);
-            status('Live transcription is running. Audio chunks are sent securely to ChurchFlow’s configured transcription provider and are not saved by the desktop app.');
+            status('Live transcription is running via ' + String(result?.provider || 'ChurchFlow provider') + '. ' + (result?.providerSource === 'shared-fallback' ? 'Using the shared Pro AI provider as a compatibility fallback; dedicated caption credentials are not configured yet. ' : 'Using dedicated caption provider credentials. ') + 'Audio chunks are sent securely and are not saved by the desktop app.');
           }
         } catch (error) {
           if (entry.sessionId === sessionId) {
