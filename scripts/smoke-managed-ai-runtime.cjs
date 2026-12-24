@@ -49,8 +49,8 @@ async function main() {
     }
     console.log('Managed ChurchFlow AI runtime, model download and local inference all passed.');
   } finally {
-    managed.stopManagedRuntime();
-    await fs.rm(userData, { recursive: true, force: true });
+    await managed.stopManagedRuntime();
+    await fs.rm(userData, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
   }
 }
 
