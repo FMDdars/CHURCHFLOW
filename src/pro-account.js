@@ -71,7 +71,13 @@
     } catch (error) { show(error.message || 'Sign-in failed.', true); }
     finally { button.disabled = false; }
   });
-  signOut.addEventListener('click', async () => { try { await desktop.presenceHeartbeat('offline'); } catch {} await desktop.proSignOut(); await refresh(); });
+  signOut.addEventListener('click', async () => {
+    // Revoke premium UI synchronously on the operator's logout action, before any network work.
+    window.dispatchEvent(new CustomEvent('churchflow:account-signing-out'));
+    try { await desktop.presenceHeartbeat('offline'); } catch {}
+    await desktop.proSignOut();
+    await refresh();
+  });
   activate.addEventListener('click', async () => {
     activate.disabled = true; show('Activating this computer…');
     try { const result = await desktop.proActivateDevice(); show(result.message || 'This computer is activated for ChurchFlow Pro.'); await refresh(); }
