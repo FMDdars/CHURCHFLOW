@@ -21,7 +21,7 @@ assert.match(managedRuntime.PIN.url, /^https:\/\/github\.com\/ollama\/ollama\/re
 assert.equal(typeof managedRuntime.installManagedRuntime, 'function');
 assert.equal(typeof managedRuntime.extractRuntimeArchive, 'function');
 assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'src', 'ai', 'managed-runtime.js'), 'utf8'), /new AdmZip|require\\('adm-zip'\\)/, 'the 1.81 GB runtime archive must be streamed, not loaded into memory');
-assert.match(fs.readFileSync(path.join(__dirname, '..', 'src', 'ai', 'managed-runtime.js'), 'utf8'), /unzipper\\.Parse\\(\\{ forceStream: true \\}\\)/);
+assert.ok(fs.readFileSync(path.join(__dirname, '..', 'src', 'ai', 'managed-runtime.js'), 'utf8').includes('unzipper.Parse({ forceStream: true })'), 'the runtime archive must be processed as a stream');
 assert.equal(typeof managedRuntime.startManagedRuntime, 'function');
 assert.equal(typeof managedRuntime.stopManagedRuntime, 'function');
 assert.equal(typeof managedRuntime.assertModelSpace, 'function');
