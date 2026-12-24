@@ -29,9 +29,9 @@ function renderOutputPreview(host,connected){
  const image=document.getElementById("remoteMainOutputPreview"),placeholder=document.getElementById("remoteOutputPlaceholder"),state=document.getElementById("remoteOutputState");
  if(!image||!placeholder||!state)return;
  const preview=typeof host.livePreview==="string"&&host.livePreview.startsWith("data:image/")?host.livePreview:"";
- state.textContent=!connected?"Host offline":host.liveBlank?"Black screen":host.liveTitle?"LIVE":"Standby";
- if(preview&&!host.liveBlank){if(image.src!==preview)image.src=preview;image.hidden=false;placeholder.hidden=true;}
- else{image.removeAttribute("src");image.hidden=true;placeholder.hidden=false;placeholder.textContent=!connected?"The presentation computer is offline.":host.liveBlank?"The audience output is currently black.":host.liveTitle?"The live output preview is being prepared.":"No presentation is currently live.";}
+ state.textContent=!connected?"Host offline":host.liveCleared?"Cleared":host.liveBlank?"Black screen":host.liveTitle?"LIVE":"Standby";
+ if(preview&&!host.liveBlank&&!host.liveCleared){if(image.src!==preview)image.src=preview;image.hidden=false;placeholder.hidden=true;}
+ else{image.removeAttribute("src");image.hidden=true;placeholder.hidden=false;placeholder.textContent=!connected?"The presentation computer is offline.":host.liveCleared?"The audience output has been cleared.":host.liveBlank?"The audience output is currently black.":host.liveTitle?"The live output preview is being prepared.":"No presentation is currently live.";}
 }
 function applyRolePermissions(role,connected){
  const current=ROLE_LABELS[role]||"Monitor";
