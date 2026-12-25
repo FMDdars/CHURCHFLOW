@@ -1,3 +1,5 @@
+.tour-layer{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none}
+.tour-layer .tour-overlay,.tour-layer .tour-card{pointer-events:auto}
 .tour-overlay{position:fixed;inset:0;z-index:13000;background:rgba(3,7,15,.72)}
 .tour-ring{position:fixed;z-index:13001;border:2px solid var(--accent-light);border-radius:12px;box-shadow:0 0 0 4px rgba(145,165,255,.25);pointer-events:none}
 .tour-card{position:fixed;z-index:13002;width:min(360px,calc(100vw - 32px));padding:20px;border:1px solid var(--border-soft);border-radius:14px;background:var(--panel);color:var(--text-primary);box-shadow:0 24px 70px rgba(0,0,0,.45)}
@@ -20,3 +22,16 @@ html[data-theme="light"] .tour-card p,html[data-theme="light"] .tour-help-dialog
 html[data-theme="light"] .tour-card .tour-progress,html[data-theme="light"] .tour-actions .tour-skip{color:#56637a}
 html[data-theme="light"] .tour-card .tour-status{color:#17694a}
 html[data-theme="light"] .tour-help-dialog .tour-help-message{color:#7a4b00}
+dialog.tour-beside[open]{inset:50% auto auto 16px;margin:0;transform:translateY(-50%);width:min(760px,calc(100vw - 424px))}
+.tour-card #tourLink{margin-top:4px}
+.tour-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:16px 0}
+.tour-choices button{padding:16px;border:1px solid var(--border-soft);border-radius:12px;background:var(--surface);color:var(--text-primary);font:inherit;text-align:left;cursor:pointer}
+.tour-choices button:hover{border-color:var(--accent-light)}
+.tour-choices button:focus-visible{outline:2px solid var(--accent-light);outline-offset:2px}
+.tour-choices strong,.tour-choices span{display:block}
+.tour-choices strong{font-size:15px}
+.tour-choices span{margin-top:6px;font-size:13px;line-height:1.5;color:var(--text-secondary)}
+.tour-help-dialog h3{margin:20px 0 0;font-size:15px}
+.tour-help-dialog h3+dl{margin-top:12px}
+html[data-theme="light"] .tour-choices button{background:#f5f7fb;color:#172033;border-color:#cbd4e2}
+html[data-theme="light"] .tour-choices span{color:#3d4a61}
