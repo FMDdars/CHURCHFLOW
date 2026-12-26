@@ -373,7 +373,7 @@ function renderTeam(teamState) {
   if (adminRoleOption) adminRoleOption.hidden = team.role !== "owner";
   status.textContent = team.name + " · " + team.role + (team.subscriptionActive ? " · Pro subscription active" : " · Team subscription inactive");
   createForm.hidden = true;
-  manage.hidden = team.role === "operator";
+  manage.hidden = !["owner", "admin"].includes(team.role);
   const members = document.getElementById("teamMembers");
   if (!members) { showNotice("Team member information is temporarily unavailable. The rest of your account remains accessible.", "warning"); return; }
   members.replaceChildren();
@@ -387,7 +387,7 @@ function renderTeam(teamState) {
       const controls = document.createElement("span");
       const role = document.createElement("select");
       role.setAttribute("aria-label", "Role for " + (member.email || member.user_id));
-      role.innerHTML = '<option value="operator">Operator</option><option value="admin">Administrator</option>';
+      role.innerHTML = '<option value="operator">Operator</option><option value="pastor">Pastor</option><option value="admin">Administrator</option>';
       role.value = member.role;
       role.addEventListener("change", async () => {
         role.disabled = true;

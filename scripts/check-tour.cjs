@@ -1,5 +1,5 @@
 'use strict';
-// The tour promises that practice never reaches the audience or changes saved work.
+// Practice must never reach the audience or change saved work, and both tours must match what is on screen.
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
@@ -23,9 +23,24 @@ assert(html.includes('src/tour.css'), 'The tour styles must be loaded.');
 const targets = [...tour.matchAll(/targets: \[([^\]]+)\](?!=)/g)].map((match) => match[1]).join();
 for (const [, kind, name] of targets.matchAll(/'([#.])([\w-]+)/g)) {
   const attribute = kind === '#' ? `id="${name}"` : name;
-  assert(html.includes(attribute) || app.includes(name), `Tour target ${kind}${name} no longer exists.`);
+  assert(html.includes(attribute) || app.includes(name) || tour.includes(`.id = '${name}'`), `Tour target ${kind}${name} no longer exists.`);
 }
-for (const label of ['Go live', 'Black screen', 'Clear interface', 'Open display', 'New service', 'Online lyrics']) {
+for (const [, control] of tour.matchAll(/settingsStep\('#([\w-]+)'\)/g)) assert(html.includes(`id="${control}"`), `Setup step control #${control} no longer exists.`);
+for (const [, panel] of tour.matchAll(/proTool\('([\w-]+)'\)/g)) assert(html.includes(`data-pro-target="#${panel}"`), `Pro Studio no longer opens #${panel}.`);
+for (const label of [
+  'Go live', 'Black screen', 'Clear interface', 'Open display', 'New service', 'Online lyrics', 'Upload default background', 'Import PowerPoint / PDF',
+  'Web Controller', 'Enable Wi-Fi controller', 'Disable controller', 'Paired devices and operator sessions', 'Activate this computer', 'Pro Studio', 'Operator roles', 'Church branding', 'Back up now'
+]) {
   assert(html.includes(label), `The tour mentions "${label}", which is no longer on screen.`);
 }
+
+// The setup tour sends people to the website's church team section, where every role must be offered.
+const accountPage = read('website/account.html'), accountScript = read('website/account.js');
+for (const label of ['Church team', 'Create church team', 'Create invitation link']) assert(accountPage.includes(label), `The account page no longer shows "${label}".`);
+const roleMenu = accountScript.match(/role\.innerHTML = '([^']+)'/)?.[1] || '';
+for (const role of ['operator', 'pastor', 'admin']) {
+  assert(accountPage.includes(`<option value="${role}">`), `Invitations must offer the ${role} role.`);
+  assert(roleMenu.includes(`value="${role}"`), `The member role menu must offer ${role}.`);
+}
+assert(accountScript.includes('manage.hidden = !["owner", "admin"].includes(team.role);'), 'Only owners and administrators may see team management.');
 console.log('Tour checks passed.');
