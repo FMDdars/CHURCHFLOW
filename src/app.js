@@ -15,6 +15,8 @@ let slideIndex = 0;
 let liveIndex = 0;
 let liveBlank = false;
 let liveCleared = false;
+let beforeBlack = null;
+let restoringLiveSession = false;
 let liveItem = null;
 let displayWindows = [];
 let nextDisplayNumber = 1;
@@ -394,7 +396,7 @@ function renderService() {
     const titleText = getServiceItemTitle(item);
     const element = document.createElement('div');
     const isSelected = id === selected;
-    const isLive = !liveBlank && id === liveItem?.id;
+    const isLive = !liveBlank && !liveCleared && id === liveItem?.id;
     element.className = `service-item${isSelected ? ' selected' : ''}${isLive ? ' is-live' : ''}`;
     element.draggable = true;
     element.dataset.serviceId = id;
@@ -590,7 +592,7 @@ function paint(element, item, index, blank = false) {
       .catch((error) => { element.textContent = `Could not render this slide: ${error.message}`; });
     return;
   }
-  if (item?.type === 'song') {
+  if (item) {
     const canvas = document.createElement('canvas');
     canvas.className = 'preview-output-canvas';
     canvas.width = 1920; canvas.height = 1080;
@@ -601,17 +603,16 @@ function paint(element, item, index, blank = false) {
     }).catch((error) => { element.textContent = `Could not render this slide: ${error.message}`; });
     return;
   }
-  const parts = slides(item); const content = parts[index] || 'Select an item';
   const wrap = document.createElement('div'); wrap.className = 'preview-content';
-  const heading = document.createElement(element.id === 'livePreview' ? 'h2' : 'h1'); heading.textContent = item?.title || 'ChurchFlow';
-  const paragraph = document.createElement('p'); paragraph.textContent = content;
+  const heading = document.createElement('h2'); heading.textContent = 'ChurchFlow';
+  const paragraph = document.createElement('p'); paragraph.textContent = 'Click a slide to show it.';
   wrap.append(heading, paragraph); element.append(wrap);
 }
 
 function drawSongThumbnail(canvas,item,content){
  const context=canvas.getContext('2d',{alpha:true});if(!context)return;
  const width=canvas.width,height=canvas.height,lowerThird=data.outputMode==='lower-third';context.clearRect(0,0,width,height);
- if(!lowerThird){const gradient=context.createRadialGradient(width*.68,height*.22,4,width*.52,height*.5,width);gradient.addColorStop(0,'#263a65');gradient.addColorStop(1,'#050914');context.fillStyle=gradient;context.fillRect(0,0,width,height);}
+ if(!lowerThird){context.fillStyle='#000';context.fillRect(0,0,width,height);}
  const lines=String(content||'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);if(!lines.length)return;
  const style=getLyricsStyle(item),fontSize=Math.max(8,Math.min(18,Math.round(style.fontSize*width/1920))),lineHeight=fontSize*1.28;
  context.textAlign=style.textAlign;context.textBaseline='middle';context.fillStyle=style.fontColor;context.font=`${style.italic?'italic ':''}${style.bold?'700':'400'} ${fontSize}px "${style.fontFamily}"`;
@@ -624,31 +625,24 @@ function renderSongSlideStrip(item) {
   if (!strip) return;
   strip.innerHTML = '';
   // Show the slide strip for songs, imported PowerPoint/PDF files, and ordinary slides.
-  // A cleared audience interface returns the centre workspace to its branded idle state.
-  strip.hidden = !item || liveCleared;
+  // Clearing or blacking out affects only the audience, so the operator can always prepare the next slide.
+  strip.hidden = !item;
   if (strip.hidden) return;
 
   const pages = slides(item);
   const status = document.createElement('div');
   status.className = 'song-slide-status';
-  if (liveCleared) status.textContent = 'LIVE OUTPUT CLEARED';
-  else if (liveBlank) status.textContent = 'LIVE OUTPUT IS BLACK';
+  if (liveCleared) status.textContent = 'AUDIENCE SCREEN CLEARED · Click a slide to show it';
+  else if (liveBlank) status.textContent = 'AUDIENCE SCREEN IS BLACK';
   else if (liveItem?.id === item.id) status.textContent = `LIVE · Slide ${liveIndex + 1} of ${pages.length}`;
   else if (liveItem) status.textContent = `Currently live: ${liveItem.title} · Slide ${liveIndex + 1}`;
-  else status.textContent = 'This song is not currently live';
+  else status.textContent = 'Nothing is live';
   strip.append(status);
-  if (liveCleared) {
-    const cleared = document.createElement('p');
-    cleared.className = 'song-slide-cleared-message';
-    cleared.textContent = 'Interface cleared · select Go live or advance a slide to restore the presentation.';
-    strip.append(cleared);
-    return;
-  }
 
   const list = document.createElement('div');
   list.className = 'song-slide-list';
   pages.forEach((content, index) => {
-    const isLive = !liveBlank && liveItem?.id === item.id && liveIndex === index;
+    const isLive = !liveBlank && !liveCleared && liveItem?.id === item.id && liveIndex === index;
     const card = document.createElement('button');
     card.type = 'button';
     card.className = `song-slide-card${slideIndex === index ? ' is-selected' : ''}${isLive ? ' is-live' : ''}`;
@@ -690,7 +684,8 @@ function renderSongSlideStrip(item) {
         }
       }
     } else {
-      createOutputCanvas(item, index).then((frame) => {
+      // The live copy of a video knows whether it is paused and where to resume; the library copy does not.
+      createOutputCanvas(item.type === 'media' ? liveItem : item, index).then((frame) => {
         if (!card.isConnected) return;
         const context = thumbnail.getContext('2d', { alpha: true });
         if (context) context.drawImage(frame, 0, 0, thumbnail.width, thumbnail.height);
@@ -866,6 +861,17 @@ $('#scriptureOperatorPrevious')?.addEventListener('click', () => window.dispatch
 $('#scriptureOperatorNext')?.addEventListener('click', () => window.dispatchEvent(new CustomEvent('churchflow:operator-scripture-navigation',{detail:{direction:1}})));
 $('#scriptureOperatorStudio')?.addEventListener('click', () => window.dispatchEvent(new CustomEvent('churchflow:operator-scripture-load',{detail:liveItem?.type==='scripture'?liveItem:current()?.type==='scripture'?current():null})));
 
+function renderLiveStatus() {
+  const state = liveBlank ? 'BLACK' : liveCleared ? 'CLEARED' : liveItem ? 'LIVE' : 'NOTHING LIVE';
+  const status = $('#liveStatus');
+  if (status.textContent !== state) status.textContent = state;
+  status.dataset.state = state;
+  $('#livePreview').classList.toggle('is-dark', liveBlank || liveCleared);
+  $('#blackout').textContent = liveBlank ? 'Turn off black screen' : 'Black screen';
+  $('#blackout').setAttribute('aria-pressed', String(liveBlank));
+  paint($('#livePreview'), liveItem, liveIndex, liveBlank || liveCleared);
+}
+
 function render() {
   renderLibrary(); renderService();
   const scriptureControls=$('#scriptureOperatorControls');
@@ -887,8 +893,9 @@ function render() {
   $('#slideCounter').textContent = `Slide ${item ? slideIndex + 1 : 0} of ${count}`;
   $('#presenterViewButton').hidden = item?.type !== 'presentation' && liveItem?.type !== 'presentation';
   renderSongSlideStrip(item);
-  $('#workspaceEmptyState').hidden = Boolean(item) && !liveCleared;
-  paint($('#livePreview'), liveItem, liveIndex, liveBlank || liveCleared);
+  $('#workspaceEmptyState').hidden = Boolean(item);
+  renderLiveStatus();
+  rememberLiveSession();
   startBackgroundRefreshLoop();
   renderCommandCentre();
   if ($('#presenterDialog').open) updatePresenterView().catch(console.error);
@@ -1039,6 +1046,7 @@ function ensureProgramMediaVideo(item) {
     programMediaVideo.muted = Boolean(item.muted);
     programMediaVideo.volume = Math.max(0, Math.min(1, Number(item.volume ?? 1)));
     programMediaVideo.load();
+    if (item.startAt) programMediaVideo.currentTime = item.startAt;
   }
   programMediaVideo.loop = item.loop !== false;
   programMediaVideo.muted = Boolean(item.muted);
@@ -1135,8 +1143,11 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   const songLayout = isSong ? songSlideLayout(item, outputMode) : null;
   const body = isSong ? (songLayout.pages[index] || []).join('\n') : (slides(item)[index] || '');
   const activeBackground = item?.type === 'scripture' && item.background?.url ? item.background : getActiveBackground();
+  let backgroundDrawn = false;
   if (item?.type !== 'presentation' && activeBackground?.url) {
     try {
+      // Audience windows play a video background in their own element, behind this canvas.
+      if (activeBackground.type === 'video' && skipVideoSource) backgroundDrawn = true;
       if (activeBackground.type === 'video') {
         if (!skipVideoSource) {
           const video = $('#backgroundVideo');
@@ -1147,7 +1158,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
             await video.play().catch(()=>{});
           }
           if(video?.paused)video.play().catch(()=>{});
-          if(video?.readyState>=2){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(video,0,0,1920,1080);}
+          if(video?.readyState>=2){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(video,0,0,1920,1080);backgroundDrawn=true;}
         }
       } else {
         if (!backgroundImageCache || backgroundImageCache.src !== activeBackground.url) {
@@ -1156,8 +1167,16 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
           backgroundImageCache = image;
         }
         ctx.drawImage(backgroundImageCache, 0, 0, 1920, 1080);
+        backgroundDrawn = true;
       }
     } catch (error) { console.warn('Custom background could not be rendered:', error); }
+  }
+  // Lyrics never get a background of their own, so NDI receivers can lay them over video.
+  // Audience windows put plain black behind full-screen lyrics instead (see displayBackdrop).
+  if (!isSong && !backgroundDrawn) {
+    const gradient = ctx.createRadialGradient(1320, 250, 30, 1000, 540, 1250);
+    gradient.addColorStop(0, '#263a65'); gradient.addColorStop(1, '#050914');
+    ctx.fillStyle = gradient; ctx.fillRect(0, 0, 1920, 1080);
   }
   drawCameraOverlay(ctx);
   if(outputMode==='lower-third'&&item?.type==='song'){
@@ -1167,11 +1186,6 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
    lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});drawCaptionOverlay(ctx);drawLowerThirdOverlay(ctx);return canvas;
   }
 
-  if (!isSong && !activeBackground?.url) {
-    const gradient = ctx.createRadialGradient(1320, 250, 30, 1000, 540, 1250);
-    gradient.addColorStop(0, '#263a65'); gradient.addColorStop(1, '#050914');
-    ctx.fillStyle = gradient; ctx.fillRect(0, 0, 1920, 1080);
-  }
   const style=isSong?getLyricsStyle(item):{fontFamily:'Arial',fontSize:62,fontColor:'#ffffff',textAlign:'center',verticalPosition:50,horizontalPosition:50,bold:false,italic:false};
   ctx.textAlign=style.textAlign;ctx.textBaseline='middle';ctx.fillStyle=style.fontColor;ctx.font=lyricsFont(style);
   const lines=isSong?(songLayout.pages[index]||[]):wrapCanvasText(ctx,body,1560).filter(line=>line.trim()).slice(0,item?.type==='scripture'?8:(Number(data.lyricsLinesPerSlide)||2));
@@ -1319,7 +1333,7 @@ function startBackgroundRefreshLoop(){
   try{
    const frame=await createOutputCanvas(liveItem,liveIndex,false,data.outputMode,backgroundOutputCanvas);
    const preview=$('#livePreview');
-   if(preview){let previewCanvas=preview.querySelector('canvas');if(!previewCanvas){preview.replaceChildren();previewCanvas=document.createElement('canvas');previewCanvas.className='preview-output-canvas';preview.append(previewCanvas);}if(previewCanvas.width!==frame.width||previewCanvas.height!==frame.height){previewCanvas.width=frame.width;previewCanvas.height=frame.height;}previewCanvas.getContext('2d',{alpha:true}).drawImage(frame,0,0);}
+   if(preview){let previewCanvas=preview.querySelector('canvas');if(!previewCanvas){preview.replaceChildren();previewCanvas=document.createElement('canvas');previewCanvas.className='preview-output-canvas';preview.append(previewCanvas);}if(previewCanvas.width!==frame.width||previewCanvas.height!==frame.height){previewCanvas.width=frame.width;previewCanvas.height=frame.height;}const previewContext=previewCanvas.getContext('2d',{alpha:true});previewContext.clearRect(0,0,previewCanvas.width,previewCanvas.height);previewContext.drawImage(frame,0,0);}
    // Video sources decode in each audience window. When a camera overlay is
    // active, transfer only the transparent slide/camera layer so the camera
    // remains live without re-encoding or replacing the audience video element.
@@ -1338,7 +1352,7 @@ function startBackgroundRefreshLoop(){
     try{
      const bitmap=await createImageBitmap(frame);
      for(const display of targets){
-      try{display.postMessage({type:'renderVideoFrame',bitmap},'*');}
+      try{display.postMessage({type:'renderVideoFrame',bitmap,backdrop:displayBackdrop(display.__churchflowOutputMode||data.outputMode)},'*');}
       catch(error){console.warn('Audience video frame transfer failed:',error);}
      }
      bitmap.close?.();
@@ -1458,6 +1472,7 @@ function renderDisplayRoutingControls() {
   if (!panel || !list) return;
   displayWindows = displayWindows.filter((display) => !display.closed);
   syncDisplayOpenLabels();
+  rememberLiveSession();
   const routable = displayWindows.filter((display) => display.__churchflowOutputRole !== 'confidence');
   panel.hidden = !displayRoutingAllowed || !routable.length;
   list.replaceChildren();
@@ -1504,7 +1519,7 @@ function renderDisplayRoutingControls() {
 }
 function getOutputVideoSource(item) {
   if (item?.type === 'media') {
-    if (item.mediaType === 'video' && !item.paused && item.url) return { url: item.url, loop: item.loop !== false, fit: 'contain' };
+    if (item.mediaType === 'video' && !item.paused && item.url) return { url: item.url, loop: item.loop !== false, fit: 'contain', startAt: item.startAt || 0 };
     return null;
   }
   const background = item?.type === 'scripture' && item.background?.url ? item.background : getActiveBackground();
@@ -1512,13 +1527,17 @@ function getOutputVideoSource(item) {
   return null;
 }
 
-// Display windows are transparent, so a hidden full-screen slide needs a black backdrop
+// Display windows are transparent, so full-screen lyrics and hidden slides need a black backdrop
 // or the Windows desktop shows through. Lower thirds stay transparent for overlays.
+function displayBackdrop(mode) {
+  return mode === 'lower-third' ? 'transparent' : 'black';
+}
 function blankDisplayPayload(mode) {
-  return { type: 'renderImage', blank: true, backdrop: mode === 'lower-third' ? 'transparent' : 'black' };
+  return { type: 'renderImage', blank: true, backdrop: displayBackdrop(mode) };
 }
 async function syncDisplayWindow(display) {
   if (!display || display.closed) return;
+  rememberLiveSession();
   if (display.__churchflowOutputRole === 'confidence') {
     try {
       const payload = await confidenceDisplayPayload();
@@ -1531,7 +1550,7 @@ async function syncDisplayWindow(display) {
   if (videoSource) {
     const sourceKey = [videoSource.url, videoSource.loop, videoSource.fit].join('|');
     if (display.__churchflowVideoSourceKey !== sourceKey) {
-      display.postMessage({ type: 'renderVideoSource', url: videoSource.url, loop: videoSource.loop, fit: videoSource.fit }, '*');
+      display.postMessage({ type: 'renderVideoSource', url: videoSource.url, loop: videoSource.loop, fit: videoSource.fit, startAt: videoSource.startAt }, '*');
       display.__churchflowVideoSourceKey = sourceKey;
     }
     const overlay = await createOutputCanvas(route.item, route.index, false, route.mode, null, true);
@@ -1542,7 +1561,7 @@ async function syncDisplayWindow(display) {
   const canvas = await createOutputCanvas(route.item, route.index, route.blank, route.mode);
   const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
   const transition = route.blank ? null : getDisplayTransition(display, routeKey);
-  const payload = route.blank ? blankDisplayPayload(route.mode) : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, ...(transition || {}) };
+  const payload = route.blank ? blankDisplayPayload(route.mode) : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, backdrop: displayBackdrop(route.mode), ...(transition || {}) };
   try { display.postMessage(payload, '*'); } catch (error) { console.warn('Display update failed:', error); }
 }
 
@@ -1552,6 +1571,50 @@ function syncDisplayOpenLabels() {
   const settingsButton = $('#openAnother');
   if (primaryButton) { primaryButton.textContent = label; primaryButton.disabled = displayOpenPending; }
   if (settingsButton) { settingsButton.textContent = label; settingsButton.disabled = displayOpenPending; }
+}
+
+function trackDisplay(display) {
+  displayWindows.push(display);
+  display.addEventListener('pagehide', () => {
+    window.setTimeout(() => {
+      displayWindows = displayWindows.filter((entry) => !entry.closed);
+      renderDisplayRoutingControls();
+      syncDisplayOpenLabels();
+    }, 0);
+  });
+}
+
+// Reloading (Ctrl+R) must not interrupt a service. What is live is kept for this window only, and is
+// forgotten when ChurchFlow closes.
+const displaySettings = ['DisplayNumber', 'OutputRole', 'DisplayId', 'RoutedItemId', 'RoutedIndex', 'OutputMode', 'Transition'].map((name) => '__churchflow' + name);
+function rememberLiveSession() {
+  if (practiceMode || restoringLiveSession) return;
+  const displays = displayWindows.filter((display) => !display.closed).map((display) => Object.fromEntries(displaySettings.map((name) => [name, display[name]])));
+  try {
+    sessionStorage.setItem('churchflow-live-session', JSON.stringify({ selected, slideIndex, liveItem, liveIndex, liveBlank, liveCleared, beforeBlack, nextDisplayNumber, ndiActive, displays }));
+  } catch (error) { console.warn('The live session could not be kept for a reload:', error); }
+}
+async function restoreLiveSession(session) {
+  try {
+    for (const settings of session.displays) {
+      const name = 'churchflow-display-' + settings.__churchflowDisplayNumber;
+      // After an ordinary reload the audience window is still open with its slide showing, and this finds it again.
+      const stillOpen = window.open('', name);
+      const display = stillOpen || window.open('display.html', name, 'popup,width=1280,height=720');
+      if (!display) continue;
+      trackDisplay(display);
+      // A window that had to be reopened asks for its slide as soon as it has loaded.
+      if (!stillOpen) { Object.assign(display, settings); continue; }
+      const playing = display.document.querySelector('video.churchflow-live-video');
+      if (playing && programMediaVideo && liveItem?.type === 'media') programMediaVideo.currentTime = playing.currentTime;
+      await syncDisplayWindow(display);
+    }
+  } catch (error) { console.warn('An audience display could not be restored:', error); }
+  restoringLiveSession = false;
+  render();
+  refreshDisplayRoutingControls().catch((error) => console.warn('Display routing controls unavailable:', error));
+  if (session.ndiActive) { await stopNdi(); await startNdi(); }
+  publishWebControllerState();
 }
 
 async function openDisplay() {
@@ -1584,14 +1647,7 @@ async function openDisplay() {
     display.__churchflowRoutedItemId = null;
     display.__churchflowRoutedIndex = 0;
     display.__churchflowOutputMode = requestedMode === 'inherit' || confidence ? null : requestedMode;
-    displayWindows.push(display);
-    display.addEventListener('pagehide', () => {
-      window.setTimeout(() => {
-        displayWindows = displayWindows.filter((entry) => !entry.closed);
-        renderDisplayRoutingControls();
-        syncDisplayOpenLabels();
-      }, 0);
-    });
+    trackDisplay(display);
     refreshDisplayRoutingControls().catch((error) => console.warn('Display routing controls unavailable:', error));
     $('#displayLayoutStatus').textContent = confidence
       ? 'Pro confidence monitor active: current slide, next slide, service position and notes.'
@@ -1614,16 +1670,13 @@ async function sendDisplays() {
   const outputBlank = liveBlank || liveCleared;
   const mainCanvas = await createOutputCanvas(liveItem, liveIndex, outputBlank, data.outputMode);
   await Promise.all(displayWindows.map(async (display) => {
-    if (display.__churchflowOutputRole === 'confidence') {
-      try { display.postMessage(confidenceDisplayPayload(), '*'); } catch (error) { /* display may be closing */ }
-      return;
-    }
+    if (display.__churchflowOutputRole === 'confidence') return syncDisplayWindow(display);
     const route = window.churchflowOutputRouting.resolveDisplayRoute(display, data.items, liveItem, liveIndex, liveBlank || liveCleared, data.outputMode, (item) => slides(item, display.__churchflowOutputMode || data.outputMode).length);
     const videoSource = route.blank ? null : getOutputVideoSource(route.item);
     if (videoSource) {
       const sourceKey = [videoSource.url, videoSource.loop, videoSource.fit].join('|');
       if (display.__churchflowVideoSourceKey !== sourceKey) {
-        display.postMessage({ type: 'renderVideoSource', url: videoSource.url, loop: videoSource.loop, fit: videoSource.fit }, '*');
+        display.postMessage({ type: 'renderVideoSource', url: videoSource.url, loop: videoSource.loop, fit: videoSource.fit, startAt: videoSource.startAt }, '*');
         display.__churchflowVideoSourceKey = sourceKey;
       }
       const overlay = await createOutputCanvas(route.item, route.index, false, route.mode, null, true);
@@ -1634,7 +1687,7 @@ async function sendDisplays() {
     const canvas = route.mode === data.outputMode && !route.independent ? mainCanvas : await createOutputCanvas(route.item, route.index, route.blank, route.mode);
     const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
     const transition = route.blank ? null : getDisplayTransition(display, routeKey);
-    const payload = route.blank ? blankDisplayPayload(route.mode) : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, ...(transition || {}) };
+    const payload = route.blank ? blankDisplayPayload(route.mode) : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, backdrop: displayBackdrop(route.mode), ...(transition || {}) };
     try { display.postMessage(payload, '*'); } catch (error) { /* display may be closing */ }
   }));
   if (ndiActive) await publishNdiFrame(mainCanvas);
@@ -1934,6 +1987,7 @@ async function startNdi() {
     $('#startNdi').disabled = true; $('#stopNdi').disabled = false;
     // Publish an initial slate immediately so NDI receivers can discover the source.
     await sendDisplays();
+    rememberLiveSession();
     if (ndiReceiverMonitorTimer) clearInterval(ndiReceiverMonitorTimer);
     await updateNdiReceiverStatus();
     ndiReceiverMonitorTimer = setInterval(updateNdiReceiverStatus, 2000);
@@ -1953,6 +2007,7 @@ async function stopNdi() {
   ndiActive = false; $('#startNdi').disabled = false; $('#stopNdi').disabled = true;
   $('#ndiState').textContent = 'Stopped'; $('#ndiState').className = 'state-pill pending';
   $('#ndiStatus').textContent = 'NDI output stopped. Clean capture window remains available.';
+  rememberLiveSession();
 }
 
 $('#search').addEventListener('focus', () => {
@@ -2163,46 +2218,39 @@ $('#saveItem').onclick = async (event) => {
   render();
 };
 
-$('#prevSlide').onclick = async () => {
-  const item = current();
-  const previousIndex = Math.max(0, slideIndex - 1);
-  const moved = previousIndex !== slideIndex;
-  slideIndex = previousIndex;
-  if (item?.type === 'song' && moved) {
-    // Match the next arrow: stepping through lyrics moves the program output too.
-    liveItem = JSON.parse(JSON.stringify(item));
-    liveIndex = slideIndex;
-    liveBlank = false;
-    liveCleared = false;
-    render();
-    await sendDisplays();
-    return;
-  }
-  render();
-};
-$('#nextSlide').onclick = async () => {
-  const item = current();
-  slideIndex = Math.min(slides(item).length - 1, slideIndex + 1);
-  if (item?.type === 'song') {
-    // For lyrics, advancing the preview also sends that lyric slide to the program output.
-    liveItem = JSON.parse(JSON.stringify(item));
-    liveIndex = slideIndex;
-    liveBlank = false;
-    liveCleared = false;
-    render();
-    await sendDisplays();
-    return;
-  }
-  render();
-};
+// The arrows beside the slides move whatever is live, like the arrow keys and the phone controller.
+$('#prevSlide').onclick = () => moveLiveSlide(-1);
+$('#nextSlide').onclick = () => moveLiveSlide(1);
 $('#goLive').onclick = async () => {
   liveItem = current() ? JSON.parse(JSON.stringify(current())) : null;
   liveIndex = slideIndex; liveBlank = false; liveCleared = false;
   if (liveItem?.type === 'media' && liveItem.mediaType === 'video') { liveItem.paused = false; startBackgroundRefreshLoop(); }
   render(); await sendDisplays();
 };
-$('#clearInterface').onclick = async () => { liveCleared = true; liveBlank = false; if(programMediaVideo){programMediaVideo.pause();if(liveItem?.type==='media')liveItem.paused=true;} render(); await sendDisplays(); publishWebControllerState(); };
-$('#blackout').onclick = async () => { liveBlank = true; liveCleared = false; if(programMediaVideo){programMediaVideo.pause();if(liveItem?.type==='media')liveItem.paused=true;} render(); await sendDisplays(); };
+function pauseLiveVideo() {
+  if (!programMediaVideo) return;
+  programMediaVideo.pause();
+  if (liveItem?.type === 'media') liveItem.paused = true;
+}
+async function clearAudienceScreen() {
+  pauseLiveVideo();
+  liveCleared = true; liveBlank = false;
+  render(); await sendDisplays(); publishWebControllerState();
+}
+// Turning the black screen off returns exactly what the audience had before it, including a cleared screen.
+async function setBlackScreen(on) {
+  if (on === liveBlank) return;
+  const video = liveItem?.type === 'media' && liveItem.mediaType === 'video';
+  if (on) {
+    beforeBlack = { cleared: liveCleared, playing: video && !liveItem.paused };
+    if (video && programMediaVideo) liveItem.startAt = programMediaVideo.currentTime;
+    pauseLiveVideo();
+  } else if (video && beforeBlack?.playing) liveItem.paused = false;
+  liveBlank = on; liveCleared = on ? false : Boolean(beforeBlack?.cleared);
+  render(); await sendDisplays(); publishWebControllerState();
+}
+$('#clearInterface').onclick = clearAudienceScreen;
+$('#blackout').onclick = () => setBlackScreen(!liveBlank);
 $('#mediaPlayPause')?.addEventListener('click', async () => { if (!programMediaVideo) return; if (programMediaVideo.paused) { await programMediaVideo.play().catch(() => {}); if (liveItem) liveItem.paused = false; } else { programMediaVideo.pause(); if (liveItem) liveItem.paused = true; } $('#mediaPlayPause').textContent = programMediaVideo.paused ? 'Play' : 'Pause'; });
 $('#mediaRestart')?.addEventListener('click', () => { if (!programMediaVideo) return; programMediaVideo.currentTime = 0; if (liveItem) liveItem.paused = false; programMediaVideo.play().catch(() => {}); });
 $('#mediaMute')?.addEventListener('change', () => { if (programMediaVideo) programMediaVideo.muted = $('#mediaMute').checked; if (liveItem) liveItem.muted = $('#mediaMute').checked; });
@@ -2566,7 +2614,7 @@ async function sendSelectedPresentationLive() {
   if (item?.type !== 'presentation') return;
   liveItem = JSON.parse(JSON.stringify(item));
   liveIndex = slideIndex;
-  liveBlank = false;
+  liveBlank = false; liveCleared = false;
   render();
   await sendDisplays();
 }
@@ -2720,6 +2768,10 @@ $('#importOnlineHymn').onclick = () => saveOnlineSong(false);
 $('#addOnlineHymnToService').onclick = () => saveOnlineSong(true);
 
 window.addEventListener('storage', (event) => { if (event.key === 'churchflow-data' && !practiceMode) { data = load(); render(); } });
+window.addEventListener('beforeunload', () => {
+  if (programMediaVideo && liveItem?.type === 'media') liveItem.startAt = programMediaVideo.currentTime;
+  rememberLiveSession();
+});
 window.addEventListener('beforeunload', () => { if (ndiActive) window.churchflowDesktop?.ndiStop(); });
 
 // Presentation shortcuts are configurable and never hijack normal text entry.
@@ -2786,6 +2838,10 @@ for (const [action, id] of Object.entries(shortcutButtons)) {
 }
 refreshShortcutLabels();
 
+let focusedByTab = false;
+window.addEventListener('keydown', (event) => { if (event.key === 'Tab') focusedByTab = true; }, true);
+window.addEventListener('pointerdown', () => { focusedByTab = false; }, true);
+
 window.addEventListener('keydown', async (event) => {
   const target = event.target;
   const isTyping = target && (target.matches('input, textarea, select') || target.isContentEditable);
@@ -2817,6 +2873,8 @@ window.addEventListener('keydown', async (event) => {
     return;
   }
   if (isTyping || editorOpen) return;
+  // Space and Enter press a control reached with Tab. After a mouse click they stay slide shortcuts.
+  if (focusedByTab && [' ', 'Enter'].includes(event.key) && target?.closest?.('button, a[href], summary, [role="button"]')) return;
 
   const selectedItem = current();
   const activeLiveItem = liveItem || selectedItem;
@@ -2827,9 +2885,9 @@ window.addEventListener('keydown', async (event) => {
   } else if (shortcutMatches(event, data.shortcuts?.previous)) {
     event.preventDefault(); await moveLiveSlide(-1);
   } else if (shortcutMatches(event, data.shortcuts?.blackout)) {
-    event.preventDefault(); liveBlank = true; liveCleared = false; render(); await sendDisplays();
+    event.preventDefault(); await setBlackScreen(!liveBlank);
   } else if (shortcutMatches(event, data.shortcuts?.clear)) {
-    event.preventDefault(); liveCleared = true; liveBlank = false; render(); await sendDisplays(); publishWebControllerState();
+    event.preventDefault(); await clearAudienceScreen();
   } else if (shortcutMatches(event, data.shortcuts?.search)) {
     event.preventDefault(); $('#search')?.focus(); $('#search')?.select();
   } else if (shortcutMatches(event, data.shortcuts?.first)) {
@@ -2850,6 +2908,16 @@ window.addEventListener('keydown', async (event) => {
   }
 });
 
+// Only a reload leaves a live session behind. It goes back before anything is drawn.
+let liveSession = null;
+try { liveSession = JSON.parse(sessionStorage.getItem('churchflow-live-session')); } catch { /* start fresh */ }
+// If putting it back is what freezes the page, the next reload starts clean.
+sessionStorage.removeItem('churchflow-live-session');
+if (liveSession) {
+  ({ selected, slideIndex, liveItem, liveIndex, liveBlank, liveCleared, beforeBlack, nextDisplayNumber } = liveSession);
+  restoringLiveSession = true;
+  window.addEventListener('DOMContentLoaded', () => restoreLiveSession(liveSession), { once: true });
+}
 render();
 
 // Keep the branded splash visible for the complete motion-logo video.
@@ -2866,6 +2934,8 @@ window.addEventListener('load', () => {
       window.setTimeout(() => splash.remove(), 500);
     }
   };
+  // After a reload the operator needs the controls back at once.
+  if (liveSession) { dismissSplash(); return; }
   if (!splashMotion || !splashMotion.querySelector('source')) {
     window.setTimeout(dismissSplash, 2500);
     return;
@@ -2927,8 +2997,14 @@ function syncPreviewToLive(){
 async function moveLiveSlide(direction){
  const active=liveItem||current();if(!active)return;
  const count=Math.max(1,slides(active).length);
- if(!liveItem){liveItem=JSON.parse(JSON.stringify(active));liveIndex=Math.max(0,Math.min(count-1,slideIndex));}
- liveIndex=Math.max(0,Math.min(count-1,liveIndex+direction));liveBlank=false;liveCleared=false;
+ if(liveItem)liveIndex=Math.max(0,Math.min(count-1,liveIndex+direction));
+ else{
+  // Nothing is live yet: Next shows the chosen slide first, and there is nothing to go back from.
+  if(direction<0)return;
+  liveItem=JSON.parse(JSON.stringify(active));liveIndex=Math.max(0,Math.min(count-1,slideIndex));
+ }
+ if(liveBlank&&beforeBlack?.playing)liveItem.paused=false;
+ liveBlank=false;liveCleared=false;
  syncPreviewToLive();
  render();await sendDisplays();publishWebControllerState();
 }
@@ -2974,7 +3050,9 @@ const handleControllerCommand = async (command) => {
    publishWebControllerState();return;
   }
   if(command==='previous'||command==='next'){await moveLiveSlide(command==='previous'?-1:1);return;}
-  const actions={'go-live':'#goLive',blackout:'#blackout',clear:'#clearInterface'};const selector=actions[command];if(selector)$(selector)?.click();
+  // A remote tap can arrive late or twice, so it only ever turns the black screen on.
+  if(command==='blackout'){await setBlackScreen(true);return;}
+  const actions={'go-live':'#goLive',clear:'#clearInterface'};const selector=actions[command];if(selector)$(selector)?.click();
   publishWebControllerState();
  }catch(error){console.error('Web Controller command failed:',error);}
 };
@@ -3631,15 +3709,11 @@ themeToggle?.addEventListener('click', () => {
           } else if (action.tool === 'blackout') {
             if (!liveItem && !liveBlank && !liveCleared) throw new Error('There is no active live presentation to black out.');
             if (!window.confirm('Black out the live audience output now? The presentation will remain loaded.')) throw new Error('Blackout cancelled. The audience output was not changed.');
-            liveBlank = true; liveCleared = false;
-            if (programMediaVideo) { programMediaVideo.pause(); if (liveItem?.type === 'media') liveItem.paused = true; }
-            render(); await sendDisplays();
+            await setBlackScreen(true);
             results.push('The live audience output is blacked out.');
           } else if (action.tool === 'clear_interface') {
             if (!window.confirm('Clear the live audience output now? This does not delete the item or advance the service.')) throw new Error('Clear Interface cancelled. The audience output was not changed.');
-            liveCleared = true; liveBlank = false;
-            if (programMediaVideo) { programMediaVideo.pause(); if (liveItem?.type === 'media') liveItem.paused = true; }
-            render(); await sendDisplays(); publishWebControllerState();
+            await clearAudienceScreen();
             results.push('The live audience output was cleared. The service order and library were not changed.');
           } else if (action.tool === 'next_slide' || action.tool === 'previous_slide') {
             if (!liveItem || liveBlank || liveCleared) throw new Error('Go Live with a presentation item before navigating live slides.');

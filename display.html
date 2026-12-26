@@ -118,6 +118,7 @@
           video.src = data.url;
           video.dataset.sourceUrl = data.url;
           video.load();
+          if (data.startAt) video.currentTime = data.startAt;
         }
         video.play().catch(() => {});
         return;
@@ -165,7 +166,7 @@
       if (data.type === 'renderVideoFrame') {
         const bitmap = data.bitmap;
         if (!bitmap) return;
-        setBlackBackdrop(false);
+        setBlackBackdrop(data.backdrop === 'black');
         document.body.style.visibility = 'visible';
         document.querySelector('main')?.remove();
         document.querySelector('body > video.churchflow-live-video')?.remove();
@@ -183,6 +184,7 @@
           canvas.height = bitmap.height;
         }
         const context = canvas.getContext('2d', { alpha: true, desynchronized: true });
+        context.clearRect(0, 0, canvas.width, canvas.height);
         context.drawImage(bitmap, 0, 0);
         bitmap.close?.();
         return;
@@ -209,7 +211,7 @@
         image.src = data.dataUrl;
         const revealDecodedFrame = () => {
           if (renderToken !== window.__churchflowRenderRequest || !image.naturalWidth) return;
-          setBlackBackdrop(false);
+          setBlackBackdrop(data.backdrop === 'black');
           document.body.style.visibility = 'visible';
           const main = document.querySelector('main');
           if (main) main.remove();

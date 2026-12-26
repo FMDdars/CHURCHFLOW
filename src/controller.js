@@ -1,10 +1,24 @@
 const $=s=>document.querySelector(s);
-let token='',poll=null,libraryPoll=null,libraryItems=[],serviceIds=[],selectedSlides=[],selectedSongId=null,selectedSongBody='',onlineResults=[],onlinePreview=null,editorSongId=null,currentRole='',currentName='';
+let token='',poll=null,refreshing=false,libraryPoll=null,libraryItems=[],serviceIds=[],selectedSlides=[],selectedSongId=null,selectedSongBody='',onlineResults=[],onlinePreview=null,editorSongId=null,currentRole='',currentName='';
 function setConnected(yes,role='',name=''){$('#pairPanel').hidden=yes;$('#controls').hidden=!yes;$('#connection').textContent=yes?'Connected':'Not connected';$('#connection').classList.toggle('online',yes);document.body.dataset.role=yes?role:'';const badge=$('#sessionRole');badge.hidden=!yes;badge.textContent=yes?(role==='admin'?'Administrator':role==='pastor'?'Pastor mode':role==='viewer'?'Monitor only':'Operator'):'';}
-async function api(path,options={}){const response=await fetch(path,{...options,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,...options.headers}});const data=await response.json();if(!response.ok)throw new Error(data.error||'Connection failed');return data;}
+// A short Wi-Fi drop must not sign the phone out: only the computer ending the session does that.
+function setReconnecting(on){$('#connection').textContent=on?'Reconnecting…':'Connected';$('#connection').classList.toggle('online',!on);$('#reconnecting').hidden=!on;}
+async function api(path,options={}){
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),8000);
+ let response,data;
+ try{response=await fetch(path,{signal:abort.signal,...options,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,...options.headers}});data=await response.json();}
+ catch{throw new Error('The ChurchFlow computer could not be reached. Check that this phone is on the church Wi-Fi.');}
+ finally{clearTimeout(timer);}
+ if(!response.ok)throw Object.assign(new Error(data.error||'Connection failed'),{status:response.status});
+ return data;
+}
+function signOut(message=''){clearInterval(poll);clearInterval(libraryPoll);poll=null;libraryPoll=null;token='';currentRole='';currentName='';setConnected(false);$('#reconnecting').hidden=true;$('#pairError').textContent=message;}
 async function refresh(){
+ if(refreshing)return;refreshing=true;
  try{
-  const s=await api('/api/state');
+  const session=token,s=await api('/api/state');
+  if(session!==token)return;
+  setReconnecting(false);
   $('#liveTitle').textContent=s.liveTitle||'Nothing live';
   $('#liveSlide').textContent=s.liveTitle?'Slide '+(s.liveIndex+1)+' of '+(s.slideCount||'?'):'No active slide';
   $('#blankState').textContent=s.liveBlank?'Output is black':'';
@@ -13,7 +27,8 @@ async function refresh(){
   if(s.livePreview&&!s.liveBlank){$('#livePreviewImage').src=s.livePreview;$('#livePreviewImage').hidden=false;$('#livePreviewStatus').hidden=true;}
   else{$('#livePreviewImage').hidden=true;$('#livePreviewStatus').hidden=false;$('#livePreviewStatus').textContent=s.liveBlank?'Audience output is black.':'Live preview will appear when an output is active.';}
   onlineResults=s.onlineResults||[];onlinePreview=s.onlinePreview||null;if(!onlinePreview?.body)$('#remoteOnlineStatus').textContent=s.onlineStatus||'Search online databases by title or artist.';renderOnlineResults();renderOnlinePreview();
- }catch(e){setConnected(false);clearInterval(poll);clearInterval(libraryPoll);$('#pairError').textContent=e.message;}
+ }catch(e){if(e.status===401)signOut(e.message);else if(token)setReconnecting(true);}
+ finally{refreshing=false;}
 }
 async function refreshLibrary(){
  try{
@@ -143,4 +158,4 @@ $('#remoteSaveSong').addEventListener('click',async()=>{
  try{await api('/api/song/save',{method:'POST',body:JSON.stringify({id:selectedSongId,title:$('#remoteSongTitle').value,body:$('#remoteSongBody').value})});$('#remoteSongStatus').textContent='Song saved to the ChurchFlow library.';editorSongId=null;await refreshLibrary();}
  catch(e){$('#remoteSongStatus').textContent=e.message;}finally{button.disabled=false;}
 });
-$('#disconnect').onclick=()=>{clearInterval(poll);clearInterval(libraryPoll);poll=null;libraryPoll=null;token='';currentRole='';currentName='';$('#pairCode').value='';setConnected(false);};
+$('#disconnect').onclick=()=>{$('#pairCode').value='';signOut();};

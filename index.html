@@ -38,7 +38,7 @@
       <div class="center-bottom">
         <div class="slides-toolbar">
           <div class="slides-toolbar-title"><h3>Slides</h3><span id="slideCounter" class="muted">Slide 1 of 1</span><span id="previewItemTitle" class="preview-item-title" hidden></span></div>
-          <div class="preview-nav"><button id="presenterViewButton" class="btn btn-subtle" hidden>Presenter view</button><button id="prevSlide" class="icon-btn" aria-label="Previous slide">←</button><button id="nextSlide" class="icon-btn" aria-label="Next slide">→</button></div>
+          <div class="preview-nav"><button id="presenterViewButton" class="btn btn-subtle" hidden>Presenter view</button><button id="prevSlide" class="icon-btn" aria-label="Previous live slide" title="Previous live slide">←</button><button id="nextSlide" class="icon-btn" aria-label="Next live slide" title="Next live slide">→</button></div>
         </div>
         <div id="songSlideStrip" class="song-slide-strip" aria-label="Live slide status and slide thumbnails" hidden></div>
         <div id="workspaceEmptyState" class="workspace-empty-state" aria-label="ChurchFlow workspace" hidden><img src="assets/churchflow.png" alt="" class="workspace-empty-logo"><div class="workspace-empty-wordmark">ChurchFlow</div></div>
@@ -51,7 +51,7 @@
       </div>
     </section>
     <aside class="live panel">
-      <div class="panel-heading"><h2>Live control</h2><span class="live-dot">● READY</span></div>
+      <div class="panel-heading"><h2>Live control</h2><span id="liveStatus" class="live-dot" role="status">NOTHING LIVE</span></div>
       <div id="livePreview" class="live-screen"><div><span class="eyebrow">LIVE OUTPUT</span><h2>ChurchFlow</h2><p>Your presentation starts here.</p></div></div>
       <div class="live-buttons"><button id="goLive" class="btn btn-primary">Go live</button><button id="clearInterface" class="btn btn-subtle" type="button" title="Clear the audience slide output without deleting any song or service content">Clear interface</button><button id="blackout" class="btn btn-danger">Black screen</button></div>
       <section id="scriptureOperatorControls" class="scripture-operator-controls" aria-label="Live Scripture controls" hidden>

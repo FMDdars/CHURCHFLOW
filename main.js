@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, screen, safeStorage, session, net } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell, dialog, screen, safeStorage, session, net } = require('electron');
 const { autoUpdater, CancellationToken } = require('electron-updater');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -48,6 +48,11 @@ const APP_TITLE = 'ChurchFlow';
 const NDI_RUNTIME_DOWNLOAD_URL = 'https://github.com/FMDdars/CHURCHFLOW/releases/latest/download/NDI%206%20Runtime.exe';
 const GOSPEL_HYMNS_API = 'https://gospel-hymns.onrender.com/api/v1';
 let mainWindow = null;
+let quitting = false;
+let closePromptOpen = false;
+let reloading = false;
+const audienceWindows = new Map();
+const audiencePlacements = new Map();
 let ndiNative = null;
 let ndiTimer = null;
 let ndiHasFrame = false;
@@ -131,6 +136,51 @@ async function checkForUpdatesWithRetry() {
   }
 }
 
+// Electron's default menu also has Close (Ctrl+W), which is too easy to press by mistake during a service.
+function setApplicationMenu() {
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
+    { role: 'editMenu' },
+    { label: 'View', submenu: [{ label: 'Reload', accelerator: 'CmdOrCtrl+R', click: reloadChurchFlow }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'toggleDevTools' }] }
+  ]));
+}
+
+// A frozen page never passes key presses on to the menu, so Ctrl+R is caught before the page sees it.
+function reloadOnShortcut(contents) {
+  contents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || input.alt || !(input.control || input.meta) || input.key.toLowerCase() !== 'r') return;
+    event.preventDefault();
+    if (!input.isAutoRepeat) reloadChurchFlow();
+  });
+}
+
+// The page puts the live slide and the audience screens back after a reload (restoreLiveSession in src/app.js).
+async function reloadChurchFlow() {
+  if (reloading || !mainWindow || mainWindow.isDestroyed()) return;
+  reloading = true;
+  const contents = mainWindow.webContents;
+  try {
+    const crashed = contents.isCrashed();
+    const answers = !crashed && await Promise.race([
+      contents.executeJavaScript('true').catch(() => false),
+      new Promise((resolve) => setTimeout(resolve, 2000, false))
+    ]);
+    if (contents.isDestroyed()) return;
+    if (!answers) {
+      // Audience windows run in the same process as the frozen page, so they stop with it and are reopened where they were.
+      for (const [name, window] of audienceWindows) {
+        audiencePlacements.set(name, { ...window.getBounds(), fullscreen: window.isFullScreen() });
+        window.destroy();
+      }
+      if (!crashed) await new Promise((resolve) => {
+        contents.once('render-process-gone', () => setImmediate(resolve));
+        contents.forcefullyCrashRenderer();
+      });
+    }
+    contents.reload();
+  } finally { reloading = false; }
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1480,
@@ -160,13 +210,21 @@ function createWindow() {
     mainWindow.maximize();
     mainWindow.show();
   });
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+  reloadOnShortcut(mainWindow.webContents);
+  mainWindow.webContents.on('did-create-window', (window, { frameName }) => {
+    reloadOnShortcut(window.webContents);
+    audienceWindows.set(frameName, window);
+    window.once('closed', () => { if (audienceWindows.get(frameName) === window) audienceWindows.delete(frameName); });
+  });
+  mainWindow.webContents.setWindowOpenHandler(({ url, frameName }) => {
     try {
       const target = new URL(url);
       if (target.protocol === 'file:' && decodeURIComponent(target.pathname).toLowerCase().endsWith('/display.html')) {
         const primaryDisplay = screen.getPrimaryDisplay();
         const secondaryDisplay = screen.getAllDisplays().find((display) => display.id !== primaryDisplay.id);
         const targetBounds = secondaryDisplay?.workArea;
+        const placement = audiencePlacements.get(frameName);
+        audiencePlacements.delete(frameName);
         return {
           action: 'allow',
           overrideBrowserWindowOptions: {
@@ -182,6 +240,7 @@ function createWindow() {
               minWidth: 640,
               minHeight: 360
             }),
+            ...placement,
             autoHideMenuBar: true,
             backgroundColor: '#00000000',
             transparent: true,
@@ -206,6 +265,26 @@ function createWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  mainWindow.on('close', (event) => {
+    const audienceOutputOn = Boolean(ndiTimer) || BrowserWindow.getAllWindows().some((window) => window !== mainWindow && !window.isDestroyed());
+    if (quitting || !audienceOutputOn) return;
+    event.preventDefault();
+    if (closePromptOpen) return;
+    closePromptOpen = true;
+    dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      title: APP_TITLE,
+      message: 'Close ChurchFlow while the audience screen is on?',
+      detail: 'The audience display and any NDI output will stop.',
+      buttons: ['Keep ChurchFlow open', 'Close ChurchFlow'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true
+    }).then(({ response }) => {
+      closePromptOpen = false;
+      if (response === 1) app.quit();
+    });
+  });
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
@@ -2744,6 +2823,7 @@ app.whenReady().then(() => {
     callback(trustedAppWindow && (cameraOnly || microphoneOnly));
   });
   if (!hasSingleInstanceLock) return;
+  setApplicationMenu();
   createWindow();
   if (mainWindow) mainWindow.webContents.once('did-finish-load', () => {
     resumeCloudRemoteHost().catch((error) => console.warn('Could not resume cloud controller host:', error.message));
@@ -2757,6 +2837,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  quitting = true;
   obsClient?.disconnect();
   obsClient = null;
   if (rtmpStudioProcess) { try { rtmpStudioProcess.kill(); } catch { /* exiting */ } rtmpStudioProcess = null; }
