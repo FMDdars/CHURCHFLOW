@@ -118,6 +118,7 @@
           video.src = data.url;
           video.dataset.sourceUrl = data.url;
           video.load();
+          if (data.startAt) video.currentTime = data.startAt;
         }
         video.play().catch(() => {});
         return;

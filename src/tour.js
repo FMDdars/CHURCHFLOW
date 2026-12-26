@@ -60,8 +60,8 @@
       text: 'Click another item in the service, then press **Go live**. Until you do, the last item stays on screen.',
       prepare() { goOnAir(); if (data.service.length < 2) { putSongInService('tour-song-1'); putSongInService('tour-song-2'); } this.from = liveItem.id; },
       done() { return Boolean(liveItem) && liveItem.id !== this.from; } },
-    { title: 'Hide the screen', targets: ['#blackout', '#songSlideStrip'], interactive: true,
-      text: () => `Need a pause? Press **Black screen**${keyName('blackout') ? `, or **${keyName('blackout')}** on your keyboard` : ''}. To come back, click the slide you want. Try both.`,
+    { title: 'Hide the screen', targets: ['#blackout'], interactive: true,
+      text: () => `Need a pause? Press **Black screen**${keyName('blackout') ? `, or **${keyName('blackout')}** on your keyboard` : ''}. Press it again to bring back the same slide. Try both.`,
       prepare() { goOnAir(); this.hidden = false; },
       done() { if (liveBlank) this.hidden = true; return this.hidden && !liveBlank; } },
     { title: 'For the real service', targets: ['#openDisplay'],
@@ -375,7 +375,7 @@
       ['The wrong slide is showing', 'Click the correct slide. It replaces the wrong one straight away.'],
       ["The next song won't appear", 'Click it in the service order, then press **Go live**.'],
       ['The arrow keys move the old song', 'The old song is still live. Click the new one, then press **Go live**.'],
-      ['The slides have disappeared from the middle', '**Clear interface** was pressed. Press **Go live** to bring them back, then click the slide you want.'],
+      ['The audience screen is black or empty', 'Look at **Live control**. If it says **BLACK**, press **Turn off black screen**. If it says **CLEARED** or **NOTHING LIVE**, click the slide you want.'],
       ['The audience display opened on your own screen', 'Windows found only one screen. Check the cable and set Windows to **Extend**. Click that display and press **Alt + F4** to close it, then press **Open display** again.']
     ]],
     ['Setting up', [

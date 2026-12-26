@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, screen, safeStorage, session, net } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell, dialog, screen, safeStorage, session, net } = require('electron');
 const { autoUpdater, CancellationToken } = require('electron-updater');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -48,6 +48,8 @@ const APP_TITLE = 'ChurchFlow';
 const NDI_RUNTIME_DOWNLOAD_URL = 'https://github.com/FMDdars/CHURCHFLOW/releases/latest/download/NDI%206%20Runtime.exe';
 const GOSPEL_HYMNS_API = 'https://gospel-hymns.onrender.com/api/v1';
 let mainWindow = null;
+let quitting = false;
+let closePromptOpen = false;
 let ndiNative = null;
 let ndiTimer = null;
 let ndiHasFrame = false;
@@ -131,6 +133,16 @@ async function checkForUpdatesWithRetry() {
   }
 }
 
+// Electron's default menu adds Reload (Ctrl+R) and Close (Ctrl+W). Reloading during a service leaves
+// the audience display stuck on its last slide, so ChurchFlow keeps only the safe commands.
+function setApplicationMenu() {
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
+    { role: 'editMenu' },
+    { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'toggleDevTools' }] }
+  ]));
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1480,
@@ -206,6 +218,26 @@ function createWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  mainWindow.on('close', (event) => {
+    const audienceOutputOn = Boolean(ndiTimer) || BrowserWindow.getAllWindows().some((window) => window !== mainWindow && !window.isDestroyed());
+    if (quitting || !audienceOutputOn) return;
+    event.preventDefault();
+    if (closePromptOpen) return;
+    closePromptOpen = true;
+    dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      title: APP_TITLE,
+      message: 'Close ChurchFlow while the audience screen is on?',
+      detail: 'The audience display and any NDI output will stop.',
+      buttons: ['Keep ChurchFlow open', 'Close ChurchFlow'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true
+    }).then(({ response }) => {
+      closePromptOpen = false;
+      if (response === 1) app.quit();
+    });
+  });
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
@@ -2744,6 +2776,7 @@ app.whenReady().then(() => {
     callback(trustedAppWindow && (cameraOnly || microphoneOnly));
   });
   if (!hasSingleInstanceLock) return;
+  setApplicationMenu();
   createWindow();
   if (mainWindow) mainWindow.webContents.once('did-finish-load', () => {
     resumeCloudRemoteHost().catch((error) => console.warn('Could not resume cloud controller host:', error.message));
@@ -2757,6 +2790,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  quitting = true;
   obsClient?.disconnect();
   obsClient = null;
   if (rtmpStudioProcess) { try { rtmpStudioProcess.kill(); } catch { /* exiting */ } rtmpStudioProcess = null; }
