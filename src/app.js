@@ -16,6 +16,7 @@ let liveIndex = 0;
 let liveBlank = false;
 let liveCleared = false;
 let beforeBlack = null;
+let restoringLiveSession = false;
 let liveItem = null;
 let displayWindows = [];
 let nextDisplayNumber = 1;
@@ -611,7 +612,7 @@ function paint(element, item, index, blank = false) {
 function drawSongThumbnail(canvas,item,content){
  const context=canvas.getContext('2d',{alpha:true});if(!context)return;
  const width=canvas.width,height=canvas.height,lowerThird=data.outputMode==='lower-third';context.clearRect(0,0,width,height);
- if(!lowerThird){const gradient=context.createRadialGradient(width*.68,height*.22,4,width*.52,height*.5,width);gradient.addColorStop(0,'#263a65');gradient.addColorStop(1,'#050914');context.fillStyle=gradient;context.fillRect(0,0,width,height);}
+ if(!lowerThird){context.fillStyle='#000';context.fillRect(0,0,width,height);}
  const lines=String(content||'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);if(!lines.length)return;
  const style=getLyricsStyle(item),fontSize=Math.max(8,Math.min(18,Math.round(style.fontSize*width/1920))),lineHeight=fontSize*1.28;
  context.textAlign=style.textAlign;context.textBaseline='middle';context.fillStyle=style.fontColor;context.font=`${style.italic?'italic ':''}${style.bold?'700':'400'} ${fontSize}px "${style.fontFamily}"`;
@@ -894,6 +895,7 @@ function render() {
   renderSongSlideStrip(item);
   $('#workspaceEmptyState').hidden = Boolean(item);
   renderLiveStatus();
+  rememberLiveSession();
   startBackgroundRefreshLoop();
   renderCommandCentre();
   if ($('#presenterDialog').open) updatePresenterView().catch(console.error);
@@ -1169,9 +1171,9 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
       }
     } catch (error) { console.warn('Custom background could not be rendered:', error); }
   }
-  // Audience windows are transparent. Anything shown full-screen needs a background of its own,
-  // or the Windows desktop shows behind the words. Lower-third lyrics stay transparent for overlays.
-  if (!backgroundDrawn && !(isSong && outputMode === 'lower-third')) {
+  // Lyrics never get a background of their own, so NDI receivers can lay them over video.
+  // Audience windows put plain black behind full-screen lyrics instead (see displayBackdrop).
+  if (!isSong && !backgroundDrawn) {
     const gradient = ctx.createRadialGradient(1320, 250, 30, 1000, 540, 1250);
     gradient.addColorStop(0, '#263a65'); gradient.addColorStop(1, '#050914');
     ctx.fillStyle = gradient; ctx.fillRect(0, 0, 1920, 1080);
@@ -1331,7 +1333,7 @@ function startBackgroundRefreshLoop(){
   try{
    const frame=await createOutputCanvas(liveItem,liveIndex,false,data.outputMode,backgroundOutputCanvas);
    const preview=$('#livePreview');
-   if(preview){let previewCanvas=preview.querySelector('canvas');if(!previewCanvas){preview.replaceChildren();previewCanvas=document.createElement('canvas');previewCanvas.className='preview-output-canvas';preview.append(previewCanvas);}if(previewCanvas.width!==frame.width||previewCanvas.height!==frame.height){previewCanvas.width=frame.width;previewCanvas.height=frame.height;}previewCanvas.getContext('2d',{alpha:true}).drawImage(frame,0,0);}
+   if(preview){let previewCanvas=preview.querySelector('canvas');if(!previewCanvas){preview.replaceChildren();previewCanvas=document.createElement('canvas');previewCanvas.className='preview-output-canvas';preview.append(previewCanvas);}if(previewCanvas.width!==frame.width||previewCanvas.height!==frame.height){previewCanvas.width=frame.width;previewCanvas.height=frame.height;}const previewContext=previewCanvas.getContext('2d',{alpha:true});previewContext.clearRect(0,0,previewCanvas.width,previewCanvas.height);previewContext.drawImage(frame,0,0);}
    // Video sources decode in each audience window. When a camera overlay is
    // active, transfer only the transparent slide/camera layer so the camera
    // remains live without re-encoding or replacing the audience video element.
@@ -1350,7 +1352,7 @@ function startBackgroundRefreshLoop(){
     try{
      const bitmap=await createImageBitmap(frame);
      for(const display of targets){
-      try{display.postMessage({type:'renderVideoFrame',bitmap},'*');}
+      try{display.postMessage({type:'renderVideoFrame',bitmap,backdrop:displayBackdrop(display.__churchflowOutputMode||data.outputMode)},'*');}
       catch(error){console.warn('Audience video frame transfer failed:',error);}
      }
      bitmap.close?.();
@@ -1470,6 +1472,7 @@ function renderDisplayRoutingControls() {
   if (!panel || !list) return;
   displayWindows = displayWindows.filter((display) => !display.closed);
   syncDisplayOpenLabels();
+  rememberLiveSession();
   const routable = displayWindows.filter((display) => display.__churchflowOutputRole !== 'confidence');
   panel.hidden = !displayRoutingAllowed || !routable.length;
   list.replaceChildren();
@@ -1524,13 +1527,17 @@ function getOutputVideoSource(item) {
   return null;
 }
 
-// Display windows are transparent, so a hidden full-screen slide needs a black backdrop
+// Display windows are transparent, so full-screen lyrics and hidden slides need a black backdrop
 // or the Windows desktop shows through. Lower thirds stay transparent for overlays.
+function displayBackdrop(mode) {
+  return mode === 'lower-third' ? 'transparent' : 'black';
+}
 function blankDisplayPayload(mode) {
-  return { type: 'renderImage', blank: true, backdrop: mode === 'lower-third' ? 'transparent' : 'black' };
+  return { type: 'renderImage', blank: true, backdrop: displayBackdrop(mode) };
 }
 async function syncDisplayWindow(display) {
   if (!display || display.closed) return;
+  rememberLiveSession();
   if (display.__churchflowOutputRole === 'confidence') {
     try {
       const payload = await confidenceDisplayPayload();
@@ -1554,7 +1561,7 @@ async function syncDisplayWindow(display) {
   const canvas = await createOutputCanvas(route.item, route.index, route.blank, route.mode);
   const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
   const transition = route.blank ? null : getDisplayTransition(display, routeKey);
-  const payload = route.blank ? blankDisplayPayload(route.mode) : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, ...(transition || {}) };
+  const payload = route.blank ? blankDisplayPayload(route.mode) : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, backdrop: displayBackdrop(route.mode), ...(transition || {}) };
   try { display.postMessage(payload, '*'); } catch (error) { console.warn('Display update failed:', error); }
 }
 
@@ -1564,6 +1571,50 @@ function syncDisplayOpenLabels() {
   const settingsButton = $('#openAnother');
   if (primaryButton) { primaryButton.textContent = label; primaryButton.disabled = displayOpenPending; }
   if (settingsButton) { settingsButton.textContent = label; settingsButton.disabled = displayOpenPending; }
+}
+
+function trackDisplay(display) {
+  displayWindows.push(display);
+  display.addEventListener('pagehide', () => {
+    window.setTimeout(() => {
+      displayWindows = displayWindows.filter((entry) => !entry.closed);
+      renderDisplayRoutingControls();
+      syncDisplayOpenLabels();
+    }, 0);
+  });
+}
+
+// Reloading (Ctrl+R) must not interrupt a service. What is live is kept for this window only, and is
+// forgotten when ChurchFlow closes.
+const displaySettings = ['DisplayNumber', 'OutputRole', 'DisplayId', 'RoutedItemId', 'RoutedIndex', 'OutputMode', 'Transition'].map((name) => '__churchflow' + name);
+function rememberLiveSession() {
+  if (practiceMode || restoringLiveSession) return;
+  const displays = displayWindows.filter((display) => !display.closed).map((display) => Object.fromEntries(displaySettings.map((name) => [name, display[name]])));
+  try {
+    sessionStorage.setItem('churchflow-live-session', JSON.stringify({ selected, slideIndex, liveItem, liveIndex, liveBlank, liveCleared, beforeBlack, nextDisplayNumber, ndiActive, displays }));
+  } catch (error) { console.warn('The live session could not be kept for a reload:', error); }
+}
+async function restoreLiveSession(session) {
+  try {
+    for (const settings of session.displays) {
+      const name = 'churchflow-display-' + settings.__churchflowDisplayNumber;
+      // After an ordinary reload the audience window is still open with its slide showing, and this finds it again.
+      const stillOpen = window.open('', name);
+      const display = stillOpen || window.open('display.html', name, 'popup,width=1280,height=720');
+      if (!display) continue;
+      trackDisplay(display);
+      // A window that had to be reopened asks for its slide as soon as it has loaded.
+      if (!stillOpen) { Object.assign(display, settings); continue; }
+      const playing = display.document.querySelector('video.churchflow-live-video');
+      if (playing && programMediaVideo && liveItem?.type === 'media') programMediaVideo.currentTime = playing.currentTime;
+      await syncDisplayWindow(display);
+    }
+  } catch (error) { console.warn('An audience display could not be restored:', error); }
+  restoringLiveSession = false;
+  render();
+  refreshDisplayRoutingControls().catch((error) => console.warn('Display routing controls unavailable:', error));
+  if (session.ndiActive) { await stopNdi(); await startNdi(); }
+  publishWebControllerState();
 }
 
 async function openDisplay() {
@@ -1596,14 +1647,7 @@ async function openDisplay() {
     display.__churchflowRoutedItemId = null;
     display.__churchflowRoutedIndex = 0;
     display.__churchflowOutputMode = requestedMode === 'inherit' || confidence ? null : requestedMode;
-    displayWindows.push(display);
-    display.addEventListener('pagehide', () => {
-      window.setTimeout(() => {
-        displayWindows = displayWindows.filter((entry) => !entry.closed);
-        renderDisplayRoutingControls();
-        syncDisplayOpenLabels();
-      }, 0);
-    });
+    trackDisplay(display);
     refreshDisplayRoutingControls().catch((error) => console.warn('Display routing controls unavailable:', error));
     $('#displayLayoutStatus').textContent = confidence
       ? 'Pro confidence monitor active: current slide, next slide, service position and notes.'
@@ -1643,7 +1687,7 @@ async function sendDisplays() {
     const canvas = route.mode === data.outputMode && !route.independent ? mainCanvas : await createOutputCanvas(route.item, route.index, route.blank, route.mode);
     const routeKey = [route.item?.id || '', route.index, route.blank ? 'blank' : 'visible', route.mode].join(':');
     const transition = route.blank ? null : getDisplayTransition(display, routeKey);
-    const payload = route.blank ? blankDisplayPayload(route.mode) : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, ...(transition || {}) };
+    const payload = route.blank ? blankDisplayPayload(route.mode) : { type: 'renderImage', dataUrl: canvas.toDataURL('image/png'), blank: false, backdrop: displayBackdrop(route.mode), ...(transition || {}) };
     try { display.postMessage(payload, '*'); } catch (error) { /* display may be closing */ }
   }));
   if (ndiActive) await publishNdiFrame(mainCanvas);
@@ -1943,6 +1987,7 @@ async function startNdi() {
     $('#startNdi').disabled = true; $('#stopNdi').disabled = false;
     // Publish an initial slate immediately so NDI receivers can discover the source.
     await sendDisplays();
+    rememberLiveSession();
     if (ndiReceiverMonitorTimer) clearInterval(ndiReceiverMonitorTimer);
     await updateNdiReceiverStatus();
     ndiReceiverMonitorTimer = setInterval(updateNdiReceiverStatus, 2000);
@@ -1962,6 +2007,7 @@ async function stopNdi() {
   ndiActive = false; $('#startNdi').disabled = false; $('#stopNdi').disabled = true;
   $('#ndiState').textContent = 'Stopped'; $('#ndiState').className = 'state-pill pending';
   $('#ndiStatus').textContent = 'NDI output stopped. Clean capture window remains available.';
+  rememberLiveSession();
 }
 
 $('#search').addEventListener('focus', () => {
@@ -2722,6 +2768,10 @@ $('#importOnlineHymn').onclick = () => saveOnlineSong(false);
 $('#addOnlineHymnToService').onclick = () => saveOnlineSong(true);
 
 window.addEventListener('storage', (event) => { if (event.key === 'churchflow-data' && !practiceMode) { data = load(); render(); } });
+window.addEventListener('beforeunload', () => {
+  if (programMediaVideo && liveItem?.type === 'media') liveItem.startAt = programMediaVideo.currentTime;
+  rememberLiveSession();
+});
 window.addEventListener('beforeunload', () => { if (ndiActive) window.churchflowDesktop?.ndiStop(); });
 
 // Presentation shortcuts are configurable and never hijack normal text entry.
@@ -2858,6 +2908,16 @@ window.addEventListener('keydown', async (event) => {
   }
 });
 
+// Only a reload leaves a live session behind. It goes back before anything is drawn.
+let liveSession = null;
+try { liveSession = JSON.parse(sessionStorage.getItem('churchflow-live-session')); } catch { /* start fresh */ }
+// If putting it back is what freezes the page, the next reload starts clean.
+sessionStorage.removeItem('churchflow-live-session');
+if (liveSession) {
+  ({ selected, slideIndex, liveItem, liveIndex, liveBlank, liveCleared, beforeBlack, nextDisplayNumber } = liveSession);
+  restoringLiveSession = true;
+  window.addEventListener('DOMContentLoaded', () => restoreLiveSession(liveSession), { once: true });
+}
 render();
 
 // Keep the branded splash visible for the complete motion-logo video.
@@ -2874,6 +2934,8 @@ window.addEventListener('load', () => {
       window.setTimeout(() => splash.remove(), 500);
     }
   };
+  // After a reload the operator needs the controls back at once.
+  if (liveSession) { dismissSplash(); return; }
   if (!splashMotion || !splashMotion.querySelector('source')) {
     window.setTimeout(dismissSplash, 2500);
     return;

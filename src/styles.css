@@ -187,7 +187,7 @@ body{margin:0;min-width:900px}.topbar{height:72px;border-bottom:1px solid var(--
 /* Song thumbnails use the exact program-output renderer */
 .song-slide-card{align-items:stretch}
 .song-slide-thumbnail{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#050914;border-radius:5px}
-.preview-output-canvas{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
+.preview-output-canvas{display:block;background:#000;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
 
 
 /* Unified song slide preview: selected slide, all thumbnails, and live marker. */
@@ -222,6 +222,7 @@ body{margin:0;min-width:900px}.topbar{height:72px;border-bottom:1px solid var(--
 .live{justify-content:flex-start;gap:0}
 .live>.panel-heading,.live>.live-buttons{flex:0 0 auto}
 .live>#livePreview{flex:0 0 auto;width:calc(100% - 28px);height:auto;min-height:0;max-height:min(28vh,230px);aspect-ratio:16/9;margin:8px 14px 10px;padding:10px}
+.live>#livePreview:has(.preview-output-canvas){padding:0;overflow:hidden;background:#000}
 .live>.offline-note{margin-top:auto}
 
 .service-item[draggable="true"]{cursor:grab}.service-item.dragging{opacity:.45;cursor:grabbing}.service-item.drag-over{border-color:var(--accent);background:var(--selected)}.service-item .drag{cursor:grab;user-select:none}
