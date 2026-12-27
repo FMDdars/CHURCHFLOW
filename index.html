@@ -234,12 +234,12 @@
     <details class="settings-section" id="broadcastSettingsSection">
       <summary><h3>Broadcast output</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
       <div class="settings-section-content"><div class="output-card" id="ndiCard">
-        <div class="output-title"><strong>NDI sender</strong><span id="ndiState" class="state-pill pending">SDK required</span></div>
+        <div class="output-title"><strong>NDI sender · Standard</strong><span id="ndiState" class="state-pill pending">SDK required</span></div>
         <label class="compact-label">Source name<input id="ndiName" type="text" value="ChurchFlow - Main Output"></label>
         <label class="compact-label">Output profile<select id="ndiProfile"><option>1080p · 30 fps</option><option>1080p · 60 fps</option><option>720p · 30 fps</option><option>720p · 60 fps</option></select></label>
         <button id="saveNdi" class="btn btn-subtle full">Save output settings</button>
         <p class="muted">Use the Start NDI and Stop NDI controls beside display management in the main interface.</p>
-        <p id="ndiStatus" class="muted">Native NDI requires the official SDK and a locally built ChurchFlow NDI module. Clean capture remains available.</p>
+        <p id="ndiStatus" class="muted">NDI output is available to Standard and Pro users. It requires the official NDI Runtime and a locally built ChurchFlow NDI module. Clean capture remains available.</p>
         <p id="ndiReceiverStatus" class="muted" role="status" aria-live="polite">Receiver connections have not been checked yet.</p>
         <p class="muted">The connection count confirms an NDI receiver has connected to the source; verify actual video decoding and synchronization on each receiving device.</p>
         <p class="muted"><a href="https://ndi.video/" target="_blank" rel="noreferrer">About NDI and SDK licensing</a></p>
