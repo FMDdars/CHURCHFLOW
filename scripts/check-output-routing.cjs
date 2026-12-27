@@ -23,3 +23,10 @@ console.log('Independent display routing checks passed.');
 
 // Slide navigation and black-screen behaviour share this output path.
 require('./check-live-navigation.cjs');
+
+assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8'), /id="displayCount"/);
+assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8'), /id="addDisplay"/);
+assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8'), /id="closeDisplay"/);
+assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'app.js'), 'utf8'), /function closeDisplay\(\)/);
+assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'app.js'), 'utf8'), /count \+ \(count === 1 \? ' display open' : ' displays open'\)/);
+console.log('Main-interface display management controls are present.');
