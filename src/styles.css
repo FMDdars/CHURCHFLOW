@@ -1393,3 +1393,19 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .pro-live-captions #captionStatus[data-state="error"]{border-color:var(--danger-border);background:var(--danger);color:var(--danger-text)}
 .pro-live-captions #captionLatest{min-height:64px;max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 .pro-live-captions #captionClear{justify-self:start}
+
+
+/* Main-interface audience display and NDI controls */
+.output-management-controls,.ndi-main-controls{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.output-management-controls .btn,.ndi-main-controls .btn{white-space:nowrap;min-height:36px;padding:8px 10px}
+.display-count{display:inline-flex;align-items:center;justify-content:center;min-width:86px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text-secondary);font-size:11px;font-weight:700;white-space:nowrap}
+.add-display-button{width:36px;min-width:36px;padding:6px!important;font-size:19px!important;font-weight:700}
+.add-display-button[hidden]{display:none!important}
+.ndi-main-controls{padding-left:7px;border-left:1px solid var(--line)}
+@media(max-width:1350px){
+  .topbar{padding:0 14px}
+  .top-actions{gap:7px}
+  .top-actions>.status{display:none}
+  .output-management-controls,.ndi-main-controls{gap:4px}
+  .output-management-controls .btn,.ndi-main-controls .btn{padding:7px 8px;font-size:11px}
+}

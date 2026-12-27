@@ -11,16 +11,19 @@ const main = read('main.js');
 const standard = read('website/index.html');
 const pro = read('website/pro.html');
 
-// Display launch buttons must announce the next sequential window number.
+// Display management keeps a single Open button, a Close button, a live count and a plus button.
+assert.match(app, /function syncDisplayOpenLabels\(\)/);
+assert.match(app, /function closeDisplay\(\)/);
+assert.match(app, /count \+ \(count === 1 \? ' display open' : ' displays open'\)/);
+assert.match(html, /id="displayCount"/);
+assert.match(html, /id="closeDisplay"/);
+assert.match(html, /id="addDisplay"/);
 assert.match(app, /let nextDisplayNumber = 1/);
-assert.match(app, /const label = nextDisplayNumber === 1 \? 'Open display' : 'Open display ' \+ nextDisplayNumber/);
 assert.match(app, /const displayNumber = nextDisplayNumber/);
 assert.match(app, /nextDisplayNumber = displayNumber \+ 1/);
 assert.match(app, /display\.__churchflowDisplayNumber = displayNumber/);
 assert.match(app, /display\.addEventListener\('pagehide'/);
 assert.match(app, /display\.__churchflowDisplayNumber \|\| index \+ 1/);
-assert.match(app, /primaryButton\.textContent = label/);
-assert.match(app, /settingsButton\.textContent = label/);
 
 // Global lyric styling lives in Settings > Lyrics display, never in Edit Selected Song.
 const editor = html.match(/<section id="inlineSongEditor"[\s\S]*?<\/section>/)?.[0] || '';
