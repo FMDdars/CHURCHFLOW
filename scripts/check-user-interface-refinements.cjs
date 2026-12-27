@@ -53,7 +53,7 @@ assert.match(app, /lyricsStyle: \{ fontFamily: 'Arial', fontSize: 62/);
 assert.match(app, /stored\.items\.find\(\(item\) => item\?\.type === 'song' && item\.lyricsStyle/);
 assert.match(app, /outlineColor:[^,]+,outlineWidth:/);
 assert.match(app, /strokeText\(line/);
-assert.match(app, /function getLyricsStyle\(\)/\s*\{\s*const style=data\.lyricsStyle/);
+assert.match(app, /function getLyricsStyle\(\)\s*\{\s*const style=data\.lyricsStyle/);
 assert.doesNotMatch(app, /function getLyricsStyle\(item\)/);
 assert.match(app, /getLyricsStyle\(item\)/, 'All song rendering must use the single shared lyrics style.');
 assert.match(app, /function applyLyricsDisplayStyleSettings\(persist\)/);
