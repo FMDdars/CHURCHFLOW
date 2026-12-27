@@ -1566,11 +1566,35 @@ async function syncDisplayWindow(display) {
 }
 
 function syncDisplayOpenLabels() {
-  const label = nextDisplayNumber === 1 ? 'Open display' : 'Open display ' + nextDisplayNumber;
+  displayWindows = displayWindows.filter((display) => !display.closed);
+  const count = displayWindows.length;
   const primaryButton = $('#openDisplay');
-  const settingsButton = $('#openAnother');
-  if (primaryButton) { primaryButton.textContent = label; primaryButton.disabled = displayOpenPending; }
-  if (settingsButton) { settingsButton.textContent = label; settingsButton.disabled = displayOpenPending; }
+  const closeButton = $('#closeDisplay');
+  const addButton = $('#addDisplay');
+  const countLabel = $('#displayCount');
+  if (primaryButton) { primaryButton.textContent = 'Open display'; primaryButton.disabled = displayOpenPending; }
+  if (closeButton) closeButton.disabled = displayOpenPending || count === 0;
+  if (addButton) { addButton.disabled = displayOpenPending; addButton.hidden = count === 0; }
+  if (countLabel) countLabel.textContent = count + (count === 1 ? ' display open' : ' displays open');
+}
+
+function closeDisplay() {
+  if (practiceMode || displayOpenPending) return;
+  displayWindows = displayWindows.filter((display) => !display.closed);
+  const display = displayWindows[displayWindows.length - 1];
+  if (!display) { syncDisplayOpenLabels(); return; }
+  try {
+    display.close();
+  } catch (error) {
+    console.warn('Could not close the audience display:', error);
+    $('#displayLayoutStatus').textContent = 'ChurchFlow could not close that display. Close its window directly and try again.';
+  }
+  window.setTimeout(() => {
+    displayWindows = displayWindows.filter((entry) => !entry.closed);
+    renderDisplayRoutingControls();
+    syncDisplayOpenLabels();
+    rememberLiveSession();
+  }, 0);
 }
 
 function trackDisplay(display) {
@@ -2257,6 +2281,8 @@ $('#mediaMute')?.addEventListener('change', () => { if (programMediaVideo) progr
 $('#mediaVolume')?.addEventListener('input', () => { const volume = Math.max(0, Math.min(1, Number($('#mediaVolume').value))); if (programMediaVideo) programMediaVideo.volume = volume; if (liveItem) liveItem.volume = volume; });
 $('#mediaLoop')?.addEventListener('change', () => { if (programMediaVideo) programMediaVideo.loop = $('#mediaLoop').checked; if (liveItem) liveItem.loop = $('#mediaLoop').checked; });
 $('#openDisplay').onclick = openDisplay;
+$('#addDisplay')?.addEventListener('click', openDisplay);
+$('#closeDisplay')?.addEventListener('click', closeDisplay);
 const settingsDialog = $('#settingsDialog');
 const settingsButton = $('#settingsButton');
 const closeSettingsButton = $('#closeSettings');
@@ -2293,7 +2319,6 @@ settingsDialog?.addEventListener('cancel', (event) => {
   event.preventDefault();
   closeSettingsDialog();
 });
-$('#openAnother').onclick = openDisplay;
 $('#openCapture').onclick = openDisplay;
 syncDisplayOpenLabels();
 
