@@ -1200,12 +1200,12 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
    lines.forEach(line=>{if(ctx.lineWidth>0)ctx.strokeText(line,x,y);ctx.fillText(line,x,y);y+=lineHeight;});drawCaptionOverlay(ctx);drawLowerThirdOverlay(ctx);return canvas;
   }
 
-  const style=isSong?getLyricsStyle(item):{fontFamily:'Arial',fontSize:62,fontColor:'#ffffff',textAlign:'center',verticalPosition:50,horizontalPosition:50,bold:false,italic:false};
+  const style=isSong?getLyricsStyle(item):{fontFamily:'Arial',fontSize:62,fontColor:'#ffffff',outlineColor:'#000000',outlineWidth:0,textAlign:'center',verticalPosition:50,horizontalPosition:50,bold:false,italic:false};
   ctx.textAlign=style.textAlign;ctx.textBaseline='middle';ctx.fillStyle=style.fontColor;ctx.font=lyricsFont(style);
   const lines=isSong?(songLayout.pages[index]||[]):wrapCanvasText(ctx,body,1560).filter(line=>line.trim()).slice(0,item?.type==='scripture'?8:(Number(data.lyricsLinesPerSlide)||2));
   if(item?.type==='scripture'){style.fontSize=48;ctx.font='400 48px Arial';}
   const lineHeight=Math.min(style.fontSize*1.28,760/Math.max(1,lines.length));let y=1080*style.verticalPosition/100-(lines.length*lineHeight)/2+lineHeight/2;const x=1920*style.horizontalPosition/100;
-  lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});
+  lines.forEach(line=>{if(ctx.lineWidth>0)ctx.strokeText(line,x,y);ctx.fillText(line,x,y);y+=lineHeight;});
   await drawChurchBranding(ctx, item);
   drawCaptionOverlay(ctx);
   drawLowerThirdOverlay(ctx);
@@ -2385,6 +2385,7 @@ function applyLyricsDisplayStyleSettings(persist) {
   data.lyricsStyle = readLyricsDisplayStyleSettings();
   const style = getLyricsStyle();
   $('#lyricsFontSizeValue').textContent = style.fontSize + ' px';
+  $('#lyricsOutlineWidthValue').textContent = style.outlineWidth + ' px';
   $('#lyricsVerticalValue').textContent = style.verticalPosition + '%';
   $('#lyricsHorizontalValue').textContent = style.horizontalPosition + '%';
   render();
