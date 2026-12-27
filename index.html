@@ -38,7 +38,7 @@
       <div class="center-bottom">
         <div class="slides-toolbar">
           <div class="slides-toolbar-title"><h3>Slides</h3><span id="slideCounter" class="muted">Slide 1 of 1</span><span id="previewItemTitle" class="preview-item-title" hidden></span></div>
-          <div class="preview-nav"><button id="presenterViewButton" class="btn btn-subtle" hidden>Presenter view</button><button id="prevSlide" class="icon-btn" aria-label="Previous live slide" title="Previous live slide">←</button><button id="nextSlide" class="icon-btn" aria-label="Next live slide" title="Next live slide">→</button></div>
+          <div class="preview-toolbar-actions"><div class="slide-zoom-controls" role="group" aria-label="Slide thumbnail size"><span>Slide size</span><button id="slideZoomOut" class="icon-btn" type="button" aria-label="Show more slides per row" title="Show more slides per row">−</button><output id="slideZoomValue" aria-live="polite">190 px</output><button id="slideZoomIn" class="icon-btn" type="button" aria-label="Make slide thumbnails larger" title="Make slide thumbnails larger">＋</button></div><div class="preview-nav"><button id="presenterViewButton" class="btn btn-subtle" hidden>Presenter view</button><button id="prevSlide" class="icon-btn" aria-label="Previous live slide" title="Previous live slide">←</button><button id="nextSlide" class="icon-btn" aria-label="Next live slide" title="Next live slide">→</button></div></div>
         </div>
         <div id="songSlideStrip" class="song-slide-strip" aria-label="Live slide status and slide thumbnails" hidden></div>
         <div id="workspaceEmptyState" class="workspace-empty-state" aria-label="ChurchFlow workspace" hidden><img src="assets/churchflow.png" alt="" class="workspace-empty-logo"><div class="workspace-empty-wordmark">ChurchFlow</div></div>
@@ -413,7 +413,7 @@
         <div class="lyrics-style-editor" aria-label="Global lyrics typography and position">
           <label>Font<select id="lyricsFontFamily"><option>Arial</option><option>Inter</option><option>Georgia</option><option>Verdana</option><option>Tahoma</option><option>Trebuchet MS</option></select></label>
           <label>Size <output id="lyricsFontSizeValue">62 px</output><input id="lyricsFontSize" type="range" min="28" max="100" value="62"></label>
-          <label>Colour<input id="lyricsFontColor" type="color" value="#ffffff"></label>
+          <label>Fill colour<input id="lyricsFontColor" type="color" value="#ffffff"></label><label>Outline colour<input id="lyricsOutlineColor" type="color" value="#000000"></label><label>Outline width <output id="lyricsOutlineWidthValue">0 px</output><input id="lyricsOutlineWidth" type="range" min="0" max="8" step="0.5" value="0"></label>
           <label>Alignment<select id="lyricsTextAlign"><option value="left">Left</option><option value="center" selected>Centre</option><option value="right">Right</option></select></label>
           <label>Vertical position <output id="lyricsVerticalValue">50%</output><input id="lyricsVerticalPosition" type="range" min="10" max="90" value="50"></label>
           <label>Horizontal position <output id="lyricsHorizontalValue">50%</output><input id="lyricsHorizontalPosition" type="range" min="10" max="90" value="50"></label>
@@ -502,7 +502,7 @@
       <button class="pro-hub-card" data-pro-target="#displayProControls" type="button"><span class="pro-hub-icon">▣</span><strong>Multi-screen outputs</strong><span>Independent audience, stage and confidence layouts.</span><em>Manage displays →</em></button>
     </div></section>
     <section class="pro-hub-group"><div class="pro-hub-group-heading"><h3>Media &amp; broadcast</h3><p class="muted">Connect your church production setup</p></div><div class="pro-hub-grid">
-      <button class="pro-hub-card" data-pro-target="#ndiCard" type="button"><span class="pro-hub-icon">◌</span><strong>NDI output</strong><span>Configure network video output and check receiver status.</span><em>Configure NDI →</em></button>
+      
       <button class="pro-hub-card" data-pro-target="#obsControlPanel" type="button"><span class="pro-hub-icon">▤</span><strong>OBS &amp; RTMP</strong><span>Connect OBS or configure the standalone streaming studio.</span><em>Open broadcast tools →</em></button>
       <button class="pro-hub-card" data-pro-target="#rtmpStudioPanel" type="button"><span class="pro-hub-icon">▣</span><strong>Standalone RTMP Studio</strong><span>Configure the independent FFmpeg streaming workflow.</span><em>Open RTMP Studio →</em></button>
       <button class="pro-hub-card" data-pro-target="#cameraInputSection" type="button"><span class="pro-hub-icon">▣</span><strong>Camera production</strong><span>Add a camera source and configure the program overlay.</span><em>Configure camera →</em></button>
