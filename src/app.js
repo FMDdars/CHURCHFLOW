@@ -63,7 +63,7 @@ let motionBackgroundAllowed = false;
 let practiceMode = false;
 
 function defaultData() {
-  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 2, lyricsStyle: { fontFamily: 'Arial', fontSize: 62, fontColor: '#ffffff', textAlign: 'center', verticalPosition: 50, horizontalPosition: 50, bold: false, italic: false }, transition: 'fade', transitionDuration: 320, background: null, backgroundSchedule: [], lowerThird: { enabled: false, title: '', subtitle: '', accentColor: '#d6b36a' }, branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', blackout: 'b', clear: 'Escape', save: 'Ctrl+S', search: 'Ctrl+F', goLive: 'F5', focus: 'F6', first: 'Home', last: 'End' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
+  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 2, lyricsStyle: { fontFamily: 'Arial', fontSize: 62, fontColor: '#ffffff', outlineColor: '#000000', outlineWidth: 0, textAlign: 'center', verticalPosition: 50, horizontalPosition: 50, bold: false, italic: false }, transition: 'fade', transitionDuration: 320, background: null, backgroundSchedule: [], lowerThird: { enabled: false, title: '', subtitle: '', accentColor: '#d6b36a' }, branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', blackout: 'b', clear: 'Escape', save: 'Ctrl+S', search: 'Ctrl+F', goLive: 'F5', focus: 'F6', first: 'Home', last: 'End' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
 }
 
 function load() {
@@ -1195,7 +1195,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   drawCameraOverlay(ctx);
   if(outputMode==='lower-third'&&item?.type==='song'){
    const style=getLyricsStyle(item),lines=songLayout.pages[index]||[],lineHeight=style.fontSize*1.28;
-   ctx.textAlign=style.textAlign;ctx.textBaseline='middle';ctx.fillStyle=style.fontColor;ctx.font=lyricsFont(style);ctx.lineJoin='round';ctx.lineWidth=style.outlineWidth;ctx.strokeStyle=style.outlineColor;
+   ctx.textAlign=style.textAlign;ctx.textBaseline='middle';ctx.fillStyle=style.fontColor;ctx.font=lyricsFont(style);ctx.lineJoin='round';ctx.lineWidth=style.outlineWidth;ctx.strokeStyle=style.outlineColor;ctx.lineJoin='round';ctx.lineWidth=style.outlineWidth;ctx.strokeStyle=style.outlineColor;
    let y=1080*style.verticalPosition/100-(lines.length*lineHeight)/2+lineHeight/2;const x=1920*style.horizontalPosition/100;
    lines.forEach(line=>{if(ctx.lineWidth>0)ctx.strokeText(line,x,y);ctx.fillText(line,x,y);y+=lineHeight;});drawCaptionOverlay(ctx);drawLowerThirdOverlay(ctx);return canvas;
   }
