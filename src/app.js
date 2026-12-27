@@ -12,6 +12,7 @@ let draggedServiceId = null;
 let searchOpen = false;
 let selected = null;
 let slideIndex = 0;
+let slidePreviewZoom = Math.max(140, Math.min(320, Number(localStorage.getItem('churchflow-slide-preview-zoom')) || 190));
 let liveIndex = 0;
 let liveBlank = false;
 let liveCleared = false;
@@ -124,6 +125,7 @@ function getLyricsStyle() {
  const style=data.lyricsStyle&&typeof data.lyricsStyle==='object'?data.lyricsStyle:{};
  return {fontFamily:['Arial','Inter','Georgia','Verdana','Tahoma','Trebuchet MS'].includes(style.fontFamily)?style.fontFamily:'Arial',
  fontSize:Math.max(28,Math.min(100,Number(style.fontSize)||62)),fontColor:/^#[0-9a-f]{6}$/i.test(String(style.fontColor||''))?style.fontColor:'#ffffff',
+ outlineColor:/^#[0-9a-f]{6}$/i.test(String(style.outlineColor||''))?style.outlineColor:'#000000',outlineWidth:Math.max(0,Math.min(8,Number(style.outlineWidth)||0)),
  textAlign:['left','center','right'].includes(style.textAlign)?style.textAlign:'center',
  verticalPosition:Math.max(10,Math.min(90,Number(style.verticalPosition)||50)),
  horizontalPosition:Math.max(10,Math.min(90,Number(style.horizontalPosition)||50)),bold:Boolean(style.bold),italic:Boolean(style.italic)};
@@ -615,9 +617,9 @@ function drawSongThumbnail(canvas,item,content){
  if(!lowerThird){context.fillStyle='#000';context.fillRect(0,0,width,height);}
  const lines=String(content||'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);if(!lines.length)return;
  const style=getLyricsStyle(item),fontSize=Math.max(8,Math.min(18,Math.round(style.fontSize*width/1920))),lineHeight=fontSize*1.28;
- context.textAlign=style.textAlign;context.textBaseline='middle';context.fillStyle=style.fontColor;context.font=`${style.italic?'italic ':''}${style.bold?'700':'400'} ${fontSize}px "${style.fontFamily}"`;
+ context.textAlign=style.textAlign;context.textBaseline='middle';context.fillStyle=style.fontColor;context.font=`${style.italic?'italic ':''}${style.bold?'700':'400'} ${fontSize}px "${style.fontFamily}"`;context.lineJoin='round';context.lineWidth=style.outlineWidth*(width/1920);context.strokeStyle=style.outlineColor;
  const wrapped=lines.flatMap(line=>wrapCanvasText(context,line,width*.82)),x=width*style.horizontalPosition/100,yStart=height*style.verticalPosition/100-(wrapped.length*lineHeight)/2+lineHeight/2;
- wrapped.forEach((line,index)=>context.fillText(line,x,yStart+index*lineHeight));
+ wrapped.forEach((line,index)=>{const y=yStart+index*lineHeight;if(context.lineWidth>0)context.strokeText(line,x,y);context.fillText(line,x,y);});
 }
 
 function renderSongSlideStrip(item) {
@@ -641,6 +643,7 @@ function renderSongSlideStrip(item) {
 
   const list = document.createElement('div');
   list.className = 'song-slide-list';
+  list.style.setProperty('--slide-card-min-width', `${slidePreviewZoom}px`);
   pages.forEach((content, index) => {
     const isLive = !liveBlank && !liveCleared && liveItem?.id === item.id && liveIndex === index;
     const card = document.createElement('button');
@@ -709,6 +712,17 @@ function renderSongSlideStrip(item) {
   });
   strip.append(list);
 }
+
+function setSlidePreviewZoom(nextValue) {
+  slidePreviewZoom = Math.max(140, Math.min(320, Math.round(nextValue / 10) * 10));
+  localStorage.setItem('churchflow-slide-preview-zoom', String(slidePreviewZoom));
+  const value = $('#slideZoomValue'); if (value) value.textContent = slidePreviewZoom + ' px';
+  const list = $('.song-slide-list'); if (list) list.style.setProperty('--slide-card-min-width', slidePreviewZoom + 'px');
+}
+$('#slideZoomOut')?.addEventListener('click', () => setSlidePreviewZoom(slidePreviewZoom - 20));
+$('#slideZoomIn')?.addEventListener('click', () => setSlidePreviewZoom(slidePreviewZoom + 20));
+setSlidePreviewZoom(slidePreviewZoom);
+
 window.addEventListener('message', (event) => {
   const display = displayWindows.find((candidate) => candidate === event.source);
   if (!display || !event.data) return;
@@ -1181,9 +1195,9 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   drawCameraOverlay(ctx);
   if(outputMode==='lower-third'&&item?.type==='song'){
    const style=getLyricsStyle(item),lines=songLayout.pages[index]||[],lineHeight=style.fontSize*1.28;
-   ctx.textAlign=style.textAlign;ctx.textBaseline='middle';ctx.fillStyle=style.fontColor;ctx.font=lyricsFont(style);
+   ctx.textAlign=style.textAlign;ctx.textBaseline='middle';ctx.fillStyle=style.fontColor;ctx.font=lyricsFont(style);ctx.lineJoin='round';ctx.lineWidth=style.outlineWidth;ctx.strokeStyle=style.outlineColor;
    let y=1080*style.verticalPosition/100-(lines.length*lineHeight)/2+lineHeight/2;const x=1920*style.horizontalPosition/100;
-   lines.forEach(line=>{ctx.fillText(line,x,y);y+=lineHeight;});drawCaptionOverlay(ctx);drawLowerThirdOverlay(ctx);return canvas;
+   lines.forEach(line=>{if(ctx.lineWidth>0)ctx.strokeText(line,x,y);ctx.fillText(line,x,y);y+=lineHeight;});drawCaptionOverlay(ctx);drawLowerThirdOverlay(ctx);return canvas;
   }
 
   const style=isSong?getLyricsStyle(item):{fontFamily:'Arial',fontSize:62,fontColor:'#ffffff',textAlign:'center',verticalPosition:50,horizontalPosition:50,bold:false,italic:false};
@@ -2340,6 +2354,8 @@ function readLyricsDisplayStyleSettings() {
     fontFamily: $('#lyricsFontFamily').value,
     fontSize: Number($('#lyricsFontSize').value),
     fontColor: $('#lyricsFontColor').value,
+    outlineColor: $('#lyricsOutlineColor').value,
+    outlineWidth: Number($('#lyricsOutlineWidth').value),
     textAlign: $('#lyricsTextAlign').value,
     verticalPosition: Number($('#lyricsVerticalPosition').value),
     horizontalPosition: Number($('#lyricsHorizontalPosition').value),
@@ -2352,7 +2368,11 @@ function syncLyricsDisplayStyleSettings() {
   $('#lyricsFontFamily').value = style.fontFamily;
   $('#lyricsFontSize').value = String(style.fontSize);
   $('#lyricsFontSizeValue').textContent = style.fontSize + ' px';
+  $('#lyricsOutlineWidthValue').textContent = style.outlineWidth + ' px';
   $('#lyricsFontColor').value = style.fontColor;
+  $('#lyricsOutlineColor').value = style.outlineColor;
+  $('#lyricsOutlineWidth').value = String(style.outlineWidth);
+  $('#lyricsOutlineWidthValue').textContent = style.outlineWidth + ' px';
   $('#lyricsTextAlign').value = style.textAlign;
   $('#lyricsVerticalPosition').value = String(style.verticalPosition);
   $('#lyricsVerticalValue').textContent = style.verticalPosition + '%';
@@ -2373,7 +2393,7 @@ function applyLyricsDisplayStyleSettings(persist) {
     sendDisplays().catch((error) => console.warn('Could not update audience lyrics styling:', error));
   }
 }
-['lyricsFontFamily','lyricsFontSize','lyricsFontColor','lyricsTextAlign','lyricsVerticalPosition','lyricsHorizontalPosition','lyricsBold','lyricsItalic'].forEach((id) => {
+['lyricsFontFamily','lyricsFontSize','lyricsFontColor','lyricsOutlineColor','lyricsOutlineWidth','lyricsTextAlign','lyricsVerticalPosition','lyricsHorizontalPosition','lyricsBold','lyricsItalic'].forEach((id) => {
   const control = $('#' + id);
   control?.addEventListener('input', () => applyLyricsDisplayStyleSettings(false));
   control?.addEventListener('change', () => applyLyricsDisplayStyleSettings(true));
