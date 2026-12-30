@@ -41,8 +41,6 @@ const checks = [
   ['Local cloud revision compare-and-swap state is also account-scoped', main.includes('function cloudBackupRevision(accountId)') && main.includes('value.accountId === accountId') && main.includes('expectedRevision: cloudBackupRevision(access.accountId)') && main.includes('JSON.stringify({ accountId: access.accountId, revision: result.revision')],
   ['Unreadable saved credentials are reported without exposing the secret', main.includes('credentialUnavailable') && ui.includes('settings?.credentialUnavailable === true')],
   ['Automatic cloud backup checks run in the project validation suite', pkg.includes('check-pro-cloud-backup.cjs')]
-];
-
   ['Cloud backup files use a private 64 MiB Storage bucket', migration.includes("'churchflow-cloud-backups'") && migration.includes("public = false") && migration.includes("67108864")],
   ['Storage upload, read and delete policies are scoped to the authenticated account folder', migration.includes('for insert to authenticated') && migration.includes('for select to authenticated') && migration.includes('for delete to authenticated') && (migration.match(/storage.foldername\(name\)/g) || []).length >= 3 && migration.includes('auth.uid()::text')],
   ['Backup metadata supports encrypted object references while preserving legacy ciphertext rows', migration.includes('add column if not exists object_path text') && migration.includes('alter column ciphertext drop not null') && migration.includes('save_pro_cloud_backup_object') && migration.includes('save_pro_cloud_backup(')],
@@ -52,6 +50,7 @@ const checks = [
   ['Finalization verifies stored object size and removes abandoned or superseded objects', backend.includes('admin.storage.from(BUCKET).info(objectPath)') && backend.includes('storedBytes !== ciphertextBytes') && backend.includes('previousObjectPath') && backend.includes('remove([objectPath])')],
   ['New backups are binary AES-GCM objects and old CFB1 database backups remain restorable', main.includes("Buffer.from('CFB1.')") && main.includes('Buffer.isBuffer(value)') && main.includes("value.startsWith('CFB1.')") && backend.includes('ciphertext: data.ciphertext, objectPath: data.object_path')],
   ['Restore downloads new backup objects only through authenticated private Storage', main.includes('/object/authenticated/churchflow-cloud-backups/') && main.includes('Authorization: \'Bearer \' + token') && main.includes('remote.objectPath') && main.includes('remote.ciphertext')],
+];
 
 const failures = checks.filter(([, ok]) => !ok);
 for (const [name, ok] of checks) console.log((ok ? 'PASS ' : 'FAIL ') + name);
