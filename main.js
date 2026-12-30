@@ -919,7 +919,11 @@ async function uploadCloudBackupObject(bytes, objectPath) {
   if (created.status !== 201) throw new Error('ChurchFlow Cloud could not start the secure upload (HTTP ' + created.status + ').');
   let uploadUrl = created.headers.get('Location');
   if (!uploadUrl) throw new Error('ChurchFlow Cloud did not return a resumable upload URL.');
-  uploadUrl = new URL(uploadUrl, endpoint).toString();
+  const resolvedUploadUrl = new URL(uploadUrl, endpoint);
+  if (resolvedUploadUrl.origin !== new URL(endpoint).origin || !resolvedUploadUrl.pathname.startsWith('/storage/v1/upload/resumable/')) {
+    throw new Error('ChurchFlow Cloud returned an untrusted upload destination.');
+  }
+  uploadUrl = resolvedUploadUrl.toString();
   const chunkSize = 6 * 1024 * 1024;
   let offset = 0;
   while (offset < bytes.length) {
@@ -956,7 +960,7 @@ async function uploadCloudBackupObject(bytes, objectPath) {
 async function downloadCloudBackupObject(objectPath) {
   const token = await getProAccessToken();
   if (!token) throw new Error('Sign in to your ChurchFlow account first.');
-  if (typeof objectPath !== 'string' || !/^[a-f0-9-]{36}\\/[a-f0-9-]{36}\\.cfb$/i.test(objectPath)) {
+  if (typeof objectPath !== 'string' || !/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.cfb$/i.test(objectPath)) {
     throw new Error('The cloud backup reference is invalid.');
   }
   const pathPart = objectPath.split('/').map(encodeURIComponent).join('/');
