@@ -1416,3 +1416,15 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .slide-zoom-controls .icon-btn{min-width:28px;min-height:28px;padding:3px 7px;font-size:15px}
 .slide-zoom-controls output{min-width:48px;text-align:center;color:var(--text-primary);font-variant-numeric:tabular-nums}
 @media(max-width:760px){.slides-toolbar{align-items:flex-start;flex-wrap:wrap}.preview-toolbar-actions{width:100%;justify-content:space-between}.slide-zoom-controls{gap:4px}}
+
+
+/* Persistent help panel at the bottom of the Settings dialog. */
+.settings-support-panel{margin:18px 0 2px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface,rgba(127,143,170,.07))}
+.settings-support-heading{display:flex;align-items:flex-start;gap:11px}
+.settings-support-heading h3{margin:0 0 4px;font-size:14px}
+.settings-support-heading p{margin:0;font-size:12px;line-height:1.5}
+.settings-support-icon{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:var(--selected);color:var(--accent-light);font-weight:800}
+.settings-support-links{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.settings-support-links a{text-decoration:none}
+.settings-support-links a span{margin-left:5px}
+@media(max-width:520px){.settings-support-links{display:grid;grid-template-columns:1fr}.settings-support-links a{justify-content:center}}
