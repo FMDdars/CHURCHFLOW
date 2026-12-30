@@ -767,8 +767,8 @@ async function checkProFeatureAccess(featureKey) {
 
 const CLOUD_BACKUP_REVISION_PATH = () => path.join(app.getPath('userData'), 'churchflow-cloud-backup-revision.json');
 const CLOUD_BACKUP_PASSPHRASE_PATH = () => path.join(app.getPath('userData'), 'churchflow-cloud-backup-passphrase.bin');
-const CLOUD_BACKUP_MAX_BYTES = 8 * 1024 * 1024;
-const CLOUD_BACKUP_MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024;
+const CLOUD_BACKUP_MAX_BYTES = 64 * 1024 * 1024;
+const CLOUD_BACKUP_MAX_UNCOMPRESSED_BYTES = 512 * 1024 * 1024;
 function storedCloudBackupPassphrase(accountId) {
   const file = CLOUD_BACKUP_PASSPHRASE_PATH();
   if (!safeStorage.isEncryptionAvailable() || !fs.existsSync(file)) return null;
@@ -783,7 +783,7 @@ function storedCloudBackupPassphrase(accountId) {
 }
 function configureCloudBackupPassphrase(passphrase, accountId) {
   const password = String(passphrase || '');
-  if (password.length < 12 || password.length > 256) throw new Error('Use a backup passphrase of at least 12 characters.');
+  if (password.length < 6 || password.length > 256) throw new Error('Use a backup passphrase of at least 6 characters.');
   if (!/^[a-f0-9-]{36}$/i.test(String(accountId || ''))) throw new Error('A verified ChurchFlow account is required to enable automatic backup.');
   if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows secure storage is unavailable. Automatic backup cannot safely remember your passphrase on this computer.');
   fs.mkdirSync(path.dirname(CLOUD_BACKUP_PASSPHRASE_PATH()), { recursive: true });
@@ -828,14 +828,14 @@ async function createCloudBackupArchive(data) {
     }
     zip.addLocalFolder(backgrounds, 'backgrounds');
   }
-  if (totalSourceBytes > CLOUD_BACKUP_MAX_UNCOMPRESSED_BYTES) throw new Error('The selected library and media exceed the 64 MB backup content limit. Remove unused media and try again.');
+  if (totalSourceBytes > CLOUD_BACKUP_MAX_UNCOMPRESSED_BYTES) throw new Error('The selected library and media exceed the 512 MB backup content limit. Remove unused media and try again.');
   const archive = zip.toBuffer();
-  if (archive.length > CLOUD_BACKUP_MAX_BYTES - 128) throw new Error('This backup is larger than the 8 MB cloud storage limit. Remove unused media or imported presentations and try again.');
+  if (archive.length > CLOUD_BACKUP_MAX_BYTES - 128) throw new Error('This backup is larger than the 64 MB cloud storage limit. Remove unused media or imported presentations and try again.');
   return archive;
 }
 function encryptCloudBackup(archive, passphrase) {
   const password = String(passphrase || '');
-  if (password.length < 12 || password.length > 256) throw new Error('Use a backup passphrase of at least 12 characters.');
+  if (password.length < 6 || password.length > 256) throw new Error('Use a backup passphrase of at least 6 characters.');
   const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12);
   const key = deriveBackupKey(password, salt);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
@@ -845,7 +845,7 @@ function encryptCloudBackup(archive, passphrase) {
 }
 function decryptCloudBackup(value, passphrase) {
   const password = String(passphrase || '');
-  if (password.length < 12 || password.length > 256) throw new Error('Enter the backup passphrase you used when creating the backup.');
+  if (password.length < 6 || password.length > 256) throw new Error('Enter the backup passphrase you used when creating the backup.');
   if (typeof value !== 'string' || !value.startsWith('CFB1.')) throw new Error('This backup format is not supported.');
   const envelope = Buffer.from(value.slice(5), 'base64');
   if (envelope.length < 46 || envelope[0] !== 1 || envelope.length > CLOUD_BACKUP_MAX_BYTES) throw new Error('The encrypted backup is invalid or too large.');
