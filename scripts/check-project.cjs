@@ -216,6 +216,7 @@ if (!cloudControllerFunction.includes('pastor: new Set(["previous","next","scrip
 const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
 const appSelectors = [...appJs.matchAll(/\$\(['"]#([A-Za-z][A-Za-z0-9_-]*)['"]\)/g)].map((match) => match[1]);
 if (!htmlIds.has('settingsButton') || !htmlIds.has('settingsDialog')) problems.push('The Settings button or Settings dialog is missing from index.html.');
+if (!html.includes('id="settingsSupportTitle"') || !html.includes('href="https://churchflow.ing.ng/"') || !html.includes('href="https://churchflow.ing.ng/support.html"')) problems.push('Settings must include the main ChurchFlow website and Support Centre links.');
 if (/data-tab=["']slides["']/.test(html)) problems.push('The Library must not show a separate Slides tab.');
 if (/tab\s*=\s*['"]slides['"]/.test(appJs)) problems.push('Announcement slides should return to the Songs Library tab, not a removed Slides tab.');
 if (!appJs.includes('element.draggable = true') || !appJs.includes("dataset.dropPosition")) problems.push('Service items must support drag-and-drop reordering.');

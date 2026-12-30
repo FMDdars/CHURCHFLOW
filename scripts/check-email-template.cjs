@@ -26,6 +26,8 @@ assert(!template.includes("churchflow-email-monogram-v2.png"), "transactional em
 assert(template.includes('role="presentation"'), "shared template must use email-client-friendly presentation tables");
 assert(template.includes("#f4f6fb") && template.includes("#ffffff"), "shared template must preserve the Supabase-style neutral background and white email card");
 assert(template.includes("escapeChurchFlowEmailHtml"), "dynamic text must be HTML-escaped");
+assert(template.includes('href="https://churchflow.ing.ng/"') && template.includes(">churchflow.ing.ng</a>"), "every transactional email must link to the main ChurchFlow website");
+assert(template.includes('href="https://churchflow.ing.ng/support.html"') && template.includes(">Visit the Support Centre</a>"), "every transactional email must link directly to the Support Centre");
 assert(delivery.includes('from "./email-template.ts"'), "transactional delivery must use the shared template");
 assert(gmail.includes('from "../_shared/email-template.ts"'), "automated Gmail sender must use the shared Supabase email template");
 assert(gmail.includes("renderChurchFlowEmail({ heading: subject, preheader: subject, contentHtml: suppliedHtml })"), "automated sender must wrap untemplated HTML in the shared template");

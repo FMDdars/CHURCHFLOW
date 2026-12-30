@@ -37,6 +37,6 @@ export function renderChurchFlowEmail(input: ChurchFlowEmailTemplateInput): stri
     '<tr><td align="center" style="padding:30px 28px 14px"><img data-churchflow-email-brand="true" src="' + logo + '" width="260" height="28" alt="ChurchFlow" style="display:block;width:260px;height:auto;max-width:100%;border:0;outline:none;text-decoration:none"></td></tr>' +
     '<tr><td style="padding:12px 36px 34px"><h1 style="margin:0;color:#172033;font-size:23px;line-height:1.3;font-weight:700">' + heading + "</h1>" + intro +
     '<div style="font-size:15px;line-height:1.7;color:#243247">' + (input.contentHtml || "") + "</div>" +
-    '<div style="margin-top:28px;padding-top:18px;border-top:1px solid #e8edf4;color:#64748b;font-size:12px;line-height:1.6">ChurchFlow · Made for Church Presentations<br>Need help? Contact <a href="mailto:support.churchflow@gmail.com" style="color:#2563eb;text-decoration:underline">ChurchFlow Support</a>.</div>' +
+    '<div style="margin-top:28px;padding-top:18px;border-top:1px solid #e8edf4;color:#64748b;font-size:12px;line-height:1.8">ChurchFlow · Made for Church Presentations<br><a href="https://churchflow.ing.ng/" style="color:#2563eb;text-decoration:underline">churchflow.ing.ng</a> · <a href="https://churchflow.ing.ng/support.html" style="color:#2563eb;text-decoration:underline">Visit the Support Centre</a><br>Need help? Contact <a href="mailto:support.churchflow@gmail.com" style="color:#2563eb;text-decoration:underline">ChurchFlow Support</a>.</div>' +
     "</td></tr></table></td></tr></table></body></html>";
 }
