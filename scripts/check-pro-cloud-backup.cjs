@@ -10,6 +10,7 @@ const app = read('src/app.js');
 const ui = read('src/pro-cloud-backup.js');
 const html = read('index.html');
 const backend = read('supabase/functions/cloud-backup/index.ts');
+const migration = read('supabase/migrations/20261230000100_increase_pro_cloud_backup_capacity.sql');
 const deviceValidation = read('supabase/functions/validate-device/index.ts');
 const pkg = read('package.json');
 const autoStatusBlock = main.slice(main.indexOf("ipcMain.handle('churchflow:cloud-backup-auto-status'"), main.indexOf("ipcMain.handle('churchflow:cloud-backup-auto-configure'"));
@@ -21,7 +22,7 @@ const checks = [
   ['Auto-backup enable and save remain Pro-gated in the main process', main.includes("ipcMain.handle('churchflow:cloud-backup-auto-configure'") && main.includes("checkProFeatureAccess('cloud-backup')") && main.includes("ipcMain.handle('churchflow:cloud-backup-save'")],
   ['Auto-backup status never returns the remembered passphrase', autoStatusBlock.includes('secureStorageAvailable: safeStorage.isEncryptionAvailable()') && !/return\s*\{[^}]*passphrase/i.test(autoStatusBlock)],
   ['Users can always disable remembered credentials after licence expiry', main.includes("ipcMain.handle('churchflow:cloud-backup-auto-disable'") && main.includes('Disabling is always allowed, even after a Pro licence expires or is revoked.') && !main.slice(main.indexOf("ipcMain.handle('churchflow:cloud-backup-auto-disable'"), main.indexOf('const TEAM_MEDIA_MAX_BYTES')).includes('checkProFeatureAccess')],
-  ['Manual save and restore can use the locally encrypted passphrase', main.includes('storedCloudBackupPassphrase(access.accountId)') && main.includes('encryptCloudBackup(archive, backupPassphrase)') && main.includes('decryptCloudBackup(remote.ciphertext, backupPassphrase)')],
+  ['Manual save and restore can use the locally encrypted passphrase', main.includes('storedCloudBackupPassphrase(access.accountId)') && main.includes('encryptCloudBackup(archive, backupPassphrase)') && main.includes('decryptCloudBackup(encryptedBackup, backupPassphrase)')],
   ['Preload exposes explicit auto-backup and revision-status controls', preload.includes('cloudBackupAutoStatus') && preload.includes('cloudBackupAutoConfigure') && preload.includes('cloudBackupAutoDisable') && preload.includes('cloudBackupStatus')],
   ['Local saves emit a change event for the opt-in backup scheduler', app.includes("window.dispatchEvent(new CustomEvent('churchflow:data-saved'))")],
   ['Automatic backup is opt-in and clearly disclosed in the UI', html.includes('cloudBackupAutoEnable') && html.includes('cloudBackupAutoDisable') && html.includes('If you enable automatic backup') && html.includes('is never uploaded')],
@@ -41,6 +42,16 @@ const checks = [
   ['Unreadable saved credentials are reported without exposing the secret', main.includes('credentialUnavailable') && ui.includes('settings?.credentialUnavailable === true')],
   ['Automatic cloud backup checks run in the project validation suite', pkg.includes('check-pro-cloud-backup.cjs')]
 ];
+
+  ['Cloud backup files use a private 64 MiB Storage bucket', migration.includes("'churchflow-cloud-backups'") && migration.includes("public = false") && migration.includes("67108864")],
+  ['Storage upload, read and delete policies are scoped to the authenticated account folder', migration.includes('for insert to authenticated') && migration.includes('for select to authenticated') && migration.includes('for delete to authenticated') && (migration.match(/storage.foldername\(name\)/g) || []).length >= 3 && migration.includes('auth.uid()::text')],
+  ['Backup metadata supports encrypted object references while preserving legacy ciphertext rows', migration.includes('add column if not exists object_path text') && migration.includes('alter column ciphertext drop not null') && migration.includes('save_pro_cloud_backup_object') && migration.includes('save_pro_cloud_backup(')],
+  ['Large backup uploads use Supabase TUS resumable transfer in bounded chunks', main.includes('/storage/v1/upload/resumable') && main.includes('Tus-Resumable') && main.includes('6 * 1024 * 1024') && main.includes("method: 'PATCH'")],
+  ['Resumable upload destinations are restricted to the configured Storage origin', main.includes('resolvedUploadUrl.origin !== new URL(endpoint).origin') && main.includes("startsWith('/storage/v1/upload/resumable/')")],
+  ['Upload preparation and finalization re-check Pro, device and revision state server-side', backend.includes('action === "prepare-upload"') && backend.includes('action === "finalize-upload"') && backend.includes('save_pro_cloud_backup_object') && backend.includes('activation?.status !== "active"')],
+  ['Finalization verifies stored object size and removes abandoned or superseded objects', backend.includes('admin.storage.from(BUCKET).info(objectPath)') && backend.includes('storedBytes !== ciphertextBytes') && backend.includes('previousObjectPath') && backend.includes('remove([objectPath])')],
+  ['New backups are binary AES-GCM objects and old CFB1 database backups remain restorable', main.includes("Buffer.from('CFB1.')") && main.includes('Buffer.isBuffer(value)') && main.includes("value.startsWith('CFB1.')") && backend.includes('ciphertext: data.ciphertext, objectPath: data.object_path')],
+  ['Restore downloads new backup objects only through authenticated private Storage', main.includes('/object/authenticated/churchflow-cloud-backups/') && main.includes('Authorization: \'Bearer \' + token') && main.includes('remote.objectPath') && main.includes('remote.ciphertext')],
 
 const failures = checks.filter(([, ok]) => !ok);
 for (const [name, ok] of checks) console.log((ok ? 'PASS ' : 'FAIL ') + name);
