@@ -53,8 +53,10 @@ assert.ok(app.includes('bank|card|cvv|security.?code|recovery|private.?key|autho
 assert.ok(app.includes('Array.from(element?.labels || [])'), 'sensitive-field filter must inspect associated labels');
 assert.match(server, /hasLiveAction && plan\.actions\.length !== 1/);
 assert.match(app, /await searchOnline\(query\)/);
-assert.match(app, /lyricFragmentSearch/);
-assert.match(app, /lyric-fragment suggestions/);
+assert.doesNotMatch(app, /lyricFragmentSearch|lyric-fragment suggestions/,
+  'Online search must not expose unrelated metadata suggestions as lyric matches');
+assert.match(app, /providerResults\.filter\(\(item\) => onlineMetadataMatchesQuery\(item, query\)\)/,
+  'Online results must match the song title or artist');
 assert.match(server, /check_for_updates and get_app_status are approved read-only maintenance capabilities/);
 assert.match(localRuntime, /'check_for_updates', 'get_app_status'/);
 assert.match(localRuntime, /item\.tool === 'get_capability_report'.*Object\.keys\(item\)\.every\(\(key\) => key === 'tool'\)/, 'local capability report must be accepted only without extra parameters');
