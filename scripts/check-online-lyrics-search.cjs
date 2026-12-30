@@ -13,4 +13,9 @@ assert.doesNotMatch(search, /lyricFragmentSearch|lyric-fragment suggestions|prov
   'Unrelated suggestion results must not be presented as matching songs');
 assert.match(app, /Lyric-line searches are available in the Songs tab/,
   'The empty online-search state must direct lyric-line searches to the Songs tab');
-console.log('Online lyrics search relevance checks passed.');
+
+assert.match(app, /library\.classList\.toggle\('search-history-popover', !online\)/,
+  'Online catalogue results must use the normal in-flow Library list, not the search popup');
+assert.match(app, /library\.hidden = online \? false : !searchOpen/,
+  'Online catalogue results must remain visible in the Library while searching');
+console.log('Online lyrics search relevance and inline-results checks passed.');
