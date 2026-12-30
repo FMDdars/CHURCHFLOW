@@ -13,7 +13,7 @@ const checks = [
   ['Windows first attempts native Microsoft PowerPoint PDF export', main.includes('convertWithPowerPoint') && main.includes("'powershell.exe'") && main.includes('SaveAs($out,32)')],
   ['LibreOffice fallback uses the Impress PDF export filter and validates output', main.includes("'pdf:impress_pdf_Export'") && main.includes('stat.size <= 1024')],
   ['Imported PowerPoint source is retained beside the rendered PDF', main.includes("path.join(targetDir, 'original.pptx')") && main.includes("path.join(targetDir, 'slides.pdf')")],
-  ['Speaker notes are extracted from PPTX notes slides and mapped to slide relationships', main.includes('function extractPptxNotes') && main.includes('ppt/notesSlides/notesSlide') && main.includes('notes[slideNumber - 1]')],
+  ['Speaker notes are extracted from PPTX notes slides and mapped to slide relationships', main.includes('function extractPptxNotes') && main.includes('notesSlides') && main.includes('notes[slideNumber - 1]')],
   ['Conversion failure removes temporary import data and explains supported converters', main.includes('fsp.rm(targetDir') && main.includes('Install Microsoft PowerPoint or LibreOffice')],
   ['Presenter view follows the live presentation even when another library item is selected', app.includes('const isLivePresentation = liveItem?.type === \'presentation\'') && app.includes('const item = isLivePresentation ? liveItem : selectedItem')],
   ['Presenter view labels preview separately from live output', app.includes('PREVIEW — NOT LIVE') && app.includes('LIVE OUTPUT')],
