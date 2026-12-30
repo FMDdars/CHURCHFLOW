@@ -736,7 +736,37 @@ async function createDesktopSignInHandoff() {
   link.href = "churchflow://auth?token_hash=" + encodeURIComponent(data.tokenHash) +
     "&expires_at=" + encodeURIComponent(String(data.expiresAt));
   link.hidden = false;
+  const retry = document.getElementById("retryDesktopSignIn");
+  if (retry) retry.hidden = true;
   showNotice("Install ChurchFlow Pro, then select “Open ChurchFlow and sign in”. Your account will be connected without entering your password again. This one-time link expires in 10 minutes.", "success");
+}
+
+function showDesktopSignInRetry(message) {
+  showNotice(message, "warning");
+  let retry = document.getElementById("retryDesktopSignIn");
+  if (!retry) {
+    retry = document.createElement("button");
+    retry.id = "retryDesktopSignIn";
+    retry.type = "button";
+    retry.className = "button button-quiet";
+    retry.textContent = "Retry automatic sign-in";
+    retry.style.marginInlineStart = "0.75rem";
+    document.getElementById("downloadPro").insertAdjacentElement("afterend", retry);
+    retry.addEventListener("click", async () => {
+      retry.disabled = true;
+      retry.textContent = "Preparing sign-in…";
+      try {
+        await createDesktopSignInHandoff();
+      } catch (error) {
+        showNotice("Your installer is already downloaded. Automatic sign-in could not be prepared: " +
+          (error.message || "Please try again."), "warning");
+      } finally {
+        retry.disabled = false;
+        retry.textContent = "Retry automatic sign-in";
+      }
+    });
+  }
+  retry.hidden = false;
 }
 
 document.getElementById("downloadPro").addEventListener("click", async () => {
@@ -795,7 +825,7 @@ document.getElementById("downloadPro").addEventListener("click", async () => {
       writable = null;
       showNotice("Your ChurchFlow Pro installer has been saved and verified.", "success");
       try { await createDesktopSignInHandoff(); } catch (handoffError) {
-        showNotice("Your installer was downloaded, but automatic sign-in could not be prepared: " + (handoffError.message || "Please try again."), "warning");
+        showDesktopSignInRetry("Your installer was downloaded, but automatic sign-in could not be prepared: " + (handoffError.message || "Please try again."));
       }
     } else {
       button.textContent = "Preparing installer…";
@@ -813,7 +843,7 @@ document.getElementById("downloadPro").addEventListener("click", async () => {
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
       showNotice("Your ChurchFlow Pro installer download has started.", "success");
       try { await createDesktopSignInHandoff(); } catch (handoffError) {
-        showNotice("Your installer download has started, but automatic sign-in could not be prepared: " + (handoffError.message || "Please try again."), "warning");
+        showDesktopSignInRetry("Your installer download has started, but automatic sign-in could not be prepared: " + (handoffError.message || "Please try again."));
       }
     }
   } catch (error) {

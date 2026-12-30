@@ -22,7 +22,10 @@ const checks = [
   ['Total installer size is checked before opening the file', handler.indexOf('verifiedSize !== data.totalBytes') > verified && handler.indexOf('verifiedSize !== data.totalBytes') < writer],
   ['Verified chunks are written to disk', /await writable\.write\(part\)/.test(handler)],
   ['Browsers without save picker retain the Blob fallback', /new Blob\(verifiedParts/.test(handler) && /link\.click\(\)/.test(handler)],
-  ['Failed writes abort partial output', /await writable\.abort\(\)/.test(handler) && /Download cancelled/.test(handler)]
+  ['Failed writes abort partial output', /await writable\.abort\(\)/.test(handler) && /Download cancelled/.test(handler)],
+  ['A failed handoff offers retry without downloading the installer again', /showDesktopSignInRetry\(/.test(handler) && /retryDesktopSignIn/.test(account) && /await createDesktopSignInHandoff\(\)/.test(account)],
+  ['Retrying handoff does not invoke the installer download endpoint', /retry.addEventListener\("click"/.test(account) && /await createDesktopSignInHandoff\(\)/.test(account) && !/request-download/.test(account.slice(account.indexOf('function showDesktopSignInRetry'), account.indexOf('document.getElementById("downloadPro").addEventListener')))],
+  ['Successful handoff hides the retry control', /if \(retry\) retry.hidden = true/.test(account)]
 ];
 for (const [name, ok] of checks) console.log((ok ? 'PASS ' : 'FAIL ') + name);
 if (checks.some(([, ok]) => !ok)) process.exitCode = 1;
