@@ -1,0 +1,11 @@
+'use strict';
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const main = fs.readFileSync('main.js', 'utf8');
+const app = fs.readFileSync('src/app.js', 'utf8');
+const html = fs.readFileSync('index.html', 'utf8');
+const css = fs.readFileSync('src/styles.css', 'utf8');
+assert(main.includes('for (let round = 0; round < 3; round += 1)') && main.includes("['Windows network settings'") && main.includes("['direct HTTPS connection'"), 'Pro verification must retry both Windows and direct HTTPS transports.');
+assert(html.includes('id="slideZoomRange"') && html.includes('type="range"') && app.includes("$('#slideZoomRange')?.addEventListener('input'"), 'Slide zoom must use a continuous range slider.');
+assert(html.includes('id="onlineSearchProgress"') && app.includes("progress.hidden = false") && app.includes("progress.hidden = true") && css.includes('@keyframes churchflow-search-progress'), 'Online lyrics search must show and clear an accessible progress indicator.');
+console.log('ChurchFlow account network, zoom slider and lyrics search progress checks passed.');
