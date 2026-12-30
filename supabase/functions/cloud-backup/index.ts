@@ -9,7 +9,7 @@ const cors = {
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
-const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_BYTES = 64 * 1024 * 1024;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
   const encodedPayload = ciphertext.slice(5);
   const decodedBytes = Math.floor(encodedPayload.length * 3 / 4) -
     (encodedPayload.endsWith("==") ? 2 : encodedPayload.endsWith("=") ? 1 : 0);
-  if (decodedBytes > MAX_BYTES) return reply({ error: "Backups are limited to 8 MB." }, 413);
+  if (decodedBytes > MAX_BYTES) return reply({ error: "Backups are limited to 64 MB." }, 413);
 
   const { data, error } = await admin.rpc("save_pro_cloud_backup", {
     p_user_id: authData.user.id,
