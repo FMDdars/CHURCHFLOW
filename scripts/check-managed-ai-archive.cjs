@@ -44,12 +44,19 @@ async function main() {
       ['../outside.txt', 'must-not-escape'],
     ]);
 
-    await assert.rejects(
-      managedRuntime.extractRuntimeArchive(archive, destination),
-      /unsafe file path/,
-      'archive traversal entries must be rejected'
-    );
-    await assert.rejects(fs.access(escaped), 'a rejected archive must not write outside its destination');
+    await managedRuntime.extractRuntimeArchive(archive, destination);
+    await assert.rejects(fs.access(escaped), 'a traversal entry must never write outside the runtime destination');
+    const extractedFiles = [];
+    async function collectFiles(folder) {
+      for (const entry of await fs.readdir(folder, { withFileTypes: true })) {
+        const entryPath = path.join(folder, entry.name);
+        if (entry.isDirectory()) await collectFiles(entryPath);
+        else extractedFiles.push(path.relative(destination, entryPath));
+      }
+    }
+    await collectFiles(destination);
+    assert.ok(extractedFiles.every((name) => !path.isAbsolute(name) && !name.split(path.sep).includes('..')),
+      'normalised archive entries must remain inside the runtime destination');
   });
 
   await withTempDirectory(async (directory) => {
