@@ -869,7 +869,7 @@ async function restoreCloudBackupFiles(archiveBuffer) {
     const name = entry.entryName.replace(/\\/g, '/');
     if (name.startsWith('/') || name.split('/').some((part) => part === '..') || !/^(imports|backgrounds)\/[a-zA-Z0-9._-]+(?:\/[a-zA-Z0-9._-]+)*$/.test(name)) throw new Error('The backup contains an unsafe file path.');
     extractedBytes += Number(entry.header?.size || 0);
-    if (extractedBytes > CLOUD_BACKUP_MAX_UNCOMPRESSED_BYTES) throw new Error('The backup contains more than 64 MB of uncompressed content.');
+    if (extractedBytes > CLOUD_BACKUP_MAX_UNCOMPRESSED_BYTES) throw new Error('The backup contains more than 512 MB of uncompressed content.');
     const root = name.startsWith('imports/') ? imports : backgrounds;
     const destination = path.resolve(root, ...name.split('/').slice(1));
     if (!destination.startsWith(path.resolve(root) + path.sep)) throw new Error('The backup contains an unsafe file path.');
