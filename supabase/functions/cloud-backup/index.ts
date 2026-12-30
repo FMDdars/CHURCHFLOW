@@ -159,6 +159,10 @@ Deno.serve(async (req) => {
     (encodedPayload.endsWith("==") ? 2 : encodedPayload.endsWith("=") ? 1 : 0);
   if (decodedBytes > MAX_BYTES) return reply({ error: "Backups are limited to 64 MB." }, 413);
 
+  const { data: previousBackup, error: previousError } = await admin.from("pro_cloud_backups")
+    .select("object_path").eq("user_id", authData.user.id).maybeSingle();
+  if (previousError) return reply({ error: "Could not check the previous cloud backup." }, 500);
+
   const { data, error } = await admin.rpc("save_pro_cloud_backup", {
     p_user_id: authData.user.id,
     p_expected_revision: expectedRevision,
@@ -170,5 +174,9 @@ Deno.serve(async (req) => {
   if (error) return reply({ error: "Could not save the encrypted backup." }, 500);
   if (!data?.ok && data?.conflict) return reply({ error: "A newer backup exists on another device.", conflict: true, revision: data.revision }, 409);
   if (!data?.ok) return reply({ error: "The backup could not be saved." }, 500);
+  const previousObjectPath = String(previousBackup?.object_path || "");
+  if (previousObjectPath && new RegExp("^" + authData.user.id + "/[a-f0-9-]{36}\\.cfb$").test(previousObjectPath)) {
+    await admin.storage.from(BUCKET).remove([previousObjectPath]);
+  }
   return reply({ saved: true, revision: data.revision, updatedAt: data.updatedAt });
 });
