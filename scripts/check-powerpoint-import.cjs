@@ -16,7 +16,7 @@ const checks = [
   ['Speaker notes are extracted from PPTX notes slides and mapped to slide relationships', main.includes('function extractPptxNotes') && main.includes('notesSlides') && main.includes('notes[slideNumber - 1]')],
   ['Conversion failure removes temporary import data and explains supported converters', main.includes('fsp.rm(targetDir') && main.includes('Install Microsoft PowerPoint or LibreOffice')],
   ['Presenter view follows the live presentation even when another library item is selected', app.includes('const isLivePresentation = liveItem?.type === \'presentation\'') && app.includes('const item = isLivePresentation ? liveItem : selectedItem')],
-  ['Presenter view labels preview separately from live output', app.includes('PREVIEW — NOT LIVE') && app.includes('LIVE OUTPUT')],
+  ['Presenter view labels preview separately from live output', app.includes('PREVIEW — NOT LIVE') && app.includes('CURRENTLY LIVE')],
   ['Presenter view exposes current slide, next slide and speaker notes', html.includes('id="presenterCurrent"') && html.includes('id="presenterNextCanvas"') && html.includes('id="presenterNotes"')],
   ['Opening Presenter View is read-only and does not send audience output', app.includes('Opening Presenter View is read-only') && app.includes('await updatePresenterView();')],
   ['Only the explicit Send selected live action replaces audience presentation state', app.includes('liveItem = JSON.parse(JSON.stringify(item))') && app.includes('liveIndex = slideIndex') && app.includes("$('#presenterGoLive').onclick = sendSelectedPresentationLive")]
