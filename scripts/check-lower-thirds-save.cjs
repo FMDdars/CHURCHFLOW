@@ -1,0 +1,14 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const html = fs.readFileSync('index.html', 'utf8');
+const app = fs.readFileSync('src/app.js', 'utf8');
+assert.match(html, /id="lowerThirdSave"[^>]*>Save changes<\/button>/, 'Lower thirds designer must expose an explicit Save changes button');
+assert.match(html, /id="lowerThirdStatus"[^>]*aria-live="polite"/, 'Lower thirds save feedback must be announced accessibly');
+assert.match(app, /function readLowerThirdDraft\(\)/, 'Lower thirds form values must be collected together');
+assert.match(app, /async function saveLowerThirdDraft\(\)/, 'Lower thirds must have an explicit save handler');
+assert.match(app, /data\.lowerThird = readLowerThirdDraft\(\);\s*save\(\);/, 'Save must persist the complete lower thirds draft');
+assert.match(app, /if \(!lowerThirdsAllowed\)/, 'Save must enforce the existing Pro entitlement gate');
+assert.match(app, /\$\('#lowerThirdSave'\)\.addEventListener\('click', \(\) => saveLowerThirdDraft\(\)/, 'Save button must invoke the save handler');
+assert.match(app, /Lower third settings are stored on this computer/, 'Save must provide a success status');
+console.log('Lower thirds explicit save checks passed.');
