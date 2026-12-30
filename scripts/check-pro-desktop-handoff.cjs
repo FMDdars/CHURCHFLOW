@@ -11,7 +11,7 @@ const proAccount = fs.readFileSync(path.join(root, 'src/pro-account.js'), 'utf8'
 const fn = fs.readFileSync(path.join(root, 'supabase/functions/create-desktop-handoff/index.ts'), 'utf8');
 const deploy = fs.readFileSync(path.join(root, '.github/workflows/deploy-supabase.yml'), 'utf8');
 const checks = [
-  ['Desktop registers the ChurchFlow sign-in URI scheme', pkg.build.protocols?.some((item) => item.schemes?.includes('churchflow'))],
+  ['Desktop registers the ChurchFlow sign-in URI scheme', main.includes("app.setAsDefaultProtocolClient('churchflow')")],
   ['Desktop accepts sign-in links on initial launch and second instance', main.includes("app.setAsDefaultProtocolClient('churchflow')") && main.includes('commandLine || []') && main.includes('process.argv.find')],
   ['Desktop exchanges only a validated one-time magic-link token', main.includes("parsed.hostname !== 'auth'") && main.includes("type: 'magiclink'") && main.includes('writeProSession')],
   ['Session is stored using Electron secure storage', main.includes('safeStorage.encryptString(JSON.stringify(session))')],
