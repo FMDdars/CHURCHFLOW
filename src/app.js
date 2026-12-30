@@ -2303,6 +2303,7 @@ const closeSettingsButton = $('#closeSettings');
 
 function openSettingsDialog() {
   if (!settingsDialog) return;
+  syncLyricsDisplayStyleSettings();
   try {
     if (typeof settingsDialog.showModal === 'function' && !settingsDialog.open) settingsDialog.showModal();
     else settingsDialog.setAttribute('open', '');
@@ -2316,6 +2317,7 @@ function openSettingsDialog() {
 
 function closeSettingsDialog() {
   if (!settingsDialog) return;
+  discardLyricsDisplayStyleDraft();
   if (typeof settingsDialog.close === 'function' && settingsDialog.open) settingsDialog.close();
   else settingsDialog.removeAttribute('open');
 }
@@ -2363,41 +2365,62 @@ function readLyricsDisplayStyleSettings() {
     italic: $('#lyricsItalic').checked
   };
 }
+function updateLyricsDisplayStyleReadouts(style = readLyricsDisplayStyleSettings()) {
+  $('#lyricsFontSizeValue').textContent = style.fontSize + ' px';
+  $('#lyricsOutlineWidthValue').textContent = style.outlineWidth + ' px';
+  $('#lyricsVerticalValue').textContent = style.verticalPosition + '%';
+  $('#lyricsHorizontalValue').textContent = style.horizontalPosition + '%';
+}
 function syncLyricsDisplayStyleSettings() {
   const style = getLyricsStyle();
   $('#lyricsFontFamily').value = style.fontFamily;
   $('#lyricsFontSize').value = String(style.fontSize);
-  $('#lyricsFontSizeValue').textContent = style.fontSize + ' px';
   $('#lyricsFontColor').value = style.fontColor;
   $('#lyricsOutlineColor').value = style.outlineColor;
   $('#lyricsOutlineWidth').value = String(style.outlineWidth);
-  $('#lyricsOutlineWidthValue').textContent = style.outlineWidth + ' px';
   $('#lyricsTextAlign').value = style.textAlign;
   $('#lyricsVerticalPosition').value = String(style.verticalPosition);
-  $('#lyricsVerticalValue').textContent = style.verticalPosition + '%';
   $('#lyricsHorizontalPosition').value = String(style.horizontalPosition);
-  $('#lyricsHorizontalValue').textContent = style.horizontalPosition + '%';
   $('#lyricsBold').checked = style.bold;
   $('#lyricsItalic').checked = style.italic;
+  updateLyricsDisplayStyleReadouts(style);
+  $('#lyricsStyleSaveStatus').textContent = 'Saved settings are currently applied.';
+  $('#lyricsStyleSave').disabled = true;
 }
-function applyLyricsDisplayStyleSettings(persist) {
+function markLyricsDisplayStyleDraftChanged() {
+  updateLyricsDisplayStyleReadouts();
+  $('#lyricsStyleSaveStatus').textContent = 'Unsaved changes — click Save changes to apply them.';
+  $('#lyricsStyleSave').disabled = false;
+}
+function discardLyricsDisplayStyleDraft() {
+  syncLyricsDisplayStyleSettings();
+  $('#lyricsStyleSaveStatus').textContent = 'Unsaved changes discarded.';
+}
+async function saveLyricsDisplayStyleSettings() {
+  if (practiceMode) {
+    $('#lyricsStyleSaveStatus').textContent = 'Settings cannot be saved in practice mode.';
+    return;
+  }
+  const button = $('#lyricsStyleSave');
+  button.disabled = true;
+  $('#lyricsStyleSaveStatus').textContent = 'Saving and applying changes…';
   data.lyricsStyle = readLyricsDisplayStyleSettings();
-  const style = getLyricsStyle();
-  $('#lyricsFontSizeValue').textContent = style.fontSize + ' px';
-  $('#lyricsOutlineWidthValue').textContent = style.outlineWidth + ' px';
-  $('#lyricsVerticalValue').textContent = style.verticalPosition + '%';
-  $('#lyricsHorizontalValue').textContent = style.horizontalPosition + '%';
+  save();
   render();
-  if (persist) {
-    save();
-    sendDisplays().catch((error) => console.warn('Could not update audience lyrics styling:', error));
+  try {
+    await sendDisplays();
+    $('#lyricsStyleSaveStatus').textContent = 'Saved. The new style has been applied to audience displays.';
+  } catch (error) {
+    console.warn('Could not update audience lyrics styling:', error);
+    $('#lyricsStyleSaveStatus').textContent = 'Saved on this computer, but an audience display did not update. Reopen the display and try again.';
   }
 }
 ['lyricsFontFamily','lyricsFontSize','lyricsFontColor','lyricsOutlineColor','lyricsOutlineWidth','lyricsTextAlign','lyricsVerticalPosition','lyricsHorizontalPosition','lyricsBold','lyricsItalic'].forEach((id) => {
   const control = $('#' + id);
-  control?.addEventListener('input', () => applyLyricsDisplayStyleSettings(false));
-  control?.addEventListener('change', () => applyLyricsDisplayStyleSettings(true));
+  control?.addEventListener('input', markLyricsDisplayStyleDraftChanged);
+  control?.addEventListener('change', markLyricsDisplayStyleDraftChanged);
 });
+$('#lyricsStyleSave')?.addEventListener('click', saveLyricsDisplayStyleSettings);
 syncLyricsDisplayStyleSettings();
 async function configureBackgroundSchedulerEdition() {
   const scheduler = document.querySelector('.background-scheduler');
