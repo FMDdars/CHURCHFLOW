@@ -727,6 +727,24 @@ async function getProAccessToken() {
   writeProSession({ ...refreshed, expires_at: Date.now() + Number(refreshed.expires_in || 3600) * 1000 });
   return refreshed.access_token;
 }
+async function requireVerifiedCloudBackupLogin() {
+  if (!proConfigured()) throw new Error('ChurchFlow account sign-in is not configured on this computer.');
+  const token = await getProAccessToken();
+  if (!token) throw new Error('Sign in to your ChurchFlow account in this app before uploading or restoring files.');
+  const session = readProSession();
+  const response = await fetchProServiceResponse(proConfig.supabaseUrl.replace(/\\/$/, '') + '/auth/v1/user', {
+    headers: { apikey: proConfig.supabaseAnonKey, Authorization: 'Bearer ' + token }
+  }, 15000);
+  const user = await response.json().catch(() => ({}));
+  if (!response.ok || !user.id || (session?.user?.id && user.id !== session.user.id)) {
+    if (response.status === 401 || response.status === 403) clearProSession();
+    throw new Error('Your ChurchFlow login could not be verified. Sign in again in the app before uploading or restoring files.');
+  }
+  if (!user.email_confirmed_at && !user.confirmed_at) {
+    throw new Error('Verify your ChurchFlow email address before uploading or restoring files.');
+  }
+  return { authenticated: true, verified: true, email: user.email || session?.user?.email || '' };
+}
 async function proFunction(name, body, timeoutMs = 20000) {
   const token = await getProAccessToken();
   if (!token) throw new Error('Sign in to your ChurchFlow account first.');
@@ -973,7 +991,14 @@ async function downloadCloudBackupObject(objectPath) {
   if (bytes.length < 51 || bytes.length > CLOUD_BACKUP_MAX_BYTES + 5) throw new Error('The downloaded cloud backup is invalid or too large.');
   return bytes;
 }
+ipcMain.handle('churchflow:cloud-backup-auth-status', async () => {
+  const identity = await requireVerifiedCloudBackupLogin();
+  const access = await checkProFeatureAccess('cloud-backup');
+  return { ...identity, proAllowed: access.allowed === true, accountId: access.accountId || null,
+    message: access.allowed ? 'ChurchFlow account verified.' : (access.message || 'An active Pro licence and activated computer are required.') };
+});
 ipcMain.handle('churchflow:cloud-backup-save', async (_event, request) => {
+  await requireVerifiedCloudBackupLogin();
   const access = await checkProFeatureAccess('cloud-backup');
   if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
   const archive = await createCloudBackupArchive(request?.data);
@@ -995,6 +1020,7 @@ ipcMain.handle('churchflow:cloud-backup-save', async (_event, request) => {
   return { saved: true, revision: result.revision, updatedAt: result.updatedAt, accountId: access.accountId || null };
 });
 ipcMain.handle('churchflow:cloud-backup-restore', async (_event, passphrase) => {
+  await requireVerifiedCloudBackupLogin();
   const access = await checkProFeatureAccess('cloud-backup');
   if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
   const remote = await proFunction('cloud-backup', { action: 'restore', deviceId: getProDeviceId() });
@@ -1025,12 +1051,14 @@ ipcMain.handle('churchflow:cloud-backup-auto-status', async () => {
   return { allowed: access.allowed === true, accountId: access.accountId || null, enabled, stored, accountMismatch, credentialUnavailable, localRevision: cloudBackupRevision(access.accountId), secureStorageAvailable: safeStorage.isEncryptionAvailable() };
 });
 ipcMain.handle('churchflow:cloud-backup-status', async () => {
+  await requireVerifiedCloudBackupLogin();
   const access = await checkProFeatureAccess('cloud-backup');
   if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
   const remote = await proFunction('cloud-backup', { action: 'status', deviceId: getProDeviceId() });
   return { ...remote, accountId: access.accountId || null, localRevision: cloudBackupRevision(access.accountId) };
 });
 ipcMain.handle('churchflow:cloud-backup-auto-configure', async (_event, passphrase) => {
+  await requireVerifiedCloudBackupLogin();
   const access = await checkProFeatureAccess('cloud-backup');
   if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
   configureCloudBackupPassphrase(passphrase, access.accountId);
