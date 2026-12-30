@@ -1428,3 +1428,11 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .settings-support-links a{text-decoration:none}
 .settings-support-links a span{margin-left:5px}
 @media(max-width:520px){.settings-support-links{display:grid;grid-template-columns:1fr}.settings-support-links a{justify-content:center}}
+
+.lyrics-style-editor .lyrics-style-check{display:flex!important;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;min-height:34px;text-align:left}
+.lyrics-style-editor .lyrics-style-check input[type=checkbox]{display:inline-block;width:16px;height:16px;min-width:16px;margin:0;flex:0 0 16px;accent-color:var(--accent)}
+.lyrics-style-editor .lyrics-style-check span{display:inline-block;text-align:left}
+.lyrics-style-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.lyrics-style-actions p{margin:0;font-size:11px}
+.lyrics-style-actions button{min-width:130px}
+@media(max-width:520px){.lyrics-style-actions{align-items:stretch;flex-direction:column}.lyrics-style-actions button{width:100%}}
