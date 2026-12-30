@@ -10,6 +10,7 @@ assert(css.includes('.lyrics-style-editor .lyrics-style-check{display:flex!impor
 assert(app.includes('function markLyricsDisplayStyleDraftChanged()') && app.includes('function discardLyricsDisplayStyleDraft()') && app.includes('async function saveLyricsDisplayStyleSettings()'), 'Lyrics typography settings must support draft, discard and explicit save.');
 assert(app.includes("$('#lyricsStyleSave')?.addEventListener('click', saveLyricsDisplayStyleSettings)"), 'The Save changes button must apply and persist the selected style.');
 assert(app.includes("control?.addEventListener('input', markLyricsDisplayStyleDraftChanged)") && app.includes("control?.addEventListener('change', markLyricsDisplayStyleDraftChanged)"), 'Editing controls must stage changes rather than applying them immediately.');
+assert(app.includes("data.outputMode = $('#outputMode').value === 'lower-third' ? 'lower-third' : 'full'") && app.includes("data.lyricsLinesPerSlide = Math.max(1, Math.min(8, Number($('#lyricsLinesPerSlide').value) || 2))"), 'Output mode and lines per slide must be committed by the same Save changes action.');
 assert(!app.includes("control?.addEventListener('change', () => applyLyricsDisplayStyleSettings(true))"), 'Lyrics typography changes must not auto-save on each control change.');
 assert(app.includes('discardLyricsDisplayStyleDraft();') && app.includes('syncLyricsDisplayStyleSettings();'), 'Closing and reopening Settings must discard stale unsaved drafts and restore saved values.');
 console.log('ChurchFlow explicit lyrics style save checks passed.');
