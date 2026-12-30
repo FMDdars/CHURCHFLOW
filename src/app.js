@@ -716,13 +716,13 @@ function renderSongSlideStrip(item) {
 }
 
 function setSlidePreviewZoom(nextValue) {
-  slidePreviewZoom = Math.max(140, Math.min(320, Math.round(nextValue / 10) * 10));
+  slidePreviewZoom = Math.max(140, Math.min(320, Math.round(Number(nextValue) / 10) * 10));
   localStorage.setItem('churchflow-slide-preview-zoom', String(slidePreviewZoom));
   const value = $('#slideZoomValue'); if (value) value.textContent = slidePreviewZoom + ' px';
+  const slider = $('#slideZoomRange'); if (slider) slider.value = String(slidePreviewZoom);
   const list = $('.song-slide-list'); if (list) list.style.setProperty('--slide-card-min-width', slidePreviewZoom + 'px');
 }
-$('#slideZoomOut')?.addEventListener('click', () => setSlidePreviewZoom(slidePreviewZoom - 20));
-$('#slideZoomIn')?.addEventListener('click', () => setSlidePreviewZoom(slidePreviewZoom + 20));
+$('#slideZoomRange')?.addEventListener('input', (event) => setSlidePreviewZoom(event.currentTarget.value));
 setSlidePreviewZoom(slidePreviewZoom);
 
 window.addEventListener('message', (event) => {
@@ -1864,7 +1864,10 @@ async function searchOnline(queryOverride = '') {
   const requestId = ++onlineSearchRequest;
   if (query.length < 2) { $('#onlineStatus').textContent = 'Enter at least two characters to search.'; return; }
   $('#onlineSearchButton').disabled = true;
-  $('#onlineStatus').textContent = 'Searching Gospel Hymns & Songs, LRCLIB, lrc.red, Lyrics.ovh and cached Better Lyrics results…';
+  const progress = $('#onlineSearchProgress');
+  if (progress) { progress.hidden = false; progress.setAttribute('aria-label', 'Searching online lyrics catalogues'); }
+  $('#onlineStatus').setAttribute('aria-busy', 'true');
+  $('#onlineStatus').textContent = 'Searching Gospel Hymns & Songs, LRCLIB, lrc.red and Lyrics.ovh…';
   try {
     const settled = await Promise.allSettled([
       window.churchflowDesktop.searchGospelHymns(query),
@@ -1925,7 +1928,12 @@ async function searchOnline(queryOverride = '') {
     $('#onlineStatus').textContent = error.message || 'The online lyrics services could not be reached.';
     renderOnlineResults();
   } finally {
-    if (requestId === onlineSearchRequest) $('#onlineSearchButton').disabled = false;
+    if (requestId === onlineSearchRequest) {
+      $('#onlineSearchButton').disabled = false;
+      $('#onlineStatus').removeAttribute('aria-busy');
+      const progress = $('#onlineSearchProgress');
+      if (progress) progress.hidden = true;
+    }
   }
 }
 

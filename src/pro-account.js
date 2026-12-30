@@ -5,6 +5,12 @@
   if (!desktop?.getProAccountStatus) return;
   const status = $('proAccountStatus');
   const notice = $('proAccountNotice');
+  const retryVerification = document.createElement('button');
+  retryVerification.type = 'button';
+  retryVerification.className = 'btn btn-subtle';
+  retryVerification.textContent = 'Retry licence check';
+  retryVerification.hidden = true;
+  notice.insertAdjacentElement('afterend', retryVerification);
   const signInForm = $('proSignInForm');
   const signOut = $('proSignOut');
   const activate = $('proActivateDevice');
@@ -29,9 +35,12 @@
     }
     const hasEntitlement = state.entitlement?.active === true;
     const deviceActive = state.deviceActive === true;
-    status.textContent = hasEntitlement
-      ? (deviceActive ? 'Pro active on this computer' : 'Activation required')
-      : 'Signed in · Free licence';
+    status.textContent = state.message
+      ? 'Licence check unavailable'
+      : hasEntitlement
+        ? (deviceActive ? 'Pro active on this computer' : 'Activation required')
+        : 'Signed in · Free licence';
+    retryVerification.hidden = !state.message;
     signInForm.hidden = true; signOut.hidden = false; activate.hidden = !hasEntitlement || deviceActive;
     show(state.message
       ? state.email + ' · Licence verification unavailable: ' + state.message
@@ -77,7 +86,14 @@
   brandLoginButton?.addEventListener('click', openAccountPanel);
   brandLoginLogo?.addEventListener('click', openAccountPanel);
   window.addEventListener('churchflow:open-account-dialog', openAccountPanel);
-  const refresh = async () => { try { const account = await desktop.getProAccountStatus(); render(account); window.dispatchEvent(new CustomEvent('churchflow:pro-status-updated', { detail: account })); } catch (error) { show(error.message || 'Could not load account status.', true); window.dispatchEvent(new CustomEvent('churchflow:pro-status-updated', { detail: null })); } };
+  const refresh = async () => { try { const account = await desktop.getProAccountStatus(); render(account); window.dispatchEvent(new CustomEvent('churchflow:pro-status-updated', { detail: account })); } catch (error) { show(error.message || 'Could not load account status.', true); retryVerification.hidden = false; window.dispatchEvent(new CustomEvent('churchflow:pro-status-updated', { detail: null })); } };
+  retryVerification.addEventListener('click', async () => {
+    retryVerification.disabled = true;
+    retryVerification.textContent = 'Checking licence…';
+    await refresh();
+    retryVerification.disabled = false;
+    retryVerification.textContent = 'Retry licence check';
+  });
   const sendPresence = async () => { try { await desktop.presenceHeartbeat(document.visibilityState === 'visible' && document.hasFocus() ? 'in-use' : 'idle'); } catch { /* Presence must never interrupt presenting. */ } };
   sendPresence();
   const presenceTimer = window.setInterval(sendPresence, 30000);
