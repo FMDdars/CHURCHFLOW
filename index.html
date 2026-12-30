@@ -438,8 +438,11 @@
           <label class="compact-label" for="lowerThirdSubtitle">Supporting line<input id="lowerThirdSubtitle" type="text" maxlength="140" placeholder="e.g. Sunday Worship Service"></label>
           <label class="compact-label" for="lowerThirdAccent">Accent colour<input id="lowerThirdAccent" type="color" value="#d6b36a"></label>
           <label class="compact-label"><span><input id="lowerThirdEnabled" type="checkbox"> Show lower third on live output</span></label>
-          <button id="lowerThirdClear" class="btn btn-subtle" type="button">Clear lower third</button>
-          <p id="lowerThirdStatus" class="muted" role="status">Names, speaker titles, Scripture references and service details appear over the live output.</p>
+          <div class="pro-account-actions">
+            <button id="lowerThirdSave" class="btn btn-primary" type="button">Save changes</button>
+            <button id="lowerThirdClear" class="btn btn-subtle" type="button">Clear lower third</button>
+          </div>
+          <p id="lowerThirdStatus" class="muted" role="status" aria-live="polite">Edit the fields, then save to apply the lower third.</p>
         </div>
       </div>
     </details>
