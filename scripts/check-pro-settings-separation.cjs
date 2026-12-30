@@ -16,7 +16,7 @@ const required = [
   ['AI assistants has its own Pro Studio entry', html.includes('data-pro-target="#proAiTools"')],
   ['live captions has its own Pro Studio entry', html.includes('data-pro-target="#proLiveCaptionsPanel"')],
   ['multi-screen controls have their own Pro Studio entry', html.includes('data-pro-target="#displayProControls"')],
-  ['NDI has its own Pro Studio entry', html.includes('data-pro-target="#ndiCard"')],
+  ['Standard NDI is not presented as a Pro Studio-only tool', html.includes('id="ndiCard"') && !html.includes('data-pro-target="#ndiCard"')],
   ['OBS has its own Pro Studio entry', html.includes('data-pro-target="#obsControlPanel"')],
   ['standalone RTMP has its own Pro Studio entry', html.includes('data-pro-target="#rtmpStudioPanel"')],
   ['camera controls have their own Pro Studio entry', html.includes('data-pro-target="#cameraInputSection"')],
