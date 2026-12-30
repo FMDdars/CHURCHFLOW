@@ -36,10 +36,13 @@
     autoStatus.dataset.state = error ? 'error' : 'info';
   };
   const passphraseValid = () => passphrase.value.length >= 16 && passphrase.value.length <= 256;
+  // Existing backups created with the former six-character minimum remain restorable.
+  const restorePassphraseValid = () => passphrase.value.length >= 6 && passphrase.value.length <= 256;
   const updateButtons = () => {
-    const usablePassphrase = passphraseValid() || autoEnabled;
-    saveButton.disabled = !authVerified || !proReady || !usablePassphrase || saveButton.dataset.busy === 'true' || autoBusy;
-    restoreButton.disabled = !authVerified || !proReady || !usablePassphrase || restoreButton.dataset.busy === 'true' || autoBusy;
+    const usableSavePassphrase = passphraseValid() || autoEnabled;
+    const usableRestorePassphrase = restorePassphraseValid() || autoEnabled;
+    saveButton.disabled = !authVerified || !proReady || !usableSavePassphrase || saveButton.dataset.busy === 'true' || autoBusy;
+    restoreButton.disabled = !authVerified || !proReady || !usableRestorePassphrase || restoreButton.dataset.busy === 'true' || autoBusy;
     autoEnableButton.disabled = !authVerified || !proReady || !passphraseValid() || autoEnableButton.dataset.busy === 'true' || autoBusy;
     autoDisableButton.disabled = !autoStored || autoDisableButton.dataset.busy === 'true';
   };
@@ -231,11 +234,11 @@
   });
 
   restoreButton.addEventListener('click', async () => {
-    if (!authVerified || !proReady || (!passphraseValid() && !autoEnabled)) return;
+    if (!authVerified || !proReady || (!restorePassphraseValid() && !autoEnabled)) return;
     if (!window.confirm('Restore the cloud backup and replace the ChurchFlow library currently saved on this computer? This cannot be undone.')) return;
     restoreButton.dataset.busy = 'true'; updateButtons(); show('Downloading and decrypting your backup…');
     try {
-      const result = await desktop.cloudBackupRestore(passphraseValid() ? passphrase.value : undefined);
+      const result = await desktop.cloudBackupRestore(restorePassphraseValid() ? passphrase.value : undefined);
       if (!result.exists) {
         show('No cloud backup exists for this ChurchFlow account yet.');
         return;
