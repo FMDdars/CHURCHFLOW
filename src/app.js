@@ -39,6 +39,8 @@ let liveCaptionText = '';
 let liveCaptionVisible = false;
 let pdfjsPromise = null;
 const presentationDocs = new Map();
+let presenterItemId = null;
+let presenterSelectedIndex = 0;
 let ndiActive = false;
 let ndiReceiverMonitorTimer = null;
 let commandCentreAllowed = false;
@@ -1971,27 +1973,22 @@ async function importPowerPoint() {
 }
 
 async function updatePresenterView() {
-  const selectedItem = current();
-  // Presenter View always follows an active live PowerPoint, even if the
-  // operator selects another library item while the audience presentation runs.
-  const isLivePresentation = liveItem?.type === 'presentation';
+  const selectedItem = presenterItemId ? data.items.find((entry) => entry.id === presenterItemId) : current();
+  const isLivePresentation = liveItem?.type === 'presentation' && liveItem.id === presenterItemId;
   const item = isLivePresentation ? liveItem : selectedItem;
   if (item?.type !== 'presentation') return;
   const pdf = await getPresentationDoc(item);
   const count = pdf.numPages;
-  const activeIndex = isLivePresentation ? liveIndex : slideIndex;
-  const boundedIndex = Math.max(0, Math.min(activeIndex, count - 1));
-  if (isLivePresentation) liveIndex = boundedIndex;
-  else slideIndex = boundedIndex;
+  presenterSelectedIndex = Math.max(0, Math.min(presenterSelectedIndex, count - 1));
   const currentCanvas = $('#presenterCurrent'); const nextCanvas = $('#presenterNextCanvas');
-  const presenterIndex = isLivePresentation ? liveIndex : slideIndex;
-  await renderPdfPageToCanvas(item, presenterIndex, currentCanvas, currentCanvas.clientWidth || 760, 480);
-  const nextIndex = presenterIndex + 1;
+  await renderPdfPageToCanvas(item, presenterSelectedIndex, currentCanvas, currentCanvas.clientWidth || 760, 480);
+  const nextIndex = presenterSelectedIndex + 1;
   if (nextIndex < count) await renderPdfPageToCanvas(item, nextIndex, nextCanvas, nextCanvas.clientWidth || 380, 240);
   else { const ctx = nextCanvas.getContext('2d'); nextCanvas.width = 760; nextCanvas.height = 428; ctx.fillStyle = '#050914'; ctx.fillRect(0, 0, 760, 428); ctx.fillStyle = '#aab5c8'; ctx.font = '24px Arial'; ctx.textAlign = 'center'; ctx.fillText('End of presentation', 380, 218); }
-  const liveLabel = isLivePresentation ? ' · LIVE OUTPUT' : ' · PREVIEW — NOT LIVE';
-  $('#presenterStatus').textContent = `Slide ${presenterIndex + 1} of ${count} · ${item.originalName || item.title}${liveLabel}`;
-  $('#presenterNotes').textContent = item.notes?.[String(presenterIndex)] || 'No speaker notes were found for this slide.';
+  const isSameSlideLive = isLivePresentation && !liveBlank && !liveCleared && liveIndex === presenterSelectedIndex;
+  const liveLabel = isSameSlideLive ? ' · CURRENTLY LIVE' : ' · PREVIEW — NOT LIVE';
+  $('#presenterStatus').textContent = `Slide ${presenterSelectedIndex + 1} of ${count} · ${item.originalName || item.title}${liveLabel}`;
+  $('#presenterNotes').textContent = item.notes?.[String(presenterSelectedIndex)] || 'No speaker notes were found for this slide.';
 }
 
 async function updateNdiReceiverStatus() {
@@ -2655,19 +2652,22 @@ $('#runDiagnostics').onclick = async () => {
 };
 
 async function sendSelectedPresentationLive() {
-  const item = current();
+  const item = presenterItemId ? data.items.find((entry) => entry.id === presenterItemId) : current();
   if (item?.type !== 'presentation') return;
   liveItem = JSON.parse(JSON.stringify(item));
-  liveIndex = slideIndex;
+  liveIndex = Math.max(0, Math.min(slides(liveItem).length - 1, presenterSelectedIndex));
   liveBlank = false; liveCleared = false;
+  slideIndex = liveIndex;
   render();
   await sendDisplays();
+  if ($('#presenterDialog').open) await updatePresenterView();
 }
 
 $('#presenterViewButton').onclick = async () => {
   const item = liveItem?.type === 'presentation' ? liveItem : current();
   if (item?.type !== 'presentation') return;
-  if (item === current() || item.id === current()?.id) slideIndex = liveIndex;
+  presenterItemId = item.id;
+  presenterSelectedIndex = item.id === liveItem?.id ? liveIndex : slideIndex;
   $('#presenterDialog').showModal();
   try {
     // Opening Presenter View is read-only: it must never change audience output.
@@ -2676,18 +2676,13 @@ $('#presenterViewButton').onclick = async () => {
 };
 $('#closePresenter').onclick = () => $('#presenterDialog').close();
 async function movePresenterSlide(direction) {
-  const isLivePresentation = liveItem?.type === 'presentation';
-  const item = isLivePresentation ? liveItem : current();
+  const item = presenterItemId ? data.items.find((entry) => entry.id === presenterItemId) : current();
   if (item?.type !== 'presentation') return;
-  if (isLivePresentation) {
-    liveIndex = Math.max(0, Math.min(slides(liveItem).length - 1, liveIndex + direction));
-    if (current()?.id === liveItem.id) slideIndex = liveIndex;
-  } else {
-    slideIndex = Math.max(0, Math.min(slides(item).length - 1, slideIndex + direction));
-  }
-  render();
-  if (isLivePresentation) await sendDisplays();
+  const count = Math.max(1, Number(item.slideCount) || slides(item).length);
+  presenterSelectedIndex = Math.max(0, Math.min(count - 1, presenterSelectedIndex + direction));
+  await updatePresenterView();
 }
+
 $('#presenterPrev').onclick = () => movePresenterSlide(-1);
 $('#presenterNext').onclick = () => movePresenterSlide(1);
 $('#presenterGoLive').onclick = sendSelectedPresentationLive;
