@@ -119,7 +119,7 @@ async function testProgressPreventsFalseStall() {
   await testRepeatedFailuresSurfaceRecoverableError();
   await testFetchFailureGetsActionableMessage();
   await testProgressPreventsFalseStall();
-  console.log('Updater network fault tests passed: connection reset, stall cancellation, retry recovery, exhausted retries, actionable fetch errors and live-progress watchdog.');
+  console.log('Updater network fault tests passed: connection reset, stall cancellation, retry recovery, exhausted retries, actionable fetch errors and live-progress watchdog and five-attempt backoff.');
 })().catch((error) => {
   console.error('Updater network fault tests FAILED:', error);
   process.exitCode = 1;
