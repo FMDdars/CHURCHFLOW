@@ -2548,10 +2548,43 @@ function refreshLowerThirdControls() {
   $('#lowerThirdAccent').value = /^#[0-9a-f]{6}$/i.test(String(overlay.accentColor || '')) ? overlay.accentColor : '#d6b36a';
   $('#lowerThirdEnabled').checked = overlay.enabled === true;
 }
+function readLowerThirdDraft() {
+  return {
+    ...(data.lowerThird || {}),
+    title: String($('#lowerThirdTitle').value || '').trim().slice(0, 90),
+    subtitle: String($('#lowerThirdSubtitle').value || '').trim().slice(0, 140),
+    accentColor: /^#[0-9a-f]{6}$/i.test($('#lowerThirdAccent').value) ? $('#lowerThirdAccent').value : '#d6b36a',
+    enabled: $('#lowerThirdEnabled').checked
+  };
+}
 async function updateLowerThirdOutput() {
-  data.lowerThird = { ...(data.lowerThird || {}), title: $('#lowerThirdTitle').value.trim().slice(0, 90), subtitle: $('#lowerThirdSubtitle').value.trim().slice(0, 140), accentColor: $('#lowerThirdAccent').value, enabled: $('#lowerThirdEnabled').checked };
+  data.lowerThird = readLowerThirdDraft();
   save(); render();
   if (liveItem && !liveBlank) await sendDisplays();
+  const status = $('#lowerThirdStatus');
+  if (status) status.textContent = 'Lower third settings saved on this computer.';
+}
+async function saveLowerThirdDraft() {
+  const button = $('#lowerThirdSave');
+  const status = $('#lowerThirdStatus');
+  if (!lowerThirdsAllowed) {
+    if (status) status.textContent = 'Lower thirds are unavailable: an active Pro entitlement is required.';
+    return;
+  }
+  button.disabled = true;
+  if (status) status.textContent = 'Saving lower third…';
+  try {
+    data.lowerThird = readLowerThirdDraft();
+    save();
+    render();
+    if (liveItem && !liveBlank) await sendDisplays();
+    if (status) status.textContent = 'Saved. Lower third settings are stored on this computer' + (liveItem && !liveBlank ? ' and the live output has been updated.' : '. They will appear when content is sent live.');
+  } catch (error) {
+    if (status) status.textContent = 'Could not apply the lower third to the live output. Your local settings were saved; check the display connection and try again.';
+    console.warn('Could not apply saved lower third to displays:', error);
+  } finally {
+    button.disabled = !lowerThirdsAllowed;
+  }
 }
 async function configureLowerThirdsAccess() {
   const panel = $('#lowerThirdsPanel');
@@ -2566,8 +2599,17 @@ async function configureLowerThirdsAccess() {
     if (lowerThirdsAllowed) refreshLowerThirdControls();
   } catch { lowerThirdsAllowed = false; panel.hidden = true; }
 }
+$('#lowerThirdSave').addEventListener('click', () => saveLowerThirdDraft().catch((error) => {
+  const status = $('#lowerThirdStatus');
+  if (status) status.textContent = 'Could not save the lower third. Please try again.';
+  console.warn('Could not save lower third:', error);
+}));
 ['lowerThirdTitle', 'lowerThirdSubtitle', 'lowerThirdAccent', 'lowerThirdEnabled'].forEach((id) => {
-  $('#' + id).addEventListener('change', () => updateLowerThirdOutput().catch((error) => console.warn('Could not update lower third:', error)));
+  $('#' + id).addEventListener('change', () => updateLowerThirdOutput().catch((error) => {
+    const status = $('#lowerThirdStatus');
+    if (status) status.textContent = 'Could not apply the lower third. Your next Save changes attempt will retry.';
+    console.warn('Could not update lower third:', error);
+  }));
 });
 $('#lowerThirdClear').addEventListener('click', async () => {
   data.lowerThird = { ...(data.lowerThird || {}), enabled: false, title: '', subtitle: '' };
