@@ -131,7 +131,7 @@ begin
   end if;
   if p_user_id is null or p_device_id is null or p_expected_revision < 0
      or p_format_version <> 1 or p_object_path is null
-     or p_object_path !~ ('^' || p_user_id::text || '/[a-f0-9-]{36}\\.cfb$')
+     or p_object_path !~ ('^' || p_user_id::text || '/[a-f0-9-]{36}\.cfb$')
      or p_ciphertext_bytes < 46 or p_ciphertext_bytes > 67108864 then
     raise exception 'invalid backup object reference' using errcode = '22023';
   end if;
