@@ -841,13 +841,20 @@ function encryptCloudBackup(archive, passphrase) {
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   const encrypted = Buffer.concat([cipher.update(archive), cipher.final()]);
   const envelope = Buffer.concat([Buffer.from([1]), salt, iv, cipher.getAuthTag(), encrypted]);
-  return 'CFB1.' + envelope.toString('base64');
+  // New backups are stored as binary objects, avoiding base64 expansion in the cloud.
+  return Buffer.concat([Buffer.from('CFB1.'), envelope]);
 }
 function decryptCloudBackup(value, passphrase) {
   const password = String(passphrase || '');
   if (password.length < 6 || password.length > 256) throw new Error('Enter the backup passphrase you used when creating the backup.');
-  if (typeof value !== 'string' || !value.startsWith('CFB1.')) throw new Error('This backup format is not supported.');
-  const envelope = Buffer.from(value.slice(5), 'base64');
+  let envelope;
+  if (Buffer.isBuffer(value)) {
+    if (value.length < 51 || value.subarray(0, 5).toString('ascii') !== 'CFB1.') throw new Error('This backup format is not supported.');
+    envelope = value.subarray(5);
+  } else {
+    if (typeof value !== 'string' || !value.startsWith('CFB1.')) throw new Error('This backup format is not supported.');
+    envelope = Buffer.from(value.slice(5), 'base64');
+  }
   if (envelope.length < 46 || envelope[0] !== 1 || envelope.length > CLOUD_BACKUP_MAX_BYTES) throw new Error('The encrypted backup is invalid or too large.');
   const salt = envelope.subarray(1, 17), iv = envelope.subarray(17, 29), tag = envelope.subarray(29, 45);
   const decipher = crypto.createDecipheriv('aes-256-gcm', deriveBackupKey(password, salt), iv);
@@ -886,6 +893,82 @@ async function restoreCloudBackupFiles(archiveBuffer) {
   }
   return manifest.data;
 }
+function cloudBackupStorageOrigin() {
+  const configured = new URL(proConfig.supabaseUrl);
+  if (configured.protocol !== 'https:' || !configured.hostname.endsWith('.supabase.co')) {
+    throw new Error('ChurchFlow Cloud storage is not configured securely.');
+  }
+  const projectRef = configured.hostname.split('.')[0];
+  if (!/^[a-z0-9-]+$/i.test(projectRef)) throw new Error('ChurchFlow Cloud project configuration is invalid.');
+  return 'https://' + projectRef + '.storage.supabase.co';
+}
+async function uploadCloudBackupObject(bytes, objectPath) {
+  const token = await getProAccessToken();
+  if (!token) throw new Error('Sign in to your ChurchFlow account first.');
+  const endpoint = cloudBackupStorageOrigin() + '/storage/v1/upload/resumable';
+  const metadata = [
+    'bucketName ' + Buffer.from('churchflow-cloud-backups').toString('base64'),
+    'objectName ' + Buffer.from(objectPath).toString('base64'),
+    'contentType ' + Buffer.from('application/octet-stream').toString('base64')
+  ].join(',');
+  const authHeaders = { apikey: proConfig.supabaseAnonKey, Authorization: 'Bearer ' + token, 'Tus-Resumable': '1.0.0' };
+  const created = await fetchProServiceResponse(endpoint, {
+    method: 'POST',
+    headers: { ...authHeaders, 'Upload-Length': String(bytes.length), 'Upload-Metadata': metadata, 'x-upsert': 'false' }
+  }, 120000);
+  if (created.status !== 201) throw new Error('ChurchFlow Cloud could not start the secure upload (HTTP ' + created.status + ').');
+  let uploadUrl = created.headers.get('Location');
+  if (!uploadUrl) throw new Error('ChurchFlow Cloud did not return a resumable upload URL.');
+  uploadUrl = new URL(uploadUrl, endpoint).toString();
+  const chunkSize = 6 * 1024 * 1024;
+  let offset = 0;
+  while (offset < bytes.length) {
+    const head = await fetchProServiceResponse(uploadUrl, { method: 'HEAD', headers: authHeaders }, 60000);
+    if (!head.ok) throw new Error('ChurchFlow Cloud could not resume the upload (HTTP ' + head.status + ').');
+    const serverOffset = Number(head.headers.get('Upload-Offset'));
+    if (!Number.isSafeInteger(serverOffset) || serverOffset < 0 || serverOffset > bytes.length) {
+      throw new Error('ChurchFlow Cloud returned an invalid upload position.');
+    }
+    offset = serverOffset;
+    if (offset >= bytes.length) break;
+    const end = Math.min(offset + chunkSize, bytes.length);
+    const patch = await fetchProServiceResponse(uploadUrl, {
+      method: 'PATCH',
+      headers: { ...authHeaders, 'Upload-Offset': String(offset), 'Content-Type': 'application/offset+octet-stream' },
+      body: bytes.subarray(offset, end)
+    }, 180000);
+    if (!patch.ok) {
+      // A lost response can mean the server accepted the chunk. Re-read its offset
+      // before deciding whether another chunk is required.
+      const verify = await fetchProServiceResponse(uploadUrl, { method: 'HEAD', headers: authHeaders }, 60000);
+      const verifiedOffset = Number(verify.headers.get('Upload-Offset'));
+      if (!verify.ok || !Number.isSafeInteger(verifiedOffset) || verifiedOffset <= offset) {
+        throw new Error('ChurchFlow Cloud upload paused at ' + Math.round(offset / bytes.length * 100) + '%. Retry the backup to continue.');
+      }
+      offset = verifiedOffset;
+    } else {
+      const nextOffset = Number(patch.headers.get('Upload-Offset'));
+      offset = Number.isSafeInteger(nextOffset) && nextOffset > offset ? nextOffset : end;
+    }
+  }
+  return { uploadedBytes: bytes.length };
+}
+async function downloadCloudBackupObject(objectPath) {
+  const token = await getProAccessToken();
+  if (!token) throw new Error('Sign in to your ChurchFlow account first.');
+  if (typeof objectPath !== 'string' || !/^[a-f0-9-]{36}\\/[a-f0-9-]{36}\\.cfb$/i.test(objectPath)) {
+    throw new Error('The cloud backup reference is invalid.');
+  }
+  const pathPart = objectPath.split('/').map(encodeURIComponent).join('/');
+  const url = proConfig.supabaseUrl.replace(/\\/$/, '') + '/storage/v1/object/authenticated/churchflow-cloud-backups/' + pathPart;
+  const response = await fetchProServiceResponse(url, {
+    headers: { apikey: proConfig.supabaseAnonKey, Authorization: 'Bearer ' + token }
+  }, 180000);
+  if (!response.ok) throw new Error('ChurchFlow Cloud could not download the encrypted backup (HTTP ' + response.status + ').');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length < 51 || bytes.length > CLOUD_BACKUP_MAX_BYTES + 5) throw new Error('The downloaded cloud backup is invalid or too large.');
+  return bytes;
+}
 ipcMain.handle('churchflow:cloud-backup-save', async (_event, request) => {
   const access = await checkProFeatureAccess('cloud-backup');
   if (!access.allowed) throw new Error(access.message || 'An active ChurchFlow Pro licence and activated computer are required.');
@@ -893,7 +976,16 @@ ipcMain.handle('churchflow:cloud-backup-save', async (_event, request) => {
   const backupPassphrase = typeof request?.passphrase === 'string' && request.passphrase.length ? request.passphrase : storedCloudBackupPassphrase(access.accountId);
   if (!backupPassphrase) throw new Error('Enter your backup passphrase or enable automatic backup on this computer.');
   const ciphertext = encryptCloudBackup(archive, backupPassphrase);
-  const result = await proFunction('cloud-backup', { action: 'save', deviceId: getProDeviceId(), formatVersion: 1, expectedRevision: cloudBackupRevision(access.accountId), ciphertext });
+  const expectedRevision = cloudBackupRevision(access.accountId);
+  const prepared = await proFunction('cloud-backup', {
+    action: 'prepare-upload', deviceId: getProDeviceId(), formatVersion: 1,
+    expectedRevision, ciphertextBytes: ciphertext.length
+  });
+  await uploadCloudBackupObject(ciphertext, prepared.objectPath);
+  const result = await proFunction('cloud-backup', {
+    action: 'finalize-upload', deviceId: getProDeviceId(), formatVersion: 1,
+    expectedRevision, objectPath: prepared.objectPath, ciphertextBytes: ciphertext.length
+  });
   fs.mkdirSync(path.dirname(CLOUD_BACKUP_REVISION_PATH()), { recursive: true });
   fs.writeFileSync(CLOUD_BACKUP_REVISION_PATH(), JSON.stringify({ accountId: access.accountId, revision: result.revision, updatedAt: result.updatedAt }), { mode: 0o600 });
   return { saved: true, revision: result.revision, updatedAt: result.updatedAt, accountId: access.accountId || null };
@@ -905,7 +997,10 @@ ipcMain.handle('churchflow:cloud-backup-restore', async (_event, passphrase) => 
   if (!remote.exists) return { exists: false, revision: 0 };
   const backupPassphrase = typeof passphrase === 'string' && passphrase.length ? passphrase : storedCloudBackupPassphrase(access.accountId);
   if (!backupPassphrase) throw new Error('Enter the backup passphrase or enable automatic backup on this computer.');
-  const archive = decryptCloudBackup(remote.ciphertext, backupPassphrase);
+  const encryptedBackup = remote.objectPath
+    ? await downloadCloudBackupObject(remote.objectPath)
+    : remote.ciphertext;
+  const archive = decryptCloudBackup(encryptedBackup, backupPassphrase);
   const data = await restoreCloudBackupFiles(archive);
   fs.mkdirSync(path.dirname(CLOUD_BACKUP_REVISION_PATH()), { recursive: true });
   fs.writeFileSync(CLOUD_BACKUP_REVISION_PATH(), JSON.stringify({ accountId: access.accountId, revision: remote.revision, updatedAt: remote.updatedAt }), { mode: 0o600 });
