@@ -1607,7 +1607,7 @@ function syncDisplayOpenLabels() {
   const addButton = $('#addDisplay');
   const countLabel = $('#displayCount');
   if (primaryButton) { primaryButton.textContent = 'Open display'; primaryButton.disabled = displayOpenPending; }
-  if (closeButton) closeButton.disabled = displayOpenPending || count === 0;
+  if (closeButton) { closeButton.hidden = count === 0; closeButton.disabled = displayOpenPending || count === 0; }
   if (addButton) { addButton.disabled = displayOpenPending; addButton.hidden = count === 0; }
   if (countLabel) countLabel.textContent = count + (count === 1 ? ' display open' : ' displays open');
 }

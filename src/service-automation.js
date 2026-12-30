@@ -84,7 +84,7 @@
     titleNode.textContent = itemTitle(item); clock.textContent = formatTime(remainingSeconds);
     toggle.disabled = !item; reset.disabled = !item; next.disabled = !item || serviceItems().length < 2;
     toggle.textContent = running ? 'Pause timer' : 'Start timer';
-    const panel = $('#serviceAutomationPanel'); if (panel) panel.hidden = !allowed;
+    const panel = $('#serviceAutomationPanel'); if (panel) panel.hidden = !allowed || !item;
   }
   function tick() {
     remainingSeconds = Math.max(0, Math.ceil((Number(runtime.deadline) - Date.now()) / 1000));
@@ -195,8 +195,15 @@
   function enhanceAll() {
     // The tour's practice songs must not reach the timer or the activity history.
     if (typeof practiceMode !== 'undefined' && practiceMode) return;
-    serviceItems().forEach(enhanceServiceItem);
+    const items = serviceItems();
+    items.forEach(enhanceServiceItem);
     const item = selectedItem(), id = item ? item.dataset.serviceId : null;
+    // Keep each song's settings saved, but show the timer, notes and timed cues
+    // only on the currently selected service item.
+    items.forEach((serviceItem) => {
+      const controls = serviceItem.querySelector('.service-automation-item');
+      if (controls) controls.hidden = serviceItem !== item;
+    });
     if (id !== selectedId) {
       if (selectedId) stopTimer();
       selectedId = id; remainingSeconds = id ? recordFor(id).duration * 60 : 0;
