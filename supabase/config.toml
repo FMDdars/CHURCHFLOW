@@ -56,3 +56,7 @@ verify_jwt = false
 [functions.pro-ai-assistant]
 # The function verifies the user session, active Pro entitlement and activated device itself.
 verify_jwt = false
+
+[functions.create-desktop-handoff]
+# Verifies the caller session and active Pro entitlement inside the function.
+verify_jwt = false
