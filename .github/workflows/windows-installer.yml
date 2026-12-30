@@ -247,7 +247,14 @@ jobs:
           $runtimeAssetPath = Join-Path "dist" "NDI-6-Runtime.exe"
           Copy-Item -LiteralPath "NDI 6 Runtime.exe" -Destination $runtimeAssetPath -Force
           $runtimeAsset = Get-Item -LiteralPath $runtimeAssetPath
-          $uploadFiles = @($assets.FullName) + @($runtimeAsset.FullName)
+          # Stable direct-download names keep the website working if the GitHub releases API is blocked.
+          Copy-Item -LiteralPath "dist/ChurchFlow-Setup-0.9.${{ github.run_number }}-x64.exe" -Destination "dist/ChurchFlow-Setup-latest-x64.exe" -Force
+          Copy-Item -LiteralPath "dist/ChurchFlow-Portable-0.9.${{ github.run_number }}-x64.exe" -Destination "dist/ChurchFlow-Portable-latest-x64.exe" -Force
+          $stableAssets = @(
+            (Get-Item -LiteralPath "dist/ChurchFlow-Setup-latest-x64.exe").FullName,
+            (Get-Item -LiteralPath "dist/ChurchFlow-Portable-latest-x64.exe").FullName
+          )
+          $uploadFiles = @($assets.FullName) + @($runtimeAsset.FullName) + $stableAssets
           & gh release upload "v0.9.${{ github.run_number }}" @uploadFiles --clobber
           if ($LASTEXITCODE -ne 0) {
             throw "GitHub Release asset upload failed with exit code $LASTEXITCODE."
@@ -263,6 +270,8 @@ jobs:
           printf '%s\n' "$assets" | grep -Fx "latest.yml"
           printf '%s\n' "$assets" | grep -E '^ChurchFlow-Setup-.*\.exe$'
           printf '%s\n' "$assets" | grep -Fx "NDI-6-Runtime.exe"
+          printf '%s\n' "$assets" | grep -Fx "ChurchFlow-Setup-latest-x64.exe"
+          printf '%s\n' "$assets" | grep -Fx "ChurchFlow-Portable-latest-x64.exe"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

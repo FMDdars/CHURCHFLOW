@@ -718,6 +718,27 @@ document.getElementById("signOut").addEventListener("click", async () => {
 });
 
 
+async function createDesktopSignInHandoff() {
+  const { data, error } = await supabase.functions.invoke("create-desktop-handoff", { body: {} });
+  if (error || typeof data?.tokenHash !== "string" || !/^[A-Za-z0-9_-]{20,256}$/.test(data.tokenHash) ||
+      !Number.isSafeInteger(data.expiresAt) || data.expiresAt <= Date.now()) {
+    throw new Error(await getFunctionErrorMessage(error, data, "Your installer downloaded, but automatic desktop sign-in could not be prepared."));
+  }
+  let link = document.getElementById("openChurchFlowAfterInstall");
+  if (!link) {
+    link = document.createElement("a");
+    link.id = "openChurchFlowAfterInstall";
+    link.className = "button button-quiet";
+    link.textContent = "Open ChurchFlow and sign in";
+    link.style.marginInlineStart = "0.75rem";
+    document.getElementById("downloadPro").insertAdjacentElement("afterend", link);
+  }
+  link.href = "churchflow://auth?token_hash=" + encodeURIComponent(data.tokenHash) +
+    "&expires_at=" + encodeURIComponent(String(data.expiresAt));
+  link.hidden = false;
+  showNotice("Install ChurchFlow Pro, then select “Open ChurchFlow and sign in”. Your account will be connected without entering your password again. This one-time link expires in 10 minutes.", "success");
+}
+
 document.getElementById("downloadPro").addEventListener("click", async () => {
   const button = document.getElementById("downloadPro");
   // Open the native save dialog while the click still has user activation.
@@ -749,37 +770,36 @@ document.getElementById("downloadPro").addEventListener("click", async () => {
       throw new Error(await getFunctionErrorMessage(error, data, "Your download could not be prepared."));
     }
 
+    // Verify every installer part before opening the destination for writing.
+    // Failed requests therefore cannot leave an empty or partial installer.
+    const verifiedParts = [];
+    for (let index = 0; index < data.parts.length; index += 1) {
+      const part = data.parts[index];
+      button.textContent = `Downloading and verifying part ${index + 1} of ${data.parts.length}…`;
+      const bytes = await fetchVerifiedDownloadPart(part, {
+        onRetry: (attempt) => {
+          button.textContent = `Retrying part ${index + 1} (attempt ${attempt} of 3)…`;
+        },
+      });
+      verifiedParts.push(new Uint8Array(bytes));
+    }
+    const verifiedSize = verifiedParts.reduce((total, part) => total + part.byteLength, 0);
+    if (verifiedSize !== data.totalBytes) {
+      throw new Error("The downloaded installer failed its total-size check. Please retry the download.");
+    }
     if (fileHandle) {
       writable = await fileHandle.createWritable();
-      for (let index = 0; index < data.parts.length; index += 1) {
-        const part = data.parts[index];
-        button.textContent = `Downloading and verifying part ${index + 1} of ${data.parts.length}…`;
-        const bytes = await fetchVerifiedDownloadPart(part, {
-          onRetry: (attempt) => {
-            button.textContent = `Retrying part ${index + 1} (attempt ${attempt} of 3)…`;
-          },
-        });
-        await writable.write(bytes);
-      }
+      for (const part of verifiedParts) await writable.write(part);
       button.textContent = "Finishing installer…";
       await writable.close();
       writable = null;
       showNotice("Your ChurchFlow Pro installer has been saved and verified.", "success");
-    } else {
-      // Compatibility fallback for browsers without the File System Access API.
-      const chunks = [];
-      for (let index = 0; index < data.parts.length; index += 1) {
-        const part = data.parts[index];
-        button.textContent = `Downloading and verifying part ${index + 1} of ${data.parts.length}…`;
-        const bytes = await fetchVerifiedDownloadPart(part, {
-          onRetry: (attempt) => {
-            button.textContent = `Retrying part ${index + 1} (attempt ${attempt} of 3)…`;
-          },
-        });
-        chunks.push(new Uint8Array(bytes));
+      try { await createDesktopSignInHandoff(); } catch (handoffError) {
+        showNotice("Your installer was downloaded, but automatic sign-in could not be prepared: " + (handoffError.message || "Please try again."), "warning");
       }
+    } else {
       button.textContent = "Preparing installer…";
-      const installer = new Blob(chunks, { type: "application/octet-stream" });
+      const installer = new Blob(verifiedParts, { type: "application/octet-stream" });
       if (installer.size !== data.totalBytes) {
         throw new Error("The downloaded installer failed its size check. Please retry the download.");
       }
@@ -792,6 +812,9 @@ document.getElementById("downloadPro").addEventListener("click", async () => {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
       showNotice("Your ChurchFlow Pro installer download has started.", "success");
+      try { await createDesktopSignInHandoff(); } catch (handoffError) {
+        showNotice("Your installer download has started, but automatic sign-in could not be prepared: " + (handoffError.message || "Please try again."), "warning");
+      }
     }
   } catch (error) {
     if (writable) {

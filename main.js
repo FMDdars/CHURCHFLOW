@@ -689,6 +689,25 @@ async function proAuthRequest(pathname, body, accessToken) {
   if (!response.ok) throw new Error(data.msg || data.message || data.error_description || data.error || 'ChurchFlow account request failed (HTTP ' + response.status + ').');
   return data;
 }
+async function handleProAuthDeepLink(rawUrl) {
+  let parsed;
+  try { parsed = new URL(String(rawUrl || '')); } catch { return false; }
+  if (parsed.protocol !== 'churchflow:' || parsed.hostname !== 'auth') return false;
+  const tokenHash = parsed.searchParams.get('token_hash') || '';
+  const expiresAt = Number(parsed.searchParams.get('expires_at') || 0);
+  if (!/^[A-Za-z0-9_-]{20,256}$/.test(tokenHash) || !Number.isFinite(expiresAt) || expiresAt <= Date.now() || expiresAt > Date.now() + 11 * 60 * 1000) return false;
+  try {
+    const session = await proAuthRequest('/auth/v1/verify', { token_hash: tokenHash, type: 'magiclink' });
+    if (!session.access_token || !session.refresh_token) throw new Error('No session returned.');
+    writeProSession({ ...session, expires_at: Date.now() + Number(session.expires_in || 3600) * 1000 });
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('churchflow:pro-auth-handoff', { signedIn: true, email: session.user?.email || '' });
+    return true;
+  } catch (error) {
+    console.warn('ChurchFlow desktop sign-in handoff failed:', error.message);
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('churchflow:pro-auth-handoff', { signedIn: false, error: 'The secure sign-in link expired or was already used. Return to your ChurchFlow account page and create a new link.' });
+    return false;
+  }
+}
 async function getProAccessToken() {
   const session = readProSession();
   if (!session?.access_token || !session?.refresh_token) return null;
@@ -2807,7 +2826,9 @@ const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, commandLine) => {
+    const handoffUrl = (commandLine || []).find((argument) => String(argument).startsWith('churchflow://auth'));
+    if (handoffUrl) handleProAuthDeepLink(handoffUrl);
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
@@ -2815,6 +2836,10 @@ if (!hasSingleInstanceLock) {
 }
 
 app.whenReady().then(() => {
+  if (app.isPackaged) app.setAsDefaultProtocolClient('churchflow');
+  const initialHandoffUrl = process.argv.find((argument) => String(argument).startsWith('churchflow://auth'));
+  if (initialHandoffUrl) handleProAuthDeepLink(initialHandoffUrl);
+  app.on('open-url', (event, url) => { event.preventDefault(); handleProAuthDeepLink(url); });
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
     const trustedAppWindow = Boolean(mainWindow && !mainWindow.isDestroyed() && webContents === mainWindow.webContents);
     const mediaRequest = permission === 'media' && Array.isArray(details?.mediaTypes);
