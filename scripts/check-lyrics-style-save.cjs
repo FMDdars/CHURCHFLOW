@@ -1,0 +1,15 @@
+'use strict';
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const html = fs.readFileSync('index.html', 'utf8');
+const app = fs.readFileSync('src/app.js', 'utf8');
+const css = fs.readFileSync('src/styles.css', 'utf8');
+assert(html.includes('id="lyricsStyleSave"') && html.includes('id="lyricsStyleSaveStatus"'), 'Lyrics style editor must provide a Save changes button and status.');
+assert(html.includes('<input id="lyricsBold" type="checkbox"><span>Bold</span>') && html.includes('<input id="lyricsItalic" type="checkbox"><span>Italic</span>'), 'Bold and Italic checkboxes must have adjacent, explicit labels.');
+assert(css.includes('.lyrics-style-editor .lyrics-style-check{display:flex!important') && css.includes('justify-content:flex-start'), 'Bold and Italic controls must align checkbox and label together.');
+assert(app.includes('function markLyricsDisplayStyleDraftChanged()') && app.includes('function discardLyricsDisplayStyleDraft()') && app.includes('async function saveLyricsDisplayStyleSettings()'), 'Lyrics typography settings must support draft, discard and explicit save.');
+assert(app.includes("$('#lyricsStyleSave')?.addEventListener('click', saveLyricsDisplayStyleSettings)"), 'The Save changes button must apply and persist the selected style.');
+assert(app.includes("control?.addEventListener('input', markLyricsDisplayStyleDraftChanged)") && app.includes("control?.addEventListener('change', markLyricsDisplayStyleDraftChanged)"), 'Editing controls must stage changes rather than applying them immediately.');
+assert(!app.includes("control?.addEventListener('change', () => applyLyricsDisplayStyleSettings(true))"), 'Lyrics typography changes must not auto-save on each control change.');
+assert(app.includes('discardLyricsDisplayStyleDraft();') && app.includes('syncLyricsDisplayStyleSettings();'), 'Closing and reopening Settings must discard stale unsaved drafts and restore saved values.');
+console.log('ChurchFlow explicit lyrics style save checks passed.');
