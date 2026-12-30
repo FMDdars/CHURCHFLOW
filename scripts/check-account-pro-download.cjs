@@ -16,8 +16,7 @@ const handler = account.slice(start, end);
 const verified = handler.indexOf('const verifiedParts = []');
 const writer = handler.indexOf('fileHandle.createWritable()');
 const checks = [
-  ['Account page clearly discloses that the current Windows installer is unsigned', /current Windows installer is not digitally signed yet/.test(accountHtml)],
-  ['Account page does not present integrity checks as a malware scan or publisher signature', /does not replace a publisher signature or a malware scan/.test(accountHtml)],
+  ['Account page no longer renders the installer security disclosure', !/installerSecurityNotice|current Windows installer is not digitally signed yet/.test(accountHtml)],
   ['Native save picker opens directly from the download click', /window\.showSaveFilePicker\(/.test(handler)],
   ['All installer parts are fetched and verified before writing begins', verified >= 0 && writer > verified && handler.indexOf('fetchVerifiedDownloadPart(part') < writer],
   ['Total installer size is checked before opening the file', handler.indexOf('verifiedSize !== data.totalBytes') > verified && handler.indexOf('verifiedSize !== data.totalBytes') < writer],
