@@ -92,7 +92,7 @@ const { t } = context;
   const card = { getBoundingClientRect: () => ({ top: 160, height: 40 }) };
   t.scrollCard(list, card);
   assert.equal(list.scrollTop, 90);
-  const cardAbove = { getBoundingClientRect: () => ({ top: 100, height: 30 }) };
+  const cardAbove = { getBoundingClientRect: () => ({ top: -20, height: 30 }) };
   list.scrollTop = 120;
   t.scrollCard(list, cardAbove);
   assert.equal(list.scrollTop, 90);
