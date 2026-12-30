@@ -117,5 +117,9 @@
     catch (error) { show(error.message || 'Could not activate this computer.', true); }
     finally { activate.disabled = false; }
   });
+  desktop.onProAuthHandoff?.((result) => {
+    if (result?.signedIn) { show('Signed in securely as ' + (result.email || 'your ChurchFlow account') + '. Checking your Pro licence…'); refresh(); }
+    else if (result?.error) show(result.error, true);
+  });
   refresh();
 })();
