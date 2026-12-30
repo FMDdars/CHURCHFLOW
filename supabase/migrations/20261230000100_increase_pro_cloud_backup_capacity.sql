@@ -21,6 +21,9 @@ alter table public.pro_cloud_backups
   add column if not exists object_path text;
 alter table public.pro_cloud_backups
   alter column ciphertext drop not null;
+create unique index if not exists pro_cloud_backups_object_path_unique
+  on public.pro_cloud_backups(object_path) where object_path is not null;
+
 alter table public.pro_cloud_backups
   add constraint pro_cloud_backups_storage_reference_check
   check (
