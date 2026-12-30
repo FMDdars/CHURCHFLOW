@@ -55,6 +55,11 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   obsStreamStop: () => ipcRenderer.invoke('churchflow:obs-stream-stop'),
   proAiTranscribeAudio: (bytes, mimeType) => ipcRenderer.invoke('churchflow:pro-ai-transcribe-audio', { bytes, mimeType }),
   proSignIn: (credentials) => ipcRenderer.invoke('churchflow:pro-sign-in', credentials),
+  onProAuthHandoff: (callback) => {
+    const listener = (_event, result) => callback(result);
+    ipcRenderer.on('churchflow:pro-auth-handoff', listener);
+    return () => ipcRenderer.removeListener('churchflow:pro-auth-handoff', listener);
+  },
   proSignOut: () => ipcRenderer.invoke('churchflow:pro-sign-out'),
   proActivateDevice: () => ipcRenderer.invoke('churchflow:pro-activate-device'),
   proValidateDevice: () => ipcRenderer.invoke('churchflow:pro-validate-device'),
