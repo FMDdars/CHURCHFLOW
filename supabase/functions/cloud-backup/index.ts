@@ -10,6 +10,7 @@ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body)
   status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
 const MAX_BYTES = 64 * 1024 * 1024;
+const BUCKET = "churchflow-cloud-backups";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -67,20 +68,90 @@ Deno.serve(async (req) => {
 
   if (action === "restore") {
     const { data, error } = await admin.from("pro_cloud_backups")
-      .select("revision,format_version,ciphertext,ciphertext_bytes,updated_at")
+      .select("revision,format_version,ciphertext,ciphertext_bytes,object_path,updated_at")
       .eq("user_id", authData.user.id).maybeSingle();
     if (error) return reply({ error: "Could not retrieve the cloud backup." }, 500);
     if (!data) return reply({ exists: false, revision: 0 });
     return reply({ exists: true, revision: data.revision, formatVersion: data.format_version,
-      ciphertext: data.ciphertext, ciphertextBytes: data.ciphertext_bytes, updatedAt: data.updated_at });
+      ciphertext: data.ciphertext, objectPath: data.object_path,
+      ciphertextBytes: data.ciphertext_bytes, updatedAt: data.updated_at });
   }
 
+  if (action === "prepare-upload") {
+    const expectedRevision = Number(body.expectedRevision);
+    const ciphertextBytes = Number(body.ciphertextBytes);
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0 ||
+        !Number.isSafeInteger(ciphertextBytes) || ciphertextBytes < 46 || ciphertextBytes > MAX_BYTES ||
+        Number(body.formatVersion) !== 1) {
+      return reply({ error: "The encrypted backup size or format is invalid." }, 400);
+    }
+    const { data: current, error } = await admin.from("pro_cloud_backups")
+      .select("revision").eq("user_id", authData.user.id).maybeSingle();
+    if (error) return reply({ error: "Could not check the current backup revision." }, 500);
+    const revision = Number(current?.revision || 0);
+    if (revision !== expectedRevision) {
+      return reply({ error: "A newer backup exists on another device.", conflict: true, revision }, 409);
+    }
+    return reply({
+      upload: true,
+      objectPath: authData.user.id + "/" + crypto.randomUUID() + ".cfb",
+      expectedRevision,
+      maxBytes: MAX_BYTES,
+    });
+  }
+
+  if (action === "finalize-upload") {
+    const objectPath = String(body.objectPath || "");
+    const expectedRevision = Number(body.expectedRevision);
+    const ciphertextBytes = Number(body.ciphertextBytes);
+    if (!new RegExp("^" + authData.user.id + "/[a-f0-9-]{36}\\.cfb$").test(objectPath) ||
+        !Number.isSafeInteger(expectedRevision) || expectedRevision < 0 ||
+        !Number.isSafeInteger(ciphertextBytes) || ciphertextBytes < 46 || ciphertextBytes > MAX_BYTES ||
+        Number(body.formatVersion) !== 1) {
+      return reply({ error: "The uploaded backup reference is invalid." }, 400);
+    }
+    const { data: storedObject, error: infoError } = await admin.storage.from(BUCKET).info(objectPath);
+    const storedBytes = Number(storedObject?.metadata?.size ?? storedObject?.size ?? 0);
+    if (infoError || !storedObject || storedBytes !== ciphertextBytes) {
+      await admin.storage.from(BUCKET).remove([objectPath]);
+      return reply({ error: "The uploaded encrypted backup could not be verified." }, 400);
+    }
+
+    const { data, error } = await admin.rpc("save_pro_cloud_backup_object", {
+      p_user_id: authData.user.id,
+      p_expected_revision: expectedRevision,
+      p_format_version: 1,
+      p_object_path: objectPath,
+      p_ciphertext_bytes: ciphertextBytes,
+      p_device_id: deviceId,
+    });
+    if (error) {
+      await admin.storage.from(BUCKET).remove([objectPath]);
+      return reply({ error: "Could not register the encrypted cloud backup." }, 500);
+    }
+    if (!data?.ok && data?.conflict) {
+      await admin.storage.from(BUCKET).remove([objectPath]);
+      return reply({ error: "A newer backup exists on another device.", conflict: true, revision: data.revision }, 409);
+    }
+    if (!data?.ok) {
+      await admin.storage.from(BUCKET).remove([objectPath]);
+      return reply({ error: "The backup could not be saved." }, 500);
+    }
+    const previousObjectPath = String(data.previousObjectPath || "");
+    if (previousObjectPath && previousObjectPath !== objectPath &&
+        new RegExp("^" + authData.user.id + "/[a-f0-9-]{36}\\.cfb$").test(previousObjectPath)) {
+      await admin.storage.from(BUCKET).remove([previousObjectPath]);
+    }
+    return reply({ saved: true, revision: data.revision, updatedAt: data.updatedAt });
+  }
+
+  // Compatibility path for older desktop releases that still send small payloads as JSON.
   if (action !== "save") return reply({ error: "Unsupported backup action." }, 400);
   const formatVersion = Number(body.formatVersion);
   const expectedRevision = Number(body.expectedRevision);
   const ciphertext = String(body.ciphertext || "");
   if (formatVersion !== 1 || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0 ||
-      !/^(?:CFB1\.)[A-Za-z0-9+/]+={0,2}$/.test(ciphertext) || ciphertext.length < 64) {
+      !/^(?:CFB1\\.)[A-Za-z0-9+/]+={0,2}$/.test(ciphertext) || ciphertext.length < 64) {
     return reply({ error: "The encrypted backup format is invalid." }, 400);
   }
   const encodedPayload = ciphertext.slice(5);
