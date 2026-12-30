@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { runDownloadWithRetry } = require('../src/updater-download.js');
+const { runDownloadWithRetry, describeDownloadFailure } = require('../src/updater-download.js');
 
 class TestCancellationToken {
   constructor() { this.cancelled = false; this.disposed = false; }
@@ -77,6 +77,16 @@ async function testRepeatedFailuresSurfaceRecoverableError() {
   }), /simulated network unavailable/);
   assert.equal(calls, 3, 'the configured maximum number of attempts should be used');
   assert.equal(states.at(-1).status, 'download-error', 'final failure must be shown as recoverable download error');
+  assert.match(states.at(-1).message, /installed version has not been changed/i);
+}
+
+async function testFetchFailureGetsActionableMessage() {
+  const error = new TypeError('fetch failed', { cause: Object.assign(new Error('socket closed'), { code: 'ECONNRESET' }) });
+  const message = describeDownloadFailure(error);
+  assert.match(message, /ChurchFlow update server was interrupted/i);
+  assert.match(message, /ECONNRESET/);
+  assert.match(message, /installed version has not been changed/i);
+  assert.doesNotMatch(message, /^TypeError: fetch failed$/);
 }
 
 async function testProgressPreventsFalseStall() {
@@ -107,8 +117,9 @@ async function testProgressPreventsFalseStall() {
   await testInterruptedConnectionRetriesAndRecovers();
   await testStalledConnectionIsCancelledAndRetried();
   await testRepeatedFailuresSurfaceRecoverableError();
+  await testFetchFailureGetsActionableMessage();
   await testProgressPreventsFalseStall();
-  console.log('Updater network fault tests passed: connection reset, stall cancellation, retry recovery, exhausted retries and live-progress watchdog.');
+  console.log('Updater network fault tests passed: connection reset, stall cancellation, retry recovery, exhausted retries, actionable fetch errors and live-progress watchdog and five-attempt backoff.');
 })().catch((error) => {
   console.error('Updater network fault tests FAILED:', error);
   process.exitCode = 1;
