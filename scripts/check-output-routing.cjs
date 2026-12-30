@@ -1,11 +1,16 @@
 'use strict';
 const assert = require('node:assert/strict');
-const { clampSlideIndex, resolveDisplayRoute } = require('../src/output-routing');
+const { clampSlideIndex, resolveDisplayRoute, resolveLyricsVerticalPosition } = require('../src/output-routing');
 const live = { id: 'live', type: 'song' };
 const assigned = { id: 'assigned', type: 'presentation' };
 assert.equal(clampSlideIndex(-4, 5), 0);
 assert.equal(clampSlideIndex(99, 5), 4);
 assert.equal(clampSlideIndex(3, 0), 0);
+assert.equal(resolveLyricsVerticalPosition(50, 'lower-third'), 79);
+assert.equal(resolveLyricsVerticalPosition(10, 'lower-third'), 68);
+assert.equal(resolveLyricsVerticalPosition(90, 'lower-third'), 90);
+assert.equal(resolveLyricsVerticalPosition(50, 'full'), 50);
+assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'app.js'), 'utf8'), /resolveLyricsVerticalPosition\(style\.verticalPosition,outputMode\)/);
 const follow = resolveDisplayRoute({}, [live, assigned], live, 2, false, 'full', () => 5);
 assert.equal(follow.item.id, 'live');
 assert.equal(follow.index, 2);

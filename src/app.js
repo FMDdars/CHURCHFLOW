@@ -1216,7 +1216,7 @@ async function createOutputCanvas(item, index, blank = false, outputMode = data.
   if(outputMode==='lower-third'&&item?.type==='song'){
    const style=getLyricsStyle(item),lines=songLayout.pages[index]||[],lineHeight=style.fontSize*1.28;
    ctx.textAlign=style.textAlign;ctx.textBaseline='middle';ctx.fillStyle=style.fontColor;ctx.font=lyricsFont(style);ctx.lineJoin='round';ctx.lineWidth=style.outlineWidth;ctx.strokeStyle=style.outlineColor;
-   let y=1080*style.verticalPosition/100-(lines.length*lineHeight)/2+lineHeight/2;const x=1920*style.horizontalPosition/100;
+   const verticalPosition=window.churchflowOutputRouting.resolveLyricsVerticalPosition(style.verticalPosition,outputMode);let y=1080*verticalPosition/100-(lines.length*lineHeight)/2+lineHeight/2;const x=1920*style.horizontalPosition/100;
    lines.forEach(line=>{if(ctx.lineWidth>0)ctx.strokeText(line,x,y);ctx.fillText(line,x,y);y+=lineHeight;});drawCaptionOverlay(ctx);drawLowerThirdOverlay(ctx);return canvas;
   }
 
