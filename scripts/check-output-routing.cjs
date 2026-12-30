@@ -10,6 +10,7 @@ assert.equal(resolveLyricsVerticalPosition(50, 'lower-third'), 79);
 assert.equal(resolveLyricsVerticalPosition(10, 'lower-third'), 68);
 assert.equal(resolveLyricsVerticalPosition(90, 'lower-third'), 90);
 assert.equal(resolveLyricsVerticalPosition(50, 'full'), 50);
+assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'app.js'), 'utf8'), /resolveLyricsVerticalPosition\(style\.verticalPosition,outputMode\)/);
 const follow = resolveDisplayRoute({}, [live, assigned], live, 2, false, 'full', () => 5);
 assert.equal(follow.item.id, 'live');
 assert.equal(follow.index, 2);
