@@ -749,37 +749,33 @@ document.getElementById("downloadPro").addEventListener("click", async () => {
       throw new Error(await getFunctionErrorMessage(error, data, "Your download could not be prepared."));
     }
 
+    // Verify every installer part before opening the destination for writing.
+    // Failed requests therefore cannot leave an empty or partial installer.
+    const verifiedParts = [];
+    for (let index = 0; index < data.parts.length; index += 1) {
+      const part = data.parts[index];
+      button.textContent = `Downloading and verifying part ${index + 1} of ${data.parts.length}…`;
+      const bytes = await fetchVerifiedDownloadPart(part, {
+        onRetry: (attempt) => {
+          button.textContent = `Retrying part ${index + 1} (attempt ${attempt} of 3)…`;
+        },
+      });
+      verifiedParts.push(new Uint8Array(bytes));
+    }
+    const verifiedSize = verifiedParts.reduce((total, part) => total + part.byteLength, 0);
+    if (verifiedSize !== data.totalBytes) {
+      throw new Error("The downloaded installer failed its total-size check. Please retry the download.");
+    }
     if (fileHandle) {
       writable = await fileHandle.createWritable();
-      for (let index = 0; index < data.parts.length; index += 1) {
-        const part = data.parts[index];
-        button.textContent = `Downloading and verifying part ${index + 1} of ${data.parts.length}…`;
-        const bytes = await fetchVerifiedDownloadPart(part, {
-          onRetry: (attempt) => {
-            button.textContent = `Retrying part ${index + 1} (attempt ${attempt} of 3)…`;
-          },
-        });
-        await writable.write(bytes);
-      }
+      for (const part of verifiedParts) await writable.write(part);
       button.textContent = "Finishing installer…";
       await writable.close();
       writable = null;
       showNotice("Your ChurchFlow Pro installer has been saved and verified.", "success");
     } else {
-      // Compatibility fallback for browsers without the File System Access API.
-      const chunks = [];
-      for (let index = 0; index < data.parts.length; index += 1) {
-        const part = data.parts[index];
-        button.textContent = `Downloading and verifying part ${index + 1} of ${data.parts.length}…`;
-        const bytes = await fetchVerifiedDownloadPart(part, {
-          onRetry: (attempt) => {
-            button.textContent = `Retrying part ${index + 1} (attempt ${attempt} of 3)…`;
-          },
-        });
-        chunks.push(new Uint8Array(bytes));
-      }
       button.textContent = "Preparing installer…";
-      const installer = new Blob(chunks, { type: "application/octet-stream" });
+      const installer = new Blob(verifiedParts, { type: "application/octet-stream" });
       if (installer.size !== data.totalBytes) {
         throw new Error("The downloaded installer failed its size check. Please retry the download.");
       }
