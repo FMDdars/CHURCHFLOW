@@ -794,7 +794,9 @@ document.getElementById("downloadPro").addEventListener("click", async () => {
       await writable.close();
       writable = null;
       showNotice("Your ChurchFlow Pro installer has been saved and verified.", "success");
-      await createDesktopSignInHandoff();
+      try { await createDesktopSignInHandoff(); } catch (handoffError) {
+        showNotice("Your installer was downloaded, but automatic sign-in could not be prepared: " + (handoffError.message || "Please try again."), "warning");
+      }
     } else {
       button.textContent = "Preparing installer…";
       const installer = new Blob(verifiedParts, { type: "application/octet-stream" });
