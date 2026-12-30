@@ -732,7 +732,7 @@ async function requireVerifiedCloudBackupLogin() {
   const token = await getProAccessToken();
   if (!token) throw new Error('Sign in to your ChurchFlow account in this app before uploading or restoring files.');
   const session = readProSession();
-  const response = await fetchProServiceResponse(proConfig.supabaseUrl.replace(/\\/$/, '') + '/auth/v1/user', {
+  const response = await fetchProServiceResponse(proConfig.supabaseUrl.replace(/\/$/, '') + '/auth/v1/user', {
     headers: { apikey: proConfig.supabaseAnonKey, Authorization: 'Bearer ' + token }
   }, 15000);
   const user = await response.json().catch(() => ({}));
