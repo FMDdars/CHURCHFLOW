@@ -59,7 +59,7 @@ assert.match(app, /getLyricsStyle\(item\)/, 'All song rendering must use the sin
 assert.match(app, /function readLyricsDisplayStyleSettings\(\)/);
 assert.match(app, /async function saveLyricsDisplayStyleSettings\(\)/);
 assert.match(app, /data\.lyricsStyle = readLyricsDisplayStyleSettings\(\)/);
-assert.match(app, /$('#lyricsStyleSave')\?\.addEventListener\('click', saveLyricsDisplayStyleSettings\)/);
+assert.ok(app.includes("$('#lyricsStyleSave')?.addEventListener('click', saveLyricsDisplayStyleSettings)"), 'The Save changes button must call the explicit save handler.');
 assert.match(app, /Saved\. The new style has been applied to audience displays\./);
 assert.match(app, /Could not update audience lyrics styling:/);
 assert.doesNotMatch(app, /editingLyricsStyle|readInlineLyricsStyle|updateInlineLyricsStyle/);
