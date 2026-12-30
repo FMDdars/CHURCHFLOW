@@ -1424,3 +1424,17 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .lyrics-style-actions p{margin:0;font-size:11px}
 .lyrics-style-actions button{min-width:130px}
 @media(max-width:520px){.lyrics-style-actions{align-items:stretch;flex-direction:column}.lyrics-style-actions button{width:100%}}
+
+
+/* Continuous slider control for slide thumbnail zoom. */
+.slide-zoom-controls{display:grid;grid-template-columns:auto minmax(110px,190px) auto;align-items:center;gap:9px;min-width:0}
+.slide-zoom-controls input[type="range"]{width:100%;min-width:90px;margin:0;accent-color:var(--accent);cursor:ew-resize}
+.slide-zoom-controls output{min-width:48px;text-align:right}
+@media(max-width:760px){.slide-zoom-controls{grid-template-columns:auto minmax(80px,1fr) auto;flex:1}.slide-zoom-controls input[type="range"]{min-width:70px}}
+
+/* Visible indeterminate progress while online lyrics catalogues are queried. */
+.online-search-progress{height:4px;margin:0 14px 10px;overflow:hidden;border-radius:999px;background:var(--border);position:relative}
+.online-search-progress[hidden]{display:none!important}
+.online-search-progress span{display:block;width:38%;height:100%;border-radius:inherit;background:var(--accent);animation:churchflow-search-progress 1.15s ease-in-out infinite}
+@keyframes churchflow-search-progress{0%{transform:translateX(-110%)}100%{transform:translateX(290%)}}
+@media(prefers-reduced-motion:reduce){.online-search-progress span{animation:none;width:100%;opacity:.7}}
