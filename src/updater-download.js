@@ -1,5 +1,15 @@
 'use strict';
 
+function describeDownloadFailure(error) {
+  const message = String(error?.message || error || 'Unknown download error');
+  const causeCode = String(error?.cause?.code || error?.code || '').trim();
+  if (/fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ERR_NETWORK|socket hang up|network/i.test(message) || causeCode) {
+    const code = causeCode ? ` (${causeCode})` : '';
+    return `The connection to the ChurchFlow update server was interrupted${code}. ChurchFlow retried the download but could not complete it. Check your internet connection and try again. Your installed version has not been changed.`;
+  }
+  return message;
+}
+
 async function runDownloadWithRetry(options) {
   const {
     downloadUpdate,
@@ -8,7 +18,7 @@ async function runDownloadWithRetry(options) {
     onAttemptStart = () => {},
     getLastProgressAt,
     targetVersion,
-    delays = [0, 2000, 5000],
+    delays = [0, 3000, 8000, 15000, 25000],
     stallTimeoutMs = 45000,
     watchdogIntervalMs = 5000,
     now = Date.now,
@@ -62,7 +72,7 @@ async function runDownloadWithRetry(options) {
         version: targetVersion,
         attempt: attempt + 1,
         maxAttempts: delays.length,
-        message: error?.message || 'The connection was interrupted. Retrying…'
+        message: describeDownloadFailure(error)
       });
     } finally {
       if (watchdog) clearIntervalFn(watchdog);
@@ -72,9 +82,9 @@ async function runDownloadWithRetry(options) {
 
   publishState('download-error', {
     version: targetVersion,
-    message: lastError?.message || 'The download was interrupted. Check your connection and retry.'
+    message: describeDownloadFailure(lastError || new Error('The update download failed.'))
   });
   throw lastError || new Error('The update download failed.');
 }
 
-module.exports = { runDownloadWithRetry };
+module.exports = { runDownloadWithRetry, describeDownloadFailure };
