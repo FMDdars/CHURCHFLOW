@@ -964,7 +964,7 @@ async function downloadCloudBackupObject(objectPath) {
     throw new Error('The cloud backup reference is invalid.');
   }
   const pathPart = objectPath.split('/').map(encodeURIComponent).join('/');
-  const url = proConfig.supabaseUrl.replace(/\\/$/, '') + '/storage/v1/object/authenticated/churchflow-cloud-backups/' + pathPart;
+  const url = proConfig.supabaseUrl.replace(/\/$/, '') + '/storage/v1/object/authenticated/churchflow-cloud-backups/' + pathPart;
   const response = await fetchProServiceResponse(url, {
     headers: { apikey: proConfig.supabaseAnonKey, Authorization: 'Bearer ' + token }
   }, 180000);
