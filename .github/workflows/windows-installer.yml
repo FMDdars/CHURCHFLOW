@@ -270,6 +270,8 @@ jobs:
           printf '%s\n' "$assets" | grep -Fx "latest.yml"
           printf '%s\n' "$assets" | grep -E '^ChurchFlow-Setup-.*\.exe$'
           printf '%s\n' "$assets" | grep -Fx "NDI-6-Runtime.exe"
+          printf '%s\n' "$assets" | grep -Fx "ChurchFlow-Setup-latest-x64.exe"
+          printf '%s\n' "$assets" | grep -Fx "ChurchFlow-Portable-latest-x64.exe"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
