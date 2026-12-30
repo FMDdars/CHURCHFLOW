@@ -58,6 +58,12 @@ jobs:
       - name: Check project files and JavaScript syntax
         run: npm run check
 
+      # A pull-request validation is not enough: repeat the full managed AI
+      # runtime/model/inference smoke test on the exact main commit before
+      # creating and publishing its Windows release.
+      - name: Verify managed ChurchFlow AI runtime, model download and real local inference
+        run: node scripts/smoke-managed-ai-runtime.cjs
+
       - name: Assign a unique release version
         run: npm version "0.9.${{ github.run_number }}" --no-git-tag-version
 
