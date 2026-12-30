@@ -5,6 +5,8 @@ const main = fs.readFileSync('main.js', 'utf8');
 const app = fs.readFileSync('src/app.js', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
 const css = fs.readFileSync('src/styles.css', 'utf8');
+const account = fs.readFileSync('src/pro-account.js', 'utf8');
+assert(account.includes("status.textContent = state.message") && account.includes("retryVerification.textContent = 'Retry licence check'") && account.includes('retryVerification.addEventListener'), 'Licence verification failures must not be labelled as a free licence and must offer a retry.');
 assert(main.includes('for (let round = 0; round < 3; round += 1)') && main.includes("['Windows network settings'") && main.includes("['direct HTTPS connection'"), 'Pro verification must retry both Windows and direct HTTPS transports.');
 assert(html.includes('id="slideZoomRange"') && html.includes('type="range"') && app.includes("$('#slideZoomRange')?.addEventListener('input'"), 'Slide zoom must use a continuous range slider.');
 assert(html.includes('id="onlineSearchProgress"') && app.includes("progress.hidden = false") && app.includes("progress.hidden = true") && css.includes('@keyframes churchflow-search-progress'), 'Online lyrics search must show and clear an accessible progress indicator.');
