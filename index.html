@@ -38,7 +38,7 @@
       <div class="center-bottom">
         <div class="slides-toolbar">
           <div class="slides-toolbar-title"><h3>Slides</h3><span id="slideCounter" class="muted">Slide 1 of 1</span><span id="previewItemTitle" class="preview-item-title" hidden></span></div>
-          <div class="preview-nav"><button id="presenterViewButton" class="btn btn-subtle" hidden>Presenter view</button><button id="prevSlide" class="icon-btn" aria-label="Previous live slide" title="Previous live slide">←</button><button id="nextSlide" class="icon-btn" aria-label="Next live slide" title="Next live slide">→</button></div>
+          <div class="preview-toolbar-actions"><div class="slide-zoom-controls" role="group" aria-label="Slide thumbnail size"><span>Slide size</span><button id="slideZoomOut" class="icon-btn" type="button" aria-label="Show more slides per row" title="Show more slides per row">−</button><output id="slideZoomValue" aria-live="polite">190 px</output><button id="slideZoomIn" class="icon-btn" type="button" aria-label="Make slide thumbnails larger" title="Make slide thumbnails larger">＋</button></div><div class="preview-nav"><button id="presenterViewButton" class="btn btn-subtle" hidden>Presenter view</button><button id="prevSlide" class="icon-btn" aria-label="Previous live slide" title="Previous live slide">←</button><button id="nextSlide" class="icon-btn" aria-label="Next live slide" title="Next live slide">→</button></div></div>
         </div>
         <div id="songSlideStrip" class="song-slide-strip" aria-label="Live slide status and slide thumbnails" hidden></div>
         <div id="workspaceEmptyState" class="workspace-empty-state" aria-label="ChurchFlow workspace" hidden><img src="assets/churchflow.png" alt="" class="workspace-empty-logo"><div class="workspace-empty-wordmark">ChurchFlow</div></div>
@@ -234,12 +234,12 @@
     <details class="settings-section" id="broadcastSettingsSection">
       <summary><h3>Broadcast output</h3><span class="settings-chevron" aria-hidden="true"></span></summary>
       <div class="settings-section-content"><div class="output-card" id="ndiCard">
-        <div class="output-title"><strong>NDI sender</strong><span id="ndiState" class="state-pill pending">SDK required</span></div>
+        <div class="output-title"><strong>NDI sender · Standard</strong><span id="ndiState" class="state-pill pending">SDK required</span></div>
         <label class="compact-label">Source name<input id="ndiName" type="text" value="ChurchFlow - Main Output"></label>
         <label class="compact-label">Output profile<select id="ndiProfile"><option>1080p · 30 fps</option><option>1080p · 60 fps</option><option>720p · 30 fps</option><option>720p · 60 fps</option></select></label>
         <button id="saveNdi" class="btn btn-subtle full">Save output settings</button>
         <p class="muted">Use the Start NDI and Stop NDI controls beside display management in the main interface.</p>
-        <p id="ndiStatus" class="muted">Native NDI requires the official SDK and a locally built ChurchFlow NDI module. Clean capture remains available.</p>
+        <p id="ndiStatus" class="muted">NDI output is available to Standard and Pro users. It requires the official NDI Runtime and a locally built ChurchFlow NDI module. Clean capture remains available.</p>
         <p id="ndiReceiverStatus" class="muted" role="status" aria-live="polite">Receiver connections have not been checked yet.</p>
         <p class="muted">The connection count confirms an NDI receiver has connected to the source; verify actual video decoding and synchronization on each receiving device.</p>
         <p class="muted"><a href="https://ndi.video/" target="_blank" rel="noreferrer">About NDI and SDK licensing</a></p>
@@ -413,7 +413,7 @@
         <div class="lyrics-style-editor" aria-label="Global lyrics typography and position">
           <label>Font<select id="lyricsFontFamily"><option>Arial</option><option>Inter</option><option>Georgia</option><option>Verdana</option><option>Tahoma</option><option>Trebuchet MS</option></select></label>
           <label>Size <output id="lyricsFontSizeValue">62 px</output><input id="lyricsFontSize" type="range" min="28" max="100" value="62"></label>
-          <label>Colour<input id="lyricsFontColor" type="color" value="#ffffff"></label>
+          <label>Fill colour<input id="lyricsFontColor" type="color" value="#ffffff"></label><label>Outline colour<input id="lyricsOutlineColor" type="color" value="#000000"></label><label>Outline width <output id="lyricsOutlineWidthValue">0 px</output><input id="lyricsOutlineWidth" type="range" min="0" max="8" step="0.5" value="0"></label>
           <label>Alignment<select id="lyricsTextAlign"><option value="left">Left</option><option value="center" selected>Centre</option><option value="right">Right</option></select></label>
           <label>Vertical position <output id="lyricsVerticalValue">50%</output><input id="lyricsVerticalPosition" type="range" min="10" max="90" value="50"></label>
           <label>Horizontal position <output id="lyricsHorizontalValue">50%</output><input id="lyricsHorizontalPosition" type="range" min="10" max="90" value="50"></label>
@@ -502,7 +502,7 @@
       <button class="pro-hub-card" data-pro-target="#displayProControls" type="button"><span class="pro-hub-icon">▣</span><strong>Multi-screen outputs</strong><span>Independent audience, stage and confidence layouts.</span><em>Manage displays →</em></button>
     </div></section>
     <section class="pro-hub-group"><div class="pro-hub-group-heading"><h3>Media &amp; broadcast</h3><p class="muted">Connect your church production setup</p></div><div class="pro-hub-grid">
-      <button class="pro-hub-card" data-pro-target="#ndiCard" type="button"><span class="pro-hub-icon">◌</span><strong>NDI output</strong><span>Configure network video output and check receiver status.</span><em>Configure NDI →</em></button>
+      
       <button class="pro-hub-card" data-pro-target="#obsControlPanel" type="button"><span class="pro-hub-icon">▤</span><strong>OBS &amp; RTMP</strong><span>Connect OBS or configure the standalone streaming studio.</span><em>Open broadcast tools →</em></button>
       <button class="pro-hub-card" data-pro-target="#rtmpStudioPanel" type="button"><span class="pro-hub-icon">▣</span><strong>Standalone RTMP Studio</strong><span>Configure the independent FFmpeg streaming workflow.</span><em>Open RTMP Studio →</em></button>
       <button class="pro-hub-card" data-pro-target="#cameraInputSection" type="button"><span class="pro-hub-icon">▣</span><strong>Camera production</strong><span>Add a camera source and configure the program overlay.</span><em>Configure camera →</em></button>

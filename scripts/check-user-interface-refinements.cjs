@@ -25,11 +25,24 @@ assert.match(app, /display\.__churchflowDisplayNumber = displayNumber/);
 assert.match(app, /display\.addEventListener\('pagehide'/);
 assert.match(app, /display\.__churchflowDisplayNumber \|\| index \+ 1/);
 
+// Standard NDI access and visible slide-preview controls must not be hidden in Pro Studio or Settings.
+assert.match(html, /id="startNdi"/);
+assert.match(html, /id="stopNdi"/);
+assert.doesNotMatch(html, /data-pro-target="#ndiCard"/);
+assert.match(html, /id="slideZoomOut"/);
+assert.match(html, /id="slideZoomIn"/);
+assert.match(app, /function setSlidePreviewZoom\(nextValue\)/);
+assert.match(app, /churchflow-slide-preview-zoom/);
+assert.match(app, /--slide-card-min-width/);
+assert.match(standard, /data-standard-feature="ndi-output"/);
+const ndiStartHandler = main.slice(main.indexOf("ipcMain.handle('churchflow:ndi-start'"), main.indexOf("ipcMain.handle('churchflow:ndi-frame'"));
+assert.ok(ndiStartHandler && !/requirePro|checkProFeatureAccess/.test(ndiStartHandler), 'NDI sender must remain available to Standard users.');
+
 // Global lyric styling lives in Settings > Lyrics display, never in Edit Selected Song.
 const editor = html.match(/<section id="inlineSongEditor"[\s\S]*?<\/section>/)?.[0] || '';
 const lyricsSettings = html.match(/<summary><h3>Lyrics display<\/h3>[\s\S]*?<\/details>/)?.[0] || '';
 assert.ok(editor && lyricsSettings, 'Song editor and Lyrics display settings must both exist.');
-const styleIds = ['lyricsFontFamily', 'lyricsFontSize', 'lyricsFontColor', 'lyricsTextAlign', 'lyricsVerticalPosition', 'lyricsHorizontalPosition', 'lyricsBold', 'lyricsItalic'];
+const styleIds = ['lyricsFontFamily', 'lyricsFontSize', 'lyricsFontColor', 'lyricsOutlineColor', 'lyricsOutlineWidth', 'lyricsTextAlign', 'lyricsVerticalPosition', 'lyricsHorizontalPosition', 'lyricsBold', 'lyricsItalic'];
 for (const id of styleIds) {
   assert.ok(lyricsSettings.includes('id="' + id + '"'), id + ' must be in Lyrics display settings.');
   assert.ok(!editor.includes('id="' + id + '"'), id + ' must not appear in Edit Selected Song.');
@@ -38,6 +51,8 @@ assert.match(lyricsSettings, /Default style for all lyrics/);
 assert.match(lyricsSettings, /settings apply to every song, including songs already in your library/i);
 assert.match(app, /lyricsStyle: \{ fontFamily: 'Arial', fontSize: 62/);
 assert.match(app, /stored\.items\.find\(\(item\) => item\?\.type === 'song' && item\.lyricsStyle/);
+assert.match(app, /outlineColor:[^,]+,outlineWidth:/);
+assert.match(app, /strokeText\(line/);
 assert.match(app, /function getLyricsStyle\(\)\s*\{\s*const style=data\.lyricsStyle/);
 assert.doesNotMatch(app, /function getLyricsStyle\(item\)/);
 assert.match(app, /getLyricsStyle\(item\)/, 'All song rendering must use the single shared lyrics style.');
@@ -59,7 +74,7 @@ assert.doesNotMatch(main, /lyricsStyle: payload\.lyricsStyle/);
 
 // Keep marketing descriptions compact enough to scan quickly.
 const standardCards = [...standard.matchAll(/data-standard-feature="[^"]+"[\s\S]*?<p>([\s\S]*?)<\/p>/g)];
-assert.equal(standardCards.length, 13, 'All Standard feature cards must remain present.');
+assert.equal(standardCards.length, 14, 'All Standard feature cards must remain present.');
 for (const match of standardCards) {
   const description = match[1].replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').trim();
   assert.ok(description.length <= 125, 'Standard feature description is too long: ' + description);
