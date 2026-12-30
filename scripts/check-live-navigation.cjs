@@ -20,6 +20,7 @@ const source = [
   "let selected = 'song', slideIndex = 0, liveIndex = 0, liveItem = null, liveBlank = false, liveCleared = false, beforeBlack = null, sends = 0;",
   "const items = { song: { id: 'song', type: 'song', count: 4 }, notice: { id: 'notice', type: 'slide', count: 3 }, clip: { id: 'clip', type: 'media', mediaType: 'video', count: 1 } };",
   "const data = { lyricsLinesPerSlide: 3 }; const nodes = {}; let editingId = null;",
+  between('function scrollSlideCardIntoView(list, card)', 'function renderSongSlideStrip(item)'),
   "const $ = (id) => nodes[id] || (nodes[id] = { dataset: {}, showModal() {} });",
   "const current = () => items[selected] || null; const slides = (item) => Array(item.count).fill('x');",
   "const render = () => {}, publishWebControllerState = () => {}, startBackgroundRefreshLoop = () => {}; const sendDisplays = async () => { sends += 1; };",
@@ -32,7 +33,7 @@ const source = [
   "const syncDisplayWindow = async () => { synced += 1; }, refreshDisplayRoutingControls = async () => {};",
   between('function trackDisplay', 'async function openDisplay()'),
   between('function setEditorHint', 'function lyricsProviderInfo'),
-  "globalThis.t = { click: (id) => $(id).onclick(), playTo: (seconds) => { programMediaVideo.currentTime = seconds; }, video: () => ({ paused: Boolean(liveItem.paused), startAt: liveItem.startAt }), move: moveLiveSlide, addItem, hint: () => $('#itemBody').placeholder, blank: blankDisplayPayload,",
+  "globalThis.t = { click: (id) => $(id).onclick(), playTo: (seconds) => { programMediaVideo.currentTime = seconds; }, video: () => ({ paused: Boolean(liveItem.paused), startAt: liveItem.startAt }), move: moveLiveSlide, scrollCard: scrollSlideCardIntoView, addItem, hint: () => $('#itemBody').placeholder, blank: blankDisplayPayload,",
   "  showOn: (display) => { stillOpenWindow = display; trackDisplay(display); }, remember: rememberLiveSession, kept: () => JSON.parse(stored), forgetDisplays: () => { displayWindows = []; }, restore: restoreLiveSession, opened: () => opened, synced: () => synced,",
   "  select: (id) => { selected = id; slideIndex = 0; }, state: () => ({ slideIndex, liveIndex, live: liveItem && liveItem.id, liveBlank, liveCleared, sends }) };"
 ].join('\n');
@@ -86,6 +87,17 @@ const { t } = context;
   assert.match(app, /shortcuts\?\.blackout\)\) \{\s+event\.preventDefault\(\); await setBlackScreen\(!liveBlank\);/, 'The keyboard shortcut must do the same as the Black screen button.');
   assert.match(app, /if\(command==='blackout'\)\{await setBlackScreen\(true\);return;\}/, 'A repeated tap on a phone must not turn the black screen off.');
 
+  // Keep the active thumbnail visible without moving the outer workspace.
+  const list = { scrollTop: 0, clientHeight: 100, getBoundingClientRect: () => ({ top: 10 }) };
+  const card = { getBoundingClientRect: () => ({ top: 160, height: 40 }) };
+  t.scrollCard(list, card);
+  assert.equal(list.scrollTop, 90);
+  const cardAbove = { getBoundingClientRect: () => ({ top: -20, height: 30 }) };
+  list.scrollTop = 120;
+  t.scrollCard(list, cardAbove);
+  assert.equal(list.scrollTop, 90);
+  assert.match(app, /const activeSlideIndex = liveItem\?\.id === item\.id \? liveIndex : slideIndex;/);
+  assert.match(app, /scrollSlideCardIntoView\(list, activeCard\);/);
   // The operator can still see and prepare slides after clearing the audience screen.
   assert.match(app, /strip\.hidden = !item;/);
   // The confidence monitor needs the finished payload; a pending one cannot be sent and leaves the old slide up.

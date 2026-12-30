@@ -624,6 +624,16 @@ function drawSongThumbnail(canvas,item,content){
  wrapped.forEach((line,index)=>{const y=yStart+index*lineHeight;if(context.lineWidth>0)context.strokeText(line,x,y);context.fillText(line,x,y);});
 }
 
+function scrollSlideCardIntoView(list, card) {
+  if (!list || !card || !list.clientHeight) return;
+  const listRect = list.getBoundingClientRect();
+  const cardRect = card.getBoundingClientRect();
+  const cardTop = cardRect.top - listRect.top + list.scrollTop;
+  const cardBottom = cardTop + cardRect.height;
+  if (cardTop < list.scrollTop) list.scrollTop = Math.max(0, cardTop);
+  else if (cardBottom > list.scrollTop + list.clientHeight) list.scrollTop = cardBottom - list.clientHeight;
+}
+
 function renderSongSlideStrip(item) {
   const strip = $('#songSlideStrip');
   if (!strip) return;
@@ -713,6 +723,12 @@ function renderSongSlideStrip(item) {
     list.append(card);
   });
   strip.append(list);
+  // Re-rendering the slide strip recreates its scroll container. Bring the
+  // currently selected slide back into view instead of leaving the list at
+  // the top after navigation or a black-screen toggle.
+  const activeSlideIndex = liveItem?.id === item.id ? liveIndex : slideIndex;
+  const activeCard = list.children[Math.max(0, Math.min(pages.length - 1, activeSlideIndex))];
+  scrollSlideCardIntoView(list, activeCard);
 }
 
 function setSlidePreviewZoom(nextValue) {
