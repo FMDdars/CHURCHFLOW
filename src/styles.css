@@ -1449,3 +1449,6 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .online-search-progress span{display:block;width:38%;height:100%;border-radius:inherit;background:var(--accent);animation:churchflow-search-progress 1.15s ease-in-out infinite}
 @keyframes churchflow-search-progress{0%{transform:translateX(-110%)}100%{transform:translateX(290%)}}
 @media(prefers-reduced-motion:reduce){.online-search-progress span{animation:none;width:100%;opacity:.7}}
+
+/* Hidden automation controls must stay hidden despite the grid layout above. */
+.library .service-order-panel .service-item>.service-automation-item[hidden]{display:none!important}
