@@ -231,7 +231,7 @@
   });
 
   restoreButton.addEventListener('click', async () => {
-    if (!proReady || (!passphraseValid() && !autoEnabled)) return;
+    if (!authVerified || !proReady || (!passphraseValid() && !autoEnabled)) return;
     if (!window.confirm('Restore the cloud backup and replace the ChurchFlow library currently saved on this computer? This cannot be undone.')) return;
     restoreButton.dataset.busy = 'true'; updateButtons(); show('Downloading and decrypting your backup…');
     try {
@@ -257,7 +257,7 @@
   });
 
   autoEnableButton.addEventListener('click', async () => {
-    if (!proReady || !passphraseValid()) return;
+    if (!authVerified || !proReady || !passphraseValid()) return;
     autoEnableButton.dataset.busy = 'true'; updateButtons();
     try {
       await desktop.cloudBackupAutoConfigure(passphrase.value);
