@@ -1878,17 +1878,15 @@ async function searchOnline(queryOverride = '') {
     const names = ['Gospel Hymns & Songs', 'LRCLIB', 'lrc.red', 'Lyrics.ovh'];
     const results = [];
     const sourceStatus = [];
-    const lyricFragmentSearch = query.split(/\s+/).filter((word) => word.length > 2).length >= 4;
     settled.forEach((entry, index) => {
       if (entry.status === 'fulfilled') {
         const providerResults = Array.isArray(entry.value) ? entry.value : [];
-        const titleArtistMatches = providerResults.filter((item) => onlineMetadataMatchesQuery(item, query));
-        // Lyrics catalogue search APIs often return title/artist suggestions even
-        // when the query is a remembered lyric line rather than metadata.
-        // Keep a small provider-ranked suggestion set for longer lyric fragments.
-        const matches = titleArtistMatches.length ? titleArtistMatches : (lyricFragmentSearch ? providerResults.slice(0, 8) : []);
+        // Only show results whose title or artist actually matches the query.
+        // Suggestion endpoints can return unrelated tracks for lyric-line
+        // searches; presenting those as matches leads to metadata-only previews.
+        const matches = providerResults.filter((item) => onlineMetadataMatchesQuery(item, query));
         results.push(...matches);
-        sourceStatus.push(`${names[index]}: ${matches.length}${!titleArtistMatches.length && matches.length ? ' lyric-fragment suggestions' : ''}`);
+        sourceStatus.push(`${names[index]}: ${matches.length}`);
       } else sourceStatus.push(`${names[index]}: ${String(entry.reason?.message || 'connection failed').slice(0, 100)}`);
     });
     const onlineMatchCount = results.length;
