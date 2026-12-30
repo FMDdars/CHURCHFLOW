@@ -35,7 +35,7 @@
     autoStatus.textContent = message;
     autoStatus.dataset.state = error ? 'error' : 'info';
   };
-  const passphraseValid = () => passphrase.value.length >= 6 && passphrase.value.length <= 256;
+  const passphraseValid = () => passphrase.value.length >= 16 && passphrase.value.length <= 256;
   const updateButtons = () => {
     const usablePassphrase = passphraseValid() || autoEnabled;
     saveButton.disabled = !authVerified || !proReady || !usablePassphrase || saveButton.dataset.busy === 'true' || autoBusy;
