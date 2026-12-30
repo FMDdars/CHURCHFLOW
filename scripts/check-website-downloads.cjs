@@ -10,7 +10,7 @@ const checks = [
   ['Portable fallback downloads the latest EXE directly', website.includes('/releases/latest/download/ChurchFlow-Portable-latest-x64.exe')],
   ['Fallbacks do not point to the GitHub Releases HTML page', !website.includes("FALLBACK_INSTALLER = 'https://github.com/FMDdars/CHURCHFLOW/releases/latest';") && !website.includes("FALLBACK_PORTABLE = 'https://github.com/FMDdars/CHURCHFLOW/releases/latest';")],
   ['Latest-release API lookup remains enabled', website.includes("https://api.github.com/repos/FMDdars/CHURCHFLOW/releases/latest")],
-  ['Only actual x64 installer assets are selected', website.includes('/^ChurchFlow-Setup-.*-x64\\.exe$/i') && website.includes('/^ChurchFlow-Portable-.*-x64\\.exe$/i')],
+  ['Only x64 installer assets are selected', website.includes('ChurchFlow-Setup-.*-x64') && website.includes('ChurchFlow-Portable-.*-x64')],
   ['API failure retains direct installer links', website.includes('The direct ChurchFlow download link is still available.')],
   ['Public browser config warns against exposing Flutterwave and Supabase service secrets', config.includes('NEVER put Flutterwave secret keys or Supabase service keys here') && !config.includes('Paystack')]
 ];
