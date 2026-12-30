@@ -1416,3 +1416,11 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .slide-zoom-controls .icon-btn{min-width:28px;min-height:28px;padding:3px 7px;font-size:15px}
 .slide-zoom-controls output{min-width:48px;text-align:center;color:var(--text-primary);font-variant-numeric:tabular-nums}
 @media(max-width:760px){.slides-toolbar{align-items:flex-start;flex-wrap:wrap}.preview-toolbar-actions{width:100%;justify-content:space-between}.slide-zoom-controls{gap:4px}}
+
+.lyrics-style-editor .lyrics-style-check{display:flex!important;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;min-height:34px;text-align:left}
+.lyrics-style-editor .lyrics-style-check input[type=checkbox]{display:inline-block;width:16px;height:16px;min-width:16px;margin:0;flex:0 0 16px;accent-color:var(--accent)}
+.lyrics-style-editor .lyrics-style-check span{display:inline-block;text-align:left}
+.lyrics-style-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.lyrics-style-actions p{margin:0;font-size:11px}
+.lyrics-style-actions button{min-width:130px}
+@media(max-width:520px){.lyrics-style-actions{align-items:stretch;flex-direction:column}.lyrics-style-actions button{width:100%}}
