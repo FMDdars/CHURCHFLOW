@@ -812,7 +812,9 @@ document.getElementById("downloadPro").addEventListener("click", async () => {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
       showNotice("Your ChurchFlow Pro installer download has started.", "success");
-      await createDesktopSignInHandoff();
+      try { await createDesktopSignInHandoff(); } catch (handoffError) {
+        showNotice("Your installer download has started, but automatic sign-in could not be prepared: " + (handoffError.message || "Please try again."), "warning");
+      }
     }
   } catch (error) {
     if (writable) {
