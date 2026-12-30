@@ -26,7 +26,7 @@ jobs:
   deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url || steps.deployment_retry2.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out website and official branding
@@ -64,4 +64,17 @@ jobs:
 
       - name: Deploy website
         id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      # Retry the same immutable artifact if Pages metadata is temporarily unavailable.
+      - name: Retry website deployment
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Final website deployment retry
+        id: deployment_retry2
+        if: steps.deployment_retry.outcome == 'failure'
         uses: actions/deploy-pages@v4
