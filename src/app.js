@@ -2345,12 +2345,7 @@ $('#slideTransition').onchange = async () => { data.transition = $('#slideTransi
 $('#slideTransitionDuration').oninput = () => { data.transitionDuration = Math.max(100, Math.min(1200, Number($('#slideTransitionDuration').value) || 320)); $('#slideTransitionDurationValue').textContent = data.transitionDuration + ' ms'; save(); };
 $('#outputMode').value = data.outputMode === 'lower-third' ? 'lower-third' : 'full';
 $('#lyricsLinesPerSlide').value = String(Math.max(1, Math.min(8, Number(data.lyricsLinesPerSlide) || 2)));
-$('#lyricsLinesPerSlide').onchange = async () => {
-  data.lyricsLinesPerSlide = Math.max(1, Math.min(8, Number($('#lyricsLinesPerSlide').value) || 2));
-  if (current()) slideIndex = Math.min(slideIndex, slides(current()).length - 1);
-  if (liveItem) liveIndex = Math.min(liveIndex, slides(liveItem).length - 1);
-  save(); render(); await sendDisplays();
-};
+// Lyrics display preferences are staged and committed together by Save changes.
 function readLyricsDisplayStyleSettings() {
   return {
     fontFamily: $('#lyricsFontFamily').value,
@@ -2373,6 +2368,8 @@ function updateLyricsDisplayStyleReadouts(style = readLyricsDisplayStyleSettings
 }
 function syncLyricsDisplayStyleSettings() {
   const style = getLyricsStyle();
+  $('#outputMode').value = data.outputMode === 'lower-third' ? 'lower-third' : 'full';
+  $('#lyricsLinesPerSlide').value = String(Math.max(1, Math.min(8, Number(data.lyricsLinesPerSlide) || 2)));
   $('#lyricsFontFamily').value = style.fontFamily;
   $('#lyricsFontSize').value = String(style.fontSize);
   $('#lyricsFontColor').value = style.fontColor;
@@ -2404,7 +2401,11 @@ async function saveLyricsDisplayStyleSettings() {
   const button = $('#lyricsStyleSave');
   button.disabled = true;
   $('#lyricsStyleSaveStatus').textContent = 'Saving and applying changes…';
+  data.outputMode = $('#outputMode').value === 'lower-third' ? 'lower-third' : 'full';
+  data.lyricsLinesPerSlide = Math.max(1, Math.min(8, Number($('#lyricsLinesPerSlide').value) || 2));
   data.lyricsStyle = readLyricsDisplayStyleSettings();
+  if (current()) slideIndex = Math.min(slideIndex, slides(current()).length - 1);
+  if (liveItem) liveIndex = Math.min(liveIndex, slides(liveItem).length - 1);
   save();
   render();
   try {
@@ -2415,7 +2416,7 @@ async function saveLyricsDisplayStyleSettings() {
     $('#lyricsStyleSaveStatus').textContent = 'Saved on this computer, but an audience display did not update. Reopen the display and try again.';
   }
 }
-['lyricsFontFamily','lyricsFontSize','lyricsFontColor','lyricsOutlineColor','lyricsOutlineWidth','lyricsTextAlign','lyricsVerticalPosition','lyricsHorizontalPosition','lyricsBold','lyricsItalic'].forEach((id) => {
+['outputMode','lyricsLinesPerSlide','lyricsFontFamily','lyricsFontSize','lyricsFontColor','lyricsOutlineColor','lyricsOutlineWidth','lyricsTextAlign','lyricsVerticalPosition','lyricsHorizontalPosition','lyricsBold','lyricsItalic'].forEach((id) => {
   const control = $('#' + id);
   control?.addEventListener('input', markLyricsDisplayStyleDraftChanged);
   control?.addEventListener('change', markLyricsDisplayStyleDraftChanged);
@@ -2515,14 +2516,7 @@ configureBackgroundSchedulerEdition();
 refreshScheduledBackground(true).catch(console.warn);
 if (backgroundScheduleTimer) clearInterval(backgroundScheduleTimer);
 backgroundScheduleTimer = window.setInterval(() => refreshScheduledBackground(false).catch(console.warn), 15000);
-$('#outputMode').onchange = async () => {
-  data.outputMode = $('#outputMode').value === 'lower-third' ? 'lower-third' : 'full';
-  if (current()) slideIndex = Math.min(slideIndex, slides(current()).length - 1);
-  if (liveItem) liveIndex = Math.min(liveIndex, slides(liveItem).length - 1);
-  save();
-  render();
-  await sendDisplays();
-};
+// Output mode is staged with the other lyrics preferences until Save changes is clicked.
 function refreshLowerThirdControls() {
   const overlay = data.lowerThird || {};
   $('#lowerThirdTitle').value = overlay.title || '';
