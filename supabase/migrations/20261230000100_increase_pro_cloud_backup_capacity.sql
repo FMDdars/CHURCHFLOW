@@ -55,6 +55,18 @@ create policy "ChurchFlow users delete their own encrypted backups"
     and (storage.foldername(name))[1] = (select auth.uid()::text)
   );
 
+drop policy if exists "ChurchFlow users update their own encrypted backups" on storage.objects;
+create policy "ChurchFlow users update their own encrypted backups"
+  on storage.objects for update to authenticated
+  using (
+    bucket_id = 'churchflow-cloud-backups'
+    and (storage.foldername(name))[1] = (select auth.uid()::text)
+  )
+  with check (
+    bucket_id = 'churchflow-cloud-backups'
+    and (storage.foldername(name))[1] = (select auth.uid()::text)
+  );
+
 -- Preserve the legacy database-payload save path for old desktop clients.
 create or replace function public.save_pro_cloud_backup(
   p_user_id uuid,
