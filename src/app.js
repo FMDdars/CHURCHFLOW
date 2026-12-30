@@ -210,8 +210,10 @@ function renderLibrary() {
   const query = $('#search').value;
   const library = $('#libraryList');
   library.innerHTML = '';
-  library.hidden = !searchOpen;
   const online = tab === 'online';
+  // Online catalogue results belong in the Library flow, not the song-search popover.
+  library.classList.toggle('search-history-popover', !online);
+  library.hidden = online ? false : !searchOpen;
   $('#onlineStatus').hidden = !online;
   $('#onlineSearchButton').hidden = true;
   $('#editSelectedSong').hidden = current()?.type !== 'song';
