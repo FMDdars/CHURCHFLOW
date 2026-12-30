@@ -56,9 +56,12 @@ assert.match(app, /strokeText\(line/);
 assert.match(app, /function getLyricsStyle\(\)\s*\{\s*const style=data\.lyricsStyle/);
 assert.doesNotMatch(app, /function getLyricsStyle\(item\)/);
 assert.match(app, /getLyricsStyle\(item\)/, 'All song rendering must use the single shared lyrics style.');
-assert.match(app, /function applyLyricsDisplayStyleSettings\(persist\)/);
+assert.match(app, /function readLyricsDisplayStyleSettings\(\)/);
+assert.match(app, /async function saveLyricsDisplayStyleSettings\(\)/);
 assert.match(app, /data\.lyricsStyle = readLyricsDisplayStyleSettings\(\)/);
-assert.match(app, /sendDisplays\(\)\.catch\(\(error\) => console\.warn\('Could not update audience lyrics styling:'/);
+assert.match(app, /$('#lyricsStyleSave')\?\.addEventListener\('click', saveLyricsDisplayStyleSettings\)/);
+assert.match(app, /Saved\. The new style has been applied to audience displays\./);
+assert.match(app, /Could not update audience lyrics styling:/);
 assert.doesNotMatch(app, /editingLyricsStyle|readInlineLyricsStyle|updateInlineLyricsStyle/);
 
 // The LAN Web Controller edits song text only; it points to the shared desktop style.
