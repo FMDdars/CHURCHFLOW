@@ -645,26 +645,37 @@ function clearProSession() {
   try { fs.rmSync(PRO_SESSION_PATH(), { force: true }); } catch { /* already signed out */ }
 }
 async function fetchProServiceResponse(url, options, timeoutMs = 18000) {
-  const attempts = [
+  const hostname = new URL(url).hostname;
+  const transports = [
     ['Windows network settings', () => net.fetch(url, options)],
     ['direct HTTPS connection', () => fetch(url, options)]
   ];
-  let lastError;
-  for (let attempt = 0; attempt < attempts.length; attempt++) {
-    try {
+  const failures = [];
+  const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  // A transient DNS, proxy or Windows network-stack failure must not turn a
+  // valid signed-in account into a misleading "Free licence" state. Retry
+  // both supported transports before reporting verification as unavailable.
+  for (let round = 0; round < 3; round += 1) {
+    for (const [label, request] of transports) {
       let timer;
-      const response = await Promise.race([
-        attempts[attempt][1](),
-        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Connection timed out. Check your internet connection, firewall or proxy settings.')), timeoutMs); })
-      ]).finally(() => { if (timer) clearTimeout(timer); });
-      return response;
-    } catch (error) {
-      lastError = error;
-      if (attempt + 1 < attempts.length) await new Promise((resolve) => setTimeout(resolve, 700));
+      try {
+        const response = await Promise.race([
+          request(),
+          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Connection timed out after ' + timeoutMs + ' ms.')), timeoutMs); })
+        ]).finally(() => { if (timer) clearTimeout(timer); });
+        return response;
+      } catch (error) {
+        const detail = String(error?.message || error || 'Unknown network error').slice(0, 180);
+        const code = error?.code || error?.cause?.code;
+        failures.push(label + (code ? ' (' + code + ')' : '') + ': ' + detail);
+      }
     }
+    if (round < 2) await delay(500 * (round + 1));
   }
-  const detail = String(lastError?.message || lastError || 'Unknown network error').slice(0, 240);
-  throw new Error('Could not reach ChurchFlow account services using Windows network settings or a direct HTTPS connection. Check that this computer is online and that its firewall, proxy or DNS allows access to ' + new URL(url).hostname + '. Details: ' + detail);
+  const networkState = typeof net.isOnline === 'function' && !net.isOnline()
+    ? ' Windows reports that this computer is offline.'
+    : '';
+  throw new Error('ChurchFlow could not verify the licence because it could not reach ' + hostname + '.' + networkState + ' Check internet, DNS, proxy and firewall access. ' + failures.slice(-4).join(' · '));
 }
 async function proAuthRequest(pathname, body, accessToken) {
   const url = proConfig.supabaseUrl.replace(/\/$/, '') + pathname;
