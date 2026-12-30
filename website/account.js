@@ -718,6 +718,27 @@ document.getElementById("signOut").addEventListener("click", async () => {
 });
 
 
+async function createDesktopSignInHandoff() {
+  const { data, error } = await supabase.functions.invoke("create-desktop-handoff", { body: {} });
+  if (error || typeof data?.tokenHash !== "string" || !/^[A-Za-z0-9_-]{20,256}$/.test(data.tokenHash) ||
+      !Number.isSafeInteger(data.expiresAt) || data.expiresAt <= Date.now()) {
+    throw new Error(await getFunctionErrorMessage(error, data, "Your installer downloaded, but automatic desktop sign-in could not be prepared."));
+  }
+  let link = document.getElementById("openChurchFlowAfterInstall");
+  if (!link) {
+    link = document.createElement("a");
+    link.id = "openChurchFlowAfterInstall";
+    link.className = "button button-quiet";
+    link.textContent = "Open ChurchFlow and sign in";
+    link.style.marginInlineStart = "0.75rem";
+    document.getElementById("downloadPro").insertAdjacentElement("afterend", link);
+  }
+  link.href = "churchflow://auth?token_hash=" + encodeURIComponent(data.tokenHash) +
+    "&expires_at=" + encodeURIComponent(String(data.expiresAt));
+  link.hidden = false;
+  showNotice("Install ChurchFlow Pro, then select “Open ChurchFlow and sign in”. Your account will be connected without entering your password again. This one-time link expires in 10 minutes.", "success");
+}
+
 document.getElementById("downloadPro").addEventListener("click", async () => {
   const button = document.getElementById("downloadPro");
   // Open the native save dialog while the click still has user activation.
@@ -773,6 +794,7 @@ document.getElementById("downloadPro").addEventListener("click", async () => {
       await writable.close();
       writable = null;
       showNotice("Your ChurchFlow Pro installer has been saved and verified.", "success");
+      await createDesktopSignInHandoff();
     } else {
       button.textContent = "Preparing installer…";
       const installer = new Blob(verifiedParts, { type: "application/octet-stream" });
@@ -788,6 +810,7 @@ document.getElementById("downloadPro").addEventListener("click", async () => {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
       showNotice("Your ChurchFlow Pro installer download has started.", "success");
+      await createDesktopSignInHandoff();
     }
   } catch (error) {
     if (writable) {
