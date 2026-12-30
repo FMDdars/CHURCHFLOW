@@ -417,8 +417,13 @@
           <label>Alignment<select id="lyricsTextAlign"><option value="left">Left</option><option value="center" selected>Centre</option><option value="right">Right</option></select></label>
           <label>Vertical position <output id="lyricsVerticalValue">50%</output><input id="lyricsVerticalPosition" type="range" min="10" max="90" value="50"></label>
           <label>Horizontal position <output id="lyricsHorizontalValue">50%</output><input id="lyricsHorizontalPosition" type="range" min="10" max="90" value="50"></label>
-          <label class="lyrics-style-check"><input id="lyricsBold" type="checkbox"> Bold</label>
-          <label class="lyrics-style-check"><input id="lyricsItalic" type="checkbox"> Italic</label>
+          <label class="lyrics-style-check"><input id="lyricsBold" type="checkbox"><span>Bold</span></label>
+          <label class="lyrics-style-check"><input id="lyricsItalic" type="checkbox"><span>Italic</span></label>
+        </div>
+        <div class="lyrics-style-actions">
+          <p id="lyricsStyleSaveStatus" class="muted" role="status" aria-live="polite">Saved settings are currently applied.</p>
+          <button id="lyricsStyleSave" class="btn btn-primary" type="button" disabled>Save changes</button>
+        </div>
         </div>
         <p class="muted">Lower-thirds mode places song lyrics along the bottom on a transparent canvas. Announcements and PowerPoint slides remain full-screen. For vMix transparency, use NDI when the optional NDI module is built; ordinary desktop capture may flatten the alpha channel.</p>
       </div></div>
