@@ -17,8 +17,8 @@ assert.match(html, /id="stopNdi"[^>]*hidden[^>]*>Stop NDI<\/button>/,
   'Stop NDI must be hidden until output is active.');
 assert.match(app, /function syncNdiMainControls\(\)[\s\S]*?startButton\.hidden = ndiActive[\s\S]*?stopButton\.hidden = !ndiActive[\s\S]*?indicator\.classList\.toggle\('is-active', ndiActive\)/,
   'Main controls and indicator must follow the actual NDI active state.');
-assert.match(app, /if \(practiceMode \|\| ndiActive\) return;/,
-  'Repeated start requests must not create duplicate NDI sessions.');
+assert.match(app, /async function startNdi\(\) \{[\s\S]*?if \(practiceMode\) return;[\s\S]*?if \(ndiActive\) return;/,
+  'Practice mode must block NDI startup and repeated start requests must not create duplicate sessions.');
 assert.match(app, /ndiActive = true;\s*syncNdiMainControls\(\)/,
   'Successful NDI start must reveal Stop NDI and enable the indicator.');
 assert.match(app, /ndiActive = false;\s*syncNdiMainControls\(\)/,
