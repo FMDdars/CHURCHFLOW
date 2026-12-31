@@ -47,7 +47,7 @@ assert(auth.includes('from "../_shared/email-template.ts"'), "Supabase Auth emai
 assert(auth.includes('from "../_shared/email-delivery.ts"'), "Auth hook must use shared Gmail-first/Mailjet-backup delivery");
 assert(auth.includes("sendChurchFlowTransactionalEmail({"), "Auth hook must dispatch through shared transactional delivery");
 assert(auth.includes("renderChurchFlowEmail({ heading, intro, contentHtml, preheader: intro })"), "Auth email actions must be wrapped in the shared template");
-assert(auth.includes('"https://fmddars.github.io/CHURCHFLOW/account/"'), "Auth email fallback must return users to the canonical ChurchFlow account page");
+assert(auth.includes('"https://fmddars.github.io/CHURCHFLOW/account/"'), "Auth email fallback must return users to the GitHub Pages account page");
 assert(!auth.includes("fmddars.github.io/CHURCHFLOW/website/account.html"), "Auth email fallback must not use the retired GitHub Pages website path");
 assert(website.includes('href="https://www.youtube.com/@ChurchFlow-2027"') && website.includes('aria-label="ChurchFlow on YouTube"') && website.includes('class="footer-social-link footer-social-youtube"'), "website footer must show an accessible YouTube icon link");
 assert(website.includes('href="https://www.instagram.com/churchflow.ing.ng/"') && website.includes('aria-label="ChurchFlow on Instagram"') && website.includes('class="footer-social-link footer-social-instagram"'), "website footer must show an accessible Instagram icon link");
