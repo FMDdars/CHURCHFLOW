@@ -66,6 +66,9 @@ let updateDownloadTotal = 0;
 let updateLastProgressAt = 0;
 let updateDownloadPromise = null;
 let proUpdateInstallerPath = null;
+let proUpdateManifest = null;
+let proUpdateCheckPromise = null;
+let proUpdateInstallPromise = null;
 
 function publishUpdateState(status, details = {}) {
   updateState = { status, currentVersion: app.getVersion(), ...details };
@@ -1790,7 +1793,10 @@ async function requestProUpdateManifest() {
 async function checkForProUpdates() {
   if (process.platform !== 'win32') throw new Error('Pro automatic updates are currently supported on Windows.');
   const manifest = await requestProUpdateManifest();
+  proUpdateManifest = manifest;
   if (compareVersions(manifest.version, app.getVersion()) <= 0) {
+    proUpdateManifest = null;
+    proUpdateInstallerPath = null;
     publishUpdateState('current', { version: app.getVersion(), message: 'ChurchFlow Pro is up to date.' });
   } else {
     proUpdateInstallerPath = null;
@@ -1804,20 +1810,22 @@ async function checkForProUpdates() {
   }
   return updateState;
 }
-async function downloadProUpdate() {
+function checkForProUpdatesWithLock() {
+  if (proUpdateCheckPromise) return proUpdateCheckPromise;
+  proUpdateCheckPromise = checkForProUpdates().finally(() => { proUpdateCheckPromise = null; });
+  return proUpdateCheckPromise;
+}
+async function downloadProUpdate(manifest = proUpdateManifest) {
   if (process.platform !== 'win32') throw new Error('Pro automatic updates are currently supported on Windows.');
   if (process.env.PORTABLE_EXECUTABLE_FILE) {
     throw new Error('The portable Pro edition cannot update itself while running. Download the latest Pro portable build from your ChurchFlow account page.');
   }
-  const manifest = await requestProUpdateManifest();
-  if (compareVersions(manifest.version, app.getVersion()) <= 0) {
-    publishUpdateState('current', { version: app.getVersion(), message: 'ChurchFlow Pro is already up to date.' });
-    return updateState;
+  if (!manifest || updateState.status !== 'available' || manifest.version !== updateState.version) {
+    throw new Error('ChurchFlow could not confirm an available Pro update. Check for updates again.');
   }
-  if (updateState.version && manifest.version !== updateState.version) {
-    throw new Error('The available Pro update changed while downloading. Check for updates again.');
-  }
-  const directory = await fsp.mkdtemp(path.join(os.tmpdir(), 'churchflow-pro-update-'));
+  const updatesDirectory = path.join(app.getPath('userData'), 'updates');
+  await fsp.mkdir(updatesDirectory, { recursive: true });
+  const directory = await fsp.mkdtemp(path.join(updatesDirectory, 'churchflow-pro-update-'));
   const target = path.join(directory, manifest.fileName);
   let transferred = 0;
   publishUpdateState('downloading', { version: manifest.version, percent: 0, transferred: 0, total: manifest.totalBytes });
@@ -1854,7 +1862,7 @@ async function downloadProUpdate() {
 ipcMain.handle('churchflow:check-for-updates', async () => {
   if (!app.isPackaged) return { status: 'development', message: 'Updates are checked in the installed application.' };
   try {
-    if (isProDesktopEdition()) return await checkForProUpdates();
+    if (isProDesktopEdition()) return await checkForProUpdatesWithLock();
     await checkForUpdatesWithRetry();
     return updateState;
   } catch (error) { publishUpdateState('error', { message: error.message }); return updateState; }
@@ -1863,13 +1871,17 @@ ipcMain.handle('churchflow:download-update', async () => {
   if (!app.isPackaged) throw new Error('Install ChurchFlow to download updates.');
   if (updateDownloadPromise) return updateDownloadPromise;
   if (isProDesktopEdition()) {
+    // The renderer can request a download after a stale or missed status event.
+    // Refresh the authenticated manifest here instead of failing on stale UI state.
+    await checkForProUpdatesWithLock();
+    if (updateState.status !== 'available') {
+      throw new Error(updateState.message || 'No Pro update is currently available.');
+    }
     if (process.env.PORTABLE_EXECUTABLE_FILE) {
-      if (updateState.status !== 'available') throw new Error('Check for Pro updates before opening account downloads.');
       await shell.openExternal('https://fmddars.github.io/CHURCHFLOW/account.html');
       return updateState;
     }
-    if (updateState.status !== 'available') throw new Error('Check for Pro updates before downloading.');
-    updateDownloadPromise = downloadProUpdate().finally(() => { updateDownloadPromise = null; });
+    updateDownloadPromise = downloadProUpdate(proUpdateManifest).finally(() => { updateDownloadPromise = null; });
     return updateDownloadPromise;
   }
   const targetVersion = updateState.version;
@@ -1892,30 +1904,73 @@ ipcMain.handle('churchflow:download-update', async () => {
   }).then(() => updateState).finally(() => { updateDownloadPromise = null; });
   return updateDownloadPromise;
 });
-ipcMain.handle('churchflow:install-update', () => {
+ipcMain.handle('churchflow:install-update', async () => {
   if (updateState.status !== 'downloaded') throw new Error('The update has not finished downloading.');
   if (isProDesktopEdition()) {
+    if (proUpdateInstallPromise) return proUpdateInstallPromise;
     if (!proUpdateInstallerPath || !fs.existsSync(proUpdateInstallerPath)) {
       throw new Error('The verified Pro installer is no longer available. Download the update again.');
     }
     const installer = proUpdateInstallerPath;
-    const child = spawn(installer, ['/S'], {
-      detached: true,
-      windowsHide: true,
-      stdio: 'ignore',
-      shell: false
-    });
-    child.once('error', (error) => {
-      proUpdateInstallerPath = null;
-      publishUpdateState('install-error', {
-        message: 'Windows could not start the verified ChurchFlow Pro installer: ' + error.message
-      });
-    });
-    child.once('spawn', () => {
-      child.unref();
-      setImmediate(() => app.quit());
-    });
-    return true;
+    proUpdateInstallPromise = new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (error) => {
+        if (settled) return;
+        settled = true;
+        if (error) {
+          proUpdateInstallerPath = null;
+          publishUpdateState('install-error', {
+            message: 'Windows could not start the verified ChurchFlow Pro installer. The current installation was left unchanged. ' + error.message
+          });
+          reject(error);
+          return;
+        }
+        publishUpdateState('installing', {
+          version: updateState.version,
+          message: 'ChurchFlow Pro setup has started. Follow the Windows installer prompts to complete the update.'
+        });
+        setTimeout(() => app.quit(), 800);
+        resolve(true);
+      };
+      try {
+        const child = spawn(installer, ['/S'], {
+          cwd: path.dirname(installer),
+          detached: true,
+          windowsHide: true,
+          stdio: 'ignore',
+          shell: false
+        });
+        child.once('error', async (error) => {
+          // ShellExecute through Electron handles Windows elevation/association more
+          // reliably than CreateProcess for installers blocked by the temp execution policy.
+          try {
+            const shellError = await shell.openPath(installer);
+            if (shellError) throw new Error(shellError);
+            publishUpdateState('installing', {
+              version: updateState.version,
+              message: 'Windows opened the verified ChurchFlow Pro installer. Complete the setup prompts to finish updating.'
+            });
+            if (!settled) {
+              settled = true;
+              setTimeout(() => app.quit(), 800);
+              resolve(true);
+            }
+          } catch (fallbackError) {
+            finish(new Error(error.message + '; Windows installer fallback failed: ' + fallbackError.message));
+          }
+        });
+        child.once('spawn', () => {
+          child.unref();
+          finish();
+        });
+      } catch (error) {
+        shell.openPath(installer).then((shellError) => {
+          if (shellError) throw new Error(shellError);
+          finish();
+        }).catch((fallbackError) => finish(new Error(error.message + '; Windows installer fallback failed: ' + fallbackError.message)));
+      }
+    }).finally(() => { proUpdateInstallPromise = null; });
+    return proUpdateInstallPromise;
   }
   setImmediate(() => autoUpdater.quitAndInstall(true, true));
   return true;
@@ -2994,7 +3049,7 @@ app.whenReady().then(() => {
     setTimeout(() => offerManagedAiRuntimeSetupAfterInstall().catch((error) => console.warn('ChurchFlow AI setup offer failed:', error.message)), 3500);
   });
   if (app.isPackaged) {
-    setTimeout(() => (isProDesktopEdition() ? checkForProUpdates() : checkForUpdatesWithRetry()).catch((error) => publishUpdateState('error', { message: error.message })), 5000);
+    setTimeout(() => (isProDesktopEdition() ? checkForProUpdatesWithLock() : checkForUpdatesWithRetry()).catch((error) => publishUpdateState('error', { message: error.message })), 5000);
   }
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
