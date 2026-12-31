@@ -1,5 +1,5 @@
 const corsHeaders = {
-  "Access-Control-Allow-Origin": Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || "https://churchflow.ing.ng",
+  "Access-Control-Allow-Origin": Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || "https://fmddars.github.io",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
 };
