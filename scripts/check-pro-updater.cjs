@@ -25,7 +25,7 @@ const checks = [
   ['Assembled installer size matches the manifest', main.includes('stat.size !== manifest.totalBytes')],
   ['Updater progress is published', main.includes("publishUpdateState('downloading'") && main.includes("publishUpdateState('downloaded'")],
   ['Pro installer is launched without a command shell', main.includes("spawn(installer, ['/S']") && main.includes('shell: false') && !main.includes("spawn('cmd.exe'")],
-  ['Portable builds use authenticated account downloads', main.includes('PORTABLE_EXECUTABLE_FILE') && main.includes("shell.openExternal('https://fmddars.github.io/CHURCHFLOW/account.html')") && appUi.includes('Open account downloads')],
+  ['Portable builds use authenticated account downloads', main.includes('PORTABLE_EXECUTABLE_FILE') && main.includes("shell.openExternal('https://churchflow.ing.ng/account.html')") && appUi.includes('Open account downloads')],
   ['Preload updater API remains unchanged', preload.includes("ipcRenderer.invoke('churchflow:check-for-updates')") && preload.includes("ipcRenderer.invoke('churchflow:download-update')") && preload.includes("ipcRenderer.invoke('churchflow:install-update')")],
   ['Desktop download endpoint validates active device ownership', download.includes('requestedDeviceId') && download.includes('.eq("device_id", requestedDeviceId)') && download.includes('activation.status !== "active"')],
   ['Signed private download URLs remain short-lived', download.includes('createSignedUrl(part.path!, 600)')],
