@@ -13,6 +13,12 @@ const checks = [
   ['Pro and Standard editions use separate update paths', main.includes("if (isProDesktopEdition()) return await checkForProUpdates();") && main.includes('await checkForUpdatesWithRetry();')],
   ['Pro update checks validate the activated device', main.includes("proFunction('validate-device', { deviceId })")],
   ['Pro updates use the authenticated download manifest endpoint', main.includes("proFunction('request-download', { deviceId }, 30000)")],
+  ['Pro downloads refresh the authenticated update manifest instead of trusting stale renderer state', main.includes('await checkForProUpdatesWithLock();') && main.includes('downloadProUpdate(proUpdateManifest)')],
+  ['Concurrent Pro update checks share one in-flight manifest request', main.includes('function checkForProUpdatesWithLock()') && main.includes('if (proUpdateCheckPromise) return proUpdateCheckPromise;')],
+  ['Pro installer staging uses the writable per-user application data directory instead of Windows Temp', main.includes("path.join(app.getPath('userData'), 'updates')") && !main.includes("path.join(os.tmpdir(), 'churchflow-pro-update-')")],
+  ['Windows installer launch retries through the native shell when CreateProcess is denied', main.includes('shell.openPath(installer)') && main.includes('Windows installer fallback failed')],
+  ['Pro update installation reports success only after a launch path succeeds', main.includes("publishUpdateState('installing'") && main.includes('proUpdateInstallPromise')],
+
   ['Installer filenames and part counts are validated', main.includes('ChurchFlow-Pro-Setup-(0\\.9\\.\\d+)-x64\\.exe') && main.includes('manifest.parts.length > 16')],
   ['Signed URLs are restricted to the configured private Supabase project', main.includes('partUrl.origin !== expectedOrigin') && main.includes('/storage/v1/object/sign/pro-downloads/')],
   ['Installer parts are checked against SHA-256 and byte size', main.includes("createHash('sha256').update(bytes).digest('hex') !== part.sha256") && main.includes('bytes.length !== part.size')],
