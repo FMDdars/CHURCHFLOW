@@ -20,7 +20,6 @@ async function main() {
   const candidateVersion = match[1];
   const resultDirectory = path.join(os.tmpdir(), 'churchflow-updater-e2e-' + process.pid);
   const resultPath = path.join(resultDirectory, 'result.json');
-  const userDataDirectory = path.join(resultDirectory, 'user-data');
   await fsp.mkdir(resultDirectory, { recursive: true });
   await fsp.rm(installDirectory, { recursive: true, force: true });
   await fsp.mkdir(installDirectory, { recursive: true });
@@ -42,7 +41,7 @@ async function main() {
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
   const child = spawn(executable, ['--disable-gpu', '--no-sandbox'], {
     cwd: installDirectory, windowsHide: true, stdio: 'ignore',
-    env: { ...process.env, APPDATA: userDataDirectory, LOCALAPPDATA: userDataDirectory, GITHUB_ACTIONS: 'true', CHURCHFLOW_UPDATER_E2E: '1', CHURCHFLOW_UPDATER_E2E_FEED_URL: 'http://127.0.0.1:' + server.address().port + '/', CHURCHFLOW_UPDATER_E2E_RESULT: resultPath }
+    env: { ...process.env, GITHUB_ACTIONS: 'true', CHURCHFLOW_UPDATER_E2E: '1', CHURCHFLOW_UPDATER_E2E_FEED_URL: 'http://127.0.0.1:' + server.address().port + '/', CHURCHFLOW_UPDATER_E2E_RESULT: resultPath }
   });
   try {
     const started = Date.now();
