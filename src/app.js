@@ -2100,7 +2100,8 @@ function syncNdiMainControls() {
 }
 
 async function startNdi() {
-  if (practiceMode || ndiActive) return;
+  if (practiceMode) return;
+  if (ndiActive) return;
   const startButton = $('#startNdi');
   if (startButton) startButton.disabled = true;
   data.ndi = { name: $('#ndiName').value.trim() || 'ChurchFlow - Main Output', profile: $('#ndiProfile').value };
