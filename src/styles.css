@@ -1452,3 +1452,10 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 
 /* Hidden automation controls must stay hidden despite the grid layout above. */
 .library .service-order-panel .service-item>.service-automation-item[hidden]{display:none!important}
+
+/* Online lyrics take over the Library panel so results are not squeezed below the service order. */
+.service-order-panel[hidden]{display:none!important}
+.library-list:not(.search-history-popover){min-height:0;overscroll-behavior:contain}
+.library-list .online-result{display:block;width:100%;min-height:62px;text-align:left;background:var(--surface-dark);border:1px solid var(--border);margin:0 0 7px;padding:12px 13px}
+.library-list .online-result:hover{background:var(--surface-hover);border-color:var(--selected-border)}
+.online-result-action{display:block;margin-top:8px;color:var(--accent-light);font-size:10px;font-weight:750;letter-spacing:.02em}
