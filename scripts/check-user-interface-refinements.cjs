@@ -83,7 +83,7 @@ for (const match of standardCards) {
   assert.ok(description.length <= 125, 'Standard feature description is too long: ' + description);
 }
 const proCards = [...pro.matchAll(/<article class="pro-category-card"[\s\S]*?<p>([\s\S]*?)<\/p>([\s\S]*?)<\/article>/g)];
-assert.equal(proCards.length, 6, 'All six Pro feature categories must remain present.');
+assert.equal(proCards.length, 25, 'All 25 individually listed Pro features must remain present.');
 for (const match of proCards) {
   const description = match[1].replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').trim();
   assert.ok(description.length <= 150, 'Pro feature description is too long: ' + description);

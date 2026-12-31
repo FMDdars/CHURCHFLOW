@@ -172,7 +172,7 @@ assert.match(html, /id="proAiVoiceStart"/);
 assert.match(html, /id="proAiVoiceStop"/);
 assert.match(assistantUi, /voice\.localService === true/);
 assert.match(proWebsite, /ChurchFlow Intelligence Studio/);
-assert.match(proWebsite, /Use ChurchFlow AI to prepare content, get service assistance and complete supported in-app tasks\./, 'the concise Pro feature card must describe ChurchFlow AI');
+assert.match(proWebsite, /Prepare content and complete supported in-app tasks\./, 'the concise Pro feature card must describe the Intelligence Studio without omitting it');
 assert.doesNotMatch(proWebsite, /ChurchFlow AI Operator selected as the default assistant|selectable-text PDF, TXT, Markdown, CSV and JSON attachments|Ollama must be installed separately/, 'the Pro marketing card must not restore long setup details or outdated model-selection copy');
 assert.match(assistantUi, /SpeechSynthesisUtterance/);
 assert.match(assistantUi, /window\.speechSynthesis\?\.cancel\(\)/);
