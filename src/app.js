@@ -2158,6 +2158,10 @@ $('#search').addEventListener('keydown', (event) => {
   }
 });
 document.addEventListener('pointerdown', (event) => {
+  // Online catalogue results are an in-flow search view, not a dismissible
+  // popover. Keep them visible while the operator clicks elsewhere to inspect
+  // a result, read its preview, or use another part of the presentation UI.
+  if (tab === 'online') return;
   if (!event.target.closest('.search-row') && !event.target.closest('#libraryList')) {
     searchOpen = false;
     $('#libraryList').hidden = true;
