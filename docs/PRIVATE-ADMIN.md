@@ -2,7 +2,7 @@
 
 The administration portal is published at:
 
-`https://churchflow.ing.ng/admin.html`
+`https://fmddars.github.io/CHURCHFLOW/admin/`
 
 The page is intentionally not linked from the public navigation and carries `noindex,nofollow,noarchive` metadata. Sign-in requires the administrator email, matching username stored in Auth user metadata, and the Auth password. The GitHub Pages host serves static files publicly, so the HTML itself is not a private file; **all account data and every administrative operation are protected by the server-side allowlist in the `churchflow-admin` Edge Function**. A guessed URL or a normal ChurchFlow customer account does not grant access.
 
@@ -74,7 +74,7 @@ The migration `20261210000300_admin_fine_grained_permissions.sql` adds the per-a
 
 A PRO CONTROLLER may also grant CONTROLLER or OPERATOR access to an existing verified customer account from the **Grant access to an existing account** form. This does not send a duplicate invitation; it attaches an administrator role to the selected existing account. It requires a reason and creates an audit entry. Existing administrators are excluded from that picker and are managed through the edit/revoke form.
 
-Set `CHURCHFLOW_SITE_URL` to the full GitHub Pages project URL (`https://churchflow.ing.ng`) so Supabase Auth invitation links return to the correct `/admin.html` or `/account.html` route. `CHURCHFLOW_SITE_ORIGIN` remains the origin-only CORS allowlist value (`https://churchflow.ing.ng`). The corresponding redirect URLs must also be allowed in Supabase Authentication URL configuration.
+Set `CHURCHFLOW_SITE_URL` to the full GitHub Pages project URL (`https://fmddars.github.io/CHURCHFLOW`) so Supabase Auth invitation links return to the correct `/admin.html` or `/account.html` route. `CHURCHFLOW_SITE_ORIGIN` remains the origin-only CORS allowlist value (`https://fmddars.github.io`). The corresponding redirect URLs must also be allowed in Supabase Authentication URL configuration.
 
 
 ## Complimentary Pro access grants
