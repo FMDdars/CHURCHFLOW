@@ -37,3 +37,8 @@ assert.match(app, /onlineTitleGroupKey\(candidate\.title\) === targetTitle/,
   'Lyrics fallback must include records whose title differs only by featuring credits');
 assert.match(app, /split\(\/\\b\(\?:feat/,
   'Lead-artist grouping must split feature credits using a real word boundary');
+
+assert.match(app, /errors\.push\(\`\$\{lyricsProviderInfo\(candidate\)\.label\}: \$\{summary\}\`\)/,
+  'Lyrics preview failures must be summarised instead of exposing raw provider errors');
+assert.match(app, /'rate limited'[\s\S]*'lyrics not found'[\s\S]*'temporarily unavailable'/,
+  'Lyrics preview errors must distinguish rate limits, missing lyrics and temporary provider outages');
