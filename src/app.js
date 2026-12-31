@@ -371,18 +371,24 @@ function renderOnlineResults() {
   });
 }
 
+function onlineTitleGroupKey(value) {
+  return normalize(String(value || '')
+    .replace(/\s*[\[(]\s*(?:feat(?:uring)?|ft\.?)\b.*?[\])]\s*$/i, '')
+    .replace(/\s+(?:feat(?:uring)?|ft\.?|with)\b.*$/i, ''));
+}
+
 function onlineArtistGroupKey(value) {
-  const primary = String(value || '').split(/\\b(?:feat(?:uring)?|ft\\.?|with)\\b|[,&]/i)[0];
+  const primary = String(value || '').split(/\b(?:feat(?:uring)?|ft\.?|with)\b|[,&]/i)[0];
   return normalize(primary);
 }
 
 function deduplicateOnlineResults(items) {
   const groups = new Map();
   for (const item of items) {
-    const title = normalize(item?.title || '');
+    const title = onlineTitleGroupKey(item?.title || '');
     if (!title) continue;
     const artist = onlineArtistGroupKey(item?.artist);
-    const key = `${title}::${artist || item.provider || 'unknown'}`;
+    const key = title + '::' + (artist || item.provider || 'unknown');
     const existing = groups.get(key);
     if (!existing) groups.set(key, { ...item, alternates: [] });
     else if (existing.provider !== item.provider || String(existing.id) !== String(item.id)) {
@@ -1835,11 +1841,11 @@ async function openOnlineHymn(summary) {
 
   // A catalogue search hit is metadata, not proof that lyric text exists.
   // Try the selected record, then exact-title matches from other providers.
-  const targetTitle = normalize(summary.title);
+  const targetTitle = onlineTitleGroupKey(summary.title);
   const targetArtist = normalize(summary.artist || '');
   const allCandidates = onlineResults.flatMap((item) => [item, ...(Array.isArray(item.alternates) ? item.alternates : [])]);
   const alternatives = allCandidates
-    .filter((candidate) => candidate !== summary && normalize(candidate.title) === targetTitle)
+    .filter((candidate) => candidate !== summary && onlineTitleGroupKey(candidate.title) === targetTitle)
     .sort((a, b) => {
       const aArtist = targetArtist && normalize(a.artist || '') === targetArtist ? 1 : 0;
       const bArtist = targetArtist && normalize(b.artist || '') === targetArtist ? 1 : 0;
