@@ -300,6 +300,23 @@ function appendAdminAiMessage(role, content) {
   log.scrollTop = log.scrollHeight;
   return item;
 }
+function renderAdminAiProviderStatus(status) {
+  const element = document.getElementById("adminAiProviderStatus");
+  if (!element) return;
+  const providers = status?.providers && typeof status.providers === "object" ? status.providers : {};
+  const labels = [["openai", "OpenAI"], ["gemini", "Gemini"], ["groq", "Groq"], ["claude", "Claude"]];
+  const configured = labels.filter(([key]) => providers[key] === true).map(([, label]) => label);
+  const unavailable = labels.filter(([key]) => providers[key] !== true).map(([, label]) => label);
+  if (status?.configured !== true || configured.length === 0) {
+    element.textContent = "Shared ChurchFlow AI providers are not configured. Contact the authorised platform administrator.";
+    element.dataset.kind = "error";
+    return;
+  }
+  element.textContent = "Shared ChurchFlow AI providers configured: " + configured.join(", ")
+    + (unavailable.length ? ". Not configured: " + unavailable.join(", ") : ". All supported providers are configured.")
+    + ". Credential values are never displayed.";
+  element.dataset.kind = "info";
+}
 function appendAdminAiActionPreview(proposal) {
   const item = document.createElement("article");
   item.className = "admin-ai-action-preview";
@@ -395,6 +412,7 @@ async function submitAdminAiPrompt(value, fromVoice = false) {
   try {
     const history = adminAiConversation.slice(-8).map((item) => (item.role === "user" ? "Administrator: " : "Admin AI: ") + item.content).join("\n");
     const result = await invokeAdmin({ action: "admin-ai", prompt: history.slice(-4000) });
+    renderAdminAiProviderStatus(result.providerStatus);
     const answer = String(result.answer || "I could not prepare an answer.");
     appendAdminAiMessage("assistant", answer + (result.provider ? "\n\nChurchFlow AI provider: " + result.provider : ""));
     adminAiConversation.push({ role: "assistant", content: answer.slice(0, 4000) });
