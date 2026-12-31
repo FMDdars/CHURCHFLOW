@@ -55,7 +55,8 @@ async function main() {
     if (!result) throw new Error('Timed out waiting for the updated app to relaunch and report success.');
     if (result.status !== 'passed' || result.updatedVersion !== candidateVersion || !result.sameInstallDirectory || !result.userDataPreserved) throw new Error('Updater validation failed: ' + JSON.stringify(result));
     const message = 'Genuine in-app updater E2E passed: ' + result.previousVersion + ' -> ' + result.updatedVersion + '; electron-updater downloaded and verified the candidate, installed silently, relaunched from the same directory, and preserved user data.';
-    console.log(message); console.log(JSON.stringify(result, null, 2)); summary(message); summary('\n```json\n' + JSON.stringify(result, null, 2) + '\n```\n');
+    console.log(message); console.log(JSON.stringify(result, null, 2)); summary(message);
+    if (Number.isInteger(result.updatedProcessId) && result.updatedProcessId > 0) spawnSync('taskkill', ['/PID', String(result.updatedProcessId), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }); summary('\n```json\n' + JSON.stringify(result, null, 2) + '\n```\n');
   } finally { server.close(); child.kill(); }
 }
 main().catch(error => { const message = 'ChurchFlow genuine in-app updater E2E failed: ' + (error.stack || error.message || error); console.error(message); summary(message); process.exitCode = 1; });
