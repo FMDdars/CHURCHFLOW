@@ -3,6 +3,7 @@ const fs=require('node:fs');
 const workflow=fs.readFileSync('.github/workflows/deploy-website.yml','utf8');
 const checks=[
  ['Website build uploads the standard Pages artifact before deployment',workflow.includes('uses: actions/upload-pages-artifact@v3')&&workflow.includes('name: Deploy website')],
+ ['Clean website routes use the canonical root path rather than the GitHub project subpath',workflow.includes('CHURCHFLOW_SITE_BASE: /')&&workflow.includes('CHURCHFLOW_CANONICAL_ORIGIN: https://churchflow.ing.ng')],
  ['Initial Pages deployment can be retried after transient metadata lookup failure',workflow.includes('id: deployment')&&workflow.includes('continue-on-error: true')],
  ['First retry runs only after the initial deployment fails',workflow.includes('if: steps.deployment.outcome == \'failure\'')],
  ['Final retry runs only after the first retry fails',workflow.includes('if: steps.deployment_retry.outcome == \'failure\'')],
