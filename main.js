@@ -99,6 +99,7 @@ async function runUpdaterE2EHarness() {
         status: passed ? 'passed' : 'failed',
         previousVersion: marker.previousVersion,
         updatedVersion: app.getVersion(),
+        updatedProcessId: process.pid,
         installExecutable: currentExe,
         sameInstallDirectory: currentExe === marker.installExecutable,
         userDataPreserved: persisted === marker.persistenceValue,
