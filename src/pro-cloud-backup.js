@@ -35,8 +35,8 @@
     autoStatus.textContent = message;
     autoStatus.dataset.state = error ? 'error' : 'info';
   };
-  const passphraseValid = () => passphrase.value.length >= 16 && passphrase.value.length <= 256;
-  // Existing backups created with the former six-character minimum remain restorable.
+  const passphraseValid = () => passphrase.value.length >= 6 && passphrase.value.length <= 256;
+  // New and existing backups accept a minimum of six characters.
   const restorePassphraseValid = () => passphrase.value.length >= 6 && passphrase.value.length <= 256;
   const updateButtons = () => {
     const usableSavePassphrase = passphraseValid() || autoEnabled;
