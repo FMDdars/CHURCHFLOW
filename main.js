@@ -1878,7 +1878,7 @@ ipcMain.handle('churchflow:download-update', async () => {
       throw new Error(updateState.message || 'No Pro update is currently available.');
     }
     if (process.env.PORTABLE_EXECUTABLE_FILE) {
-      await shell.openExternal('https://churchflow.ing.ng/account.html');
+      await shell.openExternal('https://fmddars.github.io/CHURCHFLOW/account/');
       return updateState;
     }
     updateDownloadPromise = downloadProUpdate(proUpdateManifest).finally(() => { updateDownloadPromise = null; });
@@ -2535,7 +2535,7 @@ let cloudRemoteTimer = null;
 let cloudRemoteBusy = false;
 let cloudRemoteHost = null;
 let cloudRemoteQrDataUrl = null;
-const CLOUD_REMOTE_CONTROLLER_URL = 'https://churchflow.ing.ng/remote-controller.html';
+const CLOUD_REMOTE_CONTROLLER_URL = 'https://fmddars.github.io/CHURCHFLOW/remote-controller/';
 function readCloudRemoteHost() {
   if (!safeStorage.isEncryptionAvailable()) return null;
   try { return JSON.parse(safeStorage.decryptString(fs.readFileSync(CLOUD_REMOTE_SESSION_PATH()))); } catch { return null; }
