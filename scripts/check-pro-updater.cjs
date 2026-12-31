@@ -16,7 +16,8 @@ const checks = [
   ['Pro downloads refresh the authenticated update manifest instead of trusting stale renderer state', main.includes('await checkForProUpdatesWithLock();') && main.includes('downloadProUpdate(proUpdateManifest)')],
   ['Concurrent Pro update checks share one in-flight manifest request', main.includes('function checkForProUpdatesWithLock()') && main.includes('if (proUpdateCheckPromise) return proUpdateCheckPromise;')],
   ['Pro installer staging uses the writable per-user application data directory instead of Windows Temp', main.includes("path.join(app.getPath('userData'), 'updates')") && !main.includes("path.join(os.tmpdir(), 'churchflow-pro-update-')")],
-  ['Windows installer launch retries through the native shell when CreateProcess is denied', main.includes('shell.openPath(installer)') && main.includes('Windows installer fallback failed')],
+  ['Pro updates use NSIS silent update mode and automatically relaunch ChurchFlow', main.includes("spawn(installer, ['/S', '--updated', '--force-run']") && main.includes('will restart automatically')],
+  ['Pro updater never falls back to opening an interactive installer window', !main.includes('shell.openPath(installer)') && !main.includes('Windows installer fallback failed')],
   ['Pro update installation reports success only after a launch path succeeds', main.includes("publishUpdateState('installing'") && main.includes('proUpdateInstallPromise')],
 
   ['Installer filenames and part counts are validated', main.includes('ChurchFlow-Pro-Setup-(0\\.9\\.\\d+)-x64\\.exe') && main.includes('manifest.parts.length > 16')],
@@ -24,7 +25,7 @@ const checks = [
   ['Installer parts are checked against SHA-256 and byte size', main.includes("createHash('sha256').update(bytes).digest('hex') !== part.sha256") && main.includes('bytes.length !== part.size')],
   ['Assembled installer size matches the manifest', main.includes('stat.size !== manifest.totalBytes')],
   ['Updater progress is published', main.includes("publishUpdateState('downloading'") && main.includes("publishUpdateState('downloaded'")],
-  ['Pro installer is launched without a command shell', main.includes("spawn(installer, ['/S']") && main.includes('shell: false') && !main.includes("spawn('cmd.exe'")],
+  ['Pro installer is launched without a command shell', main.includes("spawn(installer, ['/S', '--updated', '--force-run']") && main.includes('shell: false') && !main.includes("spawn('cmd.exe'")],
   ['Portable builds use authenticated account downloads', main.includes('PORTABLE_EXECUTABLE_FILE') && main.includes("shell.openExternal('https://churchflow.ing.ng/account.html')") && appUi.includes('Open account downloads')],
   ['Preload updater API remains unchanged', preload.includes("ipcRenderer.invoke('churchflow:check-for-updates')") && preload.includes("ipcRenderer.invoke('churchflow:download-update')") && preload.includes("ipcRenderer.invoke('churchflow:install-update')")],
   ['Desktop download endpoint validates active device ownership', download.includes('requestedDeviceId') && download.includes('.eq("device_id", requestedDeviceId)') && download.includes('activation.status !== "active"')],
