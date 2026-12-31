@@ -801,7 +801,7 @@ function storedCloudBackupPassphrase(accountId) {
 }
 function configureCloudBackupPassphrase(passphrase, accountId) {
   const password = String(passphrase || '');
-  if (password.length < 16 || password.length > 256) throw new Error('Use a backup passphrase of at least 16 characters.');
+  if (password.length < 6 || password.length > 256) throw new Error('Use a backup passphrase of at least 6 characters.');
   if (!/^[a-f0-9-]{36}$/i.test(String(accountId || ''))) throw new Error('A verified ChurchFlow account is required to enable automatic backup.');
   if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows secure storage is unavailable. Automatic backup cannot safely remember your passphrase on this computer.');
   fs.mkdirSync(path.dirname(CLOUD_BACKUP_PASSPHRASE_PATH()), { recursive: true });
@@ -853,7 +853,7 @@ async function createCloudBackupArchive(data) {
 }
 function encryptCloudBackup(archive, passphrase) {
   const password = String(passphrase || '');
-  if (password.length < 16 || password.length > 256) throw new Error('Use a backup passphrase of at least 16 characters.');
+  if (password.length < 6 || password.length > 256) throw new Error('Use a backup passphrase of at least 6 characters.');
   const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12);
   const key = deriveBackupKey(password, salt);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
