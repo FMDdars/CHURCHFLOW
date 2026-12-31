@@ -103,9 +103,9 @@ const gmailSetup = fs.readFileSync(path.join(root, 'supabase/GMAIL_OAUTH_SETUP.m
 const supportFunction = fs.readFileSync(path.join(root, 'supabase/functions/support-intake/index.ts'), 'utf8');
 const gmailConnectPage = fs.readFileSync(path.join(root, 'website/gmail-connect.html'), 'utf8');
 if (!gmailStart.includes('HMAC') || !gmailStart.includes('crypto.subtle.sign') || !gmailStart.includes('nonce_hash') || !gmailCallback.includes('GMAIL_OAUTH_OWNER_EMAIL')) problems.push('Public Gmail OAuth start must sign a one-use state, and the callback must restrict token storage to the verified mailbox owner.');
-if (!gmailStart.includes('"https://churchflow.ing.ng"') || !gmailStart.includes('"https://fmddars.github.io"') || !gmailStart.includes('Access-Control-Allow-Origin')) problems.push('Gmail OAuth must permit the canonical ChurchFlow domain and the legacy GitHub Pages origin.');
+if (!gmailStart.includes('"https://fmddars.github.io"') || !gmailStart.includes('"https://fmddars.github.io"') || !gmailStart.includes('Access-Control-Allow-Origin')) problems.push('Gmail OAuth must permit the GitHub Pages project URL and the legacy GitHub Pages origin.');
 const adminPage = fs.readFileSync(path.join(root, 'website/admin.html'), 'utf8');
-if (!adminPage.includes('href="https://churchflow.ing.ng/gmail-connect/"')) problems.push('Admin Email Studio must link directly to the canonical Gmail connection page.');
+if (!adminPage.includes('href="https://fmddars.github.io/CHURCHFLOW/gmail-connect/"')) problems.push('Admin Email Studio must link directly to the GitHub Pages Gmail connection page.');
 if (!gmailCallback.includes('crypto.subtle.verify') || !gmailCallback.includes('consumed_at') || !gmailCallback.includes('AES-GCM') || !gmailCallback.includes('gmail_oauth_connections')) problems.push('Gmail OAuth callback must verify state, prevent replay and encrypt refresh-token storage.');
 if (!gmailSend.includes('GMAIL_INTERNAL_API_KEY') || !gmailSend.includes('gmail_oauth_connections') || !gmailSend.includes('gmail.googleapis.com/gmail/v1/users/me/messages/send')) problems.push('Gmail mail delivery must be server-only and use the encrypted OAuth refresh token.');
 const mailDelivery = fs.readFileSync(path.join(root, 'supabase/functions/_shared/email-delivery.ts'), 'utf8');
@@ -220,7 +220,7 @@ if (!cloudControllerFunction.includes('pastor: new Set(["previous","next","scrip
 const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
 const appSelectors = [...appJs.matchAll(/\$\(['"]#([A-Za-z][A-Za-z0-9_-]*)['"]\)/g)].map((match) => match[1]);
 if (!htmlIds.has('settingsButton') || !htmlIds.has('settingsDialog')) problems.push('The Settings button or Settings dialog is missing from index.html.');
-if (!html.includes('id="settingsSupportTitle"') || !html.includes('href="https://churchflow.ing.ng/"') || !html.includes('href="https://churchflow.ing.ng/support.html"')) problems.push('Settings must include the main ChurchFlow website and Support Centre links.');
+if (!html.includes('id="settingsSupportTitle"') || !html.includes('href="https://fmddars.github.io/CHURCHFLOW/"') || !html.includes('href="https://fmddars.github.io/CHURCHFLOW/support/"')) problems.push('Settings must include the main ChurchFlow website and Support Centre links.');
 if (/data-tab=["']slides["']/.test(html)) problems.push('The Library must not show a separate Slides tab.');
 if (/tab\s*=\s*['"]slides['"]/.test(appJs)) problems.push('Announcement slides should return to the Songs Library tab, not a removed Slides tab.');
 if (!appJs.includes('element.draggable = true') || !appJs.includes("dataset.dropPosition")) problems.push('Service items must support drag-and-drop reordering.');
