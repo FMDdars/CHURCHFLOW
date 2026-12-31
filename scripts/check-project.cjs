@@ -103,6 +103,10 @@ const gmailSetup = fs.readFileSync(path.join(root, 'supabase/GMAIL_OAUTH_SETUP.m
 const supportFunction = fs.readFileSync(path.join(root, 'supabase/functions/support-intake/index.ts'), 'utf8');
 const gmailConnectPage = fs.readFileSync(path.join(root, 'website/gmail-connect.html'), 'utf8');
 if (!gmailStart.includes('HMAC') || !gmailStart.includes('crypto.subtle.sign') || !gmailStart.includes('nonce_hash') || !gmailCallback.includes('GMAIL_OAUTH_OWNER_EMAIL')) problems.push('Public Gmail OAuth start must sign a one-use state, and the callback must restrict token storage to the verified mailbox owner.');
+if (!gmailStart.includes('"https://churchflow.ing.ng"') || !gmailStart.includes('"https://fmddars.github.io"') || !gmailStart.includes('Access-Control-Allow-Origin')) problems.push('Gmail OAuth must permit the canonical ChurchFlow domain and the legacy GitHub Pages origin.');
+if (!mailDelivery.includes('replace(/[\\r\\n\\t]+/g, " ")')) problems.push('Email provider diagnostics must preserve ordinary letters while removing line breaks and tabs.');
+const adminPage = fs.readFileSync(path.join(root, 'website/admin.html'), 'utf8');
+if (!adminPage.includes('href="https://churchflow.ing.ng/gmail-connect/"')) problems.push('Admin Email Studio must link directly to the canonical Gmail connection page.');
 if (!gmailCallback.includes('crypto.subtle.verify') || !gmailCallback.includes('consumed_at') || !gmailCallback.includes('AES-GCM') || !gmailCallback.includes('gmail_oauth_connections')) problems.push('Gmail OAuth callback must verify state, prevent replay and encrypt refresh-token storage.');
 if (!gmailSend.includes('GMAIL_INTERNAL_API_KEY') || !gmailSend.includes('gmail_oauth_connections') || !gmailSend.includes('gmail.googleapis.com/gmail/v1/users/me/messages/send')) problems.push('Gmail mail delivery must be server-only and use the encrypted OAuth refresh token.');
 const mailDelivery = fs.readFileSync(path.join(root, 'supabase/functions/_shared/email-delivery.ts'), 'utf8');
