@@ -354,7 +354,7 @@ function renderOnlineResults() {
   }
   if (!onlineResults.length) {
     const hint = document.createElement('p'); hint.className = 'empty-library';
-    hint.textContent = 'Search by song title or artist. Matching songs will appear here; select one to preview lyrics.';
+    hint.textContent = 'Search by song title or artist. Matching songs will appear here; select one to preview lyrics. Lyric-line searches are available in the Songs tab.';
     library.append(hint); return;
   }
   onlineResults.forEach((result) => {
