@@ -15,6 +15,8 @@
 
   const LAST_SYNC_HASH_PREFIX = 'churchflow-cloud-backup-last-synced-hash:';
   let proReady = false;
+  let authVerified = false;
+  let verifiedEmail = '';
   let currentAccountId = null;
   let autoEnabled = false;
   let autoStored = false;
@@ -33,12 +35,15 @@
     autoStatus.textContent = message;
     autoStatus.dataset.state = error ? 'error' : 'info';
   };
-  const passphraseValid = () => passphrase.value.length >= 12 && passphrase.value.length <= 256;
+  const passphraseValid = () => passphrase.value.length >= 16 && passphrase.value.length <= 256;
+  // Existing backups created with the former six-character minimum remain restorable.
+  const restorePassphraseValid = () => passphrase.value.length >= 6 && passphrase.value.length <= 256;
   const updateButtons = () => {
-    const usablePassphrase = passphraseValid() || autoEnabled;
-    saveButton.disabled = !proReady || !usablePassphrase || saveButton.dataset.busy === 'true' || autoBusy;
-    restoreButton.disabled = !proReady || !usablePassphrase || restoreButton.dataset.busy === 'true' || autoBusy;
-    autoEnableButton.disabled = !proReady || !passphraseValid() || autoEnableButton.dataset.busy === 'true' || autoBusy;
+    const usableSavePassphrase = passphraseValid() || autoEnabled;
+    const usableRestorePassphrase = restorePassphraseValid() || autoEnabled;
+    saveButton.disabled = !authVerified || !proReady || !usableSavePassphrase || saveButton.dataset.busy === 'true' || autoBusy;
+    restoreButton.disabled = !authVerified || !proReady || !usableRestorePassphrase || restoreButton.dataset.busy === 'true' || autoBusy;
+    autoEnableButton.disabled = !authVerified || !proReady || !passphraseValid() || autoEnableButton.dataset.busy === 'true' || autoBusy;
     autoDisableButton.disabled = !autoStored || autoDisableButton.dataset.busy === 'true';
   };
   const readSnapshot = () => {
@@ -160,8 +165,11 @@
   };
   const refreshAccess = async () => {
     try {
+      const identity = await desktop.cloudBackupAuthStatus();
+      authVerified = identity?.authenticated === true && identity?.verified === true;
+      verifiedEmail = authVerified ? String(identity.email || '') : '';
       const account = await desktop.getProAccountStatus().catch(() => null);
-      proReady = account?.hasProAccess === true;
+      proReady = authVerified && account?.hasProAccess === true;
       const settings = await desktop.cloudBackupAutoStatus();
       currentAccountId = settings?.accountId || null;
       autoStored = settings?.stored === true || settings?.enabled === true;
@@ -180,12 +188,19 @@
         showAuto('Automatic backup is off. Manual encrypted backup and restore remain available.');
       }
       updateButtons();
+      if (!authVerified) {
+        show('Sign in to your ChurchFlow account in this app and verify your email before uploading or restoring files.', true);
+        return;
+      }
+      if (verifiedEmail) show('Signed in and verified as ' + verifiedEmail + '. Cloud transfers also require active Pro access and an activated computer.');
       if (autoEnabled) {
         const restoredRemote = await maybeSyncRemote();
         if (!restoredRemote) scheduleAutoBackup();
       }
     } catch (error) {
       proReady = false;
+      authVerified = false;
+      verifiedEmail = '';
       autoEnabled = false;
       updateButtons();
       show(error.message || 'Could not verify your Pro licence or backup settings.', true);
@@ -197,7 +212,7 @@
   window.addEventListener('churchflow:data-saved', scheduleAutoBackup);
 
   saveButton.addEventListener('click', async () => {
-    if (!proReady || (!passphraseValid() && !autoEnabled)) return;
+    if (!authVerified || !proReady || (!passphraseValid() && !autoEnabled)) return;
     saveButton.dataset.busy = 'true'; updateButtons(); show('Preparing and encrypting your ChurchFlow backup…');
     try {
       const snapshot = readSnapshot();
@@ -219,11 +234,11 @@
   });
 
   restoreButton.addEventListener('click', async () => {
-    if (!proReady || (!passphraseValid() && !autoEnabled)) return;
+    if (!authVerified || !proReady || (!restorePassphraseValid() && !autoEnabled)) return;
     if (!window.confirm('Restore the cloud backup and replace the ChurchFlow library currently saved on this computer? This cannot be undone.')) return;
     restoreButton.dataset.busy = 'true'; updateButtons(); show('Downloading and decrypting your backup…');
     try {
-      const result = await desktop.cloudBackupRestore(passphraseValid() ? passphrase.value : undefined);
+      const result = await desktop.cloudBackupRestore(restorePassphraseValid() ? passphrase.value : undefined);
       if (!result.exists) {
         show('No cloud backup exists for this ChurchFlow account yet.');
         return;
@@ -245,7 +260,7 @@
   });
 
   autoEnableButton.addEventListener('click', async () => {
-    if (!proReady || !passphraseValid()) return;
+    if (!authVerified || !proReady || !passphraseValid()) return;
     autoEnableButton.dataset.busy = 'true'; updateButtons();
     try {
       await desktop.cloudBackupAutoConfigure(passphrase.value);

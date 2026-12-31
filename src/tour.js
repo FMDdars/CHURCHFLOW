@@ -128,7 +128,7 @@
     { part: 'Pro setup', title: 'Add your name, colour and logo', ...proTool('churchBrandingPanel'),
       text: 'They appear on announcement slides only. Song lyrics stay clean. Find this later in **✦ Pro Studio**, under **Church branding**.' },
     { part: 'Pro setup', title: 'Keep a safe copy', ...proTool('cloudBackupTools'),
-      text: 'Choose a passphrase of at least 12 characters, write it down somewhere safe, then press **Back up now**. You need the same passphrase to restore on another computer.' },
+      text: 'Choose a passphrase of at least 6 characters, write it down somewhere safe, then press **Back up now**. You need the same passphrase to restore on another computer.' },
     { part: 'Pro setup', title: () => (proIsActive() ? 'Your church is set up' : "That's all for now"), targets: ['#openTourHelp'], next: 'Finish',
       text: () => (proIsActive() ? 'Next, take **Run a service** with your operators. You can replay both tours from here.'
         : 'Phone roles, branding and backup need Pro active on this computer. Once it is, take this tour again from here.') }
