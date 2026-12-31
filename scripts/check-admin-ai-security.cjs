@@ -8,6 +8,7 @@ const checks = [
   ['Admin AI calls the shared provider rather than its own model endpoint', server.includes('generateChurchFlowAIText(systemPrompt, prompt)')],
   ['Admin AI requires an authenticated administrator role', server.includes('validRoles.includes(access.role as AdminRole)') && server.includes('if (!permissions.viewAccounts)')],
   ['Operator defaults exclude contact, device and administrator management', server.includes('viewContactDetails: false, viewDeviceDetails: false, manageAdminRoles: false')],
+  ['Operator permissions cannot be elevated by stored contact or device flags', server.includes('viewContactDetails: role === "OPERATOR" ? false') && server.includes('viewDeviceDetails: role === "OPERATOR" ? false')],
   ['Dashboard context is aggregate-only and permission-filtered', server.includes('aggregate-only dashboard snapshot') && server.includes('No names,') && server.includes('permissions.viewDeviceDetails') && server.includes('permissions.viewContactDetails')],
   ['Only permitted dashboard views are proposed', server.includes('const allowedViews = ["overview", "accounts", "admin-ai"]') && server.includes('allowedViews.includes(item.view)')],
   ['AI cannot propose account or licence mutations', server.includes('Never propose account, licence, administrator-role, support-ticket, email, deletion, restriction, restoration')],
