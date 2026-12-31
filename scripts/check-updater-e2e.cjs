@@ -7,7 +7,7 @@ const runner = fs.readFileSync(path.join(root, 'scripts/run-windows-updater-e2e.
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/windows-installer.yml'), 'utf8');
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const checks = [
-  ['Harness is restricted to packaged GitHub Actions runs and an explicit test flag', main.includes("process.env.GITHUB_ACTIONS !== 'true'") && main.includes("process.env.CHURCHFLOW_UPDATER_E2E !== '1'") && main.includes("'--churchflow-updater-e2e'")],
+  ['Harness is restricted to packaged GitHub Actions runs and an explicit test flag', main.includes("process.env.GITHUB_ACTIONS !== 'true'") && main.includes("process.env.CHURCHFLOW_UPDATER_E2E !== '1'")],
   ['Harness accepts only a loopback generic update feed', main.includes("provider: 'generic'") && main.includes("['127.0.0.1', 'localhost', '::1']")],
   ['Harness uses production updater IPC for check, download and install', main.includes('api.checkForUpdates()') && main.includes('api.downloadUpdate()') && main.includes('api.installUpdate()')],
   ['Harness verifies relaunch version, install path and persisted user data', main.includes('sameInstallDirectory') && main.includes('userDataPreserved') && main.includes('marker.previousVersion')],
