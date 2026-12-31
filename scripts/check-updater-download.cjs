@@ -96,16 +96,19 @@ async function testProgressPreventsFalseStall() {
   await runDownloadWithRetry({
     targetVersion: '0.9.239',
     delays: [0],
-    stallTimeoutMs: 35,
-    watchdogIntervalMs: 5,
+    // Keep generous headroom for loaded Windows CI runners while still
+    // checking that repeated progress events reset the watchdog deadline.
+    stallTimeoutMs: 150,
+    watchdogIntervalMs: 10,
     getLastProgressAt: () => lastProgressAt,
     CancellationToken: TestCancellationToken,
     publishState: (status, details) => states.push({ status, ...details }),
     downloadUpdate: async () => {
       calls += 1;
-      await new Promise((resolve) => setTimeout(resolve, 18));
-      lastProgressAt = Date.now();
-      await new Promise((resolve) => setTimeout(resolve, 18));
+      for (let progress = 0; progress < 6; progress += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 35));
+        lastProgressAt = Date.now();
+      }
       return 'completed';
     }
   });
