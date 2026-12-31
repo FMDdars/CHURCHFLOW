@@ -2080,16 +2080,38 @@ async function updateNdiReceiverStatus() {
   }
 }
 
+function syncNdiMainControls() {
+  const startButton = $('#startNdi');
+  const stopButton = $('#stopNdi');
+  const indicator = $('#ndiMainIndicator');
+  if (startButton) {
+    startButton.hidden = ndiActive;
+    startButton.disabled = ndiActive;
+  }
+  if (stopButton) {
+    stopButton.hidden = !ndiActive;
+    stopButton.disabled = !ndiActive;
+  }
+  if (indicator) {
+    indicator.textContent = ndiActive ? 'NDI enabled' : 'NDI off';
+    indicator.classList.toggle('is-active', ndiActive);
+    indicator.setAttribute('aria-label', ndiActive ? 'NDI output enabled' : 'NDI output disabled');
+  }
+}
+
 async function startNdi() {
   if (practiceMode) return;
+  if (ndiActive) return;
+  const startButton = $('#startNdi');
+  if (startButton) startButton.disabled = true;
   data.ndi = { name: $('#ndiName').value.trim() || 'ChurchFlow - Main Output', profile: $('#ndiProfile').value };
   save();
   try {
     const result = await window.churchflowDesktop.ndiStart(data.ndi);
     ndiActive = true;
+    syncNdiMainControls();
     $('#ndiStatus').textContent = `NDI sending as “${result.sourceName}” at ${result.fps} fps.`;
     $('#ndiState').textContent = 'Active'; $('#ndiState').className = 'state-pill ready';
-    $('#startNdi').disabled = true; $('#stopNdi').disabled = false;
     // Publish an initial slate immediately so NDI receivers can discover the source.
     await sendDisplays();
     rememberLiveSession();
@@ -2100,16 +2122,21 @@ async function startNdi() {
     if (ndiReceiverMonitorTimer) clearInterval(ndiReceiverMonitorTimer);
     ndiReceiverMonitorTimer = null;
     ndiActive = false;
+    syncNdiMainControls();
+    if (startButton) startButton.disabled = false;
     $('#ndiState').textContent = 'SDK required'; $('#ndiState').className = 'state-pill pending';
     $('#ndiStatus').textContent = error.message || 'Could not start NDI output.';
   }
 }
 
 async function stopNdi() {
+  const stopButton = $('#stopNdi');
+  if (stopButton) stopButton.disabled = true;
   if (ndiReceiverMonitorTimer) clearInterval(ndiReceiverMonitorTimer);
   ndiReceiverMonitorTimer = null;
   try { await window.churchflowDesktop.ndiStop(); } catch (error) { console.error(error); }
-  ndiActive = false; $('#startNdi').disabled = false; $('#stopNdi').disabled = true;
+  ndiActive = false;
+  syncNdiMainControls();
   $('#ndiState').textContent = 'Stopped'; $('#ndiState').className = 'state-pill pending';
   $('#ndiStatus').textContent = 'NDI output stopped. Clean capture window remains available.';
   rememberLiveSession();
@@ -2763,6 +2790,7 @@ $('#ndiProfile').value = data.ndi?.profile || '1080p · 30 fps';
 $('#saveNdi').onclick = () => { data.ndi = { name: $('#ndiName').value.trim() || 'ChurchFlow - Main Output', profile: $('#ndiProfile').value }; save(); $('#ndiStatus').textContent = 'NDI source settings saved.'; };
 $('#startNdi').onclick = startNdi;
 $('#stopNdi').onclick = stopNdi;
+syncNdiMainControls();
 $('#runDiagnostics').onclick = async () => {
   const output = $('#diagnosticsOutput');
   output.textContent = 'Running checks…';
