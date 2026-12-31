@@ -53,6 +53,9 @@ jobs:
           test -s "website/assets/churchflow-email-monogram-v2.png"
 
       - name: Build clean directory URLs
+        env:
+          CHURCHFLOW_SITE_BASE: /
+          CHURCHFLOW_CANONICAL_ORIGIN: https://churchflow.ing.ng
         run: node scripts/build-clean-website-routes.mjs
 
 
