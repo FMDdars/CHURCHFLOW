@@ -1402,6 +1402,11 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .add-display-button{width:36px;min-width:36px;padding:6px!important;font-size:19px!important;font-weight:700}
 .add-display-button[hidden]{display:none!important}
 .ndi-main-controls{padding-left:7px;border-left:1px solid var(--line)}
+.ndi-main-controls [hidden]{display:none!important}
+.ndi-main-indicator{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--text-secondary);font-size:10px;font-weight:700}
+.ndi-main-indicator::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--text-muted);box-shadow:0 0 0 2px color-mix(in srgb,var(--text-muted) 18%,transparent)}
+.ndi-main-indicator.is-active{color:var(--success,#32b878)}
+.ndi-main-indicator.is-active::before{background:#22c77a;box-shadow:0 0 0 3px rgb(34 199 122 / 16%)}
 @media(max-width:1350px){
   .topbar{padding:0 14px}
   .top-actions{gap:7px}
