@@ -42,3 +42,11 @@ assert.match(app, /errors\.push\(\`\$\{lyricsProviderInfo\(candidate\)\.label\}:
   'Lyrics preview failures must be summarised instead of exposing raw provider errors');
 assert.match(app, /'rate limited'[\s\S]*'lyrics not found'[\s\S]*'temporarily unavailable'/,
   'Lyrics preview errors must distinguish rate limits, missing lyrics and temporary provider outages');
+
+const outsideClickHandler = app.slice(
+  app.indexOf("document.addEventListener('pointerdown'"),
+  app.indexOf("\n$('#search').addEventListener('input'", app.indexOf("document.addEventListener('pointerdown'"))
+);
+assert.ok(outsideClickHandler.length > 0, 'Outside-click handler must exist');
+assert.match(outsideClickHandler, /if \(tab === 'online'\) return/,
+  'Online catalogue results must not be dismissed when the operator clicks outside the search box');
