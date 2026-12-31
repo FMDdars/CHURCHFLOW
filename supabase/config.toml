@@ -60,3 +60,13 @@ verify_jwt = false
 [functions.create-desktop-handoff]
 # Verifies the caller session and active Pro entitlement inside the function.
 verify_jwt = false
+
+
+[auth]
+# ChurchFlow is hosted as a GitHub Pages project site. The .ing.ng domain only redirects here.
+site_url = "https://fmddars.github.io/CHURCHFLOW"
+additional_redirect_urls = [
+  "https://fmddars.github.io/CHURCHFLOW/account/",
+  "https://fmddars.github.io/CHURCHFLOW/remote-controller/",
+  "https://fmddars.github.io/CHURCHFLOW/admin/",
+]

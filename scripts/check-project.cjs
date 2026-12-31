@@ -104,6 +104,16 @@ const supportFunction = fs.readFileSync(path.join(root, 'supabase/functions/supp
 const gmailConnectPage = fs.readFileSync(path.join(root, 'website/gmail-connect.html'), 'utf8');
 if (!gmailStart.includes('HMAC') || !gmailStart.includes('crypto.subtle.sign') || !gmailStart.includes('nonce_hash') || !gmailCallback.includes('GMAIL_OAUTH_OWNER_EMAIL')) problems.push('Public Gmail OAuth start must sign a one-use state, and the callback must restrict token storage to the verified mailbox owner.');
 if (!gmailStart.includes('"https://fmddars.github.io"') || !gmailStart.includes('Access-Control-Allow-Origin')) problems.push('Gmail OAuth must permit the GitHub Pages origin.');
+const supabaseConfig = fs.readFileSync(path.join(root, 'supabase/config.toml'), 'utf8');
+const siteSyncWorkflow = fs.readFileSync(path.join(root, '.github/workflows/sync-site-url.yml'), 'utf8');
+if (!supabaseConfig.includes('site_url = "https://fmddars.github.io/CHURCHFLOW"')
+  || !supabaseConfig.includes('"https://fmddars.github.io/CHURCHFLOW/account/"')
+  || !supabaseConfig.includes('"https://fmddars.github.io/CHURCHFLOW/remote-controller/"')
+  || !supabaseConfig.includes('"https://fmddars.github.io/CHURCHFLOW/admin/"')) problems.push('Supabase Auth must use the GitHub Pages project URL and allow the account, remote-controller and admin routes.');
+if (!siteSyncWorkflow.includes('CHURCHFLOW_SITE_ORIGIN=https://fmddars.github.io')
+  || !siteSyncWorkflow.includes('CHURCHFLOW_SITE_URL=https://fmddars.github.io/CHURCHFLOW')
+  || !siteSyncWorkflow.includes('config push')
+  || siteSyncWorkflow.includes('db push')) problems.push('Production site URL sync must update only the site secrets/Auth config and deploy Edge Functions without running database migrations.');
 const adminPage = fs.readFileSync(path.join(root, 'website/admin.html'), 'utf8');
 if (!adminPage.includes('href="https://fmddars.github.io/CHURCHFLOW/gmail-connect/"')) problems.push('Admin Email Studio must link directly to the GitHub Pages Gmail connection page.');
 if (!gmailCallback.includes('crypto.subtle.verify') || !gmailCallback.includes('consumed_at') || !gmailCallback.includes('AES-GCM') || !gmailCallback.includes('gmail_oauth_connections')) problems.push('Gmail OAuth callback must verify state, prevent replay and encrypt refresh-token storage.');
