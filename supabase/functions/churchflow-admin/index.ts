@@ -224,8 +224,11 @@ Deno.serve(async (req) => {
   const savedPermissions = access.permissions && typeof access.permissions === "object" && !Array.isArray(access.permissions) ? access.permissions as Record<string, unknown> : {};
   const permissions = {
     viewAccounts: typeof savedPermissions.viewAccounts === "boolean" ? savedPermissions.viewAccounts : roleDefaults.viewAccounts,
-    viewContactDetails: typeof savedPermissions.viewContactDetails === "boolean" ? savedPermissions.viewContactDetails : roleDefaults.viewContactDetails,
-    viewDeviceDetails: typeof savedPermissions.viewDeviceDetails === "boolean" ? savedPermissions.viewDeviceDetails : roleDefaults.viewDeviceDetails,
+    // Stored permission flags may only narrow a role's access, never elevate OPERATOR.
+    viewContactDetails: role === "OPERATOR" ? false
+      : typeof savedPermissions.viewContactDetails === "boolean" ? savedPermissions.viewContactDetails : roleDefaults.viewContactDetails,
+    viewDeviceDetails: role === "OPERATOR" ? false
+      : typeof savedPermissions.viewDeviceDetails === "boolean" ? savedPermissions.viewDeviceDetails : roleDefaults.viewDeviceDetails,
     manageAdminRoles: role === "PRO_CONTROLLER",
   };
   if (!permissions.viewAccounts) return reply({ error: "Your administrator role does not include account-directory access." }, 403);
