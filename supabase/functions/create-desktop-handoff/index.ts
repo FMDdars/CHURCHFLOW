@@ -1,16 +1,14 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const allowedOrigins = new Set([
-  "https://churchflow.ing.ng",
-  "https://www.churchflow.ing.ng",
-  "https://churchflow.ing.ng",
+  "https://fmddars.github.io",
 ]);
 
 function corsHeadersFor(req: Request) {
   const configuredOrigin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN")?.replace(/\/$/, "");
   if (configuredOrigin) allowedOrigins.add(configuredOrigin);
   const requestOrigin = req.headers.get("Origin") || "";
-  const origin = allowedOrigins.has(requestOrigin) ? requestOrigin : "https://churchflow.ing.ng";
+  const origin = allowedOrigins.has(requestOrigin) ? requestOrigin : "https://fmddars.github.io";
   return {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
