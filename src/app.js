@@ -214,6 +214,8 @@ function renderLibrary() {
   // Online catalogue results belong in the Library flow, not the song-search popover.
   library.classList.toggle('search-history-popover', !online);
   library.hidden = online ? false : !searchOpen;
+  const serviceOrder = document.querySelector('.service-order-panel');
+  if (serviceOrder) serviceOrder.hidden = online;
   $('#onlineStatus').hidden = !online;
   $('#onlineSearchButton').hidden = true;
   $('#editSelectedSong').hidden = current()?.type !== 'song';
@@ -321,7 +323,7 @@ function renderLibrary() {
 }
 
 function renderOnlineResults() {
-  const library = $('#libraryList'); library.innerHTML = '';
+  const library = $('#libraryList'); library.replaceChildren();
   if (showMyLyricsLibrary) {
     const savedSongs = data.items.filter((item) => item.type === 'song')
       .sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
@@ -352,16 +354,52 @@ function renderOnlineResults() {
   }
   if (!onlineResults.length) {
     const hint = document.createElement('p'); hint.className = 'empty-library';
-    hint.textContent = 'Search online catalogues by song title or artist. Lyric-line searches are available in the Songs tab.';
+    hint.textContent = 'Search online catalogues by song title or artist. Lyric-line searches are available in the Songs tab. Matching songs will appear here; select one to preview lyrics.';
     library.append(hint); return;
   }
   onlineResults.forEach((result) => {
     const element = document.createElement('button'); element.type = 'button'; element.className = 'library-item online-result';
-    const title = document.createElement('div'); title.className = 'item-title'; title.textContent = result.title;
+    const title = document.createElement('div'); title.className = 'item-title'; title.textContent = result.title || 'Untitled song';
     const meta = document.createElement('div'); meta.className = 'item-sub';
-    meta.textContent = result.provider === 'gospel-hymns' ? `HYMN ${result.number} · ${result.category} · Gospel Hymns & Songs` : `${result.artist || 'Unknown artist'} · ${result.source || result.provider}`;
-    element.append(title, meta); element.onclick = () => { searchOpen = false; library.hidden = true; openOnlineHymn(result); }; library.append(element);
+    const sources = [...new Set([result, ...(Array.isArray(result.alternates) ? result.alternates : [])]
+      .map((item) => lyricsProviderInfo(item).label))];
+    meta.textContent = `${result.artist || 'Unknown artist'} · ${sources.join(' + ')}`;
+    const action = document.createElement('span'); action.className = 'online-result-action'; action.textContent = 'Preview lyrics →';
+    element.append(title, meta, action);
+    element.addEventListener('click', () => { searchOpen = false; openOnlineHymn(result); });
+    library.append(element);
   });
+}
+
+function onlineTitleGroupKey(value) {
+  return normalize(String(value || '')
+    .replace(/\s*[\[(]\s*(?:feat(?:uring)?|ft\.?)\b.*?[\])]\s*$/i, '')
+    .replace(/\s+(?:feat(?:uring)?|ft\.?|with)\b.*$/i, ''));
+}
+
+function onlineArtistGroupKey(value) {
+  const primary = String(value || '').split(/\b(?:feat(?:uring)?|ft\.?|with)\b|[,&]/i)[0];
+  return normalize(primary);
+}
+
+function deduplicateOnlineResults(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const title = onlineTitleGroupKey(item?.title || '');
+    if (!title) continue;
+    const artist = onlineArtistGroupKey(item?.artist);
+    const key = title + '::' + (artist || item.provider || 'unknown');
+    const existing = groups.get(key);
+    if (!existing) groups.set(key, { ...item, alternates: [] });
+    else if (existing.provider !== item.provider || String(existing.id) !== String(item.id)) {
+      existing.alternates.push(item);
+    }
+  }
+  return [...groups.values()].map((item) => ({
+    ...item,
+    alternates: item.alternates.filter((candidate, index, all) =>
+      all.findIndex((other) => other.provider === candidate.provider && String(other.id) === String(candidate.id)) === index)
+  }));
 }
 
 function getServiceItemTitle(item) {
@@ -1803,10 +1841,11 @@ async function openOnlineHymn(summary) {
 
   // A catalogue search hit is metadata, not proof that lyric text exists.
   // Try the selected record, then exact-title matches from other providers.
-  const targetTitle = normalize(summary.title);
+  const targetTitle = onlineTitleGroupKey(summary.title);
   const targetArtist = normalize(summary.artist || '');
-  const alternatives = onlineResults
-    .filter((candidate) => candidate !== summary && normalize(candidate.title) === targetTitle)
+  const allCandidates = onlineResults.flatMap((item) => [item, ...(Array.isArray(item.alternates) ? item.alternates : [])]);
+  const alternatives = allCandidates
+    .filter((candidate) => candidate !== summary && onlineTitleGroupKey(candidate.title) === targetTitle)
     .sort((a, b) => {
       const aArtist = targetArtist && normalize(a.artist || '') === targetArtist ? 1 : 0;
       const bArtist = targetArtist && normalize(b.artist || '') === targetArtist ? 1 : 0;
@@ -1851,7 +1890,11 @@ async function openOnlineHymn(summary) {
       }
       return;
     } catch (error) {
-      errors.push(`${lyricsProviderInfo(candidate).label}: ${error.message || 'lookup failed'}`);
+      const reason = String(error?.message || 'lookup failed');
+      const summary = /429|rate.?limit|too many requests/i.test(reason)
+        ? 'rate limited'
+        : /404|not found|no lyrics/i.test(reason) ? 'lyrics not found' : 'temporarily unavailable';
+      errors.push(`${lyricsProviderInfo(candidate).label}: ${summary}`);
     }
   }
 
@@ -1905,9 +1948,11 @@ async function searchOnline(queryOverride = '') {
         const matches = providerResults.filter((item) => onlineMetadataMatchesQuery(item, query));
         results.push(...matches);
         sourceStatus.push(`${names[index]}: ${matches.length}`);
-      } else sourceStatus.push(`${names[index]}: ${String(entry.reason?.message || 'connection failed').slice(0, 100)}`);
+      } else {
+        const reason = String(entry.reason?.message || 'connection failed');
+        sourceStatus.push(`${names[index]}: ${/429|rate.?limit|too many requests/i.test(reason) ? 'rate limited' : 'temporarily unavailable'}`);
+      }
     });
-    const onlineMatchCount = results.length;
     const localMatches = data.items.filter((item) => item.type === 'song' && onlineMetadataMatchesQuery(item, query))
       .slice(0, 20)
       .map((item) => ({ id: item.id, title: item.title, artist: 'Saved on this computer', body: item.body, source: item.source || 'Local library', provider: 'local', sourceUrl: 'https://docs.openlyrics.org/' }));
@@ -1924,14 +1969,15 @@ async function searchOnline(queryOverride = '') {
       } catch { sourceStatus.push('Better Lyrics: unavailable'); }
     }
     if (requestId !== onlineSearchRequest) return;
-    onlineResults = results;
-    const allProvidersFailed = settled.every((entry) => entry.status === 'rejected');
+    onlineResults = deduplicateOnlineResults(results);
+    const onlineMatchCount = onlineResults.filter((item) => item.provider !== 'local').length;
     const localSummary = localMatches.length ? ` · ${localMatches.length} saved locally` : '';
+    const allProvidersFailed = settled.every((entry) => entry.status === 'rejected');
     if (allProvidersFailed) {
       const unavailable = names.join(', ');
       $('#onlineStatus').textContent = `Online lyrics are temporarily unavailable (${unavailable}).${localSummary} Your saved songs are still available. Check this computer’s internet connection, DNS or firewall settings, then try Search again.`;
     } else if (!onlineMatchCount) {
-      const providerSummary = sourceStatus.map((status) => /: 0$/.test(status) ? status : `${status.split(':')[0]}: unavailable`).join(' · ');
+      const providerSummary = sourceStatus.map((status) => /: 0$/.test(status) || /: rate limited$/.test(status) ? status : `${status.split(':')[0]}: unavailable`).join(' · ');
       $('#onlineStatus').textContent = `No online title/artist matches were found.${localSummary} ${providerSummary}.`;
     } else {
       $('#onlineStatus').textContent = `${onlineMatchCount} online matches${localSummary} · ${sourceStatus.filter((status) => !/unavailable|failed|Could not connect/i.test(status)).join(' · ')}. Choose a result to preview its lyrics.`;
