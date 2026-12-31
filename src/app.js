@@ -1890,7 +1890,11 @@ async function openOnlineHymn(summary) {
       }
       return;
     } catch (error) {
-      errors.push(`${lyricsProviderInfo(candidate).label}: ${error.message || 'lookup failed'}`);
+      const reason = String(error?.message || 'lookup failed');
+      const summary = /429|rate.?limit|too many requests/i.test(reason)
+        ? 'rate limited'
+        : /404|not found|no lyrics/i.test(reason) ? 'lyrics not found' : 'temporarily unavailable';
+      errors.push(`${lyricsProviderInfo(candidate).label}: ${summary}`);
     }
   }
 
