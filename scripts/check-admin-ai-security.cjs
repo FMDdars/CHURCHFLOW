@@ -6,6 +6,8 @@ const ui = fs.readFileSync('website/admin.js', 'utf8');
 const checks = [
   ['Admin AI imports the shared ChurchFlow AI provider module', server.includes('generateChurchFlowAIText, churchFlowAIProviderStatus') && server.includes('../_shared/churchflow-ai.ts')],
   ['Admin AI calls the shared provider rather than its own model endpoint', server.includes('generateChurchFlowAIText(systemPrompt, prompt)')],
+  ['Admin AI returns only safe shared-provider configuration flags', server.includes('providerStatus = churchFlowAIProviderStatus()') && server.includes('providerStatus, auditRecorded: true') && !server.includes('apiKey: providerStatus')],
+  ['Admin AI dashboard displays provider configuration without credential values', ui.includes('function renderAdminAiProviderStatus(status)') && ui.includes('adminAiProviderStatus') && ui.includes('Credential values are never displayed.')],
   ['Admin AI requires an authenticated administrator role', server.includes('validRoles.includes(access.role as AdminRole)') && server.includes('if (!permissions.viewAccounts)')],
   ['Operator defaults exclude contact, device and administrator management', server.includes('viewContactDetails: false, viewDeviceDetails: false, manageAdminRoles: false')],
   ['Operator permissions cannot be elevated by stored contact or device flags', server.includes('viewContactDetails: role === "OPERATOR" ? false') && server.includes('viewDeviceDetails: role === "OPERATOR" ? false')],
