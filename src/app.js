@@ -2084,8 +2084,14 @@ function syncNdiMainControls() {
   const startButton = $('#startNdi');
   const stopButton = $('#stopNdi');
   const indicator = $('#ndiMainIndicator');
-  if (startButton) startButton.hidden = ndiActive;
-  if (stopButton) stopButton.hidden = !ndiActive;
+  if (startButton) {
+    startButton.hidden = ndiActive;
+    startButton.disabled = ndiActive;
+  }
+  if (stopButton) {
+    stopButton.hidden = !ndiActive;
+    stopButton.disabled = !ndiActive;
+  }
   if (indicator) {
     indicator.textContent = ndiActive ? 'NDI enabled' : 'NDI off';
     indicator.classList.toggle('is-active', ndiActive);
