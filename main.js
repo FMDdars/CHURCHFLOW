@@ -71,7 +71,7 @@ let proUpdateCheckPromise = null;
 let proUpdateInstallPromise = null;
 
 function getUpdaterE2EConfig() {
-  if (!app.isPackaged || process.env.GITHUB_ACTIONS !== 'true' || process.env.CHURCHFLOW_UPDATER_E2E !== '1' || !process.argv.includes('--churchflow-updater-e2e')) return null;
+  if (!app.isPackaged || process.env.GITHUB_ACTIONS !== 'true' || process.env.CHURCHFLOW_UPDATER_E2E !== '1') return null;
   const feedUrl = String(process.env.CHURCHFLOW_UPDATER_E2E_FEED_URL || '');
   const resultPath = String(process.env.CHURCHFLOW_UPDATER_E2E_RESULT || '');
   try {
