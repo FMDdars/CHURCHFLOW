@@ -1927,47 +1927,35 @@ ipcMain.handle('churchflow:install-update', async () => {
         }
         publishUpdateState('installing', {
           version: updateState.version,
-          message: 'ChurchFlow Pro setup has started. Follow the Windows installer prompts to complete the update.'
+          message: 'ChurchFlow Pro is installing the verified update and will restart automatically.'
         });
         setTimeout(() => app.quit(), 800);
         resolve(true);
       };
       try {
-        const child = spawn(installer, ['/S'], {
+        // Match electron-updater's NSIS update contract: /S keeps the update
+        // silent, --updated skips first-install pages, and --force-run relaunches
+        // ChurchFlow after the replacement has completed.
+        const child = spawn(installer, ['/S', '--updated', '--force-run'], {
           cwd: path.dirname(installer),
           detached: true,
           windowsHide: true,
           stdio: 'ignore',
           shell: false
         });
-        child.once('error', async (error) => {
-          // ShellExecute through Electron handles Windows elevation/association more
-          // reliably than CreateProcess for installers blocked by the temp execution policy.
-          try {
-            const shellError = await shell.openPath(installer);
-            if (shellError) throw new Error(shellError);
-            publishUpdateState('installing', {
-              version: updateState.version,
-              message: 'Windows opened the verified ChurchFlow Pro installer. Complete the setup prompts to finish updating.'
-            });
-            if (!settled) {
-              settled = true;
-              setTimeout(() => app.quit(), 800);
-              resolve(true);
-            }
-          } catch (fallbackError) {
-            finish(new Error(error.message + '; Windows installer fallback failed: ' + fallbackError.message));
-          }
+        child.once('error', (error) => {
+          finish(new Error('Windows could not start the silent ChurchFlow Pro update. The current installation was left unchanged. ' + error.message));
         });
         child.once('spawn', () => {
           child.unref();
+          publishUpdateState('installing', {
+            version: updateState.version,
+            message: 'ChurchFlow Pro is installing the verified update and will restart automatically.'
+          });
           finish();
         });
       } catch (error) {
-        shell.openPath(installer).then((shellError) => {
-          if (shellError) throw new Error(shellError);
-          finish();
-        }).catch((fallbackError) => finish(new Error(error.message + '; Windows installer fallback failed: ' + fallbackError.message)));
+        finish(new Error('Windows could not start the silent ChurchFlow Pro update. The current installation was left unchanged. ' + error.message));
       }
     }).finally(() => { proUpdateInstallPromise = null; });
     return proUpdateInstallPromise;
