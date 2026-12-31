@@ -46,6 +46,8 @@ assert(auth.includes('from "../_shared/email-template.ts"'), "Supabase Auth emai
 assert(auth.includes('from "../_shared/email-delivery.ts"'), "Auth hook must use shared Gmail-first/Mailjet-backup delivery");
 assert(auth.includes("sendChurchFlowTransactionalEmail({"), "Auth hook must dispatch through shared transactional delivery");
 assert(auth.includes("renderChurchFlowEmail({ heading, intro, contentHtml, preheader: intro })"), "Auth email actions must be wrapped in the shared template");
+assert(auth.includes('"https://churchflow.ing.ng/account.html"'), "Auth email fallback must return users to the canonical ChurchFlow account page");
+assert(!auth.includes("fmddars.github.io/CHURCHFLOW/website/account.html"), "Auth email fallback must not use the retired GitHub Pages website path");
 for (const file of transactionalFunctions) {
   assert(read(file).includes('../_shared/email-delivery.ts'), file + " must route through shared transactional delivery");
 }
