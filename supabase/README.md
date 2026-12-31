@@ -84,7 +84,7 @@ Configure secrets in the Supabase project, never in website JavaScript or Git:
 - `FLUTTERWAVE_SECRET_KEY`: use the Flutterwave test secret key initially.
 - `FLUTTERWAVE_WEBHOOK_SECRET_HASH`: the webhook secret hash configured in Flutterwave.
 - `CHURCHFLOW_PRO_MAX_DEVICES`: optional device limit (default 2; allowed range 1–10).
-- `CHURCHFLOW_SITE_ORIGIN`: `https://fmddars.github.io`
+- `CHURCHFLOW_SITE_ORIGIN`: `https://churchflow.ing.ng`
 - `CHURCHFLOW_SITE_URL`: `https://churchflow.ing.ng`
 - `CHURCHFLOW_PRO_DOWNLOAD_BUCKET`: `pro-downloads`
 - `CHURCHFLOW_PRO_DOWNLOAD_OBJECT`: `ChurchFlow-Pro-Setup-x64.exe` (or the exact configured object name).

@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-const origin=Deno.env.get("CHURCHFLOW_SITE_ORIGIN")||"https://fmddars.github.io";
+const origin=Deno.env.get("CHURCHFLOW_SITE_ORIGIN")||"https://churchflow.ing.ng";
 const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization,x-client-info,apikey,content-type","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin"};
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
 Deno.serve(async(req)=>{
