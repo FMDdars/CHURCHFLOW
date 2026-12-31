@@ -7,7 +7,7 @@ function isExplicitRejection(status: number): boolean {
   return SAFE_REJECTION_STATUSES.has(status);
 }
 function safeProviderMessage(value: unknown): string {
-  return String(value || "No provider explanation was returned.").replace(/[\\r\\n\\t]+/g, " ").slice(0, 240);
+  return String(value || "No provider explanation was returned.").replace(/[\r\n\t]+/g, " ").slice(0, 240);
 }
 
 export function churchFlowEmailHtml(body: string, subject = "ChurchFlow notification"): string {
