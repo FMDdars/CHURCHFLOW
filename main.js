@@ -70,6 +70,70 @@ let proUpdateManifest = null;
 let proUpdateCheckPromise = null;
 let proUpdateInstallPromise = null;
 
+function getUpdaterE2EConfig() {
+  if (!app.isPackaged || process.env.GITHUB_ACTIONS !== 'true' || process.env.CHURCHFLOW_UPDATER_E2E !== '1') return null;
+  const feedUrl = String(process.env.CHURCHFLOW_UPDATER_E2E_FEED_URL || '');
+  const resultPath = String(process.env.CHURCHFLOW_UPDATER_E2E_RESULT || '');
+  try {
+    const feed = new URL(feedUrl);
+    if (feed.protocol !== 'http:' || !['127.0.0.1', 'localhost', '::1'].includes(feed.hostname) || !resultPath) return null;
+  } catch { return null; }
+  return { feedUrl, resultPath };
+}
+
+const updaterE2EConfig = getUpdaterE2EConfig();
+
+async function runUpdaterE2EHarness() {
+  if (!updaterE2EConfig || !mainWindow || mainWindow.isDestroyed()) return;
+  const markerPath = path.join(app.getPath('userData'), 'updater-e2e-state.json');
+  const persistencePath = path.join(app.getPath('userData'), 'updater-e2e-persistence.txt');
+  try {
+    if (fs.existsSync(markerPath)) {
+      const marker = JSON.parse(await fsp.readFile(markerPath, 'utf8'));
+      const currentExe = path.resolve(app.getPath('exe'));
+      const persisted = await fsp.readFile(persistencePath, 'utf8').catch(() => '');
+      const passed = app.getVersion() !== marker.previousVersion
+        && currentExe.toLowerCase() === marker.installExecutable.toLowerCase()
+        && persisted === marker.persistenceValue;
+      const result = {
+        status: passed ? 'passed' : 'failed',
+        previousVersion: marker.previousVersion,
+        updatedVersion: app.getVersion(),
+        updatedProcessId: process.pid,
+        installExecutable: currentExe,
+        sameInstallDirectory: currentExe.toLowerCase() === marker.installExecutable.toLowerCase(),
+        userDataPreserved: persisted === marker.persistenceValue,
+        completedAt: new Date().toISOString()
+      };
+      await fsp.writeFile(updaterE2EConfig.resultPath, JSON.stringify(result, null, 2));
+      await fsp.rm(markerPath, { force: true });
+      return;
+    }
+
+    autoUpdater.setFeedURL({ provider: 'generic', url: updaterE2EConfig.feedUrl });
+    const persistenceValue = 'ChurchFlow updater E2E ' + Date.now() + ' ' + crypto.randomUUID();
+    await fsp.writeFile(persistencePath, persistenceValue);
+    await fsp.writeFile(markerPath, JSON.stringify({
+      previousVersion: app.getVersion(),
+      installExecutable: path.resolve(app.getPath('exe')),
+      persistenceValue,
+      startedAt: new Date().toISOString()
+    }));
+
+    const script = "(async () => { const api = window.churchflowDesktop; if (!api) throw new Error('ChurchFlow desktop updater API is unavailable.'); const waitFor = async (expected, timeoutMs) => { const started = Date.now(); while (Date.now() - started < timeoutMs) { const state = await api.getUpdateState(); if (state.status === expected) return state; if (['error', 'download-error', 'install-error'].includes(state.status)) throw new Error(state.message || 'The updater reported ' + state.status + '.'); await new Promise(resolve => setTimeout(resolve, 500)); } throw new Error('Timed out waiting for updater state: ' + expected); }; await api.checkForUpdates(); const available = await waitFor('available', 90000); await api.downloadUpdate(); await waitFor('downloaded', 300000); await api.installUpdate(); return { status: 'install-started', version: available.version }; })()";
+    const result = await mainWindow.webContents.executeJavaScript(script, true);
+    if (!result || result.status !== 'install-started') throw new Error('The in-app updater did not start the installation.');
+  } catch (error) {
+    await fsp.writeFile(updaterE2EConfig.resultPath, JSON.stringify({
+      status: 'failed',
+      version: app.getVersion(),
+      message: String(error?.stack || error?.message || error),
+      completedAt: new Date().toISOString()
+    }, null, 2)).catch(() => {});
+    console.error('ChurchFlow Windows in-app updater E2E failed:', error);
+  }
+}
+
 function publishUpdateState(status, details = {}) {
   updateState = { status, currentVersion: app.getVersion(), ...details };
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('churchflow:update-status', updateState);
@@ -3017,6 +3081,7 @@ if (!hasSingleInstanceLock) {
 }
 
 app.whenReady().then(() => {
+  if (updaterE2EConfig) autoUpdater.setFeedURL({ provider: 'generic', url: updaterE2EConfig.feedUrl });
   if (app.isPackaged) app.setAsDefaultProtocolClient('churchflow');
   const initialHandoffUrl = process.argv.find((argument) => String(argument).startsWith('churchflow://auth'));
   if (initialHandoffUrl) handleProAuthDeepLink(initialHandoffUrl);
@@ -3033,10 +3098,11 @@ app.whenReady().then(() => {
   createWindow();
   if (mainWindow) mainWindow.webContents.once('did-finish-load', () => {
     resumeCloudRemoteHost().catch((error) => console.warn('Could not resume cloud controller host:', error.message));
+    if (updaterE2EConfig) setTimeout(() => runUpdaterE2EHarness().catch((error) => console.error('ChurchFlow updater E2E harness failed:', error)), 1200);
     // Offer the verified runtime immediately after a clean install or update for activated Pro devices.
     setTimeout(() => offerManagedAiRuntimeSetupAfterInstall().catch((error) => console.warn('ChurchFlow AI setup offer failed:', error.message)), 3500);
   });
-  if (app.isPackaged) {
+  if (app.isPackaged && !updaterE2EConfig) {
     setTimeout(() => (isProDesktopEdition() ? checkForProUpdatesWithLock() : checkForUpdatesWithRetry()).catch((error) => publishUpdateState('error', { message: error.message })), 5000);
   }
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
