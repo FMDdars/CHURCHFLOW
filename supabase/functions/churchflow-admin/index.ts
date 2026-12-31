@@ -369,7 +369,11 @@ Deno.serve(async (req) => {
         reason: "Admin AI response and safe dashboard action proposal",
         new_status: "answered",
       });
-      return reply({ answer, actions, provider: generated.provider, model: generated.model, providerStatus, auditRecorded: !auditError });
+      if (auditError) {
+        console.error("ChurchFlow Admin AI query audit could not be recorded; withholding response.");
+        return reply({ error: "Admin AI could not record this request securely. Please try again." }, 503);
+      }
+      return reply({ answer, actions, provider: generated.provider, model: generated.model, providerStatus, auditRecorded: true });
     } catch (error) {
       console.error("ChurchFlow Admin AI shared provider request failed:", error instanceof Error ? error.name : "unknown error");
       return reply({ error: "Admin AI is temporarily unavailable. Please try again later." }, 502);
