@@ -32,7 +32,7 @@ function actionUrl(data: EmailData, tokenHash: string, actionType: string, supab
   // Supabase normally supplies redirect_to. Some Auth hook events omit it;
   // use the configured site URL (or the public ChurchFlow account page) rather
   // than failing an otherwise valid signup confirmation.
-  const redirectTarget = data.redirect_to || data.site_url || "https://fmddars.github.io/CHURCHFLOW/website/account.html";
+  const redirectTarget = data.redirect_to || data.site_url || "https://churchflow.ing.ng/account/";
   const authOrigin = new URL(supabaseUrl);
   if (authOrigin.protocol !== "https:") {
     throw new Error("Supabase Auth URL must use HTTPS.");

@@ -1,8 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendChurchFlowTransactionalEmail } from "../_shared/email-delivery.ts";
 
-const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || "https://fmddars.github.io";
-const siteUrl = Deno.env.get("CHURCHFLOW_SITE_URL") || "https://fmddars.github.io/CHURCHFLOW";
+const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || "https://churchflow.ing.ng";
+const siteUrl = Deno.env.get("CHURCHFLOW_SITE_URL") || "https://churchflow.ing.ng";
 const cors = {
   "Access-Control-Allow-Origin": origin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
