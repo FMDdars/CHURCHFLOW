@@ -40,9 +40,9 @@ async function main() {
     response.writeHead(404); response.end('Not found');
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
-  const child = spawn(executable, ['--churchflow-updater-e2e', '--disable-gpu', '--no-sandbox', '--user-data-dir=' + userDataDirectory], {
+  const child = spawn(executable, ['--disable-gpu', '--no-sandbox'], {
     cwd: installDirectory, windowsHide: true, stdio: 'ignore',
-    env: { ...process.env, GITHUB_ACTIONS: 'true', CHURCHFLOW_UPDATER_E2E: '1', CHURCHFLOW_UPDATER_E2E_FEED_URL: 'http://127.0.0.1:' + server.address().port + '/', CHURCHFLOW_UPDATER_E2E_RESULT: resultPath }
+    env: { ...process.env, APPDATA: userDataDirectory, LOCALAPPDATA: userDataDirectory, GITHUB_ACTIONS: 'true', CHURCHFLOW_UPDATER_E2E: '1', CHURCHFLOW_UPDATER_E2E_FEED_URL: 'http://127.0.0.1:' + server.address().port + '/', CHURCHFLOW_UPDATER_E2E_RESULT: resultPath }
   });
   try {
     const started = Date.now();
