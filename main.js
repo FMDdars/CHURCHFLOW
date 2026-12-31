@@ -1927,7 +1927,7 @@ ipcMain.handle('churchflow:install-update', async () => {
         }
         publishUpdateState('installing', {
           version: updateState.version,
-          message: 'ChurchFlow Pro setup has started. Follow the Windows installer prompts to complete the update.'
+          message: 'ChurchFlow Pro is installing the verified update and will restart automatically.'
         });
         setTimeout(() => app.quit(), 800);
         resolve(true);
