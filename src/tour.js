@@ -5,7 +5,7 @@
 // "Set up your church" works on the real settings. It only points and explains; the person makes every change.
 (() => {
   const SEEN_KEY = 'churchflow-tour-run-a-service';
-  const ACCOUNT_PAGE = 'https://churchflow.ing.ng/account.html';
+  const ACCOUNT_PAGE = 'https://fmddars.github.io/CHURCHFLOW/account/';
   const isNewUser = localStorage.getItem('churchflow-data') === null;
   const $ = (selector) => document.querySelector(selector);
   const practiceItems = [

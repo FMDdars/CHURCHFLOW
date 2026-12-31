@@ -1,8 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const allowedOrigins = new Set([
-  "https://churchflow.ing.ng",
-  "https://www.churchflow.ing.ng",
   "https://fmddars.github.io",
 ]);
 const corsHeaders = (origin: string | null) => ({

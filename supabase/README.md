@@ -22,7 +22,7 @@ ChurchFlow Pro checkout is NGN-only. USD pricing and checkout are not offered be
 ## 1. Supabase project and migrations
 
 1. Use the Supabase project owned by the authorised project/business owner.
-2. In Supabase Auth settings, allow these redirect URLs: `https://churchflow.ing.ng/account/` and `https://churchflow.ing.ng/remote-controller/`. The account and Internet Controller signup flows return verified users to the page where signup began.
+2. In Supabase Auth settings, allow these redirect URLs: `https://fmddars.github.io/CHURCHFLOW/account/` and `https://fmddars.github.io/CHURCHFLOW/remote-controller/`. The account and Internet Controller signup flows return verified users to the page where signup began.
 3. Apply every file in `migrations/` in timestamp order. The current migration series is:
 
    - `20261208000100_churchflow_pro.sql`
@@ -84,8 +84,8 @@ Configure secrets in the Supabase project, never in website JavaScript or Git:
 - `FLUTTERWAVE_SECRET_KEY`: use the Flutterwave test secret key initially.
 - `FLUTTERWAVE_WEBHOOK_SECRET_HASH`: the webhook secret hash configured in Flutterwave.
 - `CHURCHFLOW_PRO_MAX_DEVICES`: optional device limit (default 2; allowed range 1–10).
-- `CHURCHFLOW_SITE_ORIGIN`: `https://churchflow.ing.ng`
-- `CHURCHFLOW_SITE_URL`: `https://churchflow.ing.ng`
+- `CHURCHFLOW_SITE_ORIGIN`: `https://fmddars.github.io`
+- `CHURCHFLOW_SITE_URL`: `https://fmddars.github.io/CHURCHFLOW`
 - `CHURCHFLOW_PRO_DOWNLOAD_BUCKET`: `pro-downloads`
 - `CHURCHFLOW_PRO_DOWNLOAD_OBJECT`: `ChurchFlow-Pro-Setup-x64.exe` (or the exact configured object name).
 - `CHURCHFLOW_PRO_PRICE_CATALOG`: the business-approved price catalogue.
@@ -159,7 +159,7 @@ ChurchFlow Pro currently uses one-time Flutterwave payments. Monthly and annual 
 
 ## 3. Website and Flutterwave test setup
 
-The public account page is `https://churchflow.ing.ng/account/` (source: `website/account.html`). The public browser config is `website/config.js` and may contain only the Supabase URL and publishable/anon key.
+The public account page is `https://fmddars.github.io/CHURCHFLOW/account/` (source: `website/account.html`). The public browser config is `website/config.js` and may contain only the Supabase URL and publishable/anon key.
 
 Before accepting payments:
 
@@ -224,7 +224,7 @@ The relay filters returned host-state data by assigned role as well as enforcing
 
 ## 7. Gmail API support-mail integration
 
-ChurchFlow includes a server-side Gmail OAuth integration for support notifications. See [GMAIL_OAUTH_SETUP.md](GMAIL_OAUTH_SETUP.md) for the exact callback URL, required Supabase secrets and connection steps. The static connection page is `https://churchflow.ing.ng/gmail-connect/` (source: `website/gmail-connect.html`).
+ChurchFlow includes a server-side Gmail OAuth integration for support notifications. See [GMAIL_OAUTH_SETUP.md](GMAIL_OAUTH_SETUP.md) for the exact callback URL, required Supabase secrets and connection steps. The static connection page is `https://fmddars.github.io/CHURCHFLOW/gmail-connect/` (source: `website/gmail-connect.html`).
 
 The Gmail OAuth migration creates private token and one-use state tables. The refresh token is encrypted with AES-256-GCM before storage. The Gmail send function is server-to-server only and requires a separate internal API secret. All application-generated transactional email uses the shared delivery helper in this order: connected Gmail first and Mailjet second. Resend is not configured or used.
 

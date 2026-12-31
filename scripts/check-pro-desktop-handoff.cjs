@@ -20,7 +20,7 @@ const checks = [
   ['Desktop account panel refreshes after automatic sign-in', proAccount.includes('desktop.onProAuthHandoff') && proAccount.includes('refresh();')],
   ['Handoff endpoint verifies the caller and active Pro entitlement', fn.includes('userClient.auth.getUser()') && fn.includes('pro_entitlements') && fn.includes('status === "active"')],
   ['Handoff uses a single-use Supabase magic link without sending email', fn.includes('admin.auth.admin.generateLink({ type: "magiclink", email })')],
-  ['Handoff CORS explicitly allows the live ChurchFlow website', fn.includes('"https://churchflow.ing.ng"') && fn.includes('allowedOrigins.has(requestOrigin)')],
+  ['Handoff CORS explicitly allows the live ChurchFlow website', fn.includes('"https://fmddars.github.io"') && fn.includes('allowedOrigins.has(requestOrigin)')],
   ['Handoff CORS varies by request origin and supports configured site origin', fn.includes('"Vary": "Origin"') && fn.includes('CHURCHFLOW_SITE_ORIGIN')],
   ['Production deployment workflow includes the handoff function', deploy.includes('create-desktop-handoff')]
 ];
