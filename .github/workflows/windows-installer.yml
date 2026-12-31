@@ -163,6 +163,7 @@ jobs:
           $previousInstaller = Get-ChildItem $downloadDirectory -Filter "ChurchFlow-Setup-*-x64.exe" -File | Select-Object -First 1
           if (-not $previousInstaller) { throw "The previous release installer asset is missing." }
           "PREVIOUS_CHURCHFLOW_INSTALLER=$($previousInstaller.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PREVIOUS_CHURCHFLOW_VERSION=$($previous.tagName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "Upgrade smoke test: $($previous.tagName) -> v0.9.${{ github.run_number }}" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       - name: Smoke-test clean install, application startup and same-version reinstall
@@ -172,6 +173,20 @@ jobs:
             -InstallerPath "dist/ChurchFlow-Setup-0.9.${{ github.run_number }}-x64.exe" `
             -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Smoke-Install") `
             -PreviousInstallerPath $env:PREVIOUS_CHURCHFLOW_INSTALLER
+
+      - name: Validate genuine in-app updater (after harness bootstrap release)
+        shell: pwsh
+        run: |
+          $previousVersion = [version]$env:PREVIOUS_CHURCHFLOW_VERSION.TrimStart('v')
+          if ($previousVersion -lt [version]'0.9.609') {
+            "Genuine in-app updater E2E: SKIPPED for bootstrap release; the previous published build predates the guarded test harness. The next release will test this build as the installed old version." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            exit 0
+          }
+          node scripts/run-windows-updater-e2e.cjs `
+            --previous-installer "$env:PREVIOUS_CHURCHFLOW_INSTALLER" `
+            --candidate-installer "dist/ChurchFlow-Setup-0.9.${{ github.run_number }}-x64.exe" `
+            --install-directory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Updater-E2E-Install")
+          if ($LASTEXITCODE -ne 0) { throw "Genuine in-app updater E2E failed." }
 
       - name: Verify Authenticode signatures on Windows packages
         shell: pwsh
