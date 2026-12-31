@@ -30,3 +30,10 @@ assert.match(app, /Preview lyrics →/,
   'Every online result must expose a clear preview action');
 assert.match(app, /rate limited.*temporarily unavailable/,
   'Provider rate-limit failures must be summarised without dumping raw remote errors into the UI');
+
+assert.match(app, /function onlineTitleGroupKey\(value\)/,
+  'Featuring credits embedded in a title must not create duplicate catalogue results');
+assert.match(app, /onlineTitleGroupKey\(candidate\.title\) === targetTitle/,
+  'Lyrics fallback must include records whose title differs only by featuring credits');
+assert.match(app, /split\(\/\\b\(\?:feat/,
+  'Lead-artist grouping must split feature credits using a real word boundary');
