@@ -103,7 +103,7 @@ const gmailSetup = fs.readFileSync(path.join(root, 'supabase/GMAIL_OAUTH_SETUP.m
 const supportFunction = fs.readFileSync(path.join(root, 'supabase/functions/support-intake/index.ts'), 'utf8');
 const gmailConnectPage = fs.readFileSync(path.join(root, 'website/gmail-connect.html'), 'utf8');
 if (!gmailStart.includes('HMAC') || !gmailStart.includes('crypto.subtle.sign') || !gmailStart.includes('nonce_hash') || !gmailCallback.includes('GMAIL_OAUTH_OWNER_EMAIL')) problems.push('Public Gmail OAuth start must sign a one-use state, and the callback must restrict token storage to the verified mailbox owner.');
-if (!gmailStart.includes('"https://fmddars.github.io"') || !gmailStart.includes('"https://fmddars.github.io"') || !gmailStart.includes('Access-Control-Allow-Origin')) problems.push('Gmail OAuth must permit the GitHub Pages project URL and the legacy GitHub Pages origin.');
+if (!gmailStart.includes('"https://fmddars.github.io"') || !gmailStart.includes('Access-Control-Allow-Origin')) problems.push('Gmail OAuth must permit the GitHub Pages origin.');
 const adminPage = fs.readFileSync(path.join(root, 'website/admin.html'), 'utf8');
 if (!adminPage.includes('href="https://fmddars.github.io/CHURCHFLOW/gmail-connect/"')) problems.push('Admin Email Studio must link directly to the GitHub Pages Gmail connection page.');
 if (!gmailCallback.includes('crypto.subtle.verify') || !gmailCallback.includes('consumed_at') || !gmailCallback.includes('AES-GCM') || !gmailCallback.includes('gmail_oauth_connections')) problems.push('Gmail OAuth callback must verify state, prevent replay and encrypt refresh-token storage.');
