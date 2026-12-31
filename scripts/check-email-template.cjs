@@ -28,6 +28,8 @@ assert(template.includes("#f4f6fb") && template.includes("#ffffff"), "shared tem
 assert(template.includes("escapeChurchFlowEmailHtml"), "dynamic text must be HTML-escaped");
 assert(template.includes('href="https://churchflow.ing.ng/"') && template.includes(">churchflow.ing.ng</a>"), "every transactional email must link to the main ChurchFlow website");
 assert(template.includes('href="https://churchflow.ing.ng/support.html"') && template.includes(">Visit the Support Centre</a>"), "every transactional email must link directly to the Support Centre");
+assert(template.includes('href="https://www.youtube.com/@ChurchFlow-2027"') && template.includes(">YouTube</a>"), "every transactional email must link to the official ChurchFlow YouTube channel");
+assert(template.includes('href="https://www.instagram.com/churchflow.ing.ng/"') && template.includes(">Instagram</a>"), "every transactional email must link to the official ChurchFlow Instagram profile");
 assert(delivery.includes('from "./email-template.ts"'), "transactional delivery must use the shared template");
 assert(gmail.includes('from "../_shared/email-template.ts"'), "automated Gmail sender must use the shared Supabase email template");
 assert(gmail.includes("renderChurchFlowEmail({ heading: subject, preheader: subject, contentHtml: suppliedHtml })"), "automated sender must wrap untemplated HTML in the shared template");
