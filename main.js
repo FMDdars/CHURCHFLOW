@@ -93,7 +93,7 @@ async function runUpdaterE2EHarness() {
       const currentExe = path.resolve(app.getPath('exe'));
       const persisted = await fsp.readFile(persistencePath, 'utf8').catch(() => '');
       const passed = app.getVersion() !== marker.previousVersion
-        && currentExe === marker.installExecutable
+        && currentExe.toLowerCase() === marker.installExecutable.toLowerCase()
         && persisted === marker.persistenceValue;
       const result = {
         status: passed ? 'passed' : 'failed',
@@ -101,7 +101,7 @@ async function runUpdaterE2EHarness() {
         updatedVersion: app.getVersion(),
         updatedProcessId: process.pid,
         installExecutable: currentExe,
-        sameInstallDirectory: currentExe === marker.installExecutable,
+        sameInstallDirectory: currentExe.toLowerCase() === marker.installExecutable.toLowerCase(),
         userDataPreserved: persisted === marker.persistenceValue,
         completedAt: new Date().toISOString()
       };
