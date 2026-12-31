@@ -19,3 +19,14 @@ assert.match(app, /library\.classList\.toggle\('search-history-popover', !online
 assert.match(app, /library\.hidden = online \? false : !searchOpen/,
   'Online catalogue results must remain visible in the Library while searching');
 console.log('Online lyrics search relevance and inline-results checks passed.');
+
+assert.match(app, /serviceOrder\.hidden = online/,
+  'The service order must be hidden while online lyrics results are being browsed so results have the full Library panel');
+assert.match(app, /function deduplicateOnlineResults\(items\)/,
+  'Duplicate provider hits for the same title and lead artist must be grouped into one visible result');
+assert.match(app, /existing\.alternates\.push\(item\)/,
+  'Grouped results must retain alternate provider records for lyrics fallback');
+assert.match(app, /Preview lyrics →/,
+  'Every online result must expose a clear preview action');
+assert.match(app, /rate limited.*temporarily unavailable/,
+  'Provider rate-limit failures must be summarised without dumping raw remote errors into the UI');
