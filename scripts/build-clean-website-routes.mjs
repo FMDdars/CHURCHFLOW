@@ -3,7 +3,7 @@ import path from 'node:path';
 
 const siteDir = path.resolve('website');
 const siteBase = (process.env.CHURCHFLOW_SITE_BASE || '/CHURCHFLOW/').replace(/^\/+/, '/').replace(/\/+$/, '/');
-const canonicalOrigin = (process.env.CHURCHFLOW_CANONICAL_ORIGIN || 'https://churchflow.ing.ng').replace(/\/$/, '');
+const canonicalOrigin = (process.env.CHURCHFLOW_CANONICAL_ORIGIN || 'https://fmddars.github.io').replace(/\/$/, '');
 const pages = {
   'pro.html': 'pro',
   'support.html': 'support',
