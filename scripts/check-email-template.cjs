@@ -7,6 +7,7 @@ const delivery = read("supabase/functions/_shared/email-delivery.ts");
 const auth = read("supabase/functions/auth-send-email/index.ts");
 const gmail = read("supabase/functions/gmail-send/index.ts");
 const admin = read("supabase/functions/churchflow-admin/index.ts");
+const website = read("website/index.html");
 
 const transactionalFunctions = [
   "supabase/functions/churchflow-admin/index.ts",
@@ -28,8 +29,8 @@ assert(template.includes("#f4f6fb") && template.includes("#ffffff"), "shared tem
 assert(template.includes("escapeChurchFlowEmailHtml"), "dynamic text must be HTML-escaped");
 assert(template.includes('href="https://churchflow.ing.ng/"') && template.includes(">churchflow.ing.ng</a>"), "every transactional email must link to the main ChurchFlow website");
 assert(template.includes('href="https://churchflow.ing.ng/support.html"') && template.includes(">Visit the Support Centre</a>"), "every transactional email must link directly to the Support Centre");
-assert(template.includes('href="https://www.youtube.com/@ChurchFlow-2027"') && template.includes(">YouTube</a>"), "every transactional email must link to the official ChurchFlow YouTube channel");
-assert(template.includes('href="https://www.instagram.com/churchflow.ing.ng/"') && template.includes(">Instagram</a>"), "every transactional email must link to the official ChurchFlow Instagram profile");
+assert(template.includes('href="https://www.youtube.com/@ChurchFlow-2027"') && template.includes('aria-label="ChurchFlow on YouTube"') && template.includes('role="img" aria-label="YouTube">▶</span>'), "every transactional email must use an accessible YouTube icon link");
+assert(template.includes('href="https://www.instagram.com/churchflow.ing.ng/"') && template.includes('aria-label="ChurchFlow on Instagram"') && template.includes('role="img" aria-label="Instagram">◎</span>'), "every transactional email must use an accessible Instagram icon link");
 assert(delivery.includes('from "./email-template.ts"'), "transactional delivery must use the shared template");
 assert(gmail.includes('from "../_shared/email-template.ts"'), "automated Gmail sender must use the shared Supabase email template");
 assert(gmail.includes("renderChurchFlowEmail({ heading: subject, preheader: subject, contentHtml: suppliedHtml })"), "automated sender must wrap untemplated HTML in the shared template");
@@ -46,6 +47,11 @@ assert(auth.includes('from "../_shared/email-template.ts"'), "Supabase Auth emai
 assert(auth.includes('from "../_shared/email-delivery.ts"'), "Auth hook must use shared Gmail-first/Mailjet-backup delivery");
 assert(auth.includes("sendChurchFlowTransactionalEmail({"), "Auth hook must dispatch through shared transactional delivery");
 assert(auth.includes("renderChurchFlowEmail({ heading, intro, contentHtml, preheader: intro })"), "Auth email actions must be wrapped in the shared template");
+assert(auth.includes('"https://churchflow.ing.ng/account/"'), "Auth email fallback must return users to the canonical ChurchFlow account page");
+assert(!auth.includes("fmddars.github.io/CHURCHFLOW/website/account.html"), "Auth email fallback must not use the retired GitHub Pages website path");
+assert(website.includes('href="https://www.youtube.com/@ChurchFlow-2027"') && website.includes('aria-label="ChurchFlow on YouTube"') && website.includes('class="footer-social-link footer-social-youtube"'), "website footer must show an accessible YouTube icon link");
+assert(website.includes('href="https://www.instagram.com/churchflow.ing.ng/"') && website.includes('aria-label="ChurchFlow on Instagram"') && website.includes('class="footer-social-link footer-social-instagram"'), "website footer must show an accessible Instagram icon link");
+assert(!website.includes(">YouTube</a>") && !website.includes(">Instagram</a>"), "website footer must not show text-only social links");
 for (const file of transactionalFunctions) {
   assert(read(file).includes('../_shared/email-delivery.ts'), file + " must route through shared transactional delivery");
 }
