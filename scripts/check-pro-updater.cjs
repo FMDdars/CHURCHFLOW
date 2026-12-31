@@ -9,8 +9,8 @@ const appUi = fs.readFileSync(path.join(root, 'src/app.js'), 'utf8');
 const download = fs.readFileSync(path.join(root, 'supabase/functions/request-download/index.ts'), 'utf8');
 const problems = [];
 const checks = [
-  ['Packaged Pro startup uses protected updater', main.includes("isProDesktopEdition() ? checkForProUpdates() : checkForUpdatesWithRetry()")],
-  ['Pro and Standard editions use separate update paths', main.includes("if (isProDesktopEdition()) return await checkForProUpdates();") && main.includes('await checkForUpdatesWithRetry();')],
+  ['Packaged Pro startup uses protected updater', main.includes("isProDesktopEdition() ? checkForProUpdatesWithLock() : checkForUpdatesWithRetry()")],
+  ['Pro and Standard editions use separate update paths', main.includes("if (isProDesktopEdition()) return await checkForProUpdatesWithLock();") && main.includes('await checkForUpdatesWithRetry();')],
   ['Pro update checks validate the activated device', main.includes("proFunction('validate-device', { deviceId })")],
   ['Pro updates use the authenticated download manifest endpoint', main.includes("proFunction('request-download', { deviceId }, 30000)")],
   ['Pro downloads refresh the authenticated update manifest instead of trusting stale renderer state', main.includes('await checkForProUpdatesWithLock();') && main.includes('downloadProUpdate(proUpdateManifest)')],
