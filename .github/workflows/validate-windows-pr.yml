@@ -73,12 +73,29 @@ jobs:
             -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Smoke-Install") `
             -PreviousInstallerPath $env:PREVIOUS_CHURCHFLOW_INSTALLER
 
-      - name: Upload Windows build artifacts
+      - name: Build ChurchFlow Pro installer and portable package without publishing
+        run: npx electron-builder --win --x64 --publish never --config build/electron-builder.pro.yml
+
+      - name: Smoke-test ChurchFlow Pro clean install, startup and same-version reinstall
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          $installerPath = "dist-pro/ChurchFlow-Pro-Setup-$version-x64.exe"
+          if (-not (Test-Path -LiteralPath $installerPath -PathType Leaf)) {
+            throw "The ChurchFlow Pro Windows installer was not produced: $installerPath"
+          }
+          ./scripts/smoke-test-windows-installer.ps1 `
+            -InstallerPath $installerPath `
+            -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Pro-Smoke-Install")
+
+      - name: Upload Standard and Pro Windows build artifacts
         uses: actions/upload-artifact@v6
         with:
-          name: ChurchFlow-preview-build
+          name: ChurchFlow-preview-builds
           path: |
             dist/*Setup*.exe
             dist/*Portable*.exe
+            dist-pro/*Setup*.exe
+            dist-pro/*Portable*.exe
           if-no-files-found: error
           retention-days: 14
