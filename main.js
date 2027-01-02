@@ -58,7 +58,7 @@ let ndiTimer = null;
 let ndiHasFrame = false;
 let rtmpStudioProcess = null;
 let rtmpStudioState = { running: false, message: 'RTMP Studio is stopped.' };
-let ndiSettings = { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' };
+let ndiSettings = { name: 'ChurchFlow - Main Output', profile: '1080p · 60 fps' };
 let updateState = { status: 'idle' };
 let updateDownloadPercent = 0;
 let updateDownloadTransferred = 0;
@@ -2667,7 +2667,7 @@ ipcMain.handle('churchflow:ndi-start', async (_event, settings) => {
     throw new Error('The NDI native module could not load even though an NDI Runtime was detected. Check the NDI installation and restart ChurchFlow.');
   }
   const allowedProfiles = ['1080p · 30 fps', '1080p · 60 fps', '720p · 30 fps', '720p · 60 fps'];
-  const requestedProfile = String(settings?.profile || '1080p · 30 fps');
+  const requestedProfile = String(settings?.profile || '1080p · 60 fps');
   if (!allowedProfiles.includes(requestedProfile)) throw new Error('Choose a supported NDI output profile.');
   ndiSettings = {
     name: String(settings?.name || 'ChurchFlow - Main Output').trim().slice(0, 100) || 'ChurchFlow - Main Output',
