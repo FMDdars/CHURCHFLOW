@@ -2130,9 +2130,14 @@ async function updateNdiReceiverStatus() {
       return;
     }
     const count = Math.max(0, Number(result.receivers) || 0);
+    const submittedFps = Math.max(0, Number(result.submittedFps) || 0);
+    const targetFps = Math.max(0, Number(result.targetFps) || 0);
+    const fpsStatus = submittedFps
+      ? 'Sender ' + submittedFps + '/' + targetFps + ' FPS submitted. '
+      : 'Sender warming up toward ' + targetFps + ' FPS. ';
     status.textContent = count
-      ? count + ' NDI receiver' + (count === 1 ? '' : 's') + ' connected. Confirm picture and audio on the receiving device.'
-      : 'No receivers connected yet. Open NDI Studio Monitor on the receiving computer and look for this source.';
+      ? fpsStatus + count + ' NDI receiver' + (count === 1 ? '' : 's') + ' connected. Confirm picture and audio on the receiving device.'
+      : fpsStatus + 'No receivers connected yet. Open NDI Studio Monitor on the receiving computer and look for this source.';
   } catch (error) {
     status.textContent = error.message || 'Could not read the NDI receiver connection count.';
   }
