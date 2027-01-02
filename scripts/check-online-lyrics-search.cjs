@@ -51,6 +51,10 @@ assert.ok(outsideClickHandler.length > 0, 'Outside-click handler must exist');
 assert.match(outsideClickHandler, /if \(tab === 'online'\) return/,
   'Online catalogue results must not be dismissed when the operator clicks outside the search box');
 
+assert.match(app, /searchMusicUtilsLyrics\\(query\\)/,
+  'Online search must include the documented keyless multi-provider lyrics aggregator and lyric-line index');
+assert.match(app, /getMusicUtilsLyrics\\(candidate\\)/,
+  'Music Utils results without inline lyrics must retrieve the selected recording from its lyrics endpoint');
 assert.match(app, /searchSeraphmediaHymns\(query\)/,
   'Online search must include the documented Seraphmedia English/Yoruba hymnary');
 assert.match(app, /getSeraphmediaHymn\(candidate\.language, candidate\.number\)/,
