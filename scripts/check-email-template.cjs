@@ -38,6 +38,7 @@ assert(instagramIcon.includes("<svg") && instagramIcon.includes("stroke=\"#fffff
 assert(account.includes("daysRemaining <= 10"), "account dashboard must show the Pro expiry notice during the final ten days");
 assert(account.includes('hasPersonalProSubscription ? "Renew subscription" : "Choose plan"'), "existing Pro subscribers must see Renew subscription on every available plan");
 assert(account.includes('entitlementData.plan_id !== "lifetime" && entitlementData.expires_at'), "lifetime Pro grants must not be presented as subscriptions that need renewal");
+assert(account.includes('teamState.team?.role === "owner" && teamState.team.subscriptionActive && teamState.team.expiresAt'), "team subscription owners must also see renewal actions when their team subscription is active");
 assert(account.includes("Your Pro subscription expires in ") && account.includes("Renew your subscription below"), "ten-day dashboard notice must show days remaining and direct subscribers to renewal");
 assert(adminSource.includes('const accountUrl = "https://fmddars.github.io/CHURCHFLOW/account/";') && adminSource.includes("Use this exact URL; do not substitute another domain."), "complimentary Pro grant email must receive the official account-page URL as a confirmed fact");
 assert(adminSource.includes("replace(/https?:\\/\\/(?:www\\.)?app\\.churchflow\\.com") && adminSource.includes("replace(/app\\.churchflow\\.com/gi, accountUrl)"), "AI-composed admin emails must normalize the incorrect app.churchflow.com URL");
