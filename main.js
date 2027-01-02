@@ -1997,10 +1997,17 @@ ipcMain.handle('churchflow:install-update', async () => {
         resolve(true);
       };
       try {
-        // Match electron-updater's NSIS update contract: /S keeps the update
-        // silent, --updated skips first-install pages, and --force-run relaunches
-        // ChurchFlow after the replacement has completed.
-        const child = spawn(installer, ['/S', '--updated', '--force-run'], {
+        // Pro is packaged as a per-machine NSIS installer. Launching that
+        // installer directly from a non-elevated app produces EACCES on Windows.
+        // electron-updater solves this with its packaged elevate.exe helper;
+        // use the same supported elevation path for the protected Pro installer.
+        // The helper invokes the installer silently and preserves the normal
+        // in-place NSIS update/relaunch contract (no first-install wizard).
+        const elevationHelper = path.join(process.resourcesPath, 'elevate.exe');
+        if (!fs.existsSync(elevationHelper)) {
+          throw new Error('The Windows update elevation helper is missing from this ChurchFlow build. The update was not started; please retry after updating ChurchFlow.');
+        }
+        const child = spawn(elevationHelper, [installer, '--updated', '/S', '--force-run'], {
           cwd: path.dirname(installer),
           detached: true,
           windowsHide: true,
