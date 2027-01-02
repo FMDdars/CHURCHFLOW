@@ -248,8 +248,8 @@ function renderEntitlement() {
       formatAccountDate(entitlement.expires_at) + ".";
   } else if (active) {
     details.textContent = "Your lifetime ChurchFlow Pro licence is active.";
-  } else if (entitlement?.status === "active") {
-    details.textContent = "Your previous licence has expired. Choose a plan to renew access.";
+  } else if (entitlement?.plan_id) {
+    details.textContent = "Your previous Pro subscription has ended or is inactive. Select a plan below to renew access.";
   } else {
     details.textContent = "Choose a plan below to unlock ChurchFlow Pro.";
   }
@@ -258,7 +258,7 @@ function renderEntitlement() {
   if (renewalNotice) {
     renewalNotice.hidden = true;
     renewalNotice.textContent = "";
-    if (entitlement?.status === "active" && entitlement.expires_at) {
+    if (entitlement?.plan_id && entitlement.expires_at) {
       const expiryTime = new Date(entitlement.expires_at).getTime();
       if (Number.isFinite(expiryTime)) {
         const remainingMs = expiryTime - Date.now();
