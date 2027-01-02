@@ -20,6 +20,7 @@ async function main() {
   const candidateVersion = match[1];
   const resultDirectory = path.join(os.tmpdir(), 'churchflow-updater-e2e-' + process.pid);
   const resultPath = path.join(resultDirectory, 'result.json');
+  const diagnosticPath = resultPath + '.log';
   await fsp.mkdir(resultDirectory, { recursive: true });
   await fsp.rm(installDirectory, { recursive: true, force: true });
   await fsp.mkdir(installDirectory, { recursive: true });
@@ -43,6 +44,7 @@ async function main() {
     cwd: installDirectory, windowsHide: true, stdio: 'ignore',
     env: { ...process.env, GITHUB_ACTIONS: 'true', CHURCHFLOW_UPDATER_E2E: '1', CHURCHFLOW_UPDATER_E2E_FEED_URL: 'http://127.0.0.1:' + server.address().port + '/', CHURCHFLOW_UPDATER_E2E_RESULT: resultPath }
   });
+  child.on('exit', (code, signal) => console.log('Original ChurchFlow process exited:', { code, signal }));
   try {
     const started = Date.now();
     let result;
@@ -51,7 +53,10 @@ async function main() {
       if (child.exitCode !== null && child.exitCode !== 0) throw new Error('Old ChurchFlow process exited with code ' + child.exitCode + ' before the updater reported a result.');
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
-    if (!result) throw new Error('Timed out waiting for the updated app to relaunch and report success.');
+    if (!result) {
+      const diagnostics = fs.existsSync(diagnosticPath) ? await fsp.readFile(diagnosticPath, 'utf8') : 'No updater diagnostic log was created.';
+      throw new Error('Timed out waiting for the updated app to relaunch and report success. Updater diagnostics:\n' + diagnostics);
+    }
     if (result.status !== 'passed' || result.updatedVersion !== candidateVersion || !result.sameInstallDirectory || !result.userDataPreserved) throw new Error('Updater validation failed: ' + JSON.stringify(result));
     const message = 'Genuine in-app updater E2E passed: ' + result.previousVersion + ' -> ' + result.updatedVersion + '; electron-updater downloaded and verified the candidate, installed silently, relaunched from the same directory, and preserved user data.';
     console.log(message); console.log(JSON.stringify(result, null, 2)); summary(message);
