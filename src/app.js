@@ -1919,9 +1919,20 @@ async function openOnlineHymn(summary) {
           || (candidate.provider === 'seraphmedia' && onlineTitleMatchesCandidate({ title: candidate.snippet || '' }, targetTitle))
         ));
     };
-    let fallbackCandidates = await searchFallback(titleQuery);
-    if (fallbackCandidates.length < 2 && exactQuery.toLowerCase() !== titleQuery.toLowerCase()) {
-      fallbackCandidates = [...fallbackCandidates, ...await searchFallback(exactQuery)];
+    // Search the title first, then the full credit, then the artist alone.
+    // Some catalogues index alternate/cover recordings under a different
+    // performer credit; title matching below still prevents unrelated songs
+    // from being treated as this recording.
+    const fallbackQueries = [...new Set([
+      titleQuery,
+      exactQuery,
+      String(summary.artist || '').trim().slice(0, 100)
+    ].filter((query) => query.length >= 2))];
+    let fallbackCandidates = [];
+    for (const query of fallbackQueries) {
+      const found = await searchFallback(query);
+      fallbackCandidates.push(...found);
+      if (fallbackCandidates.length >= 12) break;
     }
     const localFallbacks = data.items.filter((item) => item.type === 'song' && onlineTitleMatchesCandidate({ title: item.title }, targetTitle))
       .map((item) => ({ id: item.id, title: item.title, artist: summary.artist || 'Saved on this computer', body: item.body, source: item.source || 'Local library', provider: 'local', sourceUrl: 'https://docs.openlyrics.org/' }));
@@ -1982,9 +1993,11 @@ async function openOnlineHymn(summary) {
     }
   }
 
-  $('#onlineHymnLyrics').textContent = 'ChurchFlow checked the matching records across its connected sources, but none supplied lyrics for this recording. You can try another recording or add lyrics you have permission to use.';
+  // Keep this as an availability notice, not a scary error. A catalogue
+  // result can confirm a recording exists without providing its lyric text.
+  $('#onlineHymnLyrics').textContent = 'Lyrics have not been published by the connected catalogues for this recording yet. The song result is still available above; you can retry later or add text you have permission to use.';
   const failureSummary = [...new Set(errors)].slice(0, 6).join(' · ');
-  $('#onlineStatus').textContent = `Checked ${attempted.size} matching source records for “${summary.title}”. No usable lyrics were returned.${failureSummary ? ` Provider results: ${failureSummary}.` : ''} The source link above remains available.`;
+  $('#onlineStatus').textContent = `No verified lyric text is available yet for “${summary.title}”. ChurchFlow checked ${attempted.size} matching records across its connected catalogues.${failureSummary ? ` Source availability: ${failureSummary}.` : ''}`;
   publishWebControllerState();
 }
 function onlineMetadataMatchesQuery(result, queryText) {
