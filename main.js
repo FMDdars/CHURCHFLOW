@@ -50,6 +50,7 @@ const GOSPEL_HYMNS_API = 'https://gospel-hymns.onrender.com/api/v1';
 let mainWindow = null;
 let quitting = false;
 let closePromptOpen = false;
+let factoryResetInProgress = false;
 let reloading = false;
 const audienceWindows = new Map();
 const audiencePlacements = new Map();
@@ -1861,6 +1862,55 @@ ipcMain.handle('churchflow:presence-heartbeat', async (_event, state) => {
   return proFunction('account-presence', { action: 'heartbeat', clientId: getProDeviceId(), clientType: 'desktop', state: activityState });
 });
 
+ipcMain.handle('churchflow:restore-defaults', async () => {
+  if (factoryResetInProgress) return { accepted: true, alreadyRunning: true };
+  if (!app.isPackaged && process.env.CHURCHFLOW_ALLOW_FACTORY_RESET !== '1') {
+    throw new Error('Factory reset is available in the installed ChurchFlow application.');
+  }
+  factoryResetInProgress = true;
+  try {
+    const userDataPath = app.getPath('userData');
+    const cachePath = app.getPath('cache');
+    const sessionDataPath = app.getPath('sessionData');
+    const executable = app.getPath('exe');
+    const launchArgs = process.argv.slice(1);
+    const workingDirectory = process.cwd();
+    const helperSource = [
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const { spawn } = require('node:child_process');",
+      "const config = JSON.parse(process.argv[1]);",
+      "const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));",
+      "async function waitForParentExit() { for (let attempt = 0; attempt < 120; attempt += 1) { try { process.kill(config.parentPid, 0); } catch (error) { if (error && error.code === 'ESRCH') return; } await sleep(250); } throw new Error('ChurchFlow did not exit; local reset cleanup was stopped safely.'); }",
+      "function removeDirectory(target, protectedPath) { const resolved = path.resolve(target); const root = path.parse(resolved).root; if (!resolved || resolved === root || resolved === path.resolve(protectedPath) || path.basename(resolved).toLowerCase() === 'windows') throw new Error('Refusing to remove an unsafe application data path.'); fs.rmSync(resolved, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 }); }",
+      "(async () => { await waitForParentExit(); const userData = path.resolve(config.userDataPath); if (userData === path.parse(userData).root || userData === path.resolve(require('node:os').homedir())) throw new Error('Refusing to clear an unsafe user-data path.'); fs.rmSync(userData, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 }); fs.mkdirSync(userData, { recursive: true }); for (const target of [config.cachePath, config.sessionDataPath]) { if (!target) continue; const resolved = path.resolve(target); if (resolved === userData || resolved.startsWith(userData + path.sep)) continue; removeDirectory(resolved, userData); } const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE; const child = spawn(config.executable, config.launchArgs, { cwd: config.workingDirectory, detached: true, stdio: 'ignore', windowsHide: true, shell: false, env }); child.once('error', (error) => { try { fs.appendFileSync(path.join(userData, 'factory-reset-restart-error.log'), String(error && error.stack || error)); } catch {} process.exitCode = 1; }); child.unref(); })().catch((error) => { try { require('node:fs').appendFileSync(path.join(config.userDataPath, 'factory-reset-error.log'), String(error && error.stack || error)); } catch {} process.exitCode = 1; });",
+    ].join('\\n');
+    await Promise.allSettled([
+      session.defaultSession.clearStorageData(),
+      session.defaultSession.clearCache(),
+      session.defaultSession.clearAuthCache()
+    ]);
+    clearProSession();
+    stopControllerServer();
+    if (obsClient) { try { obsClient.disconnect(); } catch { /* reset continues */ } obsClient = null; }
+    if (rtmpStudioProcess) { try { rtmpStudioProcess.kill(); } catch { /* process may already be stopped */ } rtmpStudioProcess = null; }
+    if (cloudRemoteTimer) clearInterval(cloudRemoteTimer);
+    if (ndiTimer) clearInterval(ndiTimer);
+    if (ndiNative) { try { ndiNative.close(); } catch { /* reset continues */ } ndiNative = null; }
+    managedAiRuntime.stopManagedRuntime();
+    await Promise.race([stopCloudRemoteHost().catch((error) => console.warn('Cloud controller unregister failed during factory reset:', error.message)), new Promise((resolve) => setTimeout(resolve, 2500))]);
+    const resetConfig = { parentPid: process.pid, userDataPath, cachePath, sessionDataPath, executable, launchArgs, workingDirectory };
+    const helper = spawn(process.execPath, ['-e', helperSource, JSON.stringify(resetConfig)], { detached: true, stdio: 'ignore', windowsHide: true, shell: false, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
+    await new Promise((resolve, reject) => { helper.once('spawn', resolve); helper.once('error', reject); });
+    helper.unref();
+    quitting = true;
+    setTimeout(() => app.quit(), 250);
+    return { accepted: true };
+  } catch (error) {
+    factoryResetInProgress = false;
+    throw new Error('ChurchFlow could not safely prepare the factory reset. No application data was intentionally removed. ' + error.message);
+  }
+});
 ipcMain.handle('churchflow:app-version', () => app.getVersion());
 ipcMain.handle('churchflow:app-edition', () => require('./package.json').churchflowEdition === 'pro' ? 'pro' : 'standard');
 ipcMain.handle('churchflow:update-state', () => updateState);
