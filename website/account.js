@@ -17,7 +17,7 @@ let supabase = null;
 let currentUser = null;
 let prices = {};
 let entitlement = null;
-let hasPersonalProSubscription = false;
+let renewablePlanId = null;
 let verificationReturnTab = "signup";
 let accountPresenceTimer = null;
 let accountPresenceClientId = sessionStorage.getItem('churchflow.presence.client') || crypto.randomUUID();
@@ -162,7 +162,7 @@ function renderPlans() {
     const action = document.createElement("button");
     action.className = "button button-primary";
     action.type = "button";
-    action.textContent = hasPersonalProSubscription ? "Renew subscription" : "Choose plan";
+    action.textContent = plan.id === renewablePlanId ? "Renew subscription" : "Choose plan";
     action.disabled = !price || !price.flutterwaveEnabled;
     action.dataset.planId = plan.id;
     if (price && !price.flutterwaveEnabled) action.textContent = "Unavailable with Flutterwave";
@@ -295,10 +295,10 @@ async function loadDashboard() {
   if (entitlementError) throw entitlementError;
   if (devicesError) throw devicesError;
   entitlement = entitlementData;
-  hasPersonalProSubscription = Boolean(entitlementData?.plan_id && entitlementData.plan_id !== "lifetime" && entitlementData.expires_at);
+  renewablePlanId = entitlementData?.plan_id && entitlementData.plan_id !== "lifetime" && entitlementData.expires_at ? entitlementData.plan_id : null;
   const teamState = await loadTeamState();
   if (teamState.team?.role === "owner" && teamState.team.subscriptionActive && teamState.team.expiresAt) {
-    hasPersonalProSubscription = true;
+    renewablePlanId = teamState.team.planId && teamState.team.planId !== "lifetime" ? teamState.team.planId : null;
   }
   if (entitlement?.status !== "active" && teamState.team?.subscriptionActive) {
     entitlement = { plan_id: teamState.team.planId, status: "active", expires_at: teamState.team.expiresAt, team_id: teamState.team.id };
