@@ -8,6 +8,7 @@ const auth = read("supabase/functions/auth-send-email/index.ts");
 const gmail = read("supabase/functions/gmail-send/index.ts");
 const admin = read("supabase/functions/churchflow-admin/index.ts");
 const website = read("website/index.html");
+const account = read("website/account.js");
 
 const transactionalFunctions = [
   "supabase/functions/churchflow-admin/index.ts",
@@ -30,7 +31,10 @@ assert(template.includes("escapeChurchFlowEmailHtml"), "dynamic text must be HTM
 assert(template.includes('href="https://fmddars.github.io/CHURCHFLOW/"') && template.includes(">ChurchFlow website</a>"), "every transactional email must link to the main ChurchFlow website");
 assert(template.includes('href="https://fmddars.github.io/CHURCHFLOW/support/"') && template.includes(">Visit the Support Centre</a>"), "every transactional email must link directly to the Support Centre");
 assert(template.includes('href="https://www.youtube.com/@ChurchFlow-2027"') && template.includes('aria-label="ChurchFlow on YouTube"') && template.includes('role="img" aria-label="YouTube">▶</span>'), "every transactional email must use an accessible YouTube icon link");
-assert(template.includes('href="https://www.instagram.com/churchflow.ing.ng/"') && template.includes('aria-label="ChurchFlow on Instagram"') && template.includes('role="img" aria-label="Instagram">◎</span>'), "every transactional email must use an accessible Instagram icon link");
+assert(template.includes('href="https://www.instagram.com/churchflow.ing.ng/"') && template.includes('aria-label="ChurchFlow on Instagram"') && template.includes("assets/instagram-icon.svg") && template.includes('alt="Instagram"') && !template.includes(">◎</span>"), "every transactional email must use the official Instagram camera icon asset");
+assert(account.includes("daysRemaining <= 10"), "account dashboard must show the Pro expiry notice during the final ten days");
+assert(account.includes('hasPersonalProSubscription ? "Renew subscription" : "Choose plan"'), "existing Pro subscribers must see Renew subscription on every available plan");
+assert(account.includes("Your Pro subscription expires in ") && account.includes("Renew your subscription below"), "ten-day dashboard notice must show days remaining and direct subscribers to renewal");
 assert(delivery.includes('from "./email-template.ts"'), "transactional delivery must use the shared template");
 assert(gmail.includes('from "../_shared/email-template.ts"'), "automated Gmail sender must use the shared Supabase email template");
 assert(gmail.includes("renderChurchFlowEmail({ heading: subject, preheader: subject, contentHtml: suppliedHtml })"), "automated sender must wrap untemplated HTML in the shared template");
