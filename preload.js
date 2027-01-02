@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   checkForUpdates: () => ipcRenderer.invoke('churchflow:check-for-updates'),
   downloadUpdate: () => ipcRenderer.invoke('churchflow:download-update'),
   installUpdate: () => ipcRenderer.invoke('churchflow:install-update'),
+  restoreDefaults: () => ipcRenderer.invoke('churchflow:restore-defaults'),
   onUpdateStatus: (callback) => {
     const listener = (_event, state) => callback(state);
     ipcRenderer.on('churchflow:update-status', listener);
