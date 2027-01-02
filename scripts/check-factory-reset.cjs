@@ -8,6 +8,7 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'src/app.js'), 'utf8');
 const styles = fs.readFileSync(path.join(root, 'src/styles.css'), 'utf8');
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/validate-windows-pr.yml'), 'utf8');
+const proWorkflow = fs.readFileSync(path.join(root, '.github/workflows/build-pro-installer.yml'), 'utf8');
 const runner = fs.readFileSync(path.join(root, 'scripts/run-windows-factory-reset-e2e.cjs'), 'utf8');
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const checks = [
@@ -24,7 +25,7 @@ const checks = [
   ['Packaged factory-reset E2E is restricted to an explicit GitHub Actions test run and uses isolated user-data/cache paths', main.includes("process.env.CHURCHFLOW_FACTORY_RESET_E2E !== '1'") && main.includes("app.setPath('userData', resolvedData)") && main.includes("app.setPath('cache', resolvedCache)")],
   ['Packaged factory-reset E2E seeds and verifies user data, Chromium storage, session, cache and Pro-session removal after relaunch', main.includes('runFactoryResetE2EHarness') && main.includes('factory-reset-e2e-sentinel.txt') && main.includes('searchRecordsCleared') && main.includes('proSessionCleared') && main.includes('sameInstallExecutable')],
   ['Windows runner launches the installed executable, waits for the post-reset result and cleans up', runner.includes("spawn(executable, ['--disable-gpu', '--no-sandbox']") && runner.includes('waitForResult()') && runner.includes("result.status !== 'passed'") && runner.includes('terminate(relaunchedProcessId)')],
-  ['Windows validation runs factory-reset and relaunch E2E against Standard and Pro installations', workflow.includes('Verify Standard factory reset clears local data and relaunches') && workflow.includes('Verify Pro factory reset clears local data and relaunches') && workflow.includes('run-windows-factory-reset-e2e.cjs')],
+  ['Windows validation runs factory-reset and relaunch E2E against Standard and Pro installations', workflow.includes('Verify Standard factory reset clears local data and relaunches') && workflow.includes('Verify Pro factory reset clears local data and relaunches') && workflow.includes('run-windows-factory-reset-e2e.cjs') && proWorkflow.includes('Verify Pro factory reset clears local data and relaunches')],
   ['Factory-reset checks are included in the project validation command', packageJson.scripts.check.includes('scripts/check-factory-reset.cjs')]
 ];
 const failed = checks.filter(([, passed]) => !passed);
