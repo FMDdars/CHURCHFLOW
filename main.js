@@ -2044,6 +2044,42 @@ function checkForProUpdatesWithLock() {
   proUpdateCheckPromise = checkForProUpdates().finally(() => { proUpdateCheckPromise = null; });
   return proUpdateCheckPromise;
 }
+async function fetchProUpdatePart(part, index) {
+  let lastError;
+  const attempts = 4;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      // Use Electron's Chromium network stack first so Windows proxy, TLS and
+      // system certificate settings are honoured. Fall back to Node fetch in
+      // fetchLyricsResponse, which also retries transient socket failures.
+      // Supabase signed storage URLs can redirect to their object host; follow
+      // that redirect and rely on the manifest SHA-256 to authenticate bytes.
+      const response = await fetchLyricsResponse(part.url, {
+        timeoutMs: 120000,
+        headers: { Accept: 'application/octet-stream' },
+        redirect: 'follow'
+      });
+      if (!response.ok) {
+        const statusError = new Error('HTTP ' + response.status);
+        statusError.code = 'HTTP_' + response.status;
+        throw statusError;
+      }
+      const bytes = Buffer.from(await response.arrayBuffer());
+      if (bytes.length !== part.size || crypto.createHash('sha256').update(bytes).digest('hex') !== part.sha256) {
+        throw new Error('The downloaded data did not match its signed size and SHA-256 checksum.');
+      }
+      return bytes;
+    } catch (error) {
+      lastError = error;
+      if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+    }
+  }
+  const detail = String(lastError?.message || lastError || 'Unknown network error').slice(0, 320);
+  const code = lastError?.code || lastError?.cause?.code;
+  throw new Error('ChurchFlow could not retrieve update file part ' + (index + 1) + ' after ' + attempts + ' attempts' +
+    (code ? ' (' + code + ')' : '') + '. ' + detail +
+    ' Check that your network, firewall or antivirus allows ChurchFlow to connect to its secure update server. Your installed version has not been changed.');
+}
 async function downloadProUpdate(manifest = proUpdateManifest) {
   if (process.platform !== 'win32') throw new Error('Pro automatic updates are currently supported on Windows.');
   if (process.env.PORTABLE_EXECUTABLE_FILE) {
@@ -2061,12 +2097,7 @@ async function downloadProUpdate(manifest = proUpdateManifest) {
   try {
     for (let index = 0; index < manifest.parts.length; index += 1) {
       const part = manifest.parts[index];
-      const response = await fetch(part.url, { signal: AbortSignal.timeout(120000), redirect: 'error' });
-      if (!response.ok) throw new Error('A Pro update download part could not be retrieved (HTTP ' + response.status + ').');
-      const bytes = Buffer.from(await response.arrayBuffer());
-      if (bytes.length !== part.size || crypto.createHash('sha256').update(bytes).digest('hex') !== part.sha256) {
-        throw new Error('A Pro update download part failed its integrity check. Please retry the update.');
-      }
+      const bytes = await fetchProUpdatePart(part, index);
       await fsp.appendFile(target, bytes, { flag: index === 0 ? 'w' : 'a' });
       transferred += bytes.length;
       publishUpdateState('downloading', {
