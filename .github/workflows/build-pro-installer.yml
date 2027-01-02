@@ -121,6 +121,11 @@ jobs:
           ./scripts/smoke-test-windows-installer.ps1 `
             -InstallerPath "dist-pro/ChurchFlow-Pro-Setup-$env:CHURCHFLOW_PRO_VERSION-x64.exe" `
             -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Pro-Smoke-Install")
+      - name: Verify Pro factory reset clears local data and relaunches
+        shell: pwsh
+        run: |
+          node scripts/run-windows-factory-reset-e2e.cjs (Join-Path $env:RUNNER_TEMP "ChurchFlow-Pro-Smoke-Install\ChurchFlow.exe")
+
       - name: Verify Authenticode signatures on Pro packages
         shell: pwsh
         env:
