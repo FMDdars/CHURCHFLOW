@@ -2079,6 +2079,54 @@ ipcMain.handle('churchflow:get-gospel-hymn', async (_event, hymnNumber) => {
   return { id: number, number, title: String(hymn.title || hymn.titleWithHymnNumber || `Hymn ${number}`), category: String(hymn.category || 'Hymn'), body, source: 'Gospel Hymns & Songs', provider: 'gospel-hymns', sourceUrl: `${GOSPEL_HYMNS_API}/hymn/${number}` };
 });
 
+ipcMain.handle('churchflow:search-seraphmedia-hymns', async (_event, query) => {
+  const q = String(query || '').trim();
+  if (q.length < 2 || q.length > 100) throw new Error('Enter between 2 and 100 characters to search.');
+  const url = new URL('https://www.seraphmedia.com.ng/api/v1/search');
+  url.search = new URLSearchParams({ q }).toString();
+  const response = await fetchLyricsResponse(url.toString(), {
+    headers: { 'User-Agent': `ChurchFlow/${app.getVersion()} (https://github.com/FMDdars/CHURCHFLOW)` },
+    timeoutMs: 18000
+  });
+  if (response.status === 429) throw new Error('Seraphmedia is receiving too many requests. Please wait and try again.');
+  if (!response.ok) throw new Error(`Seraphmedia returned HTTP ${response.status}.`);
+  const payload = await response.json();
+  if (!Array.isArray(payload?.hymns)) throw new Error('Seraphmedia returned an unexpected hymn search response.');
+  return payload.hymns.slice(0, 30).map((hymn) => {
+    const lang = String(hymn.lang || '').toLowerCase();
+    const number = String(hymn.number || '');
+    if (!['english', 'yoruba'].includes(lang) || !/^\\d{1,5}$/.test(number)) return null;
+    return {
+      id: `${lang}:${number}`, number, language: lang,
+      title: String(hymn.title || `Hymn ${number}`), artist: lang === 'yoruba' ? 'Yoruba C&S Hymnary' : 'English C&S Hymnary',
+      snippet: String(hymn.snippet || ''), source: 'Seraphmedia', provider: 'seraphmedia',
+      sourceUrl: typeof hymn.url === 'string' && hymn.url.startsWith('https://www.seraphmedia.com.ng/') ? hymn.url : `https://www.seraphmedia.com.ng/hymns/${lang}/${number}`
+    };
+  }).filter(Boolean);
+});
+ipcMain.handle('churchflow:get-seraphmedia-hymn', async (_event, language, hymnNumber) => {
+  const lang = String(language || '').toLowerCase();
+  const number = String(hymnNumber || '').trim();
+  if (!['english', 'yoruba'].includes(lang) || !/^\\d{1,5}$/.test(number)) throw new Error('Invalid Seraphmedia hymn reference.');
+  const response = await fetchLyricsResponse(`https://www.seraphmedia.com.ng/api/v1/hymns/${lang}/${number}`, {
+    headers: { 'User-Agent': `ChurchFlow/${app.getVersion()} (https://github.com/FMDdars/CHURCHFLOW)` },
+    timeoutMs: 18000
+  });
+  if (response.status === 404) throw new Error('Seraphmedia does not have this hymn record.');
+  if (response.status === 429) throw new Error('Seraphmedia is receiving too many requests. Please wait and try again.');
+  if (!response.ok) throw new Error(`Seraphmedia returned HTTP ${response.status}.`);
+  const payload = await response.json();
+  const hymn = payload?.data;
+  if (!hymn || !Array.isArray(hymn.verses)) throw new Error('Seraphmedia returned an unexpected hymn record.');
+  const body = hymn.verses.map((verse) => String(verse || '').trim()).filter(Boolean).join('\\n---\\n');
+  if (!body) throw new Error('Seraphmedia returned an empty hymn.');
+  return {
+    id: number, number, language: lang, title: String(hymn.title || `Hymn ${number}`),
+    body, source: 'Seraphmedia', provider: 'seraphmedia',
+    sourceUrl: typeof hymn.url === 'string' && hymn.url.startsWith('https://www.seraphmedia.com.ng/') ? hymn.url : `https://www.seraphmedia.com.ng/hymns/${lang}/${number}`
+  };
+});
+
 ipcMain.handle('churchflow:search-lrclib', async (_event, query) => {
   const q = String(query || '').trim();
   if (q.length < 2 || q.length > 100) throw new Error('Enter between 2 and 100 characters to search.');
