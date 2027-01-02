@@ -264,7 +264,7 @@ function renderEntitlement() {
         const remainingMs = expiryTime - Date.now();
         const daysRemaining = Math.ceil(remainingMs / 86400000);
         if (remainingMs <= 0) {
-          renewalNotice.textContent = "Your licence has expired. Pro access is checked by ChurchFlow services; choose a plan below to restore access.";
+          renewalNotice.textContent = "Your Pro subscription has expired. Renew your subscription below to restore access.";
           renewalNotice.dataset.state = "expired";
           renewalNotice.hidden = false;
         } else if (daysRemaining <= 10) {
