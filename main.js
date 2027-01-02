@@ -56,6 +56,10 @@ const audiencePlacements = new Map();
 let ndiNative = null;
 let ndiTimer = null;
 let ndiHasFrame = false;
+let ndiSentFrames = 0;
+let ndiMeasuredFps = 0;
+let ndiFpsSampleAt = 0;
+let ndiFpsSampleFrames = 0;
 let rtmpStudioProcess = null;
 let rtmpStudioState = { running: false, message: 'RTMP Studio is stopped.' };
 let ndiSettings = { name: 'ChurchFlow - Main Output', profile: '1080p · 60 fps' };
@@ -2681,6 +2685,10 @@ ipcMain.handle('churchflow:ndi-start', async (_event, settings) => {
     throw new Error('The NDI SDK could not initialize. The runtime was detected, but the SDK did not start. Check the NDI installation and restart ChurchFlow.');
   }
   const fps = ndiSettings.profile.includes('60 fps') ? 60 : 30;
+  ndiSentFrames = 0;
+  ndiMeasuredFps = 0;
+  ndiFpsSampleAt = Date.now();
+  ndiFpsSampleFrames = 0;
   // Use a monotonic deadline and fractional-millisecond scheduling. A rounded
   // 17 ms interval only reaches ~58.8 sends/sec, below the requested 60 fps.
   const framePeriodNs = BigInt(Math.round(1_000_000_000 / fps));
@@ -2688,8 +2696,14 @@ ipcMain.handle('churchflow:ndi-start', async (_event, settings) => {
   const sendNdiFrame = () => {
     if (!ndiTimer || !ndiNative) return;
     if (ndiHasFrame) {
-      try { ndiNative.sendFrame(fps); }
+      try { if (ndiNative.sendFrame(fps)) ndiSentFrames += 1; }
       catch (error) { console.error('NDI frame send failed:', error); }
+    }
+    const sampleNow = Date.now();
+    if (sampleNow - ndiFpsSampleAt >= 1000) {
+      ndiMeasuredFps = Math.round(((ndiSentFrames - ndiFpsSampleFrames) * 1000) / (sampleNow - ndiFpsSampleAt));
+      ndiFpsSampleAt = sampleNow;
+      ndiFpsSampleFrames = ndiSentFrames;
     }
     const now = process.hrtime.bigint();
     nextFrameDeadline += framePeriodNs;
@@ -2725,7 +2739,14 @@ ipcMain.handle('churchflow:ndi-stop', () => {
 ipcMain.handle('churchflow:ndi-connections', () => {
   if (!ndiTimer || !ndiNative || typeof ndiNative.getConnections !== 'function') return { active: false, receivers: 0 };
   const receivers = Number(ndiNative.getConnections());
-  return { active: true, receivers: Number.isFinite(receivers) ? Math.max(0, Math.floor(receivers)) : 0 };
+  const targetFps = ndiSettings.profile.includes('60 fps') ? 60 : 30;
+  return {
+    active: true,
+    receivers: Number.isFinite(receivers) ? Math.max(0, Math.floor(receivers)) : 0,
+    targetFps,
+    submittedFps: ndiMeasuredFps,
+    sentFrames: ndiSentFrames
+  };
 });
 
 
