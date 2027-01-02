@@ -75,14 +75,33 @@ let proUpdateCheckPromise = null;
 let proUpdateInstallPromise = null;
 
 function getUpdaterE2EConfig() {
-  if (!app.isPackaged || process.env.GITHUB_ACTIONS !== 'true' || process.env.CHURCHFLOW_UPDATER_E2E !== '1') return null;
-  const feedUrl = String(process.env.CHURCHFLOW_UPDATER_E2E_FEED_URL || '');
-  const resultPath = String(process.env.CHURCHFLOW_UPDATER_E2E_RESULT || '');
+  if (!app.isPackaged) return null;
+  const markerPath = path.join(app.getPath('userData'), 'updater-e2e-state.json');
+  const isLoopbackFeed = (feedUrl) => {
+    try {
+      const feed = new URL(String(feedUrl || ''));
+      return feed.protocol === 'http:' && ['127.0.0.1', 'localhost', '::1'].includes(feed.hostname);
+    } catch { return false; }
+  };
+
+  // The NSIS installer may launch the updated app in a fresh process whose
+  // environment no longer contains the temporary GitHub Actions variables.
+  // The original, explicitly gated test process persists this loopback-only
+  // configuration beside its update marker so the relaunched app can finish
+  // the same end-to-end test and report back to the runner.
+  if (process.env.GITHUB_ACTIONS === 'true' && process.env.CHURCHFLOW_UPDATER_E2E === '1') {
+    const feedUrl = String(process.env.CHURCHFLOW_UPDATER_E2E_FEED_URL || '');
+    const resultPath = String(process.env.CHURCHFLOW_UPDATER_E2E_RESULT || '');
+    if (isLoopbackFeed(feedUrl) && resultPath) return { feedUrl, resultPath, markerPath };
+  }
+
   try {
-    const feed = new URL(feedUrl);
-    if (feed.protocol !== 'http:' || !['127.0.0.1', 'localhost', '::1'].includes(feed.hostname) || !resultPath) return null;
-  } catch { return null; }
-  return { feedUrl, resultPath };
+    const marker = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
+    const feedUrl = String(marker.feedUrl || '');
+    const resultPath = String(marker.resultPath || '');
+    if (isLoopbackFeed(feedUrl) && resultPath) return { feedUrl, resultPath, markerPath };
+  } catch { /* no pending updater E2E run */ }
+  return null;
 }
 
 const updaterE2EConfig = getUpdaterE2EConfig();
@@ -121,6 +140,8 @@ async function runUpdaterE2EHarness() {
       previousVersion: app.getVersion(),
       installExecutable: path.resolve(app.getPath('exe')),
       persistenceValue,
+      feedUrl: updaterE2EConfig.feedUrl,
+      resultPath: updaterE2EConfig.resultPath,
       startedAt: new Date().toISOString()
     }));
 
