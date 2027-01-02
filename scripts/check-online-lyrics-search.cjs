@@ -76,8 +76,12 @@ assert.match(app, /function onlineTitleMatchesCandidate\(candidate, targetTitle\
   'Lyrics fallback must tolerate accents, punctuation, featuring credits and minor title spelling variations');
 assert.match(app, /const titleQuery = String\(summary\.title \|\| ''\)/,
   'Lyrics fallback must retry using the song title alone before adding artist metadata');
-assert.match(app, /let fallbackCandidates = await searchFallback\(titleQuery\)/,
-  'Title-only searches must be sent across all connected lyrics catalogues');
+assert.match(app, /const fallbackQueries = \[\.\.\.new Set\(\[/,
+  'Lyrics fallback must build a deduplicated sequence of title, title-plus-artist and artist-only queries');
+assert.match(app, /titleQuery,\s*exactQuery,\s*String\(summary\.artist \|\| ''\)/,
+  'Lyrics fallback must search by title first, then full title and artist, then artist alone');
+assert.match(app, /for \(const query of fallbackQueries\)[\s\S]*searchFallback\(query\)/,
+  'Every fallback query must be sent across the connected lyrics catalogues');
 assert.match(app, /searchFallback\(exactQuery\)/,
   'Sparse title-only results must trigger a second artist-qualified catalogue search');
 assert.match(app, /onlineTitleMatchesCandidate\(candidate, targetTitle\)/,
