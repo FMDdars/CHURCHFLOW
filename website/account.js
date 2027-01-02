@@ -268,9 +268,9 @@ function renderEntitlement() {
           renewalNotice.dataset.state = "expired";
           renewalNotice.hidden = false;
         } else if (daysRemaining <= 10) {
-          renewalNotice.textContent = daysRemaining <= 1
-            ? "Your Pro subscription expires within 24 hours. Renew your subscription below to avoid interruption."
-            : "Your Pro subscription expires in " + daysRemaining + " days. Renew your subscription below to avoid interruption.";
+          renewalNotice.textContent = "Your Pro subscription expires in " + daysRemaining +
+            (daysRemaining === 1 ? " day. " : " days. ") +
+            "Renew your subscription below to avoid interruption.";
           renewalNotice.dataset.state = "soon";
           renewalNotice.hidden = false;
         } else {
