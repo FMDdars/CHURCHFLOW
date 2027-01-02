@@ -55,7 +55,7 @@ assert.match(server, /hasLiveAction && plan\.actions\.length !== 1/);
 assert.match(app, /await searchOnline\(query\)/);
 assert.doesNotMatch(app, /lyricFragmentSearch|lyric-fragment suggestions/,
   'Online search must not expose unrelated metadata suggestions as lyric matches');
-assert.match(app, /providerResults\.filter\(\(item\) => onlineMetadataMatchesQuery\(item, query\)\)/,
+assert.match(app, /providerResults\.filter\(\(item\) => onlineProviderMatchesQuery\(item, query\)\)/,
   'Online results must match the song title or artist');
 assert.match(server, /check_for_updates and get_app_status are approved read-only maintenance capabilities/);
 assert.match(localRuntime, /'check_for_updates', 'get_app_status'/);

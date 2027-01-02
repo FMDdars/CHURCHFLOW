@@ -7,7 +7,7 @@ const searchStart = app.indexOf('async function searchOnline(');
 const searchEnd = app.indexOf('\nasync function importOpenLyrics()', searchStart);
 assert.ok(searchStart >= 0 && searchEnd > searchStart, 'Online lyrics search function must exist');
 const search = app.slice(searchStart, searchEnd);
-assert.match(search, /providerResults\.filter\(\(item\) => onlineMetadataMatchesQuery\(item, query\)\)/,
+assert.match(search, /providerResults\.filter\(\(item\) => onlineProviderMatchesQuery\(item, query\)\)/,
   'Online search must only show title/artist matches');
 assert.doesNotMatch(search, /lyricFragmentSearch|lyric-fragment suggestions|providerResults\.slice\(0, 8\)/,
   'Unrelated suggestion results must not be presented as matching songs');
@@ -50,3 +50,20 @@ const outsideClickHandler = app.slice(
 assert.ok(outsideClickHandler.length > 0, 'Outside-click handler must exist');
 assert.match(outsideClickHandler, /if \(tab === 'online'\) return/,
   'Online catalogue results must not be dismissed when the operator clicks outside the search box');
+
+assert.match(app, /searchMusicUtilsLyrics\(query\)/,
+  'Online search must include the documented keyless multi-provider lyrics aggregator and lyric-line index');
+assert.match(app, /getMusicUtilsLyrics\(candidate\)/,
+  'Music Utils results without inline lyrics must retrieve the selected recording from its lyrics endpoint');
+assert.match(app, /searchSeraphmediaHymns\(query\)/,
+  'Online search must include the documented Seraphmedia English/Yoruba hymnary');
+assert.match(app, /getSeraphmediaHymn\(candidate\.language, candidate\.number\)/,
+  'Seraphmedia hymn search results must load their full hymn record through the provider API');
+assert.match(app, /onlineProviderMatchesQuery\(item, query\)/,
+  'Provider search results must support source-specific matching, including lyric snippets from Seraphmedia');
+assert.match(app, /const exactQuery = \[summary\.title, summary\.artist\]/,
+  'A metadata-only first result must trigger a second cross-provider search using the exact song title and artist');
+assert.match(app, /searchBetterLyrics\(\[\{/,
+  'The selected track must also be checked against the Better Lyrics cache during exact-title fallback');
+assert.doesNotMatch(app, /This search result contains song information, but no lyrics were returned/,
+  'The obsolete metadata-only error message must never be shown after an incomplete first-provider lookup');

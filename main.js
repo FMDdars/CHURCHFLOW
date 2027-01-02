@@ -2086,6 +2086,54 @@ ipcMain.handle('churchflow:get-gospel-hymn', async (_event, hymnNumber) => {
   return { id: number, number, title: String(hymn.title || hymn.titleWithHymnNumber || `Hymn ${number}`), category: String(hymn.category || 'Hymn'), body, source: 'Gospel Hymns & Songs', provider: 'gospel-hymns', sourceUrl: `${GOSPEL_HYMNS_API}/hymn/${number}` };
 });
 
+ipcMain.handle('churchflow:search-seraphmedia-hymns', async (_event, query) => {
+  const q = String(query || '').trim();
+  if (q.length < 2 || q.length > 100) throw new Error('Enter between 2 and 100 characters to search.');
+  const url = new URL('https://www.seraphmedia.com.ng/api/v1/search');
+  url.search = new URLSearchParams({ q }).toString();
+  const response = await fetchLyricsResponse(url.toString(), {
+    headers: { 'User-Agent': `ChurchFlow/${app.getVersion()} (https://github.com/FMDdars/CHURCHFLOW)` },
+    timeoutMs: 18000
+  });
+  if (response.status === 429) throw new Error('Seraphmedia is receiving too many requests. Please wait and try again.');
+  if (!response.ok) throw new Error(`Seraphmedia returned HTTP ${response.status}.`);
+  const payload = await response.json();
+  if (!Array.isArray(payload?.hymns)) throw new Error('Seraphmedia returned an unexpected hymn search response.');
+  return payload.hymns.slice(0, 30).map((hymn) => {
+    const lang = String(hymn.lang || '').toLowerCase();
+    const number = String(hymn.number || '');
+    if (!['english', 'yoruba'].includes(lang) || !/^\\d{1,5}$/.test(number)) return null;
+    return {
+      id: `${lang}:${number}`, number, language: lang,
+      title: String(hymn.title || `Hymn ${number}`), artist: lang === 'yoruba' ? 'Yoruba C&S Hymnary' : 'English C&S Hymnary',
+      snippet: String(hymn.snippet || ''), source: 'Seraphmedia', provider: 'seraphmedia',
+      sourceUrl: typeof hymn.url === 'string' && hymn.url.startsWith('https://www.seraphmedia.com.ng/') ? hymn.url : `https://www.seraphmedia.com.ng/hymns/${lang}/${number}`
+    };
+  }).filter(Boolean);
+});
+ipcMain.handle('churchflow:get-seraphmedia-hymn', async (_event, language, hymnNumber) => {
+  const lang = String(language || '').toLowerCase();
+  const number = String(hymnNumber || '').trim();
+  if (!['english', 'yoruba'].includes(lang) || !/^\\d{1,5}$/.test(number)) throw new Error('Invalid Seraphmedia hymn reference.');
+  const response = await fetchLyricsResponse(`https://www.seraphmedia.com.ng/api/v1/hymns/${lang}/${number}`, {
+    headers: { 'User-Agent': `ChurchFlow/${app.getVersion()} (https://github.com/FMDdars/CHURCHFLOW)` },
+    timeoutMs: 18000
+  });
+  if (response.status === 404) throw new Error('Seraphmedia does not have this hymn record.');
+  if (response.status === 429) throw new Error('Seraphmedia is receiving too many requests. Please wait and try again.');
+  if (!response.ok) throw new Error(`Seraphmedia returned HTTP ${response.status}.`);
+  const payload = await response.json();
+  const hymn = payload?.data;
+  if (!hymn || !Array.isArray(hymn.verses)) throw new Error('Seraphmedia returned an unexpected hymn record.');
+  const body = hymn.verses.map((verse) => String(verse || '').trim()).filter(Boolean).join('\\n---\\n');
+  if (!body) throw new Error('Seraphmedia returned an empty hymn.');
+  return {
+    id: number, number, language: lang, title: String(hymn.title || `Hymn ${number}`),
+    body, source: 'Seraphmedia', provider: 'seraphmedia',
+    sourceUrl: typeof hymn.url === 'string' && hymn.url.startsWith('https://www.seraphmedia.com.ng/') ? hymn.url : `https://www.seraphmedia.com.ng/hymns/${lang}/${number}`
+  };
+});
+
 ipcMain.handle('churchflow:search-lrclib', async (_event, query) => {
   const q = String(query || '').trim();
   if (q.length < 2 || q.length > 100) throw new Error('Enter between 2 and 100 characters to search.');
@@ -2309,6 +2357,85 @@ ipcMain.handle('churchflow:get-lyrics-ovh', async (_event, artist, title) => {
   const payload = await response.json();
   if (typeof payload?.lyrics !== 'string' || !payload.lyrics.trim()) throw new Error('Lyrics.ovh returned no lyric text.');
   return { title: safeTitle, artist: safeArtist, body: payload.lyrics.trim(), source: 'Lyrics.ovh', provider: 'lyrics-ovh', sourceUrl: 'https://lyrics.ovh/' };
+});
+
+ipcMain.handle('churchflow:search-music-utils-lyrics', async (_event, query) => {
+  const q = String(query || '').trim().slice(0, 100);
+  if (q.length < 2) throw new Error('Enter at least two characters to search.');
+  const headers = { 'User-Agent': `ChurchFlow/${app.getVersion()} (https://github.com/FMDdars/CHURCHFLOW)` };
+  const searchUrl = new URL('https://music.gru0.dev/api/lyrics/search');
+  searchUrl.search = new URLSearchParams({ track_name: q, limit: '20' }).toString();
+  const lineUrl = new URL('https://music.gru0.dev/api/lyrics/find');
+  lineUrl.search = new URLSearchParams({ q, limit: '20' }).toString();
+  const settled = await Promise.allSettled([
+    fetchLyricsResponse(searchUrl.toString(), { headers, timeoutMs: 22000 }).then(async (response) => {
+      if (response.status === 429 || response.status === 503) throw new Error(`Music Utils is busy (HTTP ${response.status}).`);
+      if (!response.ok) throw new Error(`Music Utils returned HTTP ${response.status}.`);
+      const payload = await response.json();
+      if (!Array.isArray(payload)) throw new Error('Music Utils returned an unexpected lyrics search response.');
+      return payload;
+    }),
+    fetchLyricsResponse(lineUrl.toString(), { headers, timeoutMs: 18000 }).then(async (response) => {
+      if (response.status === 429 || response.status === 503) throw new Error(`Music Utils is busy (HTTP ${response.status}).`);
+      if (!response.ok) throw new Error(`Music Utils returned HTTP ${response.status}.`);
+      const payload = await response.json();
+      if (!Array.isArray(payload)) throw new Error('Music Utils returned an unexpected lyric-line search response.');
+      return payload;
+    })
+  ]);
+  const records = [];
+  for (const entry of settled) if (entry.status === 'fulfilled') records.push(...entry.value);
+  const unique = new Map();
+  for (const track of records) {
+    const title = String(track.trackName || track.name || '').trim();
+    const artist = String(track.artistName || '').trim();
+    if (!title) continue;
+    const plain = String(track.plainLyrics || '').trim();
+    const synced = String(track.syncedLyrics || '').trim();
+    const body = plain || synced.split('\\n').map((line) => line.replace(/^\\s*\\[[0-9:.]+\\]\\s*/, '')).filter(Boolean).join('\\n').trim();
+    const matchedLyrics = String(track.matchedLyrics || '').trim();
+    if (!body && !matchedLyrics) continue;
+    const key = `${title.toLowerCase()}::${artist.toLowerCase()}`;
+    const existing = unique.get(key);
+    if (existing) {
+      if (!existing.body && body) existing.body = body;
+      if (!existing.matchedLyrics && matchedLyrics) existing.matchedLyrics = matchedLyrics;
+      continue;
+    }
+    unique.set(key, {
+      id: String(track.id || key), title, artist: artist || 'Unknown artist',
+      album: String(track.albumName || ''), duration: Number(track.duration || 0),
+      body, matchedLyrics, syncedLyrics: synced, source: 'Music Utils multi-source lyrics', provider: 'music-utils',
+      sourceUrl: 'https://github.com/sillygru/music-utils/blob/main/API.md'
+    });
+  }
+  return [...unique.values()].slice(0, 30);
+});
+ipcMain.handle('churchflow:get-music-utils-lyrics', async (_event, track) => {
+  const title = String(track?.title || '').trim().slice(0, 160);
+  const artist = String(track?.artist || '').trim().slice(0, 160);
+  if (!title) throw new Error('The song title is missing.');
+  const url = new URL('https://music.gru0.dev/api/lyrics/get');
+  url.search = new URLSearchParams({ track_name: title, ...(artist ? { artist_name: artist } : {}) }).toString();
+  const response = await fetchLyricsResponse(url.toString(), {
+    headers: { 'User-Agent': `ChurchFlow/${app.getVersion()} (https://github.com/FMDdars/CHURCHFLOW)` },
+    timeoutMs: 22000
+  });
+  if (response.status === 404) throw new Error('Music Utils has no lyrics for this recording yet.');
+  if (response.status === 429 || response.status === 503) throw new Error('Music Utils is temporarily busy. Please try again shortly.');
+  if (!response.ok) throw new Error(`Music Utils returned HTTP ${response.status}.`);
+  const payload = await response.json();
+  const plain = String(payload?.plainLyrics || '').trim();
+  const synced = String(payload?.syncedLyrics || '').trim();
+  const body = plain || synced.split('\\n').map((line) => line.replace(/^\\s*\\[[0-9:.]+\\]\\s*/, '')).filter(Boolean).join('\\n').trim();
+  if (!body) throw new Error('Music Utils returned no usable lyric text.');
+  return {
+    id: String(payload.id || ''), title: String(payload.trackName || payload.name || title),
+    artist: String(payload.artistName || artist || 'Unknown artist'), album: String(payload.albumName || ''),
+    duration: Number(payload.duration || 0), body, syncedLyrics: synced,
+    source: 'Music Utils multi-source lyrics', provider: 'music-utils',
+    sourceUrl: 'https://github.com/sillygru/music-utils/blob/main/API.md'
+  };
 });
 
 function ttmlToText(ttml) {
