@@ -82,6 +82,8 @@ contextBridge.exposeInMainWorld('churchflowDesktop', Object.freeze({
   searchGospelHymns: (query) => ipcRenderer.invoke('churchflow:search-gospel-hymns', query),
   getGospelHymn: (number) => ipcRenderer.invoke('churchflow:get-gospel-hymn', number),
   searchSeraphmediaHymns: (query) => ipcRenderer.invoke('churchflow:search-seraphmedia-hymns', query),
+  searchMusicUtilsLyrics: (query) => ipcRenderer.invoke('churchflow:search-music-utils-lyrics', query),
+  getMusicUtilsLyrics: (track) => ipcRenderer.invoke('churchflow:get-music-utils-lyrics', track),
   getSeraphmediaHymn: (language, number) => ipcRenderer.invoke('churchflow:get-seraphmedia-hymn', language, number),
   searchLrclib: (query) => ipcRenderer.invoke('churchflow:search-lrclib', query),
   getLrclibLyrics: (trackId) => ipcRenderer.invoke('churchflow:get-lrclib-lyrics', trackId),
