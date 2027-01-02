@@ -14,7 +14,8 @@ const checks = [
   ['Harness verifies relaunch version, install path and persisted user data', main.includes('sameInstallDirectory') && main.includes('userDataPreserved') && main.includes('marker.previousVersion')],
   ['Runner serves latest.yml and candidate installer over loopback HTTP', runner.includes("pathname === '/latest.yml'") && runner.includes("pathname === '/' + name") && runner.includes("server.listen(0, '127.0.0.1'")],
   ['Runner waits for relaunched app and rejects incomplete validation', runner.includes('Timed out waiting for the updated app to relaunch') && runner.includes("result.status !== 'passed'")],
-  ['Release workflow waits until the harness bootstrap release', workflow.includes('PREVIOUS_CHURCHFLOW_VERSION') && workflow.includes('0.9.609') && workflow.includes('run-windows-updater-e2e.cjs')],
+  ['Harness records initial and relaunched process diagnostics for updater failures', main.includes('function logUpdaterE2E(stage') && main.includes('update-marker-written') && main.includes('relaunch-validated') && runner.includes('Updater diagnostics:')],
+  ['Release workflow skips the original 0.9.609 bootstrap installer and only tests after a harness-capable release', workflow.includes("-le [version]'0.9.609'") && workflow.includes('PREVIOUS_CHURCHFLOW_VERSION') && workflow.includes('run-windows-updater-e2e.cjs')],
   ['Static updater E2E checks are part of npm run check', packageJson.scripts.check.includes('scripts/check-updater-e2e.cjs')]
 ];
 const failed = checks.filter(([, passed]) => !passed);

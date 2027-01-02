@@ -106,8 +106,26 @@ function getUpdaterE2EConfig() {
 
 const updaterE2EConfig = getUpdaterE2EConfig();
 
+function logUpdaterE2E(stage, details = {}) {
+  if (!updaterE2EConfig?.resultPath) return;
+  try {
+    fs.appendFileSync(updaterE2EConfig.resultPath + '.log', JSON.stringify({
+      at: new Date().toISOString(),
+      stage,
+      version: app.getVersion(),
+      pid: process.pid,
+      executable: process.execPath,
+      userData: app.getPath('userData'),
+      ...details
+    }) + '\n', 'utf8');
+  } catch (error) {
+    console.warn('Could not write ChurchFlow updater E2E diagnostics:', error.message);
+  }
+}
+
 async function runUpdaterE2EHarness() {
   if (!updaterE2EConfig || !mainWindow || mainWindow.isDestroyed()) return;
+  logUpdaterE2E('harness-start', { markerExists: fs.existsSync(updaterE2EConfig.markerPath) });
   const markerPath = path.join(app.getPath('userData'), 'updater-e2e-state.json');
   const persistencePath = path.join(app.getPath('userData'), 'updater-e2e-persistence.txt');
   try {
@@ -128,7 +146,9 @@ async function runUpdaterE2EHarness() {
         userDataPreserved: persisted === marker.persistenceValue,
         completedAt: new Date().toISOString()
       };
+      logUpdaterE2E('relaunch-validated', { result });
       await fsp.writeFile(updaterE2EConfig.resultPath, JSON.stringify(result, null, 2));
+      logUpdaterE2E('result-written', { status: result.status });
       await fsp.rm(markerPath, { force: true });
       return;
     }
@@ -144,11 +164,14 @@ async function runUpdaterE2EHarness() {
       resultPath: updaterE2EConfig.resultPath,
       startedAt: new Date().toISOString()
     }));
+    logUpdaterE2E('update-marker-written', { markerPath, feedUrl: updaterE2EConfig.feedUrl });
 
     const script = "(async () => { const api = window.churchflowDesktop; if (!api) throw new Error('ChurchFlow desktop updater API is unavailable.'); const waitFor = async (expected, timeoutMs) => { const started = Date.now(); while (Date.now() - started < timeoutMs) { const state = await api.getUpdateState(); if (state.status === expected) return state; if (['error', 'download-error', 'install-error'].includes(state.status)) throw new Error(state.message || 'The updater reported ' + state.status + '.'); await new Promise(resolve => setTimeout(resolve, 500)); } throw new Error('Timed out waiting for updater state: ' + expected); }; await api.checkForUpdates(); const available = await waitFor('available', 90000); await api.downloadUpdate(); await waitFor('downloaded', 300000); await api.installUpdate(); return { status: 'install-started', version: available.version }; })()";
     const result = await mainWindow.webContents.executeJavaScript(script, true);
+    logUpdaterE2E('renderer-update-script-returned', { result });
     if (!result || result.status !== 'install-started') throw new Error('The in-app updater did not start the installation.');
   } catch (error) {
+    logUpdaterE2E('harness-error', { message: String(error?.stack || error?.message || error) });
     await fsp.writeFile(updaterE2EConfig.resultPath, JSON.stringify({
       status: 'failed',
       version: app.getVersion(),

@@ -178,7 +178,7 @@ jobs:
         shell: pwsh
         run: |
           $previousVersion = [version]$env:PREVIOUS_CHURCHFLOW_VERSION.TrimStart('v')
-          if ($previousVersion -lt [version]'0.9.609') {
+          if ($previousVersion -le [version]'0.9.609') {
             "Genuine in-app updater E2E: SKIPPED for bootstrap release; the previous published build predates the guarded test harness. The next release will test this build as the installed old version." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
             exit 0
           }
