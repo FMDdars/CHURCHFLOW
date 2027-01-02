@@ -2483,6 +2483,53 @@ function closeSettingsDialog() {
   else settingsDialog.removeAttribute('open');
 }
 
+const restoreDefaultsDialog = $('#restoreDefaultsDialog');
+const restoreDefaultsCheckbox = $('#confirmRestoreDefaults');
+const restoreDefaultsConfirm = $('#confirmRestoreDefaultsButton');
+const restoreDefaultsStatus = $('#restoreDefaultsStatus');
+function closeRestoreDefaultsDialog() {
+  if (restoreDefaultsDialog?.open) restoreDefaultsDialog.close();
+  if (restoreDefaultsCheckbox) restoreDefaultsCheckbox.checked = false;
+  if (restoreDefaultsConfirm) restoreDefaultsConfirm.disabled = true;
+}
+$('#restoreDefaultsButton')?.addEventListener('click', () => {
+  if (!restoreDefaultsDialog) return;
+  restoreDefaultsDialog.showModal();
+  restoreDefaultsCheckbox?.focus();
+});
+$('#closeRestoreDefaults')?.addEventListener('click', closeRestoreDefaultsDialog);
+$('#cancelRestoreDefaults')?.addEventListener('click', closeRestoreDefaultsDialog);
+restoreDefaultsDialog?.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeRestoreDefaultsDialog();
+});
+restoreDefaultsCheckbox?.addEventListener('change', () => {
+  if (restoreDefaultsConfirm) restoreDefaultsConfirm.disabled = !restoreDefaultsCheckbox.checked;
+});
+restoreDefaultsConfirm?.addEventListener('click', async () => {
+  if (!restoreDefaultsCheckbox?.checked || restoreDefaultsConfirm.disabled) return;
+  const cancel = $('#cancelRestoreDefaults');
+  const close = $('#closeRestoreDefaults');
+  restoreDefaultsConfirm.disabled = true;
+  restoreDefaultsCheckbox.disabled = true;
+  if (cancel) cancel.hidden = true;
+  if (close) close.hidden = true;
+  restoreDefaultsStatus.textContent = 'ChurchFlow is about to restart. Please do not open another ChurchFlow window or interrupt this process. The app will close, clear its local data and reopen automatically.';
+  $('#restoreDefaultsTitle').textContent = 'Restoring ChurchFlow to default';
+  await new Promise((resolve) => setTimeout(resolve, 2500));
+  try {
+    await window.churchflowDesktop.restoreDefaults();
+  } catch (error) {
+    restoreDefaultsStatus.textContent = 'The reset could not be started. Your existing app data has been kept. ' + (error?.message || 'Please try again.');
+    restoreDefaultsConfirm.disabled = false;
+    restoreDefaultsCheckbox.disabled = false;
+    restoreDefaultsCheckbox.checked = false;
+    if (cancel) cancel.hidden = false;
+    if (close) close.hidden = false;
+    $('#restoreDefaultsTitle').textContent = 'Restore ChurchFlow to default?';
+  }
+});
+
 const settingsSections = [...(settingsDialog?.querySelectorAll('.settings-section') || [])];
 settingsSections.forEach((section) => section.addEventListener('toggle', () => {
   if (section.open) settingsSections.forEach((other) => { if (other !== section) other.open = false; });
@@ -2937,6 +2984,9 @@ function showUpdateState(state) {
   showInstalledVersion(state.currentVersion);
   const title = $('#updateTitle'); const message = $('#updateMessage'); const progress = $('#updateProgress'); const install = $('#installUpdate');
   const progressBar = $('#updateProgressBar'); const progressFill = $('#updateProgressFill');
+  const closeButton = $('#closeUpdate'); const laterButton = $('#laterUpdate');
+  if (closeButton) closeButton.hidden = false;
+  if (laterButton) laterButton.hidden = false;
   if (state.status === 'available') {
     lastUpdatePercent = 0;
     title.textContent = `ChurchFlow ${state.version} is available`;
@@ -2954,6 +3004,12 @@ function showUpdateState(state) {
     lastUpdatePercent = 100;
     title.textContent = 'Update ready'; message.textContent = `ChurchFlow ${state.version} has downloaded. Restart the app to apply it automatically; you will not need to run the installer.`; progress.textContent = 'ChurchFlow will close briefly, update its files, and reopen.'; progressBar.hidden = false; progressFill.style.width = '100%'; progressBar.setAttribute('aria-valuenow', '100'); install.hidden = false; install.textContent = 'Restart and update'; updateReadyToInstall = true;
     if (!updateDialog.open) updateDialog.showModal();
+  } else if (state.status === 'installing') {
+    title.textContent = 'ChurchFlow is restarting to complete the update';
+    message.textContent = 'The verified update is being installed. Please do not open another ChurchFlow window or interrupt the process. ChurchFlow will reopen automatically when the update is complete.';
+    progress.textContent = 'Please wait. Keep this notice visible until ChurchFlow closes.';
+    progressBar.hidden = false; progressFill.style.width = '100%'; progressBar.setAttribute('aria-valuenow', '100');
+    install.hidden = true; if (closeButton) closeButton.hidden = true; if (laterButton) laterButton.hidden = true;
   } else if (state.status === 'download-retrying') {
     title.textContent = 'Connection interrupted — retrying';
     message.textContent = state.message || 'The download connection was interrupted. ChurchFlow is retrying automatically.';
@@ -3001,15 +3057,23 @@ $('#laterUpdate').onclick = () => updateDialog.close();
 $('#installUpdate').onclick = async () => {
   const button = $('#installUpdate'); button.disabled = true;
   try {
-    if (updateReadyToInstall) await window.churchflowDesktop.installUpdate();
-    else if (button.textContent === 'Try again') {
+    if (updateReadyToInstall) {
+      $('#updateTitle').textContent = 'ChurchFlow is restarting to complete the update';
+      $('#updateMessage').textContent = 'The verified update is about to install. Please do not open another ChurchFlow window or interrupt the process. ChurchFlow will close, update its files and reopen automatically.';
+      $('#updateProgress').textContent = 'Please wait. Keep this notice visible until ChurchFlow closes.';
+      $('#closeUpdate').hidden = true;
+      $('#laterUpdate').hidden = true;
+      button.textContent = 'Restarting…';
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      await window.churchflowDesktop.installUpdate();
+    } else if (button.textContent === 'Try again') {
       showUpdateState({ status: 'checking' });
       showUpdateState(await window.churchflowDesktop.checkForUpdates());
     } else {
       await window.churchflowDesktop.downloadUpdate();
     }
   } catch (error) {
-    showUpdateState({ status: updateReadyToInstall ? 'error' : 'download-error', message: error.message });
+    showUpdateState({ status: updateReadyToInstall ? 'install-error' : 'download-error', message: error.message });
   } finally { button.disabled = false; }
 };
 window.churchflowDesktop?.onUpdateStatus?.(showUpdateState);
