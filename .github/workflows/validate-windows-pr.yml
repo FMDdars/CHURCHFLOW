@@ -73,6 +73,11 @@ jobs:
             -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Smoke-Install") `
             -PreviousInstallerPath $env:PREVIOUS_CHURCHFLOW_INSTALLER
 
+      - name: Verify Standard factory reset clears local data and relaunches
+        shell: pwsh
+        run: |
+          node scripts/run-windows-factory-reset-e2e.cjs (Join-Path $env:RUNNER_TEMP "ChurchFlow-Smoke-Install\ChurchFlow.exe")
+
       - name: Build ChurchFlow Pro installer and portable package without publishing
         run: npx electron-builder --win --x64 --publish never --config build/electron-builder.pro.yml
 
@@ -87,6 +92,12 @@ jobs:
           ./scripts/smoke-test-windows-installer.ps1 `
             -InstallerPath $installerPath `
             -InstallDirectory (Join-Path $env:RUNNER_TEMP "ChurchFlow-Pro-Smoke-Install")
+
+      - name: Verify Pro factory reset clears local data and relaunches
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          node scripts/run-windows-factory-reset-e2e.cjs (Join-Path $env:RUNNER_TEMP "ChurchFlow-Pro-Smoke-Install\ChurchFlow.exe")
 
       - name: Upload Standard and Pro Windows build artifacts
         uses: actions/upload-artifact@v6
