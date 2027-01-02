@@ -660,7 +660,7 @@ function drawSongThumbnail(canvas,item,content){
  const lines=String(content||'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);if(!lines.length)return;
  const style=getLyricsStyle(item),fontSize=Math.max(8,Math.min(18,Math.round(style.fontSize*width/1920))),lineHeight=fontSize*1.28;
  context.textAlign=style.textAlign;context.textBaseline='middle';context.fillStyle=style.fontColor;context.font=`${style.italic?'italic ':''}${style.bold?'700':'400'} ${fontSize}px "${style.fontFamily}"`;context.lineJoin='round';context.lineWidth=style.outlineWidth*(width/1920);context.strokeStyle=style.outlineColor;
- const wrapped=lines.flatMap(line=>wrapCanvasText(context,line,width*.82)),x=width*style.horizontalPosition/100,yStart=height*style.verticalPosition/100-(wrapped.length*lineHeight)/2+lineHeight/2;
+ const wrapped=lines.flatMap(line=>wrapCanvasText(context,line,width*.82)),x=width*style.horizontalPosition/100,outputMode=data.outputMode==='lower-third'?'lower-third':'full',resolvedVerticalPosition=window.churchflowOutputRouting?.resolveLyricsVerticalPosition?.(style.verticalPosition,outputMode)??style.verticalPosition,yStart=height*resolvedVerticalPosition/100-(wrapped.length*lineHeight)/2+lineHeight/2;
  wrapped.forEach((line,index)=>{const y=yStart+index*lineHeight;if(context.lineWidth>0)context.strokeText(line,x,y);context.fillText(line,x,y);});
 }
 
