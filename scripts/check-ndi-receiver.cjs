@@ -16,7 +16,14 @@ const required = [
   ['Preload provides a narrow NDI status bridge', preload.includes('ndiGetConnections')],
   ['Operator UI polls receiver status while NDI is active', app.includes('updateNdiReceiverStatus') && app.includes('ndiReceiverMonitorTimer = setInterval(updateNdiReceiverStatus, 2000)')],
   ['Operator can see connected receiver count', html.includes('id="ndiReceiverStatus"')],
-  ['UI does not claim a connected receiver proves decoded video', html.includes('verify actual video decoding and synchronization')]
+  ['UI does not claim a connected receiver proves decoded video', html.includes('verify actual video decoding and synchronization')],
+  ['1080p60 is the default NDI profile', html.includes('<option selected>1080p · 60 fps</option>') && main.includes("profile: '1080p · 60 fps'")],
+  ['Existing default 1080p30 preference is upgraded to 1080p60', app.includes("savedNdiProfile === '1080p · 30 fps' ? '1080p · 60 fps'")],
+  ['Animated non-video backgrounds target 60 fps while NDI is active', app.includes('ndiActive ? ([16,17,17][ndiRefreshFrameTick++ % 3]) : 33')],
+  ['NDI frame scaling reuses a cached output canvas', app.includes('ndiFrameCanvasWidth !== outputWidth') && app.includes('ndiFrameContext.drawImage(canvas, 0, 0, outputWidth, outputHeight)')],
+  ['NDI sender uses a monotonic fractional-millisecond frame schedule', main.includes('process.hrtime.bigint()') && main.includes('framePeriodNs') && main.includes('setTimeout(sendNdiFrame, Math.max(0, delayMs))')],
+  ['NDI sender avoids catch-up bursts after a missed frame deadline', main.includes('Never burst-send stale frames') && main.includes('nextFrameDeadline = now + framePeriodNs')],
+  ['NDI reports measured sender submission FPS separately from target FPS', main.includes('submittedFps: ndiMeasuredFps') && main.includes('targetFps,') && app.includes('Sender ' + "' + submittedFps + '/' + targetFps + ' FPS submitted.") ]
 ];
 const failed = required.filter(([, ok]) => !ok);
 for (const [name, ok] of required) console.log((ok ? 'PASS ' : 'FAIL ') + name);

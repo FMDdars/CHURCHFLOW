@@ -11,7 +11,9 @@ if(!display.includes('data.bitmap')||!display.includes('bitmap.close?.()')||!dis
 if(app.includes('frame.toBlob((blob)')&&app.includes("'image/jpeg',0.94")) problems.push('The live frame loop must not JPEG-encode every frame.');
 const callbackBlock=app.slice(app.indexOf("backgroundVideoFrameCallback=frameSource.requestVideoFrameCallback"),app.indexOf("return;",app.indexOf("backgroundVideoFrameCallback=frameSource.requestVideoFrameCallback")));
 if(!callbackBlock.includes('scheduleNextFrame();') || callbackBlock.indexOf('scheduleNextFrame();') > callbackBlock.indexOf('renderFrame()') || callbackBlock.includes('.finally(()=>scheduleNextFrame())')) problems.push('The next decoded frame must be queued immediately so slow compositing cannot throttle video playback.');
-const timerBlock=app.slice(app.indexOf("backgroundRefreshTimer=window.setTimeout"),app.indexOf("},33);",app.indexOf("backgroundRefreshTimer=window.setTimeout"))+6);
+const timerStart=app.indexOf("backgroundRefreshTimer=window.setTimeout");
+const timerEnd=app.indexOf("\n  };",timerStart);
+const timerBlock=timerStart>=0&&timerEnd>timerStart?app.slice(timerStart,timerEnd):'';
 if(!timerBlock.includes('scheduleNextFrame();') || timerBlock.indexOf('scheduleNextFrame();') > timerBlock.indexOf('renderFrame()') || timerBlock.includes('.finally(()=>scheduleNextFrame())')) problems.push('Fallback frame scheduling must not wait for compositing to finish.');
 
 if(!app.includes('function getOutputVideoSource(item)')||!app.includes("type: 'renderVideoSource'")||!app.includes("type: 'renderVideoOverlay'")||!display.includes('video.churchflow-live-video')||!display.includes('video.play().catch')) problems.push('Audience displays must decode video sources directly and composite only the transparent overlay, avoiding per-frame video re-encoding.');

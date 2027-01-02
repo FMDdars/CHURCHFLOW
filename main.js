@@ -56,9 +56,13 @@ const audiencePlacements = new Map();
 let ndiNative = null;
 let ndiTimer = null;
 let ndiHasFrame = false;
+let ndiSentFrames = 0;
+let ndiMeasuredFps = 0;
+let ndiFpsSampleAt = 0;
+let ndiFpsSampleFrames = 0;
 let rtmpStudioProcess = null;
 let rtmpStudioState = { running: false, message: 'RTMP Studio is stopped.' };
-let ndiSettings = { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' };
+let ndiSettings = { name: 'ChurchFlow - Main Output', profile: '1080p · 60 fps' };
 let updateState = { status: 'idle' };
 let updateDownloadPercent = 0;
 let updateDownloadTransferred = 0;
@@ -2667,7 +2671,7 @@ ipcMain.handle('churchflow:ndi-start', async (_event, settings) => {
     throw new Error('The NDI native module could not load even though an NDI Runtime was detected. Check the NDI installation and restart ChurchFlow.');
   }
   const allowedProfiles = ['1080p · 30 fps', '1080p · 60 fps', '720p · 30 fps', '720p · 60 fps'];
-  const requestedProfile = String(settings?.profile || '1080p · 30 fps');
+  const requestedProfile = String(settings?.profile || '1080p · 60 fps');
   if (!allowedProfiles.includes(requestedProfile)) throw new Error('Choose a supported NDI output profile.');
   ndiSettings = {
     name: String(settings?.name || 'ChurchFlow - Main Output').trim().slice(0, 100) || 'ChurchFlow - Main Output',
@@ -2681,11 +2685,35 @@ ipcMain.handle('churchflow:ndi-start', async (_event, settings) => {
     throw new Error('The NDI SDK could not initialize. The runtime was detected, but the SDK did not start. Check the NDI installation and restart ChurchFlow.');
   }
   const fps = ndiSettings.profile.includes('60 fps') ? 60 : 30;
-  ndiTimer = setInterval(() => {
-    if (!ndiHasFrame || !ndiNative) return;
-    try { ndiNative.sendFrame(fps); }
-    catch (error) { console.error('NDI frame send failed:', error); }
-  }, Math.round(1000 / fps));
+  ndiSentFrames = 0;
+  ndiMeasuredFps = 0;
+  ndiFpsSampleAt = Date.now();
+  ndiFpsSampleFrames = 0;
+  // Use a monotonic deadline and fractional-millisecond scheduling. A rounded
+  // 17 ms interval only reaches ~58.8 sends/sec, below the requested 60 fps.
+  const framePeriodNs = BigInt(Math.round(1_000_000_000 / fps));
+  let nextFrameDeadline = process.hrtime.bigint();
+  const sendNdiFrame = () => {
+    if (!ndiTimer || !ndiNative) return;
+    if (ndiHasFrame) {
+      try { if (ndiNative.sendFrame(fps)) ndiSentFrames += 1; }
+      catch (error) { console.error('NDI frame send failed:', error); }
+    }
+    const sampleNow = Date.now();
+    if (sampleNow - ndiFpsSampleAt >= 1000) {
+      ndiMeasuredFps = Math.round(((ndiSentFrames - ndiFpsSampleFrames) * 1000) / (sampleNow - ndiFpsSampleAt));
+      ndiFpsSampleAt = sampleNow;
+      ndiFpsSampleFrames = ndiSentFrames;
+    }
+    const now = process.hrtime.bigint();
+    nextFrameDeadline += framePeriodNs;
+    // Never burst-send stale frames after a slow native call or a busy main thread.
+    if (nextFrameDeadline <= now) nextFrameDeadline = now + framePeriodNs;
+    const delayMs = Number(nextFrameDeadline - now) / 1_000_000;
+    ndiTimer = setTimeout(sendNdiFrame, Math.max(0, delayMs));
+    if (ndiTimer.unref) ndiTimer.unref();
+  };
+  ndiTimer = setTimeout(sendNdiFrame, 0);
   if (ndiTimer.unref) ndiTimer.unref();
   return { started: true, sourceName: ndiSettings.name, fps };
 });
@@ -2711,7 +2739,14 @@ ipcMain.handle('churchflow:ndi-stop', () => {
 ipcMain.handle('churchflow:ndi-connections', () => {
   if (!ndiTimer || !ndiNative || typeof ndiNative.getConnections !== 'function') return { active: false, receivers: 0 };
   const receivers = Number(ndiNative.getConnections());
-  return { active: true, receivers: Number.isFinite(receivers) ? Math.max(0, Math.floor(receivers)) : 0 };
+  const targetFps = ndiSettings.profile.includes('60 fps') ? 60 : 30;
+  return {
+    active: true,
+    receivers: Number.isFinite(receivers) ? Math.max(0, Math.floor(receivers)) : 0,
+    targetFps,
+    submittedFps: ndiMeasuredFps,
+    sentFrames: ndiSentFrames
+  };
 });
 
 
