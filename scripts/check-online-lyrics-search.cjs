@@ -33,8 +33,8 @@ assert.match(app, /rate limited.*temporarily unavailable/,
 
 assert.match(app, /function onlineTitleGroupKey\(value\)/,
   'Featuring credits embedded in a title must not create duplicate catalogue results');
-assert.match(app, /onlineTitleGroupKey\(candidate\.title\) === targetTitle/,
-  'Lyrics fallback must include records whose title differs only by featuring credits');
+assert.match(app, /onlineTitleMatchesCandidate\(candidate, targetTitle\)/,
+  'Lyrics fallback must include records whose title differs by featuring credits, punctuation or minor spelling variations');
 assert.match(app, /split\(\/\\b\(\?:feat/,
   'Lead-artist grouping must split feature credits using a real word boundary');
 
