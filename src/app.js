@@ -382,6 +382,18 @@ function onlineTitleGroupKey(value) {
     .replace(/\s+(?:feat(?:uring)?|ft\.?|with)\b.*$/i, ''));
 }
 
+function onlineTitleMatchesCandidate(candidate, targetTitle) {
+  const candidateTitle = onlineTitleGroupKey(candidate?.title || '');
+  if (!candidateTitle || !targetTitle) return false;
+  if (candidateTitle === targetTitle) return true;
+  const targetWords = targetTitle.split(' ').filter((word) => word.length > 1);
+  const candidateWords = candidateTitle.split(' ').filter((word) => word.length > 1);
+  if (!targetWords.length || targetWords.length > candidateWords.length) return false;
+  // Allow punctuation, accents, small spelling variations and suffixes such as
+  // "Live" without accepting unrelated songs that share only one word.
+  return targetWords.every((word) => candidateWords.some((candidateWord) => searchWordMatches(word, candidateWord)));
+}
+
 function onlineArtistGroupKey(value) {
   const primary = String(value || '').split(/\b(?:feat(?:uring)?|ft\.?|with)\b|[,&]/i)[0];
   return normalize(primary);
@@ -1886,18 +1898,32 @@ async function openOnlineHymn(summary) {
   // The first query may have been a remembered lyric fragment rather than
   // the selected track title. Retry every source using exact title + artist.
   if (alternatives.length < 2) {
+    // Lyrics.ovh and several catalogue APIs search more reliably by the song
+    // title alone than by a combined "title + artist" string. Try that first,
+    // then broaden to the artist-qualified form if the title search is sparse.
+    const titleQuery = String(summary.title || '').trim().slice(0, 100);
     const exactQuery = [summary.title, summary.artist].filter(Boolean).join(' ').slice(0, 100);
-    const fallbackLookups = await Promise.allSettled([
-      window.churchflowDesktop.searchGospelHymns(exactQuery),
-      window.churchflowDesktop.searchLrclib(exactQuery),
-      window.churchflowDesktop.searchLrcRed(exactQuery),
-      window.churchflowDesktop.searchLyricsOvh(exactQuery),
-      window.churchflowDesktop.searchSeraphmediaHymns(exactQuery),
-      window.churchflowDesktop.searchMusicUtilsLyrics(exactQuery)
-    ]);
-    const fallbackCandidates = fallbackLookups.flatMap((entry) => entry.status === 'fulfilled' && Array.isArray(entry.value) ? entry.value : [])
-      .filter((candidate) => candidate && onlineTitleGroupKey(candidate.title) === targetTitle);
-    const localFallbacks = data.items.filter((item) => item.type === 'song' && onlineTitleGroupKey(item.title) === targetTitle)
+    const searchFallback = async (query) => {
+      if (!query || query.length < 2) return [];
+      const lookups = await Promise.allSettled([
+        window.churchflowDesktop.searchGospelHymns(query),
+        window.churchflowDesktop.searchLrclib(query),
+        window.churchflowDesktop.searchLrcRed(query),
+        window.churchflowDesktop.searchLyricsOvh(query),
+        window.churchflowDesktop.searchSeraphmediaHymns(query),
+        window.churchflowDesktop.searchMusicUtilsLyrics(query)
+      ]);
+      return lookups.flatMap((entry) => entry.status === 'fulfilled' && Array.isArray(entry.value) ? entry.value : [])
+        .filter((candidate) => candidate && (
+          onlineTitleMatchesCandidate(candidate, targetTitle)
+          || (candidate.provider === 'seraphmedia' && onlineTitleMatchesCandidate({ title: candidate.snippet || '' }, targetTitle))
+        ));
+    };
+    let fallbackCandidates = await searchFallback(titleQuery);
+    if (fallbackCandidates.length < 2 && exactQuery.toLowerCase() !== titleQuery.toLowerCase()) {
+      fallbackCandidates = [...fallbackCandidates, ...await searchFallback(exactQuery)];
+    }
+    const localFallbacks = data.items.filter((item) => item.type === 'song' && onlineTitleMatchesCandidate({ title: item.title }, targetTitle))
       .map((item) => ({ id: item.id, title: item.title, artist: summary.artist || 'Saved on this computer', body: item.body, source: item.source || 'Local library', provider: 'local', sourceUrl: 'https://docs.openlyrics.org/' }));
     const betterFallbacks = await window.churchflowDesktop.searchBetterLyrics([{
       title: summary.title, artist: summary.artist || '', album: summary.album || '', duration: Number(summary.duration || 0)
@@ -1957,7 +1983,8 @@ async function openOnlineHymn(summary) {
   }
 
   $('#onlineHymnLyrics').textContent = 'ChurchFlow checked the matching records across its connected sources, but none supplied lyrics for this recording. You can try another recording or add lyrics you have permission to use.';
-  $('#onlineStatus').textContent = `Checked ${attempted.size} matching source records for “${summary.title}”. No usable lyrics were returned. The source link above remains available.`;
+  const failureSummary = [...new Set(errors)].slice(0, 6).join(' · ');
+  $('#onlineStatus').textContent = `Checked ${attempted.size} matching source records for “${summary.title}”. No usable lyrics were returned.${failureSummary ? ` Provider results: ${failureSummary}.` : ''} The source link above remains available.`;
   publishWebControllerState();
 }
 function onlineMetadataMatchesQuery(result, queryText) {

@@ -33,8 +33,8 @@ assert.match(app, /rate limited.*temporarily unavailable/,
 
 assert.match(app, /function onlineTitleGroupKey\(value\)/,
   'Featuring credits embedded in a title must not create duplicate catalogue results');
-assert.match(app, /onlineTitleGroupKey\(candidate\.title\) === targetTitle/,
-  'Lyrics fallback must include records whose title differs only by featuring credits');
+assert.match(app, /onlineTitleMatchesCandidate\(candidate, targetTitle\)/,
+  'Lyrics fallback must include records whose title differs by featuring credits, punctuation or minor spelling variations');
 assert.match(app, /split\(\/\\b\(\?:feat/,
   'Lead-artist grouping must split feature credits using a real word boundary');
 
@@ -67,3 +67,16 @@ assert.match(app, /searchBetterLyrics\(\[\{/,
   'The selected track must also be checked against the Better Lyrics cache during exact-title fallback');
 assert.doesNotMatch(app, /This search result contains song information, but no lyrics were returned/,
   'The obsolete metadata-only error message must never be shown after an incomplete first-provider lookup');
+
+assert.match(app, /function onlineTitleMatchesCandidate\(candidate, targetTitle\)/,
+  'Lyrics fallback must tolerate accents, punctuation, featuring credits and minor title spelling variations');
+assert.match(app, /const titleQuery = String\(summary\.title \|\| ''\)/,
+  'Lyrics fallback must retry using the song title alone before adding artist metadata');
+assert.match(app, /let fallbackCandidates = await searchFallback\(titleQuery\)/,
+  'Title-only searches must be sent across all connected lyrics catalogues');
+assert.match(app, /searchFallback\(exactQuery\)/,
+  'Sparse title-only results must trigger a second artist-qualified catalogue search');
+assert.match(app, /onlineTitleMatchesCandidate\(candidate, targetTitle\)/,
+  'Fallback candidates must be checked with tolerant title matching rather than exact string equality');
+assert.match(app, /const failureSummary = \[\.\.\.new Set\(errors\)\]/,
+  'A failed preview must report whether matching records were missing lyrics, rate limited or unavailable');
