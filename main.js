@@ -2681,11 +2681,25 @@ ipcMain.handle('churchflow:ndi-start', async (_event, settings) => {
     throw new Error('The NDI SDK could not initialize. The runtime was detected, but the SDK did not start. Check the NDI installation and restart ChurchFlow.');
   }
   const fps = ndiSettings.profile.includes('60 fps') ? 60 : 30;
-  ndiTimer = setInterval(() => {
-    if (!ndiHasFrame || !ndiNative) return;
-    try { ndiNative.sendFrame(fps); }
-    catch (error) { console.error('NDI frame send failed:', error); }
-  }, Math.round(1000 / fps));
+  // Use a monotonic deadline and fractional-millisecond scheduling. A rounded
+  // 17 ms interval only reaches ~58.8 sends/sec, below the requested 60 fps.
+  const framePeriodNs = BigInt(Math.round(1_000_000_000 / fps));
+  let nextFrameDeadline = process.hrtime.bigint();
+  const sendNdiFrame = () => {
+    if (!ndiTimer || !ndiNative) return;
+    if (ndiHasFrame) {
+      try { ndiNative.sendFrame(fps); }
+      catch (error) { console.error('NDI frame send failed:', error); }
+    }
+    const now = process.hrtime.bigint();
+    nextFrameDeadline += framePeriodNs;
+    // Never burst-send stale frames after a slow native call or a busy main thread.
+    if (nextFrameDeadline <= now) nextFrameDeadline = now + framePeriodNs;
+    const delayMs = Number(nextFrameDeadline - now) / 1_000_000;
+    ndiTimer = setTimeout(sendNdiFrame, Math.max(0, delayMs));
+    if (ndiTimer.unref) ndiTimer.unref();
+  };
+  ndiTimer = setTimeout(sendNdiFrame, 0);
   if (ndiTimer.unref) ndiTimer.unref();
   return { started: true, sourceName: ndiSettings.name, fps };
 });
