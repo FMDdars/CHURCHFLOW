@@ -1464,3 +1464,20 @@ select[multiple], select[size]:not([size="1"]) { appearance: auto; -webkit-appea
 .library-list .online-result{display:block;width:100%;min-height:62px;text-align:left;background:var(--surface-dark);border:1px solid var(--border);margin:0 0 7px;padding:12px 13px}
 .library-list .online-result:hover{background:var(--surface-hover);border-color:var(--selected-border)}
 .online-result-action{display:block;margin-top:8px;color:var(--accent-light);font-size:10px;font-weight:750;letter-spacing:.02em}
+
+/* Destructive local factory reset: clear scope, confirmation and restart guidance. */
+.factory-reset-panel{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:18px 0 2px;padding:16px;border:1px solid var(--danger-border);border-radius:12px;background:color-mix(in srgb,var(--danger) 18%,var(--surface))}
+.factory-reset-panel h3{margin:0 0 5px;font-size:14px;color:var(--danger-text)}
+.factory-reset-panel p{margin:0;font-size:12px;line-height:1.55;max-width:500px}
+.factory-reset-panel .btn{flex:none}
+.factory-reset-dialog{width:min(590px,92vw);max-height:88vh;padding:20px;overflow-y:auto}
+.factory-reset-dialog>.dialog-head{margin-bottom:12px}
+.factory-reset-dialog>.dialog-head h2{margin:0 0 5px}
+.factory-reset-dialog>p{font-size:12px;line-height:1.55}
+.factory-reset-list{padding-left:22px;margin:10px 0 14px;color:var(--text-primary);font-size:12px;line-height:1.7}
+.factory-reset-remote-note{padding:11px 12px;border:1px solid var(--border-soft);border-radius:8px;background:var(--surface);color:var(--text-subtle)}
+label.factory-reset-confirm-check{display:flex;align-items:flex-start;gap:10px;margin:16px 0 10px;color:var(--text-primary);font-size:12px;line-height:1.5}
+label.factory-reset-confirm-check input{display:inline-block;flex:none;width:16px;height:16px;margin:1px 0 0;accent-color:var(--accent)}
+.factory-reset-status{padding:11px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--border-soft);color:var(--text-primary)}
+.factory-reset-dialog .dialog-actions{margin-top:16px}
+@media(max-width:560px){.factory-reset-panel{align-items:stretch;flex-direction:column}.factory-reset-panel .btn{width:100%}.factory-reset-dialog{padding:16px}.factory-reset-dialog .dialog-actions{flex-direction:column-reverse}.factory-reset-dialog .dialog-actions .btn{width:100%}}
