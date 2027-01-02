@@ -22,6 +22,10 @@ const checks = [
   ['Pro updater never falls back to opening an interactive installer window', !main.includes('shell.openPath(installer)') && !main.includes('Windows installer fallback failed')],
   ['Pro update installation reports success only after a launch path succeeds', main.includes("publishUpdateState('installing'") && main.includes('proUpdateInstallPromise')],
 
+  ['Pro installer parts use Electron Windows network settings before the Node transport fallback', main.includes('async function fetchProUpdatePart(part, index)') && main.includes('fetchLyricsResponse(part.url,') && main.includes("headers: { Accept: 'application/octet-stream' }")],
+  ['Pro installer downloads follow signed-storage redirects and authenticate the final bytes by SHA-256', main.includes("redirect: 'follow'") && main.includes("createHash('sha256').update(bytes).digest('hex') !== part.sha256")],
+  ['Pro installer part downloads retry transient network failures four times with backoff', main.includes('const attempts = 4;') && main.includes('attempt <= attempts') && main.includes('1000 * attempt')],
+  ['Pro installer network errors identify the failing part and preserve the installed version', main.includes('could not retrieve update file part') && main.includes('Your installed version has not been changed.')],
   ['Installer filenames and part counts are validated', main.includes('ChurchFlow-Pro-Setup-(0\\.9\\.\\d+)-x64\\.exe') && main.includes('manifest.parts.length > 16')],
   ['Signed URLs are restricted to the configured private Supabase project', main.includes('partUrl.origin !== expectedOrigin') && main.includes('/storage/v1/object/sign/pro-downloads/')],
   ['Installer parts are checked against SHA-256 and byte size', main.includes("createHash('sha256').update(bytes).digest('hex') !== part.sha256") && main.includes('bytes.length !== part.size')],
