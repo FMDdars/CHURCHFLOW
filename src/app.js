@@ -1923,7 +1923,7 @@ async function openOnlineHymn(summary) {
     if (fallbackCandidates.length < 2 && exactQuery.toLowerCase() !== titleQuery.toLowerCase()) {
       fallbackCandidates = [...fallbackCandidates, ...await searchFallback(exactQuery)];
     }
-    const localFallbacks = data.items.filter((item) => item.type === 'song' && onlineTitleMatchesCandidate(item.title, targetTitle))
+    const localFallbacks = data.items.filter((item) => item.type === 'song' && onlineTitleMatchesCandidate({ title: item.title }, targetTitle))
       .map((item) => ({ id: item.id, title: item.title, artist: summary.artist || 'Saved on this computer', body: item.body, source: item.source || 'Local library', provider: 'local', sourceUrl: 'https://docs.openlyrics.org/' }));
     const betterFallbacks = await window.churchflowDesktop.searchBetterLyrics([{
       title: summary.title, artist: summary.artist || '', album: summary.album || '', duration: Number(summary.duration || 0)
