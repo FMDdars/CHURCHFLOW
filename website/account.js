@@ -17,6 +17,7 @@ let supabase = null;
 let currentUser = null;
 let prices = {};
 let entitlement = null;
+let hasPersonalProSubscription = false;
 let verificationReturnTab = "signup";
 let accountPresenceTimer = null;
 let accountPresenceClientId = sessionStorage.getItem('churchflow.presence.client') || crypto.randomUUID();
@@ -161,7 +162,7 @@ function renderPlans() {
     const action = document.createElement("button");
     action.className = "button button-primary";
     action.type = "button";
-    action.textContent = "Choose plan";
+    action.textContent = hasPersonalProSubscription ? "Renew subscription" : "Choose plan";
     action.disabled = !price || !price.flutterwaveEnabled;
     action.dataset.planId = plan.id;
     if (price && !price.flutterwaveEnabled) action.textContent = "Unavailable with Flutterwave";
@@ -266,10 +267,10 @@ function renderEntitlement() {
           renewalNotice.textContent = "Your licence has expired. Pro access is checked by ChurchFlow services; choose a plan below to restore access.";
           renewalNotice.dataset.state = "expired";
           renewalNotice.hidden = false;
-        } else if (daysRemaining <= 7) {
+        } else if (daysRemaining <= 10) {
           renewalNotice.textContent = daysRemaining <= 1
-            ? "Your Pro licence expires within 24 hours. Review the renewal options below to avoid interruption."
-            : "Your Pro licence expires in " + daysRemaining + " days. Review the renewal options below to avoid interruption.";
+            ? "Your Pro subscription expires within 24 hours. Renew your subscription below to avoid interruption."
+            : "Your Pro subscription expires in " + daysRemaining + " days. Renew your subscription below to avoid interruption.";
           renewalNotice.dataset.state = "soon";
           renewalNotice.hidden = false;
         } else {
@@ -294,6 +295,7 @@ async function loadDashboard() {
   if (entitlementError) throw entitlementError;
   if (devicesError) throw devicesError;
   entitlement = entitlementData;
+  hasPersonalProSubscription = Boolean(entitlementData?.plan_id && ["active", "suspended"].includes(entitlementData.status));
   const teamState = await loadTeamState();
   if (entitlement?.status !== "active" && teamState.team?.subscriptionActive) {
     entitlement = { plan_id: teamState.team.planId, status: "active", expires_at: teamState.team.expiresAt, team_id: teamState.team.id };
