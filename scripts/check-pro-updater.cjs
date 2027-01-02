@@ -16,7 +16,9 @@ const checks = [
   ['Pro downloads refresh the authenticated update manifest instead of trusting stale renderer state', main.includes('await checkForProUpdatesWithLock();') && main.includes('downloadProUpdate(proUpdateManifest)')],
   ['Concurrent Pro update checks share one in-flight manifest request', main.includes('function checkForProUpdatesWithLock()') && main.includes('if (proUpdateCheckPromise) return proUpdateCheckPromise;')],
   ['Pro installer staging uses the writable per-user application data directory instead of Windows Temp', main.includes("path.join(app.getPath('userData'), 'updates')") && !main.includes("path.join(os.tmpdir(), 'churchflow-pro-update-')")],
-  ['Pro updates use NSIS silent update mode and automatically relaunch ChurchFlow', main.includes("spawn(installer, ['/S', '--updated', '--force-run']") && main.includes('will restart automatically')],
+  ['Pro per-machine updates use the packaged Windows elevation helper', main.includes("path.join(process.resourcesPath, 'elevate.exe')") && main.includes("spawn(elevationHelper, [installer, '--updated', '/S', '--force-run']")],
+  ['Pro updates remain silent, in-place NSIS updates and automatically relaunch ChurchFlow', main.includes("spawn(elevationHelper, [installer, '--updated', '/S', '--force-run']") && main.includes('will restart automatically')],
+  ['Pro updater fails safely if the required elevation helper is missing', main.includes('The Windows update elevation helper is missing')],
   ['Pro updater never falls back to opening an interactive installer window', !main.includes('shell.openPath(installer)') && !main.includes('Windows installer fallback failed')],
   ['Pro update installation reports success only after a launch path succeeds', main.includes("publishUpdateState('installing'") && main.includes('proUpdateInstallPromise')],
 
