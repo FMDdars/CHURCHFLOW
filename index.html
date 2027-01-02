@@ -495,6 +495,13 @@
         </section>
       </div>
     </details>
+    <section class="factory-reset-panel" aria-labelledby="factoryResetTitle">
+      <div>
+        <h3 id="factoryResetTitle">Restore to default</h3>
+        <p class="muted">Return ChurchFlow to its original settings and erase all app data stored on this computer, including your local library, service orders and history, search records, imported media, downloaded AI files, saved preferences and sign-in session.</p>
+      </div>
+      <button id="restoreDefaultsButton" class="btn btn-danger" type="button">Restore to default</button>
+    </section>
     <section class="settings-support-panel" aria-labelledby="settingsSupportTitle">
       <div class="settings-support-heading">
         <span class="settings-support-icon" aria-hidden="true">?</span>
@@ -506,6 +513,29 @@
       </nav>
     </section>
 </dialog>
+
+  <dialog id="restoreDefaultsDialog" class="factory-reset-dialog" aria-labelledby="restoreDefaultsTitle">
+    <div class="dialog-head">
+      <div><h2 id="restoreDefaultsTitle">Restore ChurchFlow to default?</h2><p class="muted">This action cannot be undone.</p></div>
+      <button id="closeRestoreDefaults" class="icon-btn" type="button" aria-label="Close confirmation">×</button>
+    </div>
+    <p>This will permanently clear all ChurchFlow data stored on this computer, including:</p>
+    <ul class="factory-reset-list">
+      <li>Song, slide and imported presentation libraries</li>
+      <li>Current and archived service orders</li>
+      <li>Search records, saved preferences and display settings</li>
+      <li>Imported backgrounds, videos, images and team-media cache</li>
+      <li>Saved sign-in sessions, device credentials and controller pairings</li>
+      <li>Downloaded AI models, generated local media and update downloads</li>
+    </ul>
+    <p class="factory-reset-remote-note">This is a local-device reset. It does not cancel a Pro purchase, delete your online ChurchFlow account, erase server-side team data or delete cloud backups. Those remain online and may be available again if you sign in or restore a backup later.</p>
+    <label class="factory-reset-confirm-check"><input id="confirmRestoreDefaults" type="checkbox"> I understand that all ChurchFlow data stored on this computer will be erased.</label>
+    <p id="restoreDefaultsStatus" class="factory-reset-status" role="status" aria-live="polite">ChurchFlow will restart automatically after the reset. Do not open another ChurchFlow window while this process is running.</p>
+    <div class="dialog-actions">
+      <button id="cancelRestoreDefaults" class="btn btn-subtle" type="button">Cancel</button>
+      <button id="confirmRestoreDefaultsButton" class="btn btn-danger" type="button" disabled>Erase local data &amp; restart</button>
+    </div>
+  </dialog>
 
   <dialog id="proHubDialog" class="pro-hub-dialog" aria-labelledby="proHubTitle">
     <div class="dialog-head pro-hub-head">
