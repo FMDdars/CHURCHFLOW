@@ -1957,6 +1957,7 @@ ipcMain.handle('churchflow:restore-defaults', async () => {
         new Promise((resolve) => setTimeout(resolve, 2500))
       ]);
     }
+    await Promise.race([stopCloudRemoteHost().catch((error) => console.warn('Cloud controller unregister failed during factory reset:', error.message)), new Promise((resolve) => setTimeout(resolve, 2500))]);
     clearProSession();
     stopControllerServer();
     if (obsClient) { try { obsClient.disconnect(); } catch { /* reset continues */ } obsClient = null; }
@@ -1965,7 +1966,6 @@ ipcMain.handle('churchflow:restore-defaults', async () => {
     if (ndiTimer) clearInterval(ndiTimer);
     if (ndiNative) { try { ndiNative.close(); } catch { /* reset continues */ } ndiNative = null; }
     await managedAiRuntime.stopManagedRuntime();
-    await Promise.race([stopCloudRemoteHost().catch((error) => console.warn('Cloud controller unregister failed during factory reset:', error.message)), new Promise((resolve) => setTimeout(resolve, 2500))]);
     const resetConfig = { parentPid: process.pid, userDataPath, cachePath, sessionDataPath, executable, launchArgs, workingDirectory };
     const helper = spawn(process.execPath, ['-e', helperSource, JSON.stringify(resetConfig)], { detached: true, stdio: 'ignore', windowsHide: true, shell: false, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
     await new Promise((resolve, reject) => { helper.once('spawn', resolve); helper.once('error', reject); });
