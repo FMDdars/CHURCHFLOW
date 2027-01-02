@@ -1950,6 +1950,13 @@ ipcMain.handle('churchflow:restore-defaults', async () => {
       session.defaultSession.clearCache(),
       session.defaultSession.clearAuthCache()
     ]);
+    const currentProSession = readProSession();
+    if (currentProSession?.access_token && fs.existsSync(PRO_DEVICE_PATH())) {
+      await Promise.race([
+        proFunction('deactivate-device', { deviceId: getProDeviceId() }).catch((error) => console.warn('Pro device deactivation could not be confirmed during factory reset:', error.message)),
+        new Promise((resolve) => setTimeout(resolve, 2500))
+      ]);
+    }
     clearProSession();
     stopControllerServer();
     if (obsClient) { try { obsClient.disconnect(); } catch { /* reset continues */ } obsClient = null; }
