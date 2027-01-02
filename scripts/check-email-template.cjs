@@ -36,6 +36,7 @@ assert(template.includes('href="https://www.instagram.com/churchflow.ing.ng/"') 
 assert(instagramIcon.includes("<svg") && instagramIcon.includes("stroke=\"#ffffff\"") && instagramIcon.includes('<circle cx="12" cy="12"'), "Instagram camera icon asset must contain the recognizable camera outline, lens and flash");
 assert(account.includes("daysRemaining <= 10"), "account dashboard must show the Pro expiry notice during the final ten days");
 assert(account.includes('hasPersonalProSubscription ? "Renew subscription" : "Choose plan"'), "existing Pro subscribers must see Renew subscription on every available plan");
+assert(account.includes('entitlementData.plan_id !== "lifetime" && entitlementData.expires_at'), "lifetime Pro grants must not be presented as subscriptions that need renewal");
 assert(account.includes("Your Pro subscription expires in ") && account.includes("Renew your subscription below"), "ten-day dashboard notice must show days remaining and direct subscribers to renewal");
 assert(delivery.includes('from "./email-template.ts"'), "transactional delivery must use the shared template");
 assert(gmail.includes('from "../_shared/email-template.ts"'), "automated Gmail sender must use the shared Supabase email template");
