@@ -105,6 +105,22 @@ function getUpdaterE2EConfig() {
   return null;
 }
 
+function getFactoryResetE2EConfig() {
+  if (!app.isPackaged || process.env.GITHUB_ACTIONS !== 'true' || process.env.CHURCHFLOW_FACTORY_RESET_E2E !== '1') return null;
+  const resultPath = String(process.env.CHURCHFLOW_FACTORY_RESET_E2E_RESULT || '');
+  const userDataPath = String(process.env.CHURCHFLOW_FACTORY_RESET_E2E_DATA_DIR || '');
+  const cachePath = String(process.env.CHURCHFLOW_FACTORY_RESET_E2E_CACHE_DIR || '');
+  if (!path.isAbsolute(resultPath) || !path.isAbsolute(userDataPath) || !path.isAbsolute(cachePath)) return null;
+  const resolvedResult = path.resolve(resultPath);
+  const resolvedData = path.resolve(userDataPath);
+  const resolvedCache = path.resolve(cachePath);
+  if (resolvedResult.startsWith(resolvedData + path.sep) || resolvedResult.startsWith(resolvedCache + path.sep)) return null;
+  app.setPath('userData', resolvedData);
+  app.setPath('cache', resolvedCache);
+  app.setPath('sessionData', path.join(resolvedData, 'SessionData'));
+  return { resultPath: resolvedResult, statePath: resolvedResult + '.state', userDataPath: resolvedData, cachePath: resolvedCache };
+}
+const factoryResetE2EConfig = getFactoryResetE2EConfig();
 const updaterE2EConfig = getUpdaterE2EConfig();
 
 function logUpdaterE2E(stage, details = {}) {
@@ -124,6 +140,50 @@ function logUpdaterE2E(stage, details = {}) {
   }
 }
 
+async function runFactoryResetE2EHarness() {
+  if (!factoryResetE2EConfig || !mainWindow || mainWindow.isDestroyed()) return;
+  const config = factoryResetE2EConfig;
+  const userDataSentinel = path.join(config.userDataPath, 'factory-reset-e2e-sentinel.txt');
+  const cacheSentinel = path.join(config.cachePath, 'factory-reset-e2e-cache-sentinel.txt');
+  const sessionSentinel = path.join(app.getPath('sessionData'), 'factory-reset-e2e-session-sentinel.txt');
+  try {
+    if (fs.existsSync(config.statePath)) {
+      const marker = JSON.parse(await fsp.readFile(config.statePath, 'utf8'));
+      const storage = await mainWindow.webContents.executeJavaScript("({ library: localStorage.getItem('churchflow-data'), theme: localStorage.getItem('churchflow-theme'), search: localStorage.getItem('churchflow-factory-reset-e2e-search') })", true);
+      const checks = {
+        userDataCleared: !fs.existsSync(userDataSentinel),
+        cacheCleared: !fs.existsSync(cacheSentinel),
+        sessionDataCleared: !fs.existsSync(sessionSentinel),
+        proSessionCleared: !fs.existsSync(PRO_SESSION_PATH()),
+        libraryCleared: !String(storage?.library || '').includes('Factory Reset E2E sentinel'),
+        themeCleared: storage?.theme === null,
+        searchRecordsCleared: storage?.search === null,
+        sameInstallExecutable: path.resolve(app.getPath('exe')).toLowerCase() === String(marker.executable || '').toLowerCase(),
+        sameAppVersion: app.getVersion() === marker.version
+      };
+      const result = { status: Object.values(checks).every(Boolean) ? 'passed' : 'failed', checks, version: app.getVersion(), executable: path.resolve(app.getPath('exe')), processId: process.pid, userDataPath: app.getPath('userData'), completedAt: new Date().toISOString() };
+      await fsp.writeFile(config.resultPath, JSON.stringify(result, null, 2));
+      await fsp.rm(config.statePath, { force: true });
+      setTimeout(() => app.quit(), 1200);
+      if (result.status !== 'passed') console.error('ChurchFlow factory reset E2E failed:', result);
+      return;
+    }
+    await fsp.mkdir(config.userDataPath, { recursive: true });
+    await fsp.mkdir(config.cachePath, { recursive: true });
+    await fsp.mkdir(app.getPath('sessionData'), { recursive: true });
+    await fsp.writeFile(userDataSentinel, 'factory reset must remove this local file');
+    await fsp.writeFile(cacheSentinel, 'factory reset must remove this cache file');
+    await fsp.writeFile(sessionSentinel, 'factory reset must remove this session file');
+    await fsp.writeFile(PRO_SESSION_PATH(), 'factory reset must remove the saved Pro session');
+    await fsp.writeFile(config.statePath, JSON.stringify({ version: app.getVersion(), executable: path.resolve(app.getPath('exe')) }));
+    await mainWindow.webContents.executeJavaScript("localStorage.setItem('churchflow-data', JSON.stringify({ items: [{ id: 'factory-reset-e2e', type: 'song', title: 'Factory Reset E2E sentinel', body: 'Must be removed' }], service: ['factory-reset-e2e'] })); localStorage.setItem('churchflow-theme', 'light'); localStorage.setItem('churchflow-factory-reset-e2e-search', 'must-be-erased');", true);
+    const reset = await mainWindow.webContents.executeJavaScript("window.churchflowDesktop.restoreDefaults()", true);
+    if (!reset?.accepted) throw new Error('The factory reset IPC did not accept the test request.');
+  } catch (error) {
+    await fsp.writeFile(config.resultPath, JSON.stringify({ status: 'failed', version: app.getVersion(), message: String(error?.stack || error?.message || error), completedAt: new Date().toISOString() }, null, 2)).catch(() => {});
+    console.error('ChurchFlow factory reset E2E failed:', error);
+  }
+}
 async function runUpdaterE2EHarness() {
   if (!updaterE2EConfig || !mainWindow || mainWindow.isDestroyed()) return;
   logUpdaterE2E('harness-start', { markerExists: fs.existsSync(updaterE2EConfig.markerPath) });
@@ -3362,6 +3422,7 @@ app.whenReady().then(() => {
   if (mainWindow) mainWindow.webContents.once('did-finish-load', () => {
     resumeCloudRemoteHost().catch((error) => console.warn('Could not resume cloud controller host:', error.message));
     if (updaterE2EConfig) setTimeout(() => runUpdaterE2EHarness().catch((error) => console.error('ChurchFlow updater E2E harness failed:', error)), 1200);
+    if (factoryResetE2EConfig) setTimeout(() => runFactoryResetE2EHarness().catch((error) => console.error('ChurchFlow factory reset E2E harness failed:', error)), 1200);
     // Offer the verified runtime immediately after a clean install or update for activated Pro devices.
     setTimeout(() => offerManagedAiRuntimeSetupAfterInstall().catch((error) => console.warn('ChurchFlow AI setup offer failed:', error.message)), 3500);
   });
