@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendChurchFlowTransactionalEmail } from "../_shared/email-delivery.ts";
 
 const siteUrl = (Deno.env.get("CHURCHFLOW_SITE_URL") || "https://fmddars.github.io/CHURCHFLOW").replace(/\/+$/, "");
-const accountUrl = siteUrl + "/account/";
+const accountUrl = "https://fmddars.github.io/CHURCHFLOW/account/";
 const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || new URL(siteUrl).origin;
 const cors = {
   "Access-Control-Allow-Origin": origin,
