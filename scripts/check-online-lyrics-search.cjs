@@ -7,7 +7,7 @@ const searchStart = app.indexOf('async function searchOnline(');
 const searchEnd = app.indexOf('\nasync function importOpenLyrics()', searchStart);
 assert.ok(searchStart >= 0 && searchEnd > searchStart, 'Online lyrics search function must exist');
 const search = app.slice(searchStart, searchEnd);
-assert.match(search, /providerResults\.filter\(\(item\) => onlineMetadataMatchesQuery\(item, query\)\)/,
+assert.match(search, /providerResults\.filter\(\(item\) => onlineProviderMatchesQuery\(item, query\)\)/,
   'Online search must only show title/artist matches');
 assert.doesNotMatch(search, /lyricFragmentSearch|lyric-fragment suggestions|providerResults\.slice\(0, 8\)/,
   'Unrelated suggestion results must not be presented as matching songs');
