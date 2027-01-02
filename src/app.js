@@ -32,6 +32,11 @@ let controllerPreviewDataUrl = '';
 let controllerPreviewBusy = false;
 let animatedBackgroundBusy = false;
 let ndiFrameBusy = false;
+let ndiFrameCanvas = null;
+let ndiFrameContext = null;
+let ndiFrameCanvasWidth = 0;
+let ndiFrameCanvasHeight = 0;
+let ndiRefreshFrameTick = 0;
 let backgroundRefreshUrl = '';
 let cameraStream = null;
 let cameraInputAllowed = false;
@@ -65,7 +70,7 @@ let motionBackgroundAllowed = false;
 let practiceMode = false;
 
 function defaultData() {
-  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 2, lyricsStyle: { fontFamily: 'Arial', fontSize: 62, fontColor: '#ffffff', outlineColor: '#000000', outlineWidth: 0, textAlign: 'center', verticalPosition: 50, horizontalPosition: 50, bold: false, italic: false }, transition: 'fade', transitionDuration: 320, background: null, backgroundSchedule: [], lowerThird: { enabled: false, title: '', subtitle: '', accentColor: '#d6b36a' }, branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', blackout: 'b', clear: 'Escape', save: 'Ctrl+S', search: 'Ctrl+F', goLive: 'F5', focus: 'F6', first: 'Home', last: 'End' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 30 fps' } };
+  return { items: starter, service: ['s1', 'p1'], outputMode: 'full', lyricsLinesPerSlide: 2, lyricsStyle: { fontFamily: 'Arial', fontSize: 62, fontColor: '#ffffff', outlineColor: '#000000', outlineWidth: 0, textAlign: 'center', verticalPosition: 50, horizontalPosition: 50, bold: false, italic: false }, transition: 'fade', transitionDuration: 320, background: null, backgroundSchedule: [], lowerThird: { enabled: false, title: '', subtitle: '', accentColor: '#d6b36a' }, branding: { churchName: '', accentColor: '#526fe5', logoDataUrl: '', showOnAnnouncements: false }, camera: { deviceId:'', enabled:false, overlay:false, position:'bottom-right', size:'medium' }, shortcuts: { next: 'ArrowRight', previous: 'ArrowLeft', blackout: 'b', clear: 'Escape', save: 'Ctrl+S', search: 'Ctrl+F', goLive: 'F5', focus: 'F6', first: 'Home', last: 'End' }, ndi: { name: 'ChurchFlow - Main Output', profile: '1080p · 60 fps' } };
 }
 
 function load() {
@@ -1451,11 +1456,12 @@ function startBackgroundRefreshLoop(){
    });
    return;
   }
+  const refreshDelay = ndiActive ? ([16,17,17][ndiRefreshFrameTick++ % 3]) : 33;
   backgroundRefreshTimer=window.setTimeout(()=>{
    backgroundRefreshTimer=null;
    scheduleNextFrame();
    renderFrame().catch(error=>console.warn('Video frame render failed:',error));
-  },33);
+  },refreshDelay);
  };
  scheduleNextFrame();
 }
@@ -1473,10 +1479,17 @@ async function publishNdiFrame(canvas) {
     const outputHeight = data.ndi?.profile?.includes('720p') ? 720 : 1080;
     let frameCanvas = canvas;
     if (canvas.width !== outputWidth || canvas.height !== outputHeight) {
-      frameCanvas = document.createElement('canvas'); frameCanvas.width = outputWidth; frameCanvas.height = outputHeight;
-      const resizeContext = frameCanvas.getContext('2d', { alpha: true });
-      resizeContext.clearRect(0, 0, outputWidth, outputHeight);
-      resizeContext.drawImage(canvas, 0, 0, outputWidth, outputHeight);
+      if (!ndiFrameCanvas || ndiFrameCanvasWidth !== outputWidth || ndiFrameCanvasHeight !== outputHeight) {
+        ndiFrameCanvas = document.createElement('canvas');
+        ndiFrameCanvas.width = outputWidth;
+        ndiFrameCanvas.height = outputHeight;
+        ndiFrameCanvasWidth = outputWidth;
+        ndiFrameCanvasHeight = outputHeight;
+        ndiFrameContext = ndiFrameCanvas.getContext('2d', { alpha: true, desynchronized: true });
+      }
+      frameCanvas = ndiFrameCanvas;
+      ndiFrameContext.clearRect(0, 0, outputWidth, outputHeight);
+      ndiFrameContext.drawImage(canvas, 0, 0, outputWidth, outputHeight);
     }
     const image = frameCanvas.getContext('2d').getImageData(0, 0, frameCanvas.width, frameCanvas.height);
     await window.churchflowDesktop.ndiSendFrame(new Uint8Array(image.data.buffer), frameCanvas.width, frameCanvas.height);
@@ -2835,7 +2848,10 @@ refreshChurchBrandingAccess();
 window.addEventListener('churchflow:pro-status-updated', refreshChurchBrandingAccess);
 
 $('#ndiName').value = data.ndi?.name || 'ChurchFlow - Main Output';
-$('#ndiProfile').value = data.ndi?.profile || '1080p · 30 fps';
+const savedNdiProfile = data.ndi?.profile || '';
+const preferredNdiProfile = !savedNdiProfile || savedNdiProfile === '1080p · 30 fps' ? '1080p · 60 fps' : savedNdiProfile;
+$('#ndiProfile').value = preferredNdiProfile;
+if (preferredNdiProfile !== savedNdiProfile) { data.ndi = { ...(data.ndi || {}), name: $('#ndiName').value, profile: preferredNdiProfile }; save(); }
 $('#saveNdi').onclick = () => { data.ndi = { name: $('#ndiName').value.trim() || 'ChurchFlow - Main Output', profile: $('#ndiProfile').value }; save(); $('#ndiStatus').textContent = 'NDI source settings saved.'; };
 $('#startNdi').onclick = startNdi;
 $('#stopNdi').onclick = stopNdi;
