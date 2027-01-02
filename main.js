@@ -180,7 +180,7 @@ async function runFactoryResetE2EHarness() {
     const reset = await mainWindow.webContents.executeJavaScript("window.churchflowDesktop.restoreDefaults()", true);
     if (!reset?.accepted) throw new Error('The factory reset IPC did not accept the test request.');
   } catch (error) {
-    await fsp.writeFile(config.resultPath, JSON.stringify({ status: 'failed', version: app.getVersion(), message: String(error?.stack || error?.message || error), completedAt: new Date().toISOString() }, null, 2)).catch(() => {});
+    await fsp.writeFile(config.resultPath, JSON.stringify({ status: 'failed', version: app.getVersion(), processId: process.pid, message: String(error?.stack || error?.message || error), completedAt: new Date().toISOString() }, null, 2)).catch(() => {});
     console.error('ChurchFlow factory reset E2E failed:', error);
   }
 }
