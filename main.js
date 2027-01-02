@@ -1964,7 +1964,7 @@ ipcMain.handle('churchflow:restore-defaults', async () => {
     if (cloudRemoteTimer) clearInterval(cloudRemoteTimer);
     if (ndiTimer) clearInterval(ndiTimer);
     if (ndiNative) { try { ndiNative.close(); } catch { /* reset continues */ } ndiNative = null; }
-    managedAiRuntime.stopManagedRuntime();
+    await managedAiRuntime.stopManagedRuntime();
     await Promise.race([stopCloudRemoteHost().catch((error) => console.warn('Cloud controller unregister failed during factory reset:', error.message)), new Promise((resolve) => setTimeout(resolve, 2500))]);
     const resetConfig = { parentPid: process.pid, userDataPath, cachePath, sessionDataPath, executable, launchArgs, workingDirectory };
     const helper = spawn(process.execPath, ['-e', helperSource, JSON.stringify(resetConfig)], { detached: true, stdio: 'ignore', windowsHide: true, shell: false, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
