@@ -7,12 +7,14 @@ on:
       - "website/**"
       - "scripts/build-clean-website-routes.mjs"
       - "scripts/check-standard-website-features.cjs"
+      - "scripts/check-account-plan-actions.cjs"
       - ".github/workflows/validate-website-routes.yml"
   pull_request:
     branches: [main]
     paths:
       - "website/**"
       - "scripts/build-clean-website-routes.mjs"
+      - "scripts/check-account-plan-actions.cjs"
       - ".github/workflows/validate-website-routes.yml"
 
 permissions:
@@ -31,5 +33,7 @@ jobs:
         run: node --check scripts/build-clean-website-routes.mjs
       - name: Verify Standard feature coverage and edition boundaries
         run: node scripts/check-standard-website-features.cjs
+      - name: Verify account subscription plan actions
+        run: node scripts/check-account-plan-actions.cjs
       - name: Build and verify clean routes
         run: node scripts/build-clean-website-routes.mjs
