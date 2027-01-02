@@ -1810,7 +1810,8 @@ function lyricsProviderInfo(summary) {
     'lyrics-ovh': { label: 'Lyrics.ovh', url: 'https://lyrics.ovh/' },
     'better-lyrics': { label: 'Better Lyrics', url: 'https://betterlyrics.org/' },
     'gospel-hymns': { label: 'Gospel Hymns & Songs', url: 'https://gospel-hymns.onrender.com/' },
-    seraphmedia: { label: 'Seraphmedia C&S Hymnary', url: 'https://www.seraphmedia.com.ng/developers' }
+    seraphmedia: { label: 'Seraphmedia C&S Hymnary', url: 'https://www.seraphmedia.com.ng/developers' },
+    'music-utils': { label: 'Music Utils (multi-source)', url: 'https://github.com/sillygru/music-utils/blob/main/API.md' }
   };
   return providers[summary.provider] || { label: summary.source || summary.provider || 'Lyrics source', url: summary.sourceUrl || 'https://github.com/FMDdars/CHURCHFLOW' };
 }
@@ -1823,10 +1824,16 @@ async function fetchOnlineHymnCandidate(candidate) {
   if (candidate.provider === 'better-lyrics') return window.churchflowDesktop.getBetterLyrics(candidate);
   if (candidate.provider === 'gospel-hymns') return window.churchflowDesktop.getGospelHymn(candidate.number);
   if (candidate.provider === 'seraphmedia') return window.churchflowDesktop.getSeraphmediaHymn(candidate.language, candidate.number);
+  if (candidate.provider === 'music-utils') return candidate.body ? candidate : window.churchflowDesktop.getMusicUtilsLyrics(candidate);
   throw new Error('This lyrics provider is not supported.');
 }
 
 function onlineProviderMatchesQuery(result, queryText) {
+  if (result?.provider === 'music-utils') {
+    const lyricText = normalize(result.matchedLyrics || '');
+    const query = normalize(queryText);
+    return onlineMetadataMatchesQuery(result, queryText) || Boolean(lyricText && query.length >= 4 && lyricText.includes(query));
+  }
   if (result?.provider === 'seraphmedia') {
     return onlineMetadataMatchesQuery(result, queryText)
       || onlineMetadataMatchesQuery({ title: result.snippet || '', artist: '' }, queryText);
@@ -1872,7 +1879,8 @@ async function openOnlineHymn(summary) {
       window.churchflowDesktop.searchLrclib(exactQuery),
       window.churchflowDesktop.searchLrcRed(exactQuery),
       window.churchflowDesktop.searchLyricsOvh(exactQuery),
-      window.churchflowDesktop.searchSeraphmediaHymns(exactQuery)
+      window.churchflowDesktop.searchSeraphmediaHymns(exactQuery),
+      window.churchflowDesktop.searchMusicUtilsLyrics(exactQuery)
     ]);
     const fallbackCandidates = fallbackLookups.flatMap((entry) => entry.status === 'fulfilled' && Array.isArray(entry.value) ? entry.value : [])
       .filter((candidate) => candidate && onlineTitleGroupKey(candidate.title) === targetTitle);
@@ -1963,16 +1971,17 @@ async function searchOnline(queryOverride = '') {
   const progress = $('#onlineSearchProgress');
   if (progress) { progress.hidden = false; progress.setAttribute('aria-label', 'Searching online lyrics catalogues'); }
   $('#onlineStatus').setAttribute('aria-busy', 'true');
-  $('#onlineStatus').textContent = 'Searching Gospel Hymns & Songs, LRCLIB, lrc.red, Lyrics.ovh and Seraphmedia’s English/Yoruba hymnary…';
+  $('#onlineStatus').textContent = 'Searching Gospel Hymns & Songs, LRCLIB, lrc.red, Lyrics.ovh, Seraphmedia’s English/Yoruba hymnary and the Music Utils multi-source catalogue…';
   try {
     const settled = await Promise.allSettled([
       window.churchflowDesktop.searchGospelHymns(query),
       window.churchflowDesktop.searchLrclib(query),
       window.churchflowDesktop.searchLrcRed(query),
       window.churchflowDesktop.searchLyricsOvh(query),
-      window.churchflowDesktop.searchSeraphmediaHymns(query)
+      window.churchflowDesktop.searchSeraphmediaHymns(query),
+      window.churchflowDesktop.searchMusicUtilsLyrics(query)
     ]);
-    const names = ['Gospel Hymns & Songs', 'LRCLIB', 'lrc.red', 'Lyrics.ovh', 'Seraphmedia C&S Hymnary'];
+    const names = ['Gospel Hymns & Songs', 'LRCLIB', 'lrc.red', 'Lyrics.ovh', 'Seraphmedia C&S Hymnary', 'Music Utils multi-source'];
     const results = [];
     const sourceStatus = [];
     settled.forEach((entry, index) => {
