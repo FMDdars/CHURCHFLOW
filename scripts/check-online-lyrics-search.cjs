@@ -82,8 +82,8 @@ assert.match(app, /titleQuery,\s*exactQuery,\s*String\(summary\.artist \|\| ''\)
   'Lyrics fallback must search by title first, then full title and artist, then artist alone');
 assert.match(app, /for \(const query of fallbackQueries\)[\s\S]*searchFallback\(query\)/,
   'Every fallback query must be sent across the connected lyrics catalogues');
-assert.match(app, /searchFallback\(exactQuery\)/,
-  'Sparse title-only results must trigger a second artist-qualified catalogue search');
+assert.match(app, /fallbackQueries[\s\S]*exactQuery/,
+  'Sparse title-only results must include a second artist-qualified catalogue search');
 assert.match(app, /onlineTitleMatchesCandidate\(candidate, targetTitle\)/,
   'Fallback candidates must be checked with tolerant title matching rather than exact string equality');
 assert.match(app, /const failureSummary = \[\.\.\.new Set\(errors\)\]/,
