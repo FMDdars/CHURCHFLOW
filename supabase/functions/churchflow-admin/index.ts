@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendChurchFlowTransactionalEmail } from "../_shared/email-delivery.ts";
 
 const siteUrl = (Deno.env.get("CHURCHFLOW_SITE_URL") || "https://fmddars.github.io/CHURCHFLOW").replace(/\/+$/, "");
+const accountUrl = siteUrl + "/account/";
 const origin = Deno.env.get("CHURCHFLOW_SITE_ORIGIN") || new URL(siteUrl).origin;
 const cors = {
   "Access-Control-Allow-Origin": origin,
@@ -24,7 +25,7 @@ async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: s
     throw new Error("AI email composition is not configured. Add at least one server-side key for OpenAI, Gemini, Groq or Claude. No generic template was substituted.");
   }
 
-  const systemPrompt = "You are ChurchFlow’s professional customer-communications writer. Compose a complete, natural email tailored to the selected email action and purpose. Return JSON with exactly two string fields: subject and body. The body must read like a real email written by a thoughtful support or product-communications team member, not a form, report, data dump, or merged list of input fields. Start with an appropriate greeting, then write a clear opening that explains why the recipient is being contacted. Weave the supplied reason and confirmed facts into well-formed paragraphs in a logical order; rewrite fragments and ALL-CAPS notes into polished prose while preserving their meaning. Include the timeframe naturally only when supplied. Explain what the information means for the recipient and give a practical next step when the supplied facts support one. Use a tone suited to the action: welcoming for onboarding, reassuring and helpful for support, clear and factual for account/licence notices, and engaging but restrained for product announcements. Do not use labels such as Details:, Reason:, Facts:, or Additional information:. Do not merely repeat the purpose as the opening. Do not invent features, benefits, policies, payment status, promises, dates, deadlines, or actions. If the supplied notes are too brief to support extra claims, write a concise but complete message without adding unsupported details. End courteously as ChurchFlow Support. Do not include a second duplicate signature. Do not mention AI or internal systems. The body is plain text.";
+  const systemPrompt = "You are ChurchFlow’s professional customer-communications writer. Compose a complete, natural email tailored to the selected email action and purpose. Return JSON with exactly two string fields: subject and body. The body must read like a real email written by a thoughtful support or product-communications team member, not a form, report, data dump, or merged list of input fields. Start with an appropriate greeting, then write a clear opening that explains why the recipient is being contacted. Weave the supplied reason and confirmed facts into well-formed paragraphs in a logical order; rewrite fragments and ALL-CAPS notes into polished prose while preserving their meaning. Include the timeframe naturally only when supplied. Explain what the information means for the recipient and give a practical next step when the supplied facts support one. Use a tone suited to the action: welcoming for onboarding, reassuring and helpful for support, clear and factual for account/licence notices, and engaging but restrained for product announcements. Do not use labels such as Details:, Reason:, Facts:, or Additional information:. Do not merely repeat the purpose as the opening. Do not invent features, benefits, policies, payment status, promises, dates, deadlines, or actions. If the supplied notes are too brief to support extra claims, write a concise but complete message without adding unsupported details. End courteously as ChurchFlow Support. Do not include a second duplicate signature. Do not mention AI or internal systems. Never invent, guess, or substitute a website, app, login, or account URL. Only include URLs explicitly supplied in confirmedFacts. The official ChurchFlow sign-in URL is ${accountUrl} when it is explicitly supplied. The body is plain text.";
   const userPrompt = JSON.stringify({
     purpose: input.purpose,
     selectedEmailAction: input.emailAction || "",
@@ -39,7 +40,7 @@ async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: s
     try { draft = typeof raw === "string" ? JSON.parse(raw) : raw; }
     catch { throw new Error(provider + " returned invalid JSON."); }
     const subject = String(draft?.subject || "").trim().slice(0, 180);
-    const body = String(draft?.body || "").trim().slice(0, 12000);
+    const body = String(draft?.body || "").trim().slice(0, 12000).replace(/https?:\\/\\/(?:www\\.)?app\\.churchflow\\.com(?:\\/[^\\s<]*)?/gi, accountUrl).replace(/\\bapp\\.churchflow\\.com\\b/gi, accountUrl);
     if (!subject || !body) throw new Error(provider + " returned an incomplete email draft.");
     if (/^\s*(details|reason|facts|additional information)\s*:/im.test(body)) {
       throw new Error(provider + " returned a field-dump instead of a composed email.");
@@ -712,7 +713,7 @@ Deno.serve(async (req) => {
     const expiryLabel = finalExpiry ? "until " + new Date(finalExpiry).toUTCString() : "with no scheduled expiry (lifetime access)";
     let mailResult: any;
     try {
-      const draft = await composeChurchFlowEmail({ purpose: "Notify a customer that ChurchFlow Pro access has been granted. Clearly state the plan, exact access duration and reason. Explain how to sign in and access Pro.", recipientName: String(target.user.user_metadata?.full_name || "ChurchFlow customer"), reason, timeframe: finalExpiry ? "Complimentary access expires " + finalExpiry + " UTC." : "Lifetime access; no scheduled expiry.", facts: "Pro access has been applied. Plan: " + nextPlan + ". Access " + expiryLabel + "." });
+      const draft = await composeChurchFlowEmail({ purpose: "Notify a customer that ChurchFlow Pro access has been granted. Clearly state the plan, exact access duration and reason. Explain how to sign in and access Pro.", recipientName: String(target.user.user_metadata?.full_name || "ChurchFlow customer"), reason, timeframe: finalExpiry ? "Complimentary access expires " + finalExpiry + " UTC." : "Lifetime access; no scheduled expiry.", facts: "Pro access has been applied. Plan: " + nextPlan + ". Access " + expiryLabel + ". Official sign-in page: " + accountUrl + ". Use this exact URL; do not substitute another domain." });
       mailResult = await sendChurchFlowEmail(target.user.email, "ChurchFlow Pro access has been granted · " + draft.subject, draft.body);
     } catch (error) {
       const detail = error instanceof Error ? error.message : "AI email generation or delivery failed.";
