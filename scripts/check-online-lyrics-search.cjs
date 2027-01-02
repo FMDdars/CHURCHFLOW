@@ -18,6 +18,10 @@ assert.match(app, /library\.classList\.toggle\('search-history-popover', !online
   'Online catalogue results must use the normal in-flow Library list, not the search popup');
 assert.match(app, /library\.hidden = online \? false : !searchOpen/,
   'Online catalogue results must remain visible in the Library while searching');
+assert.match(app, /String\(summary\.artist \|\| ''\)\.trim\(\)\.slice\(0, 100\)/,
+  'A sparse title search must also retry using the artist name to discover alternate credited recordings');
+assert.match(app, /Lyrics have not been published by the connected catalogues for this recording yet/,
+  'Missing lyrics must be presented as a calm availability notice rather than a raw error');
 console.log('Online lyrics search relevance and inline-results checks passed.');
 
 assert.match(app, /serviceOrder\.hidden = online/,
