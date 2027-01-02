@@ -2,6 +2,17 @@
 
 ChurchFlow's Scripture background studio is intentionally local-only. It does not call Google Cloud, Vertex AI, Veo, OpenAI image APIs, or any other paid generation endpoint. It does not require a cloud API key, billing account, or remote media-generation service.
 
+## Online licensed background search
+
+The Background Studio also searches two public catalogues:
+
+- Wikimedia Commons for reusable images and supported video formats.
+- Openverse for additional openly licensed images, currently limited to its Flickr source so the desktop downloader can enforce a narrow HTTPS host allowlist.
+
+Openverse requests are anonymous and do not require an API key. ChurchFlow requests only CC0, Public Domain Mark, CC BY and CC BY-SA works, filters mature results, and applies its existing church-appropriate subject screening. Before saving an Openverse result, the desktop process fetches the item's Openverse detail record again and checks that the media URL, Flickr landing page, source and licence still match. Only HTTPS media from `live.staticflickr.com` is accepted for this provider. Wikimedia media retains its separate host and licence checks.
+
+Openverse warns that its licence metadata may not always be accurate. Operators should review the source page and licence before using a work publicly, and retain the displayed attribution. Search is best-effort: if one catalogue is unavailable, results from the other can still be shown. Anonymous API access is rate-limited, so ChurchFlow must respect HTTP 429 responses and avoid retry loops.
+
 ## Local AI image generation
 
 ChurchFlow connects only to ComfyUI at `http://127.0.0.1:8188`. The desktop process builds a bounded SDXL text-to-image workflow, submits it to the local ComfyUI API, waits for the result, validates its size, and saves it in ChurchFlow's local managed media folder.

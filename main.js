@@ -502,7 +502,8 @@ async function downloadScriptureBackground(asset) {
       local: true,
       license: String(asset.license || '').slice(0, 120),
       attribution: String(asset.attribution || '').slice(0, 500),
-      sourcePage: String(asset.sourcePage || '').slice(0, 500)
+      sourcePage: String(asset.sourcePage || '').slice(0, 500),
+      provider: String(asset.provider || '').slice(0, 60)
     };
   }
   const configuredSupabase = proConfig.supabaseUrl ? new URL(proConfig.supabaseUrl) : null;
@@ -510,7 +511,30 @@ async function downloadScriptureBackground(asset) {
     source.pathname.startsWith('/storage/v1/object/sign/churchflow-generated-media/') && source.searchParams.has('token'));
   const isWikimediaMedia = source.protocol === 'https:' && source.hostname === 'upload.wikimedia.org' &&
     source.pathname.startsWith('/wikipedia/commons/');
-  if (!isWikimediaMedia && !isGeneratedMedia) throw new Error('Only verified Wikimedia or signed ChurchFlow generated media can be downloaded.');
+  let isVerifiedOpenverseFlickr = false;
+  if (asset.provider === 'openverse-flickr' && /^[0-9a-f-]{36}$/i.test(String(asset.openverseId || ''))) {
+    if (source.protocol !== 'https:' || source.hostname !== 'live.staticflickr.com') {
+      throw new Error('Openverse returned an unsupported image host.');
+    }
+    const detailResponse = await net.fetch('https://api.openverse.org/v1/images/' + encodeURIComponent(asset.openverseId) + '/', {
+      headers: { Accept: 'application/json' },
+      redirect: 'error'
+    });
+    if (!detailResponse.ok) throw new Error('ChurchFlow could not verify this Openverse image licence.');
+    const detail = await detailResponse.json();
+    const approvedLicenses = ['cc0', 'pdm', 'by', 'by-sa'];
+    const verifiedUrl = String(detail.url || '');
+    const verifiedLanding = String(detail.foreign_landing_url || '');
+    isVerifiedOpenverseFlickr = String(detail.source || '').toLowerCase() === 'flickr' &&
+      approvedLicenses.includes(String(detail.license || '').toLowerCase()) &&
+      verifiedUrl === source.toString() &&
+      verifiedLanding === String(asset.sourcePage || '') &&
+      !detail.mature;
+    if (!isVerifiedOpenverseFlickr) throw new Error('The Openverse image could not be verified for reuse.');
+  }
+  if (!isWikimediaMedia && !isGeneratedMedia && !isVerifiedOpenverseFlickr) {
+    throw new Error('Only verified Wikimedia, verified Openverse/Flickr, or signed ChurchFlow generated media can be downloaded.');
+  }
   const extension = path.extname(source.pathname).toLowerCase();
   const imageExtensions = ['.jpg','.jpeg','.png','.webp'];
   const videoExtensions = ['.mp4','.webm','.ogv'];
@@ -533,7 +557,8 @@ async function downloadScriptureBackground(asset) {
     url: pathToFileURL(target).toString(),
     license: String(asset.license || '').slice(0, 120),
     attribution: String(asset.attribution || '').slice(0, 500),
-    sourcePage: String(asset.sourcePage || '').slice(0, 500)
+    sourcePage: String(asset.sourcePage || '').slice(0, 500),
+    provider: String(asset.provider || '').slice(0, 60)
   };
 }
 async function importMedia() {

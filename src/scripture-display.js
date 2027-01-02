@@ -282,6 +282,56 @@
       return {name:title,url,thumb:info.thumburl||url,type,license,licenseUrl:stripHtml(meta.LicenseUrl?.value||''),attribution:artist,sourcePage,size};
     }).filter(Boolean);
   }
+  async function fetchOpenverseImages(term) {
+    const params = new URLSearchParams({
+      q: term,
+      page_size: '20',
+      license: 'cc0,pdm,by,by-sa',
+      source: 'flickr',
+      mature: 'false'
+    });
+    const response = await fetch('https://api.openverse.org/v1/images/?' + params.toString(), {
+      headers: { Accept: 'application/json' }
+    });
+    if (!response.ok) throw new Error('Openverse returned HTTP ' + response.status + '.');
+    const payload = await response.json();
+    const licenseNames = { cc0: 'CC0', pdm: 'Public Domain', by: 'CC BY', 'by-sa': 'CC BY-SA' };
+    return (Array.isArray(payload.results) ? payload.results : []).map(item => {
+      const id = String(item.id || '');
+      const licenseSlug = String(item.license || '').toLowerCase();
+      const url = String(item.url || '');
+      let parsedUrl;
+      try { parsedUrl = new URL(url); } catch { return null; }
+      if (!/^[0-9a-f-]{36}$/i.test(id) || parsedUrl.protocol !== 'https:' ||
+          parsedUrl.hostname !== 'live.staticflickr.com' ||
+          !['cc0','pdm','by','by-sa'].includes(licenseSlug)) return null;
+      const extension = parsedUrl.pathname.split('.').pop().toLowerCase();
+      if (!['jpg','jpeg','png','webp'].includes(extension)) return null;
+      const title = stripHtml(item.title || '');
+      const creator = stripHtml(item.creator || '');
+      const attribution = stripHtml(item.attribution || [title, creator].filter(Boolean).join(' by '));
+      const sourcePage = String(item.foreign_landing_url || '');
+      if (!title || !/^https:\/\/(www\.)?flickr\.com\//i.test(sourcePage) ||
+          !isSuitableBackground(title, item.description || '', creator)) return null;
+      const thumb = String(item.thumbnail || url);
+      let parsedThumb;
+      try { parsedThumb = new URL(thumb); } catch { parsedThumb = parsedUrl; }
+      return {
+        id: 'openverse-' + id,
+        openverseId: id,
+        provider: 'openverse-flickr',
+        licenseSlug,
+        name: title,
+        url,
+        thumb: parsedThumb.protocol === 'https:' && parsedThumb.hostname === 'live.staticflickr.com' ? thumb : url,
+        type: 'image',
+        license: licenseNames[licenseSlug] + (item.license_version ? ' ' + String(item.license_version) : ''),
+        licenseUrl: String(item.license_url || ''),
+        attribution,
+        sourcePage
+      };
+    }).filter(Boolean);
+  }
   async function searchBackgrounds() {
     const term=backgroundQuery.value.trim();
     if(term.length<2||backgroundSearchBusy)return;
@@ -289,9 +339,16 @@
     backgroundStatus.textContent='Finding licensed images and videos for this collection…'; backgroundResults.replaceChildren();
     try {
       const kind=backgroundKind.value;
-      const assets=kind==='all'
-        ? (await Promise.all([fetchBackgroundAssets(term,'image'),fetchBackgroundAssets(term,'video')])).flat()
-        : await fetchBackgroundAssets(term,kind);
+      const searches = kind === 'video'
+        ? [fetchBackgroundAssets(term, 'video')]
+        : kind === 'all'
+          ? [fetchBackgroundAssets(term, 'image'), fetchOpenverseImages(term), fetchBackgroundAssets(term, 'video')]
+          : [fetchBackgroundAssets(term, 'image'), fetchOpenverseImages(term)];
+      const settled = await Promise.allSettled(searches);
+      const assets = settled.filter(result => result.status === 'fulfilled').flatMap(result => result.value);
+      if (!assets.length && settled.every(result => result.status === 'rejected')) {
+        throw new Error('Wikimedia Commons and Openverse are temporarily unavailable. Please try again later.');
+      }
       const unique=[...new Map(assets.map(asset=>[asset.url,asset])).values()];
       renderBackgroundResults(unique);
       if (!unique.length) {
@@ -381,7 +438,7 @@
     button.disabled=true;button.textContent='Adding…';
     backgroundStatus.textContent='Preparing '+asset.name+' inside ChurchFlow…';
     try {
-      let background={type:asset.type,url:asset.url,name:asset.name,license:asset.license,attribution:asset.attribution,sourcePage:asset.sourcePage};
+      let background={type:asset.type,url:asset.url,name:asset.name,license:asset.license,attribution:asset.attribution,sourcePage:asset.sourcePage,provider:asset.provider||'wikimedia',openverseId:asset.openverseId||'',licenseSlug:asset.licenseSlug||''};
       if(window.churchflowDesktop?.downloadScriptureBackground) {
         background=await window.churchflowDesktop.downloadScriptureBackground(background);
       }
@@ -427,6 +484,8 @@
   function init() {
     openButton?.addEventListener('click',()=>{dialog.showModal();if(!catalogue.length)loadCatalogue();if(!backgroundResults.childElementCount)renderBuiltInBackgroundOptions();});
     $('closeScriptureDisplay')?.addEventListener('click',()=>dialog.close());
+    backgroundSearchButton?.addEventListener('click', searchBackgrounds);
+    backgroundQuery?.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); searchBackgrounds(); } });
     $('cancelScriptureDisplay')?.addEventListener('click',()=>dialog.close());
     retry?.addEventListener('click',loadCatalogue);
     renderBuiltInBackgroundOptions();

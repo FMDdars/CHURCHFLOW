@@ -583,8 +583,14 @@
     <button id="addOnlineScriptureToService" class="btn btn-primary full" type="button" disabled>Add selected verse(s) to service</button>
   </section>
   <section class="scripture-background-library" aria-labelledby="scriptureBackgroundTitle">
-    <div class="scripture-background-heading"><div><h3 id="scriptureBackgroundTitle">Background studio</h3><p class="muted">Choose reverent, church-appropriate backgrounds: open Bibles, peaceful nature, mountains, skies, water, worship spaces, creation and biblical scenes. Preview licensed images or motion backgrounds and apply them without leaving ChurchFlow.</p></div></div>
-    <p id="scriptureBackgroundStatus" class="muted" role="status">Preview one of the four built-in ChurchFlow backgrounds, then apply it to the selected Scripture item.</p>
+    <div class="scripture-background-heading"><div><h3 id="scriptureBackgroundTitle">Background studio</h3><p class="muted">Search reusable Scripture and worship images from Openverse and Wikimedia Commons, or choose a built-in offline scene. Videos are sourced from Wikimedia Commons.</p></div></div>
+    <div class="scripture-background-search">
+      <label class="sr-only" for="scriptureBackgroundQuery">Search Scripture backgrounds</label>
+      <input id="scriptureBackgroundQuery" type="search" maxlength="120" placeholder="Search mountains, sunrise, church, open Bible…" autocomplete="off">
+      <select id="scriptureBackgroundKind" aria-label="Background media type"><option value="image">Images</option><option value="video">Videos</option><option value="all">Images and videos</option></select>
+      <button id="scriptureBackgroundSearch" class="btn btn-primary" type="button">Search</button>
+    </div>
+    <p id="scriptureBackgroundStatus" class="muted" role="status">Search openly licensed media or preview one of the built-in ChurchFlow backgrounds.</p>
     <div id="scriptureBackgroundResults" class="scripture-background-results" aria-live="polite"></div>
   </section>
   <div class="dialog-actions"><button id="cancelScriptureDisplay" class="btn btn-subtle" type="button">Close</button></div>
