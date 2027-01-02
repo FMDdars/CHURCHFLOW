@@ -36,7 +36,11 @@ assert(template.includes('href="https://www.youtube.com/@ChurchFlow-2027"') && t
 assert(template.includes('href="https://www.instagram.com/churchflow.ing.ng/"') && template.includes('aria-label="ChurchFlow on Instagram"') && template.includes("assets/instagram-icon.svg") && template.includes('alt="Instagram"') && !template.includes(">◎</span>"), "every transactional email must use the official Instagram camera icon asset");
 assert(instagramIcon.includes("<svg") && instagramIcon.includes("stroke=\"#ffffff\"") && instagramIcon.includes('<circle cx="12" cy="12"'), "Instagram camera icon asset must contain the recognizable camera outline, lens and flash");
 assert(account.includes("daysRemaining <= 10"), "account dashboard must show the Pro expiry notice during the final ten days");
-assert(account.includes('hasPersonalProSubscription ? "Renew subscription" : "Choose plan"'), "existing Pro subscribers must see Renew subscription on every available plan");
+assert(account.includes('action.textContent = plan.id === renewablePlanId ? "Renew subscription" : "Choose plan";'), "only the currently subscribed plan must show Renew subscription");
+assert(account.includes('let renewablePlanId = null;'), "account dashboard must track the specific renewable plan ID");
+assert(account.includes('renewablePlanId = entitlementData?.plan_id && entitlementData.plan_id !== "lifetime" && entitlementData.expires_at ? entitlementData.plan_id : null;'), "personal subscriptions must renew only their current plan");
+assert(account.includes('renewablePlanId = teamState.team.planId && teamState.team.planId !== "lifetime" ? teamState.team.planId : null;'), "team owners must renew only their current team plan");
+assert(!account.includes("hasPersonalProSubscription"), "the old global renewal flag must not enable renewal on every plan");
 assert(account.includes('entitlementData.plan_id !== "lifetime" && entitlementData.expires_at'), "lifetime Pro grants must not be presented as subscriptions that need renewal");
 assert(account.includes('teamState.team?.role === "owner" && teamState.team.subscriptionActive && teamState.team.expiresAt'), "team subscription owners must also see renewal actions when their team subscription is active");
 assert(account.includes("Your Pro subscription expires in ") && account.includes('daysRemaining === 1 ? " day. " : " days. "') && account.includes("Renew your subscription below"), "ten-day dashboard notice must show the rounded-up days remaining and direct subscribers to renewal");
