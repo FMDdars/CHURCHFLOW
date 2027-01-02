@@ -40,7 +40,7 @@ async function composeChurchFlowEmail(input: EmailContext): Promise<{ subject: s
     try { draft = typeof raw === "string" ? JSON.parse(raw) : raw; }
     catch { throw new Error(provider + " returned invalid JSON."); }
     const subject = String(draft?.subject || "").trim().slice(0, 180);
-    const body = String(draft?.body || "").trim().slice(0, 12000).replace(new RegExp("https?://(?:www\\\\.)?app\\\\.churchflow\\\\.com(?:/[^\\\\s<]*)?", "gi"), accountUrl).replace(/app\\.churchflow\\.com/gi, accountUrl);
+    const body = String(draft?.body || "").trim().slice(0, 12000).replace(/https?:\/\/(?:www\.)?app\.churchflow\.com(?:\/[^\s<]*)?/gi, accountUrl).replace(/app\.churchflow\.com/gi, accountUrl);
     if (!subject || !body) throw new Error(provider + " returned an incomplete email draft.");
     if (/^\s*(details|reason|facts|additional information)\s*:/im.test(body)) {
       throw new Error(provider + " returned a field-dump instead of a composed email.");
