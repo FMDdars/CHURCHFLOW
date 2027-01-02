@@ -7,6 +7,7 @@ const delivery = read("supabase/functions/_shared/email-delivery.ts");
 const auth = read("supabase/functions/auth-send-email/index.ts");
 const gmail = read("supabase/functions/gmail-send/index.ts");
 const admin = read("supabase/functions/churchflow-admin/index.ts");
+const adminSource = admin;
 const website = read("website/index.html");
 const account = read("website/account.js");
 const instagramIcon = read("website/assets/instagram-icon.svg");
@@ -38,6 +39,8 @@ assert(account.includes("daysRemaining <= 10"), "account dashboard must show the
 assert(account.includes('hasPersonalProSubscription ? "Renew subscription" : "Choose plan"'), "existing Pro subscribers must see Renew subscription on every available plan");
 assert(account.includes('entitlementData.plan_id !== "lifetime" && entitlementData.expires_at'), "lifetime Pro grants must not be presented as subscriptions that need renewal");
 assert(account.includes("Your Pro subscription expires in ") && account.includes("Renew your subscription below"), "ten-day dashboard notice must show days remaining and direct subscribers to renewal");
+assert(adminSource.includes('const accountUrl = siteUrl + "/account/";') && adminSource.includes("Use this exact URL; do not substitute another domain."), "complimentary Pro grant email must receive the official account-page URL as a confirmed fact");
+assert(adminSource.includes("replace(/https?:\\/\\/(?:www\\.)?app\\.churchflow\\.com") && adminSource.includes("replace(/app\\.churchflow\\.com/gi, accountUrl)"), "AI-composed admin emails must normalize the incorrect app.churchflow.com URL");
 assert(delivery.includes('from "./email-template.ts"'), "transactional delivery must use the shared template");
 assert(gmail.includes('from "../_shared/email-template.ts"'), "automated Gmail sender must use the shared Supabase email template");
 assert(gmail.includes("renderChurchFlowEmail({ heading: subject, preheader: subject, contentHtml: suppliedHtml })"), "automated sender must wrap untemplated HTML in the shared template");
