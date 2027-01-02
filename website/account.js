@@ -17,6 +17,7 @@ let supabase = null;
 let currentUser = null;
 let prices = {};
 let entitlement = null;
+let hasPersonalProSubscription = false;
 let verificationReturnTab = "signup";
 let accountPresenceTimer = null;
 let accountPresenceClientId = sessionStorage.getItem('churchflow.presence.client') || crypto.randomUUID();
@@ -161,7 +162,7 @@ function renderPlans() {
     const action = document.createElement("button");
     action.className = "button button-primary";
     action.type = "button";
-    action.textContent = "Choose plan";
+    action.textContent = hasPersonalProSubscription ? "Renew subscription" : "Choose plan";
     action.disabled = !price || !price.flutterwaveEnabled;
     action.dataset.planId = plan.id;
     if (price && !price.flutterwaveEnabled) action.textContent = "Unavailable with Flutterwave";
@@ -247,8 +248,8 @@ function renderEntitlement() {
       formatAccountDate(entitlement.expires_at) + ".";
   } else if (active) {
     details.textContent = "Your lifetime ChurchFlow Pro licence is active.";
-  } else if (entitlement?.status === "active") {
-    details.textContent = "Your previous licence has expired. Choose a plan to renew access.";
+  } else if (entitlement?.plan_id) {
+    details.textContent = "Your previous Pro subscription has ended or is inactive. Select a plan below to renew access.";
   } else {
     details.textContent = "Choose a plan below to unlock ChurchFlow Pro.";
   }
@@ -257,19 +258,19 @@ function renderEntitlement() {
   if (renewalNotice) {
     renewalNotice.hidden = true;
     renewalNotice.textContent = "";
-    if (entitlement?.status === "active" && entitlement.expires_at) {
+    if (entitlement?.plan_id && entitlement.expires_at) {
       const expiryTime = new Date(entitlement.expires_at).getTime();
       if (Number.isFinite(expiryTime)) {
         const remainingMs = expiryTime - Date.now();
         const daysRemaining = Math.ceil(remainingMs / 86400000);
         if (remainingMs <= 0) {
-          renewalNotice.textContent = "Your licence has expired. Pro access is checked by ChurchFlow services; choose a plan below to restore access.";
+          renewalNotice.textContent = "Your Pro subscription has expired. Renew your subscription below to restore access.";
           renewalNotice.dataset.state = "expired";
           renewalNotice.hidden = false;
-        } else if (daysRemaining <= 7) {
-          renewalNotice.textContent = daysRemaining <= 1
-            ? "Your Pro licence expires within 24 hours. Review the renewal options below to avoid interruption."
-            : "Your Pro licence expires in " + daysRemaining + " days. Review the renewal options below to avoid interruption.";
+        } else if (daysRemaining <= 10) {
+          renewalNotice.textContent = "Your Pro subscription expires in " + daysRemaining +
+            (daysRemaining === 1 ? " day. " : " days. ") +
+            "Renew your subscription below to avoid interruption.";
           renewalNotice.dataset.state = "soon";
           renewalNotice.hidden = false;
         } else {
@@ -294,7 +295,11 @@ async function loadDashboard() {
   if (entitlementError) throw entitlementError;
   if (devicesError) throw devicesError;
   entitlement = entitlementData;
+  hasPersonalProSubscription = Boolean(entitlementData?.plan_id && entitlementData.plan_id !== "lifetime" && entitlementData.expires_at);
   const teamState = await loadTeamState();
+  if (teamState.team?.role === "owner" && teamState.team.subscriptionActive && teamState.team.expiresAt) {
+    hasPersonalProSubscription = true;
+  }
   if (entitlement?.status !== "active" && teamState.team?.subscriptionActive) {
     entitlement = { plan_id: teamState.team.planId, status: "active", expires_at: teamState.team.expiresAt, team_id: teamState.team.id };
   }
