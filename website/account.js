@@ -295,7 +295,7 @@ async function loadDashboard() {
   if (entitlementError) throw entitlementError;
   if (devicesError) throw devicesError;
   entitlement = entitlementData;
-  hasPersonalProSubscription = Boolean(entitlementData?.plan_id);
+  hasPersonalProSubscription = Boolean(entitlementData?.plan_id && entitlementData.plan_id !== "lifetime" && entitlementData.expires_at);
   const teamState = await loadTeamState();
   if (entitlement?.status !== "active" && teamState.team?.subscriptionActive) {
     entitlement = { plan_id: teamState.team.planId, status: "active", expires_at: teamState.team.expiresAt, team_id: teamState.team.id };
